@@ -78,11 +78,14 @@ try {
     ob_start();
     require $root . '/cron/prefetch-eumetsat-observations.php';
     $log = trim((string)ob_get_clean());
+    if (!str_contains($log, 'EUMETSAT frame prepared:') && !str_contains($log, 'EUMETSAT frame already prepared:')) {
+        throw new RuntimeException('The prefetch job did not confirm any prepared frames. It may already be running in the scheduled cron.');
+    }
     $writeStatus([
         'status' => 'complete',
         'started_at' => $startedAt,
         'finished_at' => gmdate('c'),
-        'message' => $log !== '' ? mb_substr($log, 0, 1200) : '',
+        'message' => $log !== '' ? substr($log, 0, 1200) : '',
     ]);
 } catch (Throwable $error) {
     if (ob_get_level() > 0) $log = trim((string)ob_get_clean());
@@ -91,7 +94,7 @@ try {
         'status' => 'failed',
         'started_at' => $startedAt,
         'finished_at' => gmdate('c'),
-        'message' => mb_substr($error->getMessage(), 0, 500),
+        'message' => substr($error->getMessage(), 0, 500),
     ]);
 } finally {
     flock($lock, LOCK_UN);
