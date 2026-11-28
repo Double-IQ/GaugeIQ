@@ -143,7 +143,7 @@ try {
     // Public clients receive only frames whose full configured-region tile
     // set was prepared by the hourly server job. CLI callers are the prefetch
     // job itself and must be able to obtain the schedule before preparing it.
-    if (PHP_SAPI !== 'cli') {
+    if (PHP_SAPI !== 'cli' && !defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
         $preparedDirectory = $directory . '/prepared';
         $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
         foreach ($frames as $frame) {
