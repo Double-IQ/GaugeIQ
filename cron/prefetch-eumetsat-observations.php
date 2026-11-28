@@ -6,6 +6,10 @@ declare(strict_types=1);
  * The browser-facing tile API is cache-only; this job is the only code path
  * that downloads observation imagery from EUMETSAT.
  */
+// This trusted internal job is allowed to request the source schedule before its frames are prepared.
+// The public API never defines this flag, so browser clients remain cache-marker gated.
+if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) define('GAUGEIQ_EUMETSAT_PREFETCH', true);
+
 $config = require __DIR__ . '/../config/local.php';
 require_once __DIR__ . '/../app/Database.php';
 require_once __DIR__ . '/../app/WeatherMapRegionSettings.php';
@@ -47,7 +51,8 @@ foreach ($locations as $locationId) {
     }
     $schedule = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
     if (!is_array($schedule['frames'] ?? null) || count($schedule['frames']) !== 4) {
-        throw new RuntimeException('The EUMETSAT API did not return four observed frames for Location ' . $locationId . '.');
+        $reason = is_array($schedule) ? trim((string)($schedule['error'] ?? '')) : '';
+        throw new RuntimeException('The EUMETSAT API did not return four observed frames for Location ' . $locationId . '.' . ($reason !== '' ? ' ' . $reason : ''));
     }
     $bounds = WeatherMapRegionSettings::get($pdo, (int)$locationId);
     [$west, $south, $east, $north] = $bounds;
