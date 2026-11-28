@@ -98,7 +98,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 <meta name="theme-color" content="#07131d">
 <link rel="stylesheet" href="css/app.css?v=20261101-admin-action-buttons-v2">
 <link rel="stylesheet" href="css/alerts.css?v=20261029-notification-devices">
-<link rel="stylesheet" href="css/admin-console.css?v=20261122-ios-progress-transform">
+<link rel="stylesheet" href="css/admin-console.css?v=20261128-eumetsat-prefetch">
 <link rel="stylesheet" href="css/admin-interactions.css?v=20261116-hud-feedback">
 <title>GaugeIQ Administration</title>
 </head>
@@ -176,6 +176,14 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
         <?php if ($secondMonitorError): ?><p class="admin-monitor-warning"><?= htmlspecialchars($secondMonitorError, ENT_QUOTES) ?></p><?php endif; ?>
     </div>
     <?php endif; ?>
+    <div class="admin-prefetch-controls" aria-labelledby="eumetsatPrefetchTitle">
+        <div class="admin-prefetch-copy">
+            <h3 id="eumetsatPrefetchTitle">Satellite observations</h3>
+            <p class="admin-muted">Prepare the latest four EUMETSAT observed frames for the weather map. This runs only the satellite prefetch job.</p>
+            <p id="eumetsatPrefetchStatus" class="admin-prefetch-status" role="status" aria-live="polite">Checking prefetch status…</p>
+        </div>
+        <button id="runEumetsatPrefetch" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Run prefetch <span aria-hidden="true">→</span></button>
+    </div>
 </section>
 
 <div class="admin-section-label"><span>CONTROL MODULES</span><i></i></div>
@@ -205,6 +213,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 
 <script src="js/admin-interactions.js?v=20261120-admin-action-shine" defer></script>
 <script src="js/admin.js?v=20261122-ios-progress-paint" defer></script>
+<script src="js/admin-eumetsat-prefetch.js?v=20261128-eumetsat-prefetch" defer></script>
 <script src="js/alerts.js?v=20261016-wvi-alerts" defer></script>
 </main>
 </body>

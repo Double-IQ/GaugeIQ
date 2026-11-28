@@ -81,3 +81,21 @@
 body.gaugeiq-update-running{overflow:hidden}
 @media(prefers-reduced-motion:reduce){.gaugeiq-update-progress span{animation:none;left:0;width:100%;opacity:.75}}
 
+
+
+/* Manual EUMETSAT observation preparation controls in the system monitor. */
+.admin-prefetch-controls{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:18px;padding-top:16px;border-top:1px solid var(--border)}
+.admin-prefetch-copy{min-width:0;flex:1}
+.admin-prefetch-copy h3{margin:0;color:var(--text);font-size:15px}
+.admin-prefetch-copy .admin-muted{margin:4px 0 0;font-size:12px}
+.admin-prefetch-status{margin:7px 0 0;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+.admin-prefetch-status.is-success{color:#15803d}
+.admin-prefetch-status.is-error{color:#b91c1c}
+:root[data-theme="dark"] .admin-prefetch-status.is-success{color:#86efac}
+:root[data-theme="dark"] .admin-prefetch-status.is-error{color:#fca5a5}
+.admin-prefetch-button{flex:0 0 auto;min-width:154px;cursor:pointer}
+.admin-prefetch-button:disabled{cursor:wait;opacity:.72;filter:none}
+@media(max-width:640px){
+ .admin-prefetch-controls{align-items:stretch;flex-direction:column;gap:11px}
+ .admin-prefetch-button{width:100%;justify-content:center}
+}
