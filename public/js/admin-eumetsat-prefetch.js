@@ -18,7 +18,7 @@
         return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
     };
 
-    const poll = async () => {
+    let poll = async () => {
         try {
             const response = await fetch(endpoint, { cache: 'no-store', credentials: 'same-origin' });
             const data = await response.json();
