@@ -88,10 +88,18 @@ try {
         $available = [];
         foreach (preg_split('/\s*,\s*/', $dimension, -1, PREG_SPLIT_NO_EMPTY) as $entry) {
             if (preg_match('/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\/PT(10|15)M$/', $entry, $parts)) {
-                $cursor = new DateTimeImmutable($parts[1], new DateTimeZone('UTC'));
+                $rangeStart = new DateTimeImmutable($parts[1], new DateTimeZone('UTC'));
                 $last = new DateTimeImmutable($parts[2], new DateTimeZone('UTC'));
                 $stepSeconds = (int)$parts[3] * 60;
-                for ($i = 0; $cursor <= $last && $i < 20000; $i++, $cursor = $cursor->modify('+' . $stepSeconds . ' seconds')) {
+
+                // WMS time dimensions can span several years. Expanding the
+                // entire history with a small fixed iteration cap silently
+                // stopped at old dates, leaving no observations near "now".
+                // GaugeIQ only needs a recent window to select four hourly
+                // frames, so expand the latest 48 hours of each range.
+                $windowStart = $last->modify('-48 hours');
+                $cursor = $rangeStart > $windowStart ? $rangeStart : $windowStart;
+                for (; $cursor <= $last; $cursor = $cursor->modify('+' . $stepSeconds . ' seconds')) {
                     $available[$cursor->getTimestamp()] = true;
                 }
                 continue;
@@ -164,5 +172,8 @@ try {
 } catch (Throwable $error) {
     error_log('GaugeIQ EUMETSAT observation schedule failed: ' . $error->getMessage());
     http_response_code(503);
-    echo json_encode(['error' => 'Observed EUMETSAT weather frames are temporarily unavailable. No model-frame fallback is provided.']);
+    $message = defined('GAUGEIQ_EUMETSAT_PREFETCH')
+        ? $error->getMessage()
+        : 'Observed EUMETSAT weather frames are temporarily unavailable. No model-frame fallback is provided.';
+    echo json_encode(['error' => $message], JSON_UNESCAPED_SLASHES);
 }
