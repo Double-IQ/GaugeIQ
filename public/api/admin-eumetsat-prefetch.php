@@ -81,12 +81,14 @@ try {
     if (!str_contains($log, 'EUMETSAT frame prepared:') && !str_contains($log, 'EUMETSAT frame already prepared:')) {
         throw new RuntimeException('The prefetch job did not confirm any prepared frames. It may already be running in the scheduled cron.');
     }
-    $writeStatus([
+    $cronStatus = $readStatus();
+    $writeStatus(array_merge(is_array($cronStatus) ? $cronStatus : [], [
         'status' => 'complete',
         'started_at' => $startedAt,
         'finished_at' => gmdate('c'),
+        'run_type' => 'manual',
         'message' => $log !== '' ? substr($log, 0, 1200) : '',
-    ]);
+    ]));
 } catch (Throwable $error) {
     if (ob_get_level() > 0) $log = trim((string)ob_get_clean());
     error_log('GaugeIQ manual EUMETSAT prefetch failed: ' . $error->getMessage());
