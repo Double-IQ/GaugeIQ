@@ -54,6 +54,62 @@ if (!AdminAuth::verifyCsrf($csrf)) {
     eumetsatAdminResponse(403, ['error' => 'Your admin session expired. Refresh the page and try again.']);
 }
 
+$action = (string)($_POST['action'] ?? 'run');
+if ($action === 'flush_latest') {
+    $config = require $root . '/config/local.php';
+    $cacheBase = (string)($config['weather_map_cache']['directory'] ?? ($root . '/storage/weather-map-cache'));
+    if ($cacheBase === '' || $cacheBase[0] !== '/') eumetsatAdminResponse(500, ['error' => 'Invalid weather-map cache directory.']);
+    $cacheRoot = rtrim($cacheBase, '/') . '/eumetsat';
+    if (!is_dir($cacheRoot)) eumetsatAdminResponse(200, ['status' => 'flushed', 'message' => 'No cached satellite frames were found.']);
+    $cacheLock = fopen($cacheRoot . '/prefetch.lock', 'c');
+    if ($cacheLock === false || !flock($cacheLock, LOCK_EX | LOCK_NB)) {
+        if (is_resource($cacheLock)) fclose($cacheLock);
+        eumetsatAdminResponse(409, ['error' => 'Cannot flush while a satellite prefetch is running.']);
+    }
+    try {
+        require_once $root . '/app/Database.php';
+        require_once $root . '/app/WeatherMapRegionSettings.php';
+        $pdo = (new Database($config))->pdo();
+        $locationIds = ['1'];
+        $stmt = $pdo->prepare("SELECT value FROM gaugeiq_settings WHERE `key` = ? LIMIT 1");
+        $stmt->execute(['second_location_enabled']);
+        if ((string)$stmt->fetchColumn() === '1') $locationIds[] = '2';
+        $flushed = [];
+        $preparedDir = $cacheRoot . '/prepared';
+        foreach ($locationIds as $locationId) {
+            $oldGet = $_GET;
+            $_GET = ['location_id' => $locationId];
+            ob_start();
+            try {
+                require $root . '/public/api/weather-map-frames.php';
+                $scheduleJson = (string)ob_get_contents();
+            } finally {
+                ob_end_clean();
+                $_GET = $oldGet;
+            }
+            $schedule = json_decode($scheduleJson, true);
+            $frames = is_array($schedule['frames'] ?? null) ? $schedule['frames'] : [];
+            $latestTime = (string)($frames[0]['time'] ?? '');
+            if ($latestTime === '') continue;
+            $bounds = WeatherMapRegionSettings::get($pdo, (int)$locationId);
+            $regionHash = hash('sha256', json_encode($bounds, JSON_THROW_ON_ERROR));
+            $marker = $preparedDir . '/' . hash('sha256', $latestTime . '|' . $regionHash) . '.json';
+            if (is_file($marker) && @unlink($marker)) $flushed[] = ['location' => $locationId, 'time' => $latestTime];
+        }
+        $state = $readStatus();
+        $state['status'] = 'flushed';
+        $state['latest_frame_flushed_at'] = gmdate('c');
+        $state['latest_frame_flushed'] = $flushed;
+        $state['message'] = count($flushed) ? 'Latest prepared frame invalidated; older frames retained. Run prefetch to rebuild it.' : 'No prepared latest-frame marker was found.';
+        $writeStatus($state);
+    } finally {
+        flock($cacheLock, LOCK_UN);
+        fclose($cacheLock);
+    }
+    eumetsatAdminResponse(200, $readStatus());
+}
+if ($action !== 'run') eumetsatAdminResponse(400, ['error' => 'Unknown satellite prefetch action.']);
+
 $lock = fopen($lockPath, 'c');
 if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
     if (is_resource($lock)) fclose($lock);
