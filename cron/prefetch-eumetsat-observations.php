@@ -412,7 +412,7 @@ foreach ($locations as $locationId) {
                         $signature = is_file($verifyPath) && (int)(filesize($verifyPath) ?: 0) > 8
                             ? file_get_contents($verifyPath, false, null, 0, 8)
                             : false;
-                        if ($signature !== "\\x89PNG\\r\\n\\x1a\\n") {
+                        if ($signature !== "\x89PNG\r\n\x1a\n") {
                             throw new RuntimeException('Cannot publish observed frame ' . $time .
                                 ': missing or invalid ' . $verifyVariable . ' tile ' .
                                 $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.');
