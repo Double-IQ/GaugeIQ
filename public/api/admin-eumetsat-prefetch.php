@@ -81,6 +81,7 @@ if ($action === 'flush_latest') {
             $_GET = ['location_id' => $locationId];
             ob_start();
             try {
+                if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) define('GAUGEIQ_EUMETSAT_PREFETCH', true);
                 require $root . '/public/api/weather-map-frames.php';
                 $scheduleJson = (string)ob_get_contents();
             } finally {
