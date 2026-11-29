@@ -42,7 +42,94 @@ $writeStatus = static function (array $state) use ($statusPath): void {
 
 $method = (string)($_SERVER['REQUEST_METHOD'] ?? 'GET');
 if ($method === 'GET') {
-    eumetsatAdminResponse(200, $readStatus());
+    $state = $readStatus();
+    // Independently inspect the live filesystem instead of trusting the last
+    // prefetch status. This identifies missing frame markers and individual
+    // observation PNGs that can still cause browser-facing HTTP 503 responses.
+    try {
+        $config = require $root . '/config/local.php';
+        require_once $root . '/app/Database.php';
+        require_once $root . '/app/WeatherMapRegionSettings.php';
+        $pdo = (new Database($config))->pdo();
+        $cacheBase = (string)($config['weather_map_cache']['directory'] ?? ($root . '/storage/weather-map-cache'));
+        $cacheRoot = rtrim($cacheBase, '/') . '/eumetsat';
+        $locationIds = ['1'];
+        $second = $pdo->prepare("SELECT value FROM gaugeiq_settings WHERE `key` = ? LIMIT 1");
+        $second->execute(['second_location_enabled']);
+        if ((string)$second->fetchColumn() === '1') $locationIds[] = '2';
+        $audit = [];
+        foreach ($locationIds as $locationId) {
+            $bounds = WeatherMapRegionSettings::get($pdo, (int)$locationId);
+            $regionHash = hash('sha256', json_encode($bounds, JSON_THROW_ON_ERROR));
+            $oldGet = $_GET;
+            $_GET = ['location_id' => $locationId];
+            ob_start();
+            try {
+                if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) define('GAUGEIQ_EUMETSAT_PREFETCH', true);
+                require $root . '/public/api/weather-map-frames.php';
+                $scheduleJson = (string)ob_get_contents();
+            } finally {
+                ob_end_clean();
+                $_GET = $oldGet;
+            }
+            $schedule = json_decode($scheduleJson, true);
+            $frames = is_array($schedule['frames'] ?? null) ? $schedule['frames'] : [];
+            $zoomCoverage = [];
+            for ($z = 0; $z <= 4; $z++) {
+                $count = 1 << $z;
+                $tileX = static fn(float $lon): int => max(0, min($count - 1, (int)floor(($lon + 180.0) / 360.0 * $count)));
+                $tileY = static function (float $lat) use ($count): int {
+                    $lat = max(-85.05112878, min(85.05112878, $lat));
+                    return max(0, min($count - 1, (int)floor((1.0 - asinh(tan(deg2rad($lat))) / M_PI) / 2.0 * $count)));
+                };
+                $xMin = $tileX((float)$bounds[0]); $xMax = $tileX((float)$bounds[2]);
+                $yMin = $tileY((float)$bounds[3]); $yMax = $tileY((float)$bounds[1]);
+                $zoomCoverage[$z] = [$xMin, $xMax, $yMin, $yMax];
+            }
+            $frameAudit = [];
+            foreach ($frames as $frame) {
+                $time = (string)($frame['time'] ?? '');
+                $date = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $time, new DateTimeZone('UTC'));
+                $markerPath = $cacheRoot . '/prepared/' . hash('sha256', $time . '|' . $regionHash) . '.json';
+                $marker = is_file($markerPath) ? json_decode((string)file_get_contents($markerPath), true) : null;
+                $missing = [];
+                $checked = 0;
+                if ($date) {
+                    foreach (['precipitation', 'cloud_cover'] as $variable) {
+                        foreach ($zoomCoverage as $z => [$xMin, $xMax, $yMin, $yMax]) {
+                            for ($x = $xMin; $x <= $xMax; $x++) {
+                                for ($y = $yMin; $y <= $yMax; $y++) {
+                                    $checked++;
+                                    $tile = $cacheRoot . '/' . $regionHash . '/' . $date->format('YmdHi') . '/' . $variable . '/' . $z . '/' . $x . '/' . $y . '.png';
+                                    if (!is_file($tile) || (int)(filesize($tile) ?: 0) <= 8 ||
+                                        file_get_contents($tile, false, null, 0, 8) !== "\\x89PNG\\r\\n\\x1a\\n") {
+                                        $missing[] = $variable . ' ' . $z . '/' . $x . '/' . $y;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                $markerValid = is_array($marker) && ($marker['time'] ?? null) === $time &&
+                    ($marker['bounds'] ?? null) === $bounds && (int)($marker['maxZoom'] ?? 0) === 4;
+                $frameAudit[] = [
+                    'time' => $time, 'marker_valid' => $markerValid,
+                    'tiles_checked' => $checked, 'missing_tiles' => count($missing),
+                    'first_missing_tiles' => array_slice($missing, 0, 8),
+                    'ready' => $markerValid && $missing === [],
+                ];
+            }
+            $audit[$locationId] = [
+                'frame_count' => count($frames), 'ready_count' => count(array_filter($frameAudit, static fn(array $f): bool => $f['ready'])),
+                'frames' => $frameAudit,
+            ];
+        }
+        $state['live_audit'] = $audit;
+        $state['live_audit_at'] = gmdate('c');
+    } catch (Throwable $error) {
+        $state['live_audit_error'] = $error->getMessage();
+    }
+    eumetsatAdminResponse(200, $state);
 }
 if ($method !== 'POST') {
     header('Allow: GET, POST');
