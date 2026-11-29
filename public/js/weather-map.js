@@ -301,6 +301,30 @@ protocolOptions.fileReaderConfig = {
                         if (source && source.type === 'vector') source.tileSize = 256;
                     });
                 }
+                // Keep the basemap ocean identical to the deep-navy sea used
+                // by the prepared cloud tiles. Apply this to the actual vector
+                // water fill, not as a translucent overlay, so it remains
+                // consistent in clear areas and beneath weather layers.
+                if (Array.isArray(nextStyle?.layers)) {
+                    nextStyle.layers = nextStyle.layers.map(layer => {
+                        if (!layer || !layer.id) return layer;
+                        const id = String(layer.id).toLowerCase();
+                        const sourceLayer = String(layer['source-layer'] || '').toLowerCase();
+                        const isWaterFill = layer.type === 'fill' &&
+                            (sourceLayer === 'water' || /(^|[-_])water([-_]|$)/.test(id));
+                        const isWaterLine = layer.type === 'line' &&
+                            (sourceLayer === 'waterway' || /waterway/.test(id));
+                        if (!isWaterFill && !isWaterLine) return layer;
+                        return {
+                            ...layer,
+                            paint: {
+                                ...(layer.paint || {}),
+                                ...(isWaterFill ? { 'fill-color': '#071834' } : {}),
+                                ...(isWaterLine ? { 'line-color': '#071834' } : {})
+                            }
+                        };
+                    });
+                }
                 return nextStyle;
             },
             center: [config.longitude, config.latitude],
