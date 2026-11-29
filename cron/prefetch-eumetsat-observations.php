@@ -197,6 +197,42 @@ foreach ($locations as $locationId) {
     $bounds = WeatherMapRegionSettings::get($pdo, (int)$locationId);
     [$west, $south, $east, $north] = $bounds;
     $regionHash = hash('sha256', json_encode($bounds, JSON_THROW_ON_ERROR));
+
+    // Record the exact rectangular bounds and the XYZ tile footprint used by
+    // this run. Counts mirror the same Web Mercator range calculations below.
+    $tileCoverage = [];
+    $tilesPerFramePerLayer = 0;
+    for ($z = 0; $z <= 4; $z++) {
+        $count = 1 << $z;
+        $tileX = static fn(float $lon): int => max(0, min($count - 1, (int)floor(($lon + 180.0) / 360.0 * $count)));
+        $tileY = static function (float $lat) use ($count): int {
+            $lat = max(-85.05112878, min(85.05112878, $lat));
+            return max(0, min($count - 1, (int)floor((1.0 - asinh(tan(deg2rad($lat))) / M_PI) / 2.0 * $count)));
+        };
+        $xMin = $tileX($west); $xMax = $tileX($east);
+        $yMin = $tileY($north); $yMax = $tileY($south);
+        $tileCount = ($xMax - $xMin + 1) * ($yMax - $yMin + 1);
+        $tilesPerFramePerLayer += $tileCount;
+        $tileCoverage[] = [
+            'zoom' => $z, 'xMin' => $xMin, 'xMax' => $xMax,
+            'yMin' => $yMin, 'yMax' => $yMax, 'tileCount' => $tileCount,
+        ];
+    }
+    $prefetchDiagnostics[$locationId]['regionBounds'] = [
+        'west' => $west, 'south' => $south, 'east' => $east, 'north' => $north,
+    ];
+    $prefetchDiagnostics[$locationId]['tileCoverage'] = [
+        'zoomLevels' => $tileCoverage,
+        'tilesPerFramePerLayer' => $tilesPerFramePerLayer,
+        'layersPerFrame' => 2,
+        'frames' => count($schedule['frames']),
+        'maximumTilesForFourFrames' => $tilesPerFramePerLayer * 2 * count($schedule['frames']),
+    ];
+    $writePrefetchStatus([
+        'status' => 'running', 'started_at' => $prefetchStartedAt,
+        'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
+        'diagnostics' => $prefetchDiagnostics,
+    ]);
     foreach ($schedule['frames'] as $activeFrame) {
         $activeTime = (string)($activeFrame['time'] ?? '');
         if ($activeTime !== '') {
