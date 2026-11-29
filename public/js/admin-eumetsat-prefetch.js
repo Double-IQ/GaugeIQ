@@ -57,8 +57,35 @@
         diagnosticsView.replaceChildren();
         if (blocks.length) {
             blocks.forEach(html => { const wrap = document.createElement('div'); wrap.innerHTML = html; diagnosticsView.appendChild(wrap.firstElementChild); });
-            diagnosticsView.hidden = false;
-        } else diagnosticsView.hidden = true;
+        }
+        const audit = data.live_audit && typeof data.live_audit === 'object' ? data.live_audit : {};
+        Object.entries(audit).forEach(([id, result]) => {
+            const section = document.createElement('section');
+            section.className = 'admin-prefetch-diagnostic-location';
+            const heading = document.createElement('strong');
+            heading.textContent = 'Live cache audit · Location ' + id + ' · ' +
+                (Number(result.ready_count) || 0) + ' / ' + (Number(result.frame_count) || 0) + ' frames ready';
+            section.appendChild(heading);
+            (Array.isArray(result.frames) ? result.frames : []).forEach(frame => {
+                const line = document.createElement('p');
+                line.textContent = formatTime(frame.time) + ' · ' +
+                    (frame.ready ? 'READY' : 'NOT READY') + ' · marker ' +
+                    (frame.marker_valid ? 'valid' : 'missing/invalid') + ' · ' +
+                    (Number(frame.tiles_checked) || 0) + ' tiles checked · ' +
+                    (Number(frame.missing_tiles) || 0) + ' missing';
+                if (Array.isArray(frame.first_missing_tiles) && frame.first_missing_tiles.length) {
+                    line.textContent += ' · Missing: ' + frame.first_missing_tiles.join(', ');
+                }
+                section.appendChild(line);
+            });
+            diagnosticsView.appendChild(section);
+        });
+        if (data.live_audit_error) {
+            const error = document.createElement('p');
+            error.textContent = 'Live cache audit failed: ' + data.live_audit_error;
+            diagnosticsView.appendChild(error);
+        }
+        diagnosticsView.hidden = diagnosticsView.childElementCount === 0;
     };
 
     let poll = async () => {
