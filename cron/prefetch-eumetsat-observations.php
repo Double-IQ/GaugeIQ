@@ -36,6 +36,41 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
     return;
 }
 
+// Recolour only the neutral-white cloud class in the EUMETSAT cloud-mask PNG.
+// Blue clear-water, green clear-land, and transparent/no-data pixels are preserved.
+$recolourCloudMask = static function (string $png): ?string {
+    if (!function_exists('imagecreatefromstring') || !function_exists('imagepng')) return null;
+    $source = @imagecreatefromstring($png);
+    if ($source === false) return null;
+    $width = imagesx($source);
+    $height = imagesy($source);
+    $target = imagecreatetruecolor($width, $height);
+    imagealphablending($target, false);
+    imagesavealpha($target, true);
+    $cloud = [226, 232, 240]; // GaugeIQ's light slate cloud tint.
+    for ($py = 0; $py < $height; $py++) {
+        for ($px = 0; $px < $width; $px++) {
+            $rgba = imagecolorsforindex($source, imagecolorat($source, $px, $py));
+            $r = $rgba['red']; $g = $rgba['green']; $b = $rgba['blue']; $a = $rgba['alpha'];
+            // The cloud class is neutral white; exclude chromatic land/water classes.
+            if ($a < 127 && $r >= 220 && $g >= 220 && $b >= 220 && (max($r, $g, $b) - min($r, $g, $b)) <= 24) {
+                $brightness = min(1.0, max(0.0, min($r, $g, $b) / 255.0));
+                $r = (int)round($cloud[0] * $brightness);
+                $g = (int)round($cloud[1] * $brightness);
+                $b = (int)round($cloud[2] * $brightness);
+            }
+            $color = imagecolorallocatealpha($target, $r, $g, $b, $a);
+            imagesetpixel($target, $px, $py, $color);
+        }
+    }
+    ob_start();
+    imagepng($target);
+    $result = ob_get_clean();
+    imagedestroy($source);
+    imagedestroy($target);
+    return is_string($result) && substr($result, 0, 8) === "\x89PNG\r\n\x1a\n" ? $result : null;
+};
+
 foreach ($locations as $locationId) {
     // Reuse the exact authoritative server-side timestamp selection used by
     // the public API. Buffer its JSON response instead of making an HTTP loopback.
@@ -93,7 +128,25 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
                         $path = $directory . '/' . $y . '.png';
-                        if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n") continue;
+                        $cloudColourMarker = $path . '.cloud-colour-v1';
+                        if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n") {
+                            if ($variable !== 'cloud_cover' || is_file($cloudColourMarker)) continue;
+                            // Upgrade already-cached cloud tiles once, without refetching them.
+                            $cachedPng = file_get_contents($path);
+                            $recoloured = is_string($cachedPng) ? $recolourCloudMask($cachedPng) : null;
+                            if ($recoloured !== null) {
+                                $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
+                                if (file_put_contents($upgradeTmp, $recoloured, LOCK_EX) === strlen($recoloured) && rename($upgradeTmp, $path)) {
+                                    file_put_contents($cloudColourMarker, 'v1', LOCK_EX);
+                                } else {
+                                    @unlink($upgradeTmp);
+                                    throw new RuntimeException('Could not upgrade cached EUMETSAT cloud tile.');
+                                }
+                            } else {
+                                error_log('GaugeIQ cloud-mask recolouring skipped: PHP GD is unavailable or PNG decode failed.');
+                            }
+                            continue;
+                        }
 
                         $world = 20037508.342789244;
                         $span = (2.0 * $world) / $count;
@@ -127,10 +180,18 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('EUMETSAT prefetch failed for ' . $variable . ' tile ' . $z . '/' . $x . '/' . $y .
                                 ' (HTTP ' . $status . '): ' . $error);
                         }
+                        if ($variable === 'cloud_cover') {
+                            $recoloured = $recolourCloudMask($png);
+                            if ($recoloured !== null) $png = $recoloured;
+                            else error_log('GaugeIQ cloud-mask recolouring skipped: PHP GD is unavailable or PNG decode failed.');
+                        }
                         $tmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
                         if (file_put_contents($tmp, $png, LOCK_EX) !== strlen($png) || !rename($tmp, $path)) {
                             @unlink($tmp);
                             throw new RuntimeException('Could not atomically store EUMETSAT observation tile.');
+                        }
+                        if ($variable === 'cloud_cover' && function_exists('imagecreatefromstring') && $recoloured !== null) {
+                            file_put_contents($cloudColourMarker, 'v1', LOCK_EX);
                         }
                     }
                 }
