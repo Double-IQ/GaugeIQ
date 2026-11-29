@@ -20,6 +20,11 @@ try {
     }
     $time = (string)($_GET['time'] ?? '');
     $variable = (string)($_GET['variable'] ?? '');
+    $locationId = filter_input(INPUT_GET, 'location_id', FILTER_VALIDATE_INT);
+    if ($locationId === null) $locationId = filter_var($_GET['location_id'] ?? null, FILTER_VALIDATE_INT);
+    if ($locationId === false || $locationId === null || !in_array($locationId, [1, 2], true)) {
+        observationTileFail(400, 'Invalid GaugeIQ location.');
+    }
     $z = filter_input(INPUT_GET, 'z', FILTER_VALIDATE_INT);
     $x = filter_input(INPUT_GET, 'x', FILTER_VALIDATE_INT);
     $y = filter_input(INPUT_GET, 'y', FILTER_VALIDATE_INT);
@@ -37,11 +42,16 @@ try {
 
     if (!is_file($configPath)) observationTileFail(503, 'GaugeIQ is not installed.');
     $config = require $configPath;
+    require_once __DIR__ . '/../../app/Database.php';
+    require_once __DIR__ . '/../../app/WeatherMapRegionSettings.php';
+    $pdo = (new Database($config))->pdo();
+    $regionBounds = WeatherMapRegionSettings::get($pdo, (int)$locationId);
+    $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
     $cacheBase = (string)($config['weather_map_cache']['directory'] ?? (dirname(__DIR__, 2) . '/storage/weather-map-cache'));
     if ($cacheBase === '' || $cacheBase[0] !== '/') observationTileFail(500, 'Invalid weather-map cache directory.');
     $layer = $variable === 'precipitation' ? 'msg_fes:h60b' : 'msg_fes:clm';
     $cacheRoot = rtrim($cacheBase, '/') . '/eumetsat';
-    $directory = $cacheRoot . '/' . $date->format('YmdHi') . '/' . $variable . '/' . $z . '/' . $x;
+    $directory = $cacheRoot . '/' . $regionHash . '/' . $date->format('YmdHi') . '/' . $variable . '/' . $z . '/' . $x;
     // This endpoint is strictly read-only: only the hourly server prefetcher
     // creates cache directories and files. Native prepared coverage ends at z4.
     if ($z > 4 || !is_dir($directory)) {
