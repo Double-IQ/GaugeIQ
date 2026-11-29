@@ -563,6 +563,13 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
         const savedLocationBounds = settings.weatherRegionBoundsByLocation[String(LOCATION_ID)];
         if (validBounds(savedLocationBounds)) {
             settings.weatherRegionBounds = [...savedLocationBounds];
+            const existingSize = boundsSizeKm(settings.weatherRegionBounds);
+            const aspect = existingSize.widthKm / Math.max(1, existingSize.heightKm);
+            // Convert legacy near-square coverage to the new landscape default,
+            // preserving its centre. Existing deliberately wide/tall selections stay intact.
+            if (aspect >= 0.85 && aspect <= 1.15) {
+                settings.weatherRegionBounds = boundsFromSizeKm(settings.weatherRegionBounds, 800, 450);
+            }
         } else if (LOCATION_ID === 2 || !validBounds(settings.weatherRegionBounds)) {
             settings.weatherRegionBounds = makeDefaultBounds();
         }
