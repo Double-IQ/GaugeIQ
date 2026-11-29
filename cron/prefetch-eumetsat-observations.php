@@ -28,7 +28,16 @@ if (!is_dir($prefetchCacheRoot) && !mkdir($prefetchCacheRoot, 0750, true) && !is
 }
 
 // Prevent overlapping hourly runs from duplicating upstream requests or racing
-// prepared-frame publication. A busy run is harmless; the next cron retries.
+// prepared-frame publication. Acquire this before touching shared status so a
+// skipped overlapping run cannot overwrite the active run's progress or result.
+$prefetchLock = fopen($prefetchCacheRoot . '/prefetch.lock', 'c');
+if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
+    if (is_resource($prefetchLock)) fclose($prefetchLock);
+    error_log('GaugeIQ EUMETSAT prefetch skipped: another run is still active.');
+    echo "EUMETSAT_PREFETCH_SKIPPED_LOCK_BUSY\n";
+    return;
+}
+
 $statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
 $statusDir = dirname($statusPath);
 if (!is_dir($statusDir)) @mkdir($statusDir, 0750, true);
@@ -78,13 +87,6 @@ register_shutdown_function(static function () use ($statusPath, $prefetchStarted
         ]);
     }
 });
-$prefetchLock = fopen($prefetchCacheRoot . '/prefetch.lock', 'c');
-if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
-    if (is_resource($prefetchLock)) fclose($prefetchLock);
-    error_log('GaugeIQ EUMETSAT prefetch skipped: another run is still active.');
-    return;
-}
-
 // Recolour the four EUMETSAT cloud-mask classes for GaugeIQ:
 // clear land = muted green, clear water = muted blue, cloud = satellite RGB,
 // with opaque white fallback; transparent/no-data pixels remain transparent.
@@ -281,19 +283,8 @@ foreach ($locations as $locationId) {
         }
         $preparedDir = $prefetchCacheRoot . '/prepared';
         $marker = $preparedDir . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
-        if (is_file($marker)) {
-            $markerData = json_decode((string)file_get_contents($marker), true);
-            if (is_array($markerData) && ($markerData['time'] ?? null) === $time &&
-                ($markerData['bounds'] ?? null) === $bounds && (int)($markerData['maxZoom'] ?? 0) === 4 &&
-                (int)($markerData['cloudStyleVersion'] ?? 0) >= 6) {
-                $locationProgress['completed_tiles'] = min((int)$locationProgress['total_tiles'], (int)$locationProgress['completed_tiles'] + ($tilesPerFramePerLayer * 2));
-                $locationProgress['frame'] = $time;
-                $locationProgress['stage'] = 'frame already prepared';
-                $publishTileProgress();
-                printf("EUMETSAT frame already prepared: Location %s, %s\n", $locationId, $time);
-                continue;
-            }
-        }
+        // A marker can outlive missing or damaged tile files. Do not skip a frame
+        // based on its marker; validate/reuse each PNG individually in the tile loop.
         $cloudSatelliteComplete = true;
         foreach (['precipitation' => 'msg_fes:h60b', 'cloud_cover' => 'msg_fes:clm'] as $variable => $layer) {
             // Zoom 0-4 covers the configured region with a bounded tile count.
@@ -409,6 +400,28 @@ foreach ($locations as $locationId) {
                 }
             }
         }
+        // Verify every expected tile on disk before publishing this frame's marker.
+        // This makes the marker a reliable promise that the complete footprint exists.
+        foreach (['precipitation', 'cloud_cover'] as $verifyVariable) {
+            foreach ($tileCoverage as $coverage) {
+                $verifyZoom = (int)$coverage['zoom'];
+                for ($verifyX = (int)$coverage['xMin']; $verifyX <= (int)$coverage['xMax']; $verifyX++) {
+                    for ($verifyY = (int)$coverage['yMin']; $verifyY <= (int)$coverage['yMax']; $verifyY++) {
+                        $verifyPath = $prefetchCacheRoot . '/' . $regionHash . '/' . $date->format('YmdHi') .
+                            '/' . $verifyVariable . '/' . $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.png';
+                        $signature = is_file($verifyPath) && (int)(filesize($verifyPath) ?: 0) > 8
+                            ? file_get_contents($verifyPath, false, null, 0, 8)
+                            : false;
+                        if ($signature !== "\\x89PNG\\r\\n\\x1a\\n") {
+                            throw new RuntimeException('Cannot publish observed frame ' . $time .
+                                ': missing or invalid ' . $verifyVariable . ' tile ' .
+                                $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.');
+                        }
+                    }
+                }
+            }
+        }
+
         $preparedDir = $prefetchCacheRoot . '/prepared';
         if (!is_dir($preparedDir) && !mkdir($preparedDir, 0750, true) && !is_dir($preparedDir)) {
             throw new RuntimeException('Could not create EUMETSAT prepared-frame directory.');
