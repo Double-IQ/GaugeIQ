@@ -99,3 +99,12 @@ body.gaugeiq-update-running{overflow:hidden}
  .admin-prefetch-controls{align-items:stretch;flex-direction:column;gap:11px}
  .admin-prefetch-button{width:100%;justify-content:center}
 }
+
+/* In-app EUMETSAT source freshness diagnostics. */
+.admin-prefetch-diagnostics{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin-top:12px}
+.admin-prefetch-diagnostic-location{padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface,transparent);min-width:0}
+.admin-prefetch-diagnostic-location>strong{display:block;margin-bottom:8px;color:var(--text);font-size:12px}
+.admin-prefetch-diagnostic-location dl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;margin:0;font-size:11px}
+.admin-prefetch-diagnostic-location dt{color:var(--muted)}
+.admin-prefetch-diagnostic-location dd{margin:0;color:var(--text);text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.admin-prefetch-diagnostic-location p{margin:9px 0 0;padding-top:8px;border-top:1px solid var(--border);color:var(--muted);font-size:10px;line-height:1.5}
