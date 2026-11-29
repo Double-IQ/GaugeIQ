@@ -149,7 +149,7 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
     return $png;
 };
 
-$activeFrameTimes = [];
+$activeFrameTimesByRegion = [];
 $activePreparedMarkers = [];
 
 foreach ($locations as $locationId) {
@@ -236,7 +236,7 @@ foreach ($locations as $locationId) {
     foreach ($schedule['frames'] as $activeFrame) {
         $activeTime = (string)($activeFrame['time'] ?? '');
         if ($activeTime !== '') {
-            $activeFrameTimes[$activeTime] = true;
+            $activeFrameTimesByRegion[$regionHash][$activeTime] = true;
             $activePreparedMarkers[hash('sha256', $activeTime . '|' . $regionHash) . '.json'] = true;
         }
     }
@@ -273,7 +273,11 @@ foreach ($locations as $locationId) {
                 $yMin = $tileY($north); $yMax = $tileY($south);
                 for ($x = $xMin; $x <= $xMax; $x++) {
                     for ($y = $yMin; $y <= $yMax; $y++) {
-                        $directory = $prefetchCacheRoot . '/' . $date->format('YmdHi') . '/' . $variable . '/' . $z . '/' . $x;
+                        $regionCacheRoot = $prefetchCacheRoot . '/' . $regionHash;
+                        if (!is_dir($regionCacheRoot) && !mkdir($regionCacheRoot, 0750, true) && !is_dir($regionCacheRoot)) {
+                            throw new RuntimeException('Could not create region-specific EUMETSAT cache directory.');
+                        }
+                        $directory = $regionCacheRoot . '/' . $date->format('YmdHi') . '/' . $variable . '/' . $z . '/' . $x;
                         if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
@@ -376,20 +380,38 @@ foreach ($locations as $locationId) {
 // published above before any older frame is removed. If preparation fails, this
 // cleanup is never reached and the previous four-frame set remains available.
 $cacheIterator = new DirectoryIterator($prefetchCacheRoot);
-foreach ($cacheIterator as $entry) {
-    if ($entry->isDot() || !$entry->isDir() || !preg_match('/^\\d{12}$/', $entry->getFilename())) continue;
-    $frameDate = DateTimeImmutable::createFromFormat('!YmdHi', $entry->getFilename(), new DateTimeZone('UTC'));
-    $frameTime = $frameDate ? $frameDate->format('Y-m-d\\TH:i:s\\Z') : '';
-    if ($frameTime !== '' && isset($activeFrameTimes[$frameTime])) continue;
+foreach ($cacheIterator as $regionEntry) {
+    if ($regionEntry->isDot() || !$regionEntry->isDir() || !preg_match('/^[a-f0-9]{64}$/', $regionEntry->getFilename())) continue;
+    $regionHash = $regionEntry->getFilename();
+    foreach (new DirectoryIterator($regionEntry->getPathname()) as $frameEntry) {
+        if ($frameEntry->isDot() || !$frameEntry->isDir() || !preg_match('/^\\d{12}$/', $frameEntry->getFilename())) continue;
+        $frameDate = DateTimeImmutable::createFromFormat('!YmdHi', $frameEntry->getFilename(), new DateTimeZone('UTC'));
+        $frameTime = $frameDate ? $frameDate->format('Y-m-d\\TH:i:s\\Z') : '';
+        if ($frameTime !== '' && isset($activeFrameTimesByRegion[$regionHash][$frameTime])) continue;
+        $directoryIterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($frameEntry->getPathname(), FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($directoryIterator as $cachedEntry) {
+            if ($cachedEntry->isDir()) @rmdir($cachedEntry->getPathname());
+            else @unlink($cachedEntry->getPathname());
+        }
+        @rmdir($frameEntry->getPathname());
+    }
+    @rmdir($regionEntry->getPathname());
+}
+// Remove legacy unscoped frame folders after the first successful region-scoped run.
+foreach (new DirectoryIterator($prefetchCacheRoot) as $legacyEntry) {
+    if ($legacyEntry->isDot() || !$legacyEntry->isDir() || !preg_match('/^\\d{12}$/', $legacyEntry->getFilename())) continue;
     $directoryIterator = new RecursiveIteratorIterator(
-        new RecursiveDirectoryIterator($entry->getPathname(), FilesystemIterator::SKIP_DOTS),
+        new RecursiveDirectoryIterator($legacyEntry->getPathname(), FilesystemIterator::SKIP_DOTS),
         RecursiveIteratorIterator::CHILD_FIRST
     );
     foreach ($directoryIterator as $cachedEntry) {
         if ($cachedEntry->isDir()) @rmdir($cachedEntry->getPathname());
         else @unlink($cachedEntry->getPathname());
     }
-    @rmdir($entry->getPathname());
+    @rmdir($legacyEntry->getPathname());
 }
 
 $preparedDir = $prefetchCacheRoot . '/prepared';
