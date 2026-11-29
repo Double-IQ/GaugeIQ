@@ -8,7 +8,7 @@ const appearanceDefaults = {
             interpolation: 'cubic',
             precipitationOpacity: 100,
             cloudOpacity: 100,
-            precipitationColors: ['#7dd3fc', '#2563eb', '#7c3aed', '#ec4899', '#be123c'],
+            precipitationColors: ['#00E5FF', '#A6FF00', '#FF8C00', '#FFD000', '#FF3030'],
             precipitationColorOpacities: [100, 100, 100, 100, 100],
             cloudColors: ['#e2e8f0', '#cbd5e1', '#94a3b8', '#475569'],
             weatherRegionBounds: null
