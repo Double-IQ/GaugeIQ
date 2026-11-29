@@ -102,7 +102,7 @@ if ($method === 'GET') {
                                     $checked++;
                                     $tile = $cacheRoot . '/' . $regionHash . '/' . $date->format('YmdHi') . '/' . $variable . '/' . $z . '/' . $x . '/' . $y . '.png';
                                     if (!is_file($tile) || (int)(filesize($tile) ?: 0) <= 8 ||
-                                        file_get_contents($tile, false, null, 0, 8) !== "\\x89PNG\\r\\n\\x1a\\n") {
+                                        file_get_contents($tile, false, null, 0, 8) !== "\x89PNG\r\n\x1a\n") {
                                         $missing[] = $variable . ' ' . $z . '/' . $x . '/' . $y;
                                     }
                                 }
