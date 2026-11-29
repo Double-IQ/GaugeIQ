@@ -311,9 +311,10 @@ protocolOptions.fileReaderConfig = {
                         const id = String(layer.id).toLowerCase();
                         const sourceLayer = String(layer['source-layer'] || '').toLowerCase();
                         const isWaterFill = layer.type === 'fill' &&
-                            (sourceLayer === 'water' || /(^|[-_])water([-_]|$)/.test(id));
+                            (sourceLayer.includes('water') || sourceLayer.includes('ocean') ||
+                             /(^|[-_])(water|ocean)([-_]|$)/.test(id));
                         const isWaterLine = layer.type === 'line' &&
-                            (sourceLayer === 'waterway' || /waterway/.test(id));
+                            (sourceLayer.includes('waterway') || /waterway/.test(id));
                         if (!isWaterFill && !isWaterLine) return layer;
                         return {
                             ...layer,
