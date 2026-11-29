@@ -5546,7 +5546,7 @@ body.gaugeiq-menu-open{overflow:hidden}
   color:#b9c9e8;font-size:12px;font-variant-numeric:tabular-nums;
 }
 .gaugeiq-weather-map-canvas{
-  position:relative;flex:0 0 auto;min-width:0;width:min(100%,680px);height:auto;aspect-ratio:1 / 1;margin-inline:auto;
+  position:relative;flex:0 0 auto;min-width:0;width:100%;max-width:100%;height:auto;aspect-ratio:16 / 9;margin-inline:auto;
   background:#0b1b3b;
 }
 .gaugeiq-weather-map-canvas .maplibregl-map{position:absolute;inset:0;width:100%;height:100%}
@@ -5575,7 +5575,7 @@ body.gaugeiq-menu-open{overflow:hidden}
   .gaugeiq-weather-map-timeline{padding:8px 10px;gap:6px}
   .gaugeiq-weather-map-timeline select,.gaugeiq-weather-map-timeline button{padding:0 8px;font-size:11px}
   .gaugeiq-weather-map-timeline span{font-size:11px}
-  .gaugeiq-weather-map-canvas{height:auto;aspect-ratio:1 / 1}
+  .gaugeiq-weather-map-canvas{height:auto;aspect-ratio:16 / 9}
 }
 @media(max-width:380px){
   .gaugeiq-weather-map-heading strong{font-size:15px}
