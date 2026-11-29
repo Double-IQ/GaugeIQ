@@ -1141,6 +1141,37 @@ protocolOptions.fileReaderConfig = {
             animationToggle.disabled = true;
             prepareAnimation(true);
         });
+
+        // Check the server's published four-frame satellite window periodically.
+        // The server prepares new observations in the background; the phone only
+        // stages a replacement after all four published frames are ready.
+        let scheduleCheckInProgress = false;
+        const checkForNewObservationFrames = async () => {
+            if (scheduleCheckInProgress || animationPreparing ||
+                animationFrames.length !== 4 || document.visibilityState !== 'visible') return;
+            scheduleCheckInProgress = true;
+            try {
+                const response = await fetch('/api/weather-map-frames.php?location_id=' +
+                    encodeURIComponent(activeLocationId), { cache: 'no-store' });
+                if (!response.ok) return;
+                const schedule = await response.json();
+                if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) return;
+                const publishedTimes = schedule.frames.map(frame => String(frame.time || '')).sort().join('|');
+                const displayedTimes = animationFrames.map(frame => String(frame.frameTime || '')).sort().join('|');
+                if (publishedTimes && publishedTimes !== displayedTimes) {
+                    prepareAnimation(true);
+                }
+            } catch (error) {
+                // A not-yet-published server update is retried on the next check;
+                // the currently displayed four frames remain untouched.
+            } finally {
+                scheduleCheckInProgress = false;
+            }
+        };
+        const observationScheduleTimer = window.setInterval(checkForNewObservationFrames, 5 * 60 * 1000);
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') checkForNewObservationFrames();
+        });
         // Avoid changing raster layers while MapLibre is re-rendering the map
         // during zoom, pan, pitch or rotation gestures. Resume only if playback
         // was active before the user interacted with the map.
