@@ -32,7 +32,7 @@
         'weather-map': { downloaded: 0, cached: 0, seen: new Set() },
         'moon-tide': { downloaded: 0, cached: 0, seen: new Set() }
     };
-    const classify = url => url.includes('/api/weather-map-tile.php') ? 'weather-map'
+    const classify = url => (url.includes('/api/weather-map-tile.php') || url.includes('/api/weather-map-observation-tile.php')) ? 'weather-map'
         : (url.includes('/api/tides.php') || url.includes('lroc_color_2k.jpg')) ? 'moon-tide' : null;
     const consume = entries => {
         entries.forEach(entry => {
