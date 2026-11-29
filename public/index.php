@@ -1337,7 +1337,6 @@ if ($current && !empty($current['observed_at'])) {
             </div>
             <div class="gaugeiq-weather-map-controls">
                 <select id="layer-select" aria-label="Weather layer">
-                    <option value="temperature_2m">Temperature</option>
                     <option value="precipitation_cloud_cover" selected>Combined</option>
                     <option value="precipitation">Precipitation only</option>
                     <option value="cloud_cover">Cloud cover only</option>
@@ -1389,16 +1388,8 @@ if ($current && !empty($current['observed_at'])) {
                         <small>GaugeIQ prepares, tiles and visually styles these observations. These layers are observations, not ECMWF forecast output.</small>
                     </div>
                 </article>
-                <article class="weather-map-credit-source ecmwf-source">
-                    <span class="weather-map-credit-icon" aria-hidden="true">◉</span>
-                    <div>
-                        <span class="weather-map-credit-label">TEMPERATURE LAYER · WEATHER MODEL DATA</span>
-                        <p><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> provides the weather-map data integration; the current temperature data path uses the ECMWF IFS 0.25° dataset.</p>
-                        <small>ECMWF data is made available under the <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">Creative Commons Attribution 4.0 International (CC BY 4.0) licence</a>.</small>
-                    </div>
-                </article>
             </div>
-            <p class="weather-map-credit-disclaimer">ECMWF does not accept any liability whatsoever for any error or omission in its data, its availability, or for any loss or damage arising from its use in the temperature layer.</p>
+
         </div>
     </details>
 
