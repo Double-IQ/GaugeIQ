@@ -1358,6 +1358,12 @@ if ($current && !empty($current['observed_at'])) {
              data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
              data-location-id="<?= $locationId ?>">
                         <div class="gaugeiq-weather-map-status" id="map-status" role="status">Loading interactive weather map…</div>
+             <div class="weather-map-inline-attribution" aria-label="Map and satellite data attribution">
+                 <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">© OpenFreeMap</a>
+                 · <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a>
+                 · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
+                 · <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">Contains modified EUMETSAT Meteosat data (2026)</a>
+             </div>
         </div>
         <div class="mth-footer data-usage-footer" data-usage-section="weather-map"><span>DATA USAGE</span><span id="weatherMapDataUsage">Measuring weather tiles…</span><span>THIS VISIT</span></div>
     </section>
