@@ -689,6 +689,7 @@ protocolOptions.fileReaderConfig = {
                 const buildPreparedTileUrl = (frame, item, z = 0, x = 0, y = 0) => {
                     const tileUrl = new URL('/api/weather-map-observation-tile.php', window.location.origin);
                     tileUrl.searchParams.set('time', frame.frameTime);
+                    tileUrl.searchParams.set('location_id', String(activeLocationId));
                     tileUrl.searchParams.set('variable', item.variable);
                     tileUrl.searchParams.set('z', String(z));
                     tileUrl.searchParams.set('x', String(x));
@@ -907,6 +908,7 @@ protocolOptions.fileReaderConfig = {
             return variables.map(item => {
                 const url = new URL('/api/weather-map-observation-tile.php', window.location.origin);
                 url.searchParams.set('time', currentFrame.time);
+                url.searchParams.set('location_id', String(activeLocationId));
                 url.searchParams.set('variable', item.variable);
                 return url.href;
             });
