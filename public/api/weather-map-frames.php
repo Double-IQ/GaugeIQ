@@ -68,6 +68,7 @@ try {
     // Expand the catalogue's actual time dimensions. Never manufacture an
     // observation timestamp by rounding the catalogue's latest time to :00.
     $layerTimes = [];
+    $layerLatestTimestamps = [];
     foreach (['msg_fes:h60b', 'msg_fes:clm'] as $layerName) {
         $nameNodes = $xpath->query('//*[local-name()="Layer"]/*[local-name()="Name" and normalize-space(text())="' . $layerName . '"]');
         if (!$nameNodes || $nameNodes->length !== 1) throw new RuntimeException('Required EUMETSAT layer is missing: ' . $layerName);
@@ -112,6 +113,7 @@ try {
             throw new RuntimeException('Unsupported EUMETSAT time dimension format for ' . $layerName . '.');
         }
         if ($available === []) throw new RuntimeException('EUMETSAT has no usable observation timestamps for ' . $layerName . '.');
+        $layerLatestTimestamps[$layerName] = gmdate('Y-m-d\\TH:i:s\\Z', max(array_map('intval', array_keys($available))));
         $layerTimes[] = $available;
     }
 
@@ -119,6 +121,7 @@ try {
     if ($commonTimes === []) throw new RuntimeException('EUMETSAT precipitation and cloud observations have no common timestamps.');
     $availableTimes = array_map('intval', array_keys($commonTimes));
     sort($availableTimes, SORT_NUMERIC);
+    $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', (int)end($availableTimes));
 
     $nowTimestamp = time();
     $latestCompleteHour = intdiv($nowTimestamp, 3600) * 3600;
@@ -144,7 +147,12 @@ try {
             'type' => 'past',
             'time' => $time,
             'source' => 'EUMETSAT MSG satellite observation',
-            'serverProxy' => true,
+            'diagnostics' => [
+            'latestByLayer' => $layerLatestTimestamps,
+            'latestCommon' => $commonLatestTimestamp,
+            'latestCommonAgeMinutes' => max(0, (int)floor((time() - (int)end($availableTimes)) / 60)),
+        ],
+        'serverProxy' => true,
             'regionBounds' => $regionBounds,
         ];
     }
