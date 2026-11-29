@@ -181,9 +181,13 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
             <h3 id="eumetsatPrefetchTitle">Satellite observations</h3>
             <p class="admin-muted">Prepare the latest four EUMETSAT observed frames for the weather map. This runs only the satellite prefetch job.</p>
             <p id="eumetsatPrefetchStatus" class="admin-prefetch-status" role="status" aria-live="polite">Checking prefetch status…</p>
+            <p id="eumetsatNextExpected" class="admin-muted">Next expected update: checking…</p>
             <div id="eumetsatPrefetchDiagnostics" class="admin-prefetch-diagnostics" aria-live="polite" hidden></div>
         </div>
-        <button id="runEumetsatPrefetch" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Run prefetch <span aria-hidden="true">→</span></button>
+        <div class="admin-prefetch-actions">
+            <button id="runEumetsatPrefetch" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Run prefetch <span aria-hidden="true">→</span></button>
+            <button id="flushEumetsatFrames" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Flush latest frame</button>
+        </div>
     </div>
 </section>
 
