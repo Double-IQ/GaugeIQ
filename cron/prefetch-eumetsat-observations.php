@@ -50,12 +50,21 @@ $publishTileProgress = static function () use ($statusPath, $prefetchStartedAt, 
     else @unlink($tmp);
 };
 $writePrefetchStatus = static function (array $state) use ($statusPath): void {
+    // Diagnostic/status writes must not erase the last published live progress.
+    if (!array_key_exists('progress', $state) && is_file($statusPath)) {
+        $previous = json_decode((string)@file_get_contents($statusPath), true);
+        if (is_array($previous) && isset($previous['progress'])) $state['progress'] = $previous['progress'];
+    }
     $tmp = $statusPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
     $json = json_encode($state, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     if (file_put_contents($tmp, $json, LOCK_EX) === strlen($json)) @rename($tmp, $statusPath);
     else @unlink($tmp);
 };
-$writePrefetchStatus(['status' => 'running', 'started_at' => $prefetchStartedAt, 'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual']);
+$writePrefetchStatus([
+    'status' => 'running', 'started_at' => $prefetchStartedAt,
+    'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
+    'progress' => ['stage' => 'initialising', 'completed_tiles' => 0, 'total_tiles' => 0, 'percent' => 0],
+]);
 register_shutdown_function(static function () use ($statusPath, $prefetchStartedAt, $prefetchDiagnostics, $writePrefetchStatus): void {
     $current = is_file($statusPath) ? json_decode((string)@file_get_contents($statusPath), true) : null;
     if (is_array($current) && ($current['status'] ?? '') === 'running') {
@@ -65,6 +74,7 @@ register_shutdown_function(static function () use ($statusPath, $prefetchStarted
             'run_type' => $current['run_type'] ?? 'scheduled',
             'message' => $last ? (string)$last['message'] : 'Prefetch ended before completion.',
             'diagnostics' => $current['diagnostics'] ?? [],
+            'progress' => $current['progress'] ?? null,
         ]);
     }
 });
@@ -496,4 +506,5 @@ $writePrefetchStatus([
     'finished_at' => gmdate('c'),
     'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
     'diagnostics' => $prefetchDiagnostics,
+    'progress' => $locationProgress,
 ]);
