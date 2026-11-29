@@ -295,39 +295,6 @@ protocolOptions.fileReaderConfig = {
                 : 'https://tiles.openfreemap.org/styles/dark',
             // Keep the base-map vector tile grid at 256 px rather than MapLibre's
             // 512 px default. Weather overlays are independent raster sources.
-            transformStyle: (_previousStyle, nextStyle) => {
-                if (nextStyle?.sources && typeof nextStyle.sources === 'object') {
-                    Object.values(nextStyle.sources).forEach(source => {
-                        if (source && source.type === 'vector') source.tileSize = 256;
-                    });
-                }
-                // Keep the basemap ocean identical to the deep-navy sea used
-                // by the prepared cloud tiles. Apply this to the actual vector
-                // water fill, not as a translucent overlay, so it remains
-                // consistent in clear areas and beneath weather layers.
-                if (Array.isArray(nextStyle?.layers)) {
-                    nextStyle.layers = nextStyle.layers.map(layer => {
-                        if (!layer || !layer.id) return layer;
-                        const id = String(layer.id).toLowerCase();
-                        const sourceLayer = String(layer['source-layer'] || '').toLowerCase();
-                        const isWaterFill = layer.type === 'fill' &&
-                            (sourceLayer.includes('water') || sourceLayer.includes('ocean') ||
-                             /(^|[-_])(water|ocean)([-_]|$)/.test(id));
-                        const isWaterLine = layer.type === 'line' &&
-                            (sourceLayer.includes('waterway') || /waterway/.test(id));
-                        if (!isWaterFill && !isWaterLine) return layer;
-                        return {
-                            ...layer,
-                            paint: {
-                                ...(layer.paint || {}),
-                                ...(isWaterFill ? { 'fill-color': '#071834' } : {}),
-                                ...(isWaterLine ? { 'line-color': '#071834' } : {})
-                            }
-                        };
-                    });
-                }
-                return nextStyle;
-            },
             center: [config.longitude, config.latitude],
             zoom: savedMapZoom,
             maxZoom: 12,
@@ -1131,6 +1098,36 @@ protocolOptions.fileReaderConfig = {
             }
             prepareAnimation();
         }
+
+        // Apply the ocean colour after MapLibre has parsed the remote style.
+        // transformStyle is a setStyle option, not a Map constructor option, so
+        // passing it to the constructor can leave the original grey water intact.
+        const applyOceanColour = () => {
+            const layers = map.getStyle()?.layers;
+            if (!Array.isArray(layers)) return;
+            let changed = 0;
+            for (const layer of layers) {
+                if (!layer || layer.type !== 'fill') continue;
+                const id = String(layer.id || '').toLowerCase();
+                const sourceLayer = String(layer['source-layer'] || '').toLowerCase();
+                const isWater = sourceLayer === 'water' || sourceLayer === 'ocean' ||
+                    /(^|[-_])(water|ocean)([-_]|$)/.test(id) ||
+                    id.includes('water-fill') || id.includes('ocean-fill');
+                if (!isWater) continue;
+                try {
+                    map.setPaintProperty(layer.id, 'fill-color', '#071834');
+                    changed++;
+                } catch (error) {
+                    console.warn('Could not apply GaugeIQ ocean colour to basemap layer:', layer.id, error);
+                }
+            }
+            if (changed === 0) {
+                console.warn('GaugeIQ could not find a water fill layer in the loaded basemap style.');
+            } else {
+                console.info('GaugeIQ ocean colour applied to', changed, 'basemap layer(s).');
+            }
+        };
+        map.on('style.load', applyOceanColour);
 
         map.on('load', () => {
             map.setProjection({ type: appearance.mapProjection === 'globe' ? 'globe' : 'mercator' });
