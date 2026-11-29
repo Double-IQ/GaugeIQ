@@ -181,6 +181,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
             <h3 id="eumetsatPrefetchTitle">Satellite observations</h3>
             <p class="admin-muted">Prepare the latest four EUMETSAT observed frames for the weather map. This runs only the satellite prefetch job.</p>
             <p id="eumetsatPrefetchStatus" class="admin-prefetch-status" role="status" aria-live="polite">Checking prefetch status…</p>
+            <div id="eumetsatPrefetchProgress" class="admin-prefetch-progress" hidden><progress id="eumetsatPrefetchProgressBar" max="100" value="0"></progress><p id="eumetsatPrefetchProgressText" class="admin-muted"></p></div>
             <p id="eumetsatNextExpected" class="admin-muted">Next expected update: checking…</p>
             <div id="eumetsatPrefetchDiagnostics" class="admin-prefetch-diagnostics" aria-live="polite" hidden></div>
         </div>
@@ -218,7 +219,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 
 <script src="js/admin-interactions.js?v=20261120-admin-action-shine" defer></script>
 <script src="js/admin.js?v=20261122-ios-progress-paint" defer></script>
-<script src="js/admin-eumetsat-prefetch.js?v=20261129-latest-frame-flush" defer></script>
+<script src="js/admin-eumetsat-prefetch.js?v=20261129-live-tile-progress" defer></script>
 <script src="js/alerts.js?v=20261016-wvi-alerts" defer></script>
 </main>
 </body>
