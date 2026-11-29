@@ -1376,28 +1376,29 @@ if ($current && !empty($current['observed_at'])) {
                 <article class="weather-map-credit-source map-source">
                     <span class="weather-map-credit-icon" aria-hidden="true">⌖</span>
                     <div>
-                        <span class="weather-map-credit-label">MAP &amp; GEOGRAPHIC DATA</span>
-                        <p><a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>, <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> and <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.</p>
+                        <span class="weather-map-credit-label">GEOGRAPHICAL BASEMAP</span>
+                        <p>Map tiles and styling by <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>, using geographical data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.</p>
+                        <small>GaugeIQ styles the basemap colours and presentation. OpenMapTiles is not listed as a separate tile provider because the app currently loads its basemap styles from OpenFreeMap.</small>
                     </div>
                 </article>
                 <article class="weather-map-credit-source meteo-source">
                     <span class="weather-map-credit-icon" aria-hidden="true">☁</span>
                     <div>
-                        <span class="weather-map-credit-label">WEATHER DATA</span>
-                        <p><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Weather data by Open-Meteo.com</a>.</p>
-                        <small>Weather data is processed and visually styled by GaugeIQ.</small>
+                        <span class="weather-map-credit-label">SATELLITE OBSERVATIONS · MAIN WEATHER LAYERS</span>
+                        <p>Satellite imagery and observed cloud/precipitation products supplied by <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">EUMETSAT</a>.</p>
+                        <small>GaugeIQ prepares, tiles and visually styles these observations. These layers are observations, not ECMWF forecast output.</small>
                     </div>
                 </article>
                 <article class="weather-map-credit-source ecmwf-source">
                     <span class="weather-map-credit-icon" aria-hidden="true">◉</span>
                     <div>
-                        <span class="weather-map-credit-label">WEATHER MODEL &amp; LICENCE</span>
-                        <p class="ecmwf-required-credit">This service is based on data and products of the European Centre for Medium-Range Weather Forecasts (ECMWF).</p>
-                        <small>Source: <a href="https://www.ecmwf.int/" target="_blank" rel="noopener noreferrer">ECMWF</a>. Data is made available under the <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">Creative Commons Attribution 4.0 International (CC BY 4.0) licence</a>.</small>
+                        <span class="weather-map-credit-label">TEMPERATURE LAYER · WEATHER MODEL DATA</span>
+                        <p><a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a> provides the weather-map data integration; the current temperature data path uses the ECMWF IFS 0.25° dataset.</p>
+                        <small>ECMWF data is made available under the <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">Creative Commons Attribution 4.0 International (CC BY 4.0) licence</a>.</small>
                     </div>
                 </article>
             </div>
-            <p class="weather-map-credit-disclaimer">ECMWF does not accept any liability whatsoever for any error or omission in the data, their availability, or for any loss or damage arising from their use.</p>
+            <p class="weather-map-credit-disclaimer">ECMWF does not accept any liability whatsoever for any error or omission in its data, its availability, or for any loss or damage arising from its use in the temperature layer.</p>
         </div>
     </details>
 
