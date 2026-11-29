@@ -520,12 +520,93 @@ protocolOptions.fileReaderConfig = {
         }
 
         async function prepareAnimation(autoStart = true) {
-            clearAnimation();
+            // Keep the last successfully displayed animation mounted while a
+            // replacement is staged. Only discard it after every new frame is ready.
+            const previousAnimation = animationFrames.length && animationLayers.length
+                ? {
+                    frames: animationFrames,
+                    layers: animationLayers,
+                    sources: animationSources,
+                    currentFrame: animationCurrentFrame,
+                    wasPlaying: animationTimer !== null
+                }
+                : null;
+
+            if (previousAnimation) {
+                if (animationTimer !== null) {
+                    clearInterval(animationTimer);
+                    animationTimer = null;
+                }
+                if (animationLoadTimeout !== null) {
+                    clearTimeout(animationLoadTimeout);
+                    animationLoadTimeout = null;
+                }
+                if (animationLoadPoll !== null) {
+                    clearInterval(animationLoadPoll);
+                    animationLoadPoll = null;
+                }
+                animationNetworkProgress = null;
+                animationPausedForMapInteraction = false;
+                animationToken++;
+                animationFrames = [];
+                animationLayers = [];
+                animationSources = [];
+                animationCurrentFrame = 0;
+            } else {
+                clearAnimation();
+            }
+
             updateServerStatus('checking');
             const token = animationToken;
             animationPreparing = true;
             animationToggle.disabled = true;
-            setStatus('Preparing four past weather frames…');
+            setStatus(previousAnimation
+                ? 'Updating observations · showing the last successful frame…'
+                : 'Preparing four past weather frames…');
+
+            const failPreparation = detail => {
+                if (token !== animationToken) return;
+                if (animationLoadTimeout !== null) {
+                    clearTimeout(animationLoadTimeout);
+                    animationLoadTimeout = null;
+                }
+                if (animationLoadPoll !== null) {
+                    clearInterval(animationLoadPoll);
+                    animationLoadPoll = null;
+                }
+                animationNetworkProgress = null;
+                animationLayers.forEach(item => {
+                    if (map.getLayer(item.id)) map.removeLayer(item.id);
+                });
+                animationSources.forEach(id => {
+                    if (map.getSource(id)) map.removeSource(id);
+                });
+                animationLayers = [];
+                animationSources = [];
+                animationFrames = [];
+                animationPreparing = false;
+                animationFrameSourceAdder = null;
+                animationToggle.disabled = false;
+                animationToggle.textContent = 'Play';
+                animationToggle.setAttribute('aria-pressed', 'false');
+                updateServerStatus('offline');
+
+                if (previousAnimation) {
+                    animationFrames = previousAnimation.frames;
+                    animationLayers = previousAnimation.layers;
+                    animationSources = previousAnimation.sources;
+                    animationCurrentFrame = previousAnimation.currentFrame;
+                    showFrame(animationCurrentFrame);
+                    const lastFrame = animationFrames[animationCurrentFrame] || animationFrames[0];
+                    const lastTime = lastFrame
+                        ? new Date(lastFrame.frameTime || lastFrame.time).toLocaleString()
+                        : 'unknown time';
+                    setStatus('Update failed · could not load the new observations. Still showing the last successful frame from ' + lastTime + '.' + (detail ? ' ' + detail : ''));
+                    if (previousAnimation.wasPlaying) runAnimation();
+                } else {
+                    setStatus('Weather observations could not be loaded. No previously loaded frame is available.' + (detail ? ' ' + detail : ''));
+                }
+            };
 
             try {
                 const scheduleResponse = await fetch('/api/weather-map-frames.php?location_id=' + encodeURIComponent(activeLocationId), { cache: 'no-store' });
@@ -735,8 +816,7 @@ protocolOptions.fileReaderConfig = {
                         animationLoadError,
                         pendingSources.length ? 'Still loading: ' + pendingSources.join(', ') : ''
                     ].filter(Boolean).join(' | ');
-                    clearAnimation();
-                    setStatus('The weather frames could not all be loaded.' + (detail ? ' ' + detail : ''));
+                    failPreparation('The new weather frames did not finish loading within three minutes.' + (detail ? ' ' + detail : ''));
                 }, 180000);
 
                 const finishPreparation = () => {
@@ -755,8 +835,19 @@ protocolOptions.fileReaderConfig = {
                     });
                     animationToggle.disabled = false;
                     updateServerStatus('online');
-                    setStatus('');
                     showFrame(animationCurrentFrame);
+
+                    // The replacement is now fully loaded and visible; it is safe
+                    // to release the previous frame set.
+                    if (previousAnimation) {
+                        previousAnimation.layers.forEach(item => {
+                            if (map.getLayer(item.id)) map.removeLayer(item.id);
+                        });
+                        previousAnimation.sources.forEach(id => {
+                            if (map.getSource(id)) map.removeSource(id);
+                        });
+                    }
+                    setStatus('');
                     if (autoStart) runAnimation();
                 };
 
@@ -803,11 +894,7 @@ protocolOptions.fileReaderConfig = {
                 loadFrame(0);
             } catch (error) {
                 if (token !== animationToken) return;
-                animationPreparing = false;
-                animationToggle.disabled = false;
-                animationToggle.textContent = 'Play';
-                animationToggle.setAttribute('aria-pressed', 'false');
-                setStatus(error?.message || 'Weather animation could not be prepared.');
+                failPreparation(error?.message || 'Weather animation could not be prepared.');
             }
         }
 
