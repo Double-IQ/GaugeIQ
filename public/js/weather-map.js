@@ -1169,7 +1169,7 @@ protocolOptions.fileReaderConfig = {
             }
         };
         // Satellite observations update hourly, so a 15-minute check is sufficient.
-        window.setInterval(checkForNewObservationFrames, 15 * 60 * 1000);
+        window.setInterval(checkForNewObservationFrames, 30 * 60 * 1000);
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') checkForNewObservationFrames();
         });
