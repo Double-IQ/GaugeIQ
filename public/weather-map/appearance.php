@@ -89,12 +89,17 @@ try {
         .reset { background: transparent; }
         #status { min-height: 18px; color: #86efac; font-size: 12px; }
         .note { margin: 17px 2px 0; color: #9fb2d4; font-size: 11px; line-height: 1.5; }
+        .region-size-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:14px 0 4px; }
+        .region-size-control { min-width:0; }
+        .region-size-control label { display:flex; justify-content:space-between; gap:8px; margin-bottom:5px; color:#dbeafe; font-size:12px; font-weight:650; }
+        .region-size-control output { color:#93c5fd; font-variant-numeric:tabular-nums; }
+        .region-size-control input { width:100%; accent-color:#60a5fa; }
         #region-map { width: 100%; height: 320px; overflow: hidden; border: 1px solid rgba(148,163,184,.35); border-radius: 11px; }
         .region-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin: 12px 0 8px; }
         .region-tools button.active { background:#1d4ed8; border-color:#60a5fa; }
         #region-readout { color:#dbeafe; font-size:12px; line-height:1.5; }
         .region-help { margin:0 0 12px; color:#b9c9e8; font-size:12px; line-height:1.5; }
-        @media(max-width:480px){ #region-map{height:280px;} }
+        @media(max-width:480px){ #region-map{height:240px;} .region-size-controls{grid-template-columns:1fr;gap:10px;} }
         @media (max-width: 480px) { .page { padding-left: 13px; padding-right: 13px; } .panel { padding: 14px; } .colors { gap: 7px; } .color-stop label { font-size: 10px; } input[type="color"] { height: 38px; } }
     </style>
 </head>
@@ -152,6 +157,16 @@ try {
         <h2 id="region-heading">Weather coverage area</h2>
         <p class="description">Choose the rectangular area used to generate precipitation and cloud-cover overlays. The initial area is centred on your selected GaugeIQ location.</p>
         <div id="region-map" role="application" aria-label="Map for selecting the weather coverage rectangle"></div>
+        <div class="region-size-controls">
+            <div class="region-size-control">
+                <label for="region-width">Rectangle width <output id="region-width-value">800 km</output></label>
+                <input id="region-width" type="range" min="250" max="3000" step="50" value="800">
+            </div>
+            <div class="region-size-control">
+                <label for="region-height">Rectangle height <output id="region-height-value">450 km</output></label>
+                <input id="region-height" type="range" min="150" max="2000" step="50" value="450">
+            </div>
+        </div>
         <div class="region-tools">
             <button type="button" id="region-draw">Draw rectangle</button>
             <button type="button" class="reset" id="region-centre">Reset around selected location</button>
@@ -246,13 +261,13 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
     const makeDefaultBounds = () => {
         const latitude = Math.max(-85, Math.min(85, Number(selectedLocation.latitude) || 0));
         const longitude = Number(selectedLocation.longitude) || 0;
-        const halfLatitude = 2.25;
-        const halfLongitude = Math.min(25, 2.25 / Math.max(0.15, Math.cos(latitude * Math.PI / 180)));
+        const halfHeightDegrees = 225 / 111.32;
+        const halfWidthDegrees = 400 / (111.32 * Math.max(0.15, Math.cos(latitude * Math.PI / 180)));
         return [
-            Math.max(-180, longitude - halfLongitude),
-            Math.max(-85, latitude - halfLatitude),
-            Math.min(180, longitude + halfLongitude),
-            Math.min(85, latitude + halfLatitude)
+            Math.max(-180, longitude - halfWidthDegrees),
+            Math.max(-85, latitude - halfHeightDegrees),
+            Math.min(180, longitude + halfWidthDegrees),
+            Math.min(85, latitude + halfHeightDegrees)
         ];
     };
     const validBounds = value => Array.isArray(value) && value.length === 4 &&
@@ -276,8 +291,36 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
             ]] }
         };
     }
+    function boundsSizeKm(bounds) {
+        const centreLat = (bounds[1] + bounds[3]) / 2;
+        const widthKm = (bounds[2] - bounds[0]) * 111.32 * Math.max(0.15, Math.cos(centreLat * Math.PI / 180));
+        const heightKm = (bounds[3] - bounds[1]) * 111.32;
+        return { widthKm, heightKm };
+    }
+    function boundsFromSizeKm(bounds, widthKm, heightKm) {
+        const centreLon = (bounds[0] + bounds[2]) / 2;
+        const centreLat = (bounds[1] + bounds[3]) / 2;
+        const halfLon = widthKm / (2 * 111.32 * Math.max(0.15, Math.cos(centreLat * Math.PI / 180)));
+        const halfLat = heightKm / (2 * 111.32);
+        return [
+            Math.max(-180, centreLon - halfLon),
+            Math.max(-85, centreLat - halfLat),
+            Math.min(180, centreLon + halfLon),
+            Math.min(85, centreLat + halfLat)
+        ];
+    }
+    function syncRegionSizeControls(bounds) {
+        const size = boundsSizeKm(bounds);
+        const width = Math.max(250, Math.min(3000, Math.round(size.widthKm / 50) * 50));
+        const height = Math.max(150, Math.min(2000, Math.round(size.heightKm / 50) * 50));
+        document.getElementById('region-width').value = width;
+        document.getElementById('region-height').value = height;
+        document.getElementById('region-width-value').textContent = width + ' km';
+        document.getElementById('region-height-value').textContent = height + ' km';
+    }
     function showRegionBounds(bounds) {
         regionBounds = [...bounds];
+        syncRegionSizeControls(bounds);
         const readout = document.getElementById('region-readout');
         readout.textContent = 'West ' + bounds[0].toFixed(3) + '° · South ' + bounds[1].toFixed(3) +
             '° · East ' + bounds[2].toFixed(3) + '° · North ' + bounds[3].toFixed(3) + '°';
@@ -483,6 +526,15 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
             document.getElementById('region-draw').classList.toggle('active', drawingRegion);
             document.getElementById('region-draw').textContent = drawingRegion ? 'Finish drawing' : 'Draw rectangle';
             regionMap.getCanvas().style.cursor = drawingRegion ? 'crosshair' : '';
+        });
+        ['width', 'height'].forEach(dimension => {
+            document.getElementById('region-' + dimension).addEventListener('input', event => {
+                const size = boundsSizeKm(regionBounds);
+                const widthKm = dimension === 'width' ? Number(event.target.value) : size.widthKm;
+                const heightKm = dimension === 'height' ? Number(event.target.value) : size.heightKm;
+                const bounds = boundsFromSizeKm(regionBounds, widthKm, heightKm);
+                showRegionBounds(bounds);
+            });
         });
         document.getElementById('region-centre').addEventListener('click', () => {
             drawingRegion = false;
