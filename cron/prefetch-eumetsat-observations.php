@@ -87,7 +87,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng = null)
                 if ($g > 150 && $g > ($r * 2) && $g > ($b * 2)) {
                     [$r, $g, $b] = [76, 145, 91]; // muted land green
                 } elseif ($b > 150 && $b > ($r * 2) && $b > ($g * 2)) {
-                    [$r, $g, $b] = [55, 119, 174]; // muted sea blue
+                    [$r, $g, $b] = [7, 24, 52]; // deep navy sea
                 } elseif ($r >= 220 && $g >= 220 && $b >= 220 &&
                     (max($r, $g, $b) - min($r, $g, $b)) <= 24) {
                     if ($satellite !== false) {
@@ -207,7 +207,7 @@ foreach ($locations as $locationId) {
             $markerData = json_decode((string)file_get_contents($marker), true);
             if (is_array($markerData) && ($markerData['time'] ?? null) === $time &&
                 ($markerData['bounds'] ?? null) === $bounds && (int)($markerData['maxZoom'] ?? 0) === 4 &&
-                (int)($markerData['cloudStyleVersion'] ?? 0) >= 5) {
+                (int)($markerData['cloudStyleVersion'] ?? 0) >= 6) {
                 printf("EUMETSAT frame already prepared: Location %s, %s\n", $locationId, $time);
                 continue;
             }
@@ -232,7 +232,7 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
                         $path = $directory . '/' . $y . '.png';
-                        $cloudColourMarker = $path . '.cloud-colour-v5';
+                        $cloudColourMarker = $path . '.cloud-colour-v6';
                         if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n") {
                             if ($variable !== 'cloud_cover' || is_file($cloudColourMarker)) continue;
                             // Upgrade already-cached cloud tiles once, without refetching them.
@@ -243,7 +243,7 @@ foreach ($locations as $locationId) {
                             if ($recoloured !== null) {
                                 $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
                                 if (file_put_contents($upgradeTmp, $recoloured, LOCK_EX) === strlen($recoloured) && rename($upgradeTmp, $path)) {
-                                    if ($satellitePng !== null) file_put_contents($cloudColourMarker, 'v5', LOCK_EX);
+                                    if ($satellitePng !== null) file_put_contents($cloudColourMarker, 'v6', LOCK_EX);
                                 } else {
                                     @unlink($upgradeTmp);
                                     throw new RuntimeException('Could not upgrade cached EUMETSAT cloud tile.');
@@ -303,7 +303,7 @@ foreach ($locations as $locationId) {
                         }
                         if ($variable === 'cloud_cover' && function_exists('imagecreatefromstring') &&
                             $recoloured !== null && $satellitePng !== null) {
-                            file_put_contents($cloudColourMarker, 'v5', LOCK_EX);
+                            file_put_contents($cloudColourMarker, 'v6', LOCK_EX);
                         }
                     }
                 }
@@ -314,7 +314,7 @@ foreach ($locations as $locationId) {
             throw new RuntimeException('Could not create EUMETSAT prepared-frame directory.');
         }
         $marker = $preparedDir . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
-        $markerData = ['time' => $time, 'bounds' => $bounds, 'preparedAt' => gmdate('c'), 'maxZoom' => 4, 'cloudStyleVersion' => $cloudSatelliteComplete ? 5 : 4];
+        $markerData = ['time' => $time, 'bounds' => $bounds, 'preparedAt' => gmdate('c'), 'maxZoom' => 4, 'cloudStyleVersion' => $cloudSatelliteComplete ? 6 : 5];
         $tmp = $marker . '.' . bin2hex(random_bytes(5)) . '.tmp';
         $encoded = json_encode($markerData, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         if (file_put_contents($tmp, $encoded, LOCK_EX) !== strlen($encoded) || !rename($tmp, $marker)) {
