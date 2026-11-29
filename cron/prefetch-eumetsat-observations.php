@@ -61,8 +61,8 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
 }
 
 // Recolour the four EUMETSAT cloud-mask classes for GaugeIQ:
-// clear land = muted green, clear water = muted blue, cloud = opaque white,
-// and transparent/no-data pixels remain transparent.
+// clear land = muted green, clear water = muted blue, cloud = satellite RGB,
+// with opaque white fallback; transparent/no-data pixels remain transparent.
 $recolourCloudMask = static function (string $png, ?string $satellitePng = null): ?string {
     if (!function_exists('imagecreatefromstring') || !function_exists('imagepng')) return null;
     $source = @imagecreatefromstring($png);
