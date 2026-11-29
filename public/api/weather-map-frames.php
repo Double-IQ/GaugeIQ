@@ -123,25 +123,29 @@ try {
     sort($availableTimes, SORT_NUMERIC);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', (int)end($availableTimes));
 
+    // Select four genuinely hourly observations. Anchor the sequence to the
+    // newest common :00 UTC observation that has completed; never substitute
+    // a :15/:30/:45 frame to fill a missing hour.
     $nowTimestamp = time();
     $latestCompleteHour = intdiv($nowTimestamp, 3600) * 3600;
+    $latestHourlyObservation = null;
+    for ($i = count($availableTimes) - 1; $i >= 0; $i--) {
+        $candidate = $availableTimes[$i];
+        if ($candidate <= $latestCompleteHour && $candidate % 3600 === 0) {
+            $latestHourlyObservation = $candidate;
+            break;
+        }
+    }
+    if ($latestHourlyObservation === null) {
+        throw new RuntimeException('EUMETSAT has no completed hourly observation available for both weather layers.');
+    }
     $frames = [];
-    $used = [];
     for ($slot = 0; $slot < 4; $slot++) {
-        $target = $latestCompleteHour - ($slot * 3600);
-        $selected = null;
-        for ($i = count($availableTimes) - 1; $i >= 0; $i--) {
-            $candidate = $availableTimes[$i];
-            if ($candidate <= $target && $candidate >= $target - 5400 && !isset($used[$candidate])) {
-                $selected = $candidate;
-                break;
-            }
+        $selected = $latestHourlyObservation - ($slot * 3600);
+        if (!isset($commonTimes[$selected])) {
+            throw new RuntimeException('EUMETSAT is missing one of the four required hourly observations for both weather layers.');
         }
-        if ($selected === null) {
-            throw new RuntimeException('EUMETSAT does not provide four distinct hourly observations for both weather layers.');
-        }
-        $used[$selected] = true;
-        $time = gmdate('Y-m-d\TH:i:s\Z', $selected);
+        $time = gmdate('Y-m-d\\TH:i:s\\Z', $selected);
         $frames[] = [
             'slot' => $slot,
             'type' => 'past',
