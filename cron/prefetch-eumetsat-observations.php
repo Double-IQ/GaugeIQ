@@ -36,8 +36,9 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
     return;
 }
 
-// Recolour only the neutral-white cloud class in the EUMETSAT cloud-mask PNG.
-// Blue clear-water, green clear-land, and transparent/no-data pixels are preserved.
+// Recolour the four EUMETSAT cloud-mask classes for GaugeIQ:
+// clear land = muted green, clear water = muted blue, cloud = light slate,
+// and transparent/no-data pixels remain transparent.
 $recolourCloudMask = static function (string $png): ?string {
     if (!function_exists('imagecreatefromstring') || !function_exists('imagepng')) return null;
     $source = @imagecreatefromstring($png);
@@ -47,17 +48,21 @@ $recolourCloudMask = static function (string $png): ?string {
     $target = imagecreatetruecolor($width, $height);
     imagealphablending($target, false);
     imagesavealpha($target, true);
-    $cloud = [226, 232, 240]; // GaugeIQ's light slate cloud tint.
     for ($py = 0; $py < $height; $py++) {
         for ($px = 0; $px < $width; $px++) {
             $rgba = imagecolorsforindex($source, imagecolorat($source, $px, $py));
             $r = $rgba['red']; $g = $rgba['green']; $b = $rgba['blue']; $a = $rgba['alpha'];
-            // The cloud class is neutral white; exclude chromatic land/water classes.
-            if ($a < 127 && $r >= 220 && $g >= 220 && $b >= 220 && (max($r, $g, $b) - min($r, $g, $b)) <= 24) {
-                $brightness = min(1.0, max(0.0, min($r, $g, $b) / 255.0));
-                $r = (int)round($cloud[0] * $brightness);
-                $g = (int)round($cloud[1] * $brightness);
-                $b = (int)round($cloud[2] * $brightness);
+            if ($a < 127) {
+                // The source WMS classes are near-pure green land, pure-blue water,
+                // and neutral white cloud. Tolerances allow minor PNG colour variation.
+                if ($g > 150 && $g > ($r * 2) && $g > ($b * 2)) {
+                    [$r, $g, $b] = [76, 145, 91]; // muted land green
+                } elseif ($b > 150 && $b > ($r * 2) && $b > ($g * 2)) {
+                    [$r, $g, $b] = [55, 119, 174]; // muted sea blue
+                } elseif ($r >= 220 && $g >= 220 && $b >= 220 &&
+                    (max($r, $g, $b) - min($r, $g, $b)) <= 24) {
+                    [$r, $g, $b] = [226, 232, 240]; // light slate cloud
+                }
             }
             $color = imagecolorallocatealpha($target, $r, $g, $b, $a);
             imagesetpixel($target, $px, $py, $color);
@@ -128,7 +133,7 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
                         $path = $directory . '/' . $y . '.png';
-                        $cloudColourMarker = $path . '.cloud-colour-v1';
+                        $cloudColourMarker = $path . '.cloud-colour-v2';
                         if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n") {
                             if ($variable !== 'cloud_cover' || is_file($cloudColourMarker)) continue;
                             // Upgrade already-cached cloud tiles once, without refetching them.
@@ -137,7 +142,7 @@ foreach ($locations as $locationId) {
                             if ($recoloured !== null) {
                                 $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
                                 if (file_put_contents($upgradeTmp, $recoloured, LOCK_EX) === strlen($recoloured) && rename($upgradeTmp, $path)) {
-                                    file_put_contents($cloudColourMarker, 'v1', LOCK_EX);
+                                    file_put_contents($cloudColourMarker, 'v2', LOCK_EX);
                                 } else {
                                     @unlink($upgradeTmp);
                                     throw new RuntimeException('Could not upgrade cached EUMETSAT cloud tile.');
@@ -191,7 +196,7 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Could not atomically store EUMETSAT observation tile.');
                         }
                         if ($variable === 'cloud_cover' && function_exists('imagecreatefromstring') && $recoloured !== null) {
-                            file_put_contents($cloudColourMarker, 'v1', LOCK_EX);
+                            file_put_contents($cloudColourMarker, 'v2', LOCK_EX);
                         }
                     }
                 }
