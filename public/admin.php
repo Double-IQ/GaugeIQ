@@ -186,7 +186,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
             <div id="eumetsatPrefetchDiagnostics" class="admin-prefetch-diagnostics" aria-live="polite" hidden></div>
         </div>
         <div class="admin-prefetch-actions">
-            <button id="runEumetsatPrefetch" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Run prefetch <span aria-hidden="true">→</span></button>
+            <button id="runEumetsatPrefetch" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Prepare latest four frames <span aria-hidden="true">→</span></button>
             <button id="flushEumetsatFrames" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Flush latest frame</button>
         </div>
     </div>
@@ -219,7 +219,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 
 <script src="js/admin-interactions.js?v=20261120-admin-action-shine" defer></script>
 <script src="js/admin.js?v=20261122-ios-progress-paint" defer></script>
-<script src="js/admin-eumetsat-prefetch.js?v=20261129-live-tile-progress" defer></script>
+<script src="js/admin-eumetsat-prefetch.js?v=20261129-prepare-four-frames" defer></script>
 <script src="js/alerts.js?v=20261016-wvi-alerts" defer></script>
 </main>
 </body>
