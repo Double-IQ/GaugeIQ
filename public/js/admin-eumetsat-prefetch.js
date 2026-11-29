@@ -1,6 +1,7 @@
 (() => {
     const button = document.getElementById('runEumetsatPrefetch');
     const status = document.getElementById('eumetsatPrefetchStatus');
+    const diagnosticsView = document.getElementById('eumetsatPrefetchDiagnostics');
     if (!button || !status) return;
 
     const endpoint = 'api/admin-eumetsat-prefetch.php';
@@ -18,12 +19,34 @@
         return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
     };
 
+    const renderDiagnostics = data => {
+        if (!diagnosticsView) return;
+        const locations = data.diagnostics && typeof data.diagnostics === 'object' ? data.diagnostics : {};
+        const blocks = Object.entries(locations).map(([id, item]) => {
+            const layers = item.latestByLayer || {};
+            const frames = Array.isArray(item.selectedFrames) ? item.selectedFrames : [];
+            const fmt = value => value ? formatTime(value) : 'Unavailable';
+            const age = Number.isFinite(Number(item.latestCommonAgeMinutes)) ? Number(item.latestCommonAgeMinutes) + ' min' : 'Unknown';
+            return '<section class="admin-prefetch-diagnostic-location"><strong>Location ' + id + '</strong>' +
+                '<dl><dt>Cloud feed latest</dt><dd>' + fmt(layers['msg_fes:clm']) + '</dd>' +
+                '<dt>Precipitation feed latest</dt><dd>' + fmt(layers['msg_fes:h60b']) + '</dd>' +
+                '<dt>Latest shared observation</dt><dd>' + fmt(item.latestCommon) + ' · ' + age + ' old</dd></dl>' +
+                (frames.length ? '<p>Frames selected: ' + frames.map(fmt).join(' · ') + '</p>' : '') + '</section>';
+        });
+        diagnosticsView.replaceChildren();
+        if (blocks.length) {
+            blocks.forEach(html => { const wrap = document.createElement('div'); wrap.innerHTML = html; diagnosticsView.appendChild(wrap.firstElementChild); });
+            diagnosticsView.hidden = false;
+        } else diagnosticsView.hidden = true;
+    };
+
     let poll = async () => {
         try {
             const response = await fetch(endpoint, { cache: 'no-store', credentials: 'same-origin' });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Could not read prefetch status.');
 
+            renderDiagnostics(data);
             if (data.status === 'running') {
                 const started = formatTime(data.started_at);
                 showStatus('Preparing satellite frames…' + (started ? ' Started ' + started + '.' : ''));
@@ -34,12 +57,12 @@
             button.disabled = false;
             if (data.status === 'complete') {
                 const finished = formatTime(data.finished_at);
-                showStatus('Last run completed successfully' + (finished ? ' · ' + finished : '') + '.', 'success');
+                showStatus((data.run_type === 'scheduled' ? 'Last scheduled prefetch completed' : 'Last prefetch completed') + (finished ? ' · ' + finished : '') + '.', 'success');
             } else if (data.status === 'failed') {
                 const finished = formatTime(data.finished_at);
                 showStatus('Last run failed' + (finished ? ' · ' + finished : '') + (data.message ? ': ' + data.message : '.'), 'error');
             } else {
-                showStatus('No manual prefetch has been run yet.');
+                showStatus('Waiting for the first scheduled satellite prefetch.');
             }
         } catch (error) {
             button.disabled = false;
