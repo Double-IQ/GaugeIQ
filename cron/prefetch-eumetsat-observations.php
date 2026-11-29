@@ -94,6 +94,19 @@ foreach ($locations as $locationId) {
         $reason = is_array($schedule) ? trim((string)($schedule['error'] ?? '')) : '';
         throw new RuntimeException('The EUMETSAT API did not return four observed frames for Location ' . $locationId . '.' . ($reason !== '' ? ' ' . $reason : ''));
     }
+    $diagnostics = is_array($schedule['diagnostics'] ?? null) ? $schedule['diagnostics'] : [];
+    $latestByLayer = is_array($diagnostics['latestByLayer'] ?? null) ? $diagnostics['latestByLayer'] : [];
+    printf(
+        "EUMETSAT catalogue Location %s: cloud latest %s; precipitation latest %s; latest common %s (%s min old).\\n",
+        $locationId,
+        (string)($latestByLayer['msg_fes:clm'] ?? 'unknown'),
+        (string)($latestByLayer['msg_fes:h60b'] ?? 'unknown'),
+        (string)($diagnostics['latestCommon'] ?? 'unknown'),
+        (string)($diagnostics['latestCommonAgeMinutes'] ?? 'unknown')
+    );
+    foreach ($schedule['frames'] as $scheduledFrame) {
+        printf("EUMETSAT selected frame Location %s: %s\\n", $locationId, (string)($scheduledFrame['time'] ?? 'unknown'));
+    }
     $bounds = WeatherMapRegionSettings::get($pdo, (int)$locationId);
     [$west, $south, $east, $north] = $bounds;
     $regionHash = hash('sha256', json_encode($bounds, JSON_THROW_ON_ERROR));
