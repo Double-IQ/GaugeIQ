@@ -149,6 +149,9 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
     return $png;
 };
 
+$activeFrameTimes = [];
+$activePreparedMarkers = [];
+
 foreach ($locations as $locationId) {
     // Reuse the exact authoritative server-side timestamp selection used by
     // the public API. Buffer its JSON response instead of making an HTTP loopback.
@@ -194,6 +197,13 @@ foreach ($locations as $locationId) {
     $bounds = WeatherMapRegionSettings::get($pdo, (int)$locationId);
     [$west, $south, $east, $north] = $bounds;
     $regionHash = hash('sha256', json_encode($bounds, JSON_THROW_ON_ERROR));
+    foreach ($schedule['frames'] as $activeFrame) {
+        $activeTime = (string)($activeFrame['time'] ?? '');
+        if ($activeTime !== '') {
+            $activeFrameTimes[$activeTime] = true;
+            $activePreparedMarkers[hash('sha256', $activeTime . '|' . $regionHash) . '.json'] = true;
+        }
+    }
 
     foreach ($schedule['frames'] as $frame) {
         $time = (string)($frame['time'] ?? '');
@@ -325,14 +335,16 @@ foreach ($locations as $locationId) {
     }
 }
 
-// Keep the prepared satellite cache bounded. The animation only needs four
-// hourly frames, but retain seven days to cover temporary client/offline gaps.
-$cacheCutoff = time() - (7 * 86400);
+// Keep a rolling set of exactly four published satellite observations per
+// configured location. New frames are fully written and their prepared markers
+// published above before any older frame is removed. If preparation fails, this
+// cleanup is never reached and the previous four-frame set remains available.
 $cacheIterator = new DirectoryIterator($prefetchCacheRoot);
 foreach ($cacheIterator as $entry) {
     if ($entry->isDot() || !$entry->isDir() || !preg_match('/^\\d{12}$/', $entry->getFilename())) continue;
     $frameDate = DateTimeImmutable::createFromFormat('!YmdHi', $entry->getFilename(), new DateTimeZone('UTC'));
-    if (!$frameDate || $frameDate->getTimestamp() >= $cacheCutoff) continue;
+    $frameTime = $frameDate ? $frameDate->format('Y-m-d\\TH:i:s\\Z') : '';
+    if ($frameTime !== '' && isset($activeFrameTimes[$frameTime])) continue;
     $directoryIterator = new RecursiveIteratorIterator(
         new RecursiveDirectoryIterator($entry->getPathname(), FilesystemIterator::SKIP_DOTS),
         RecursiveIteratorIterator::CHILD_FIRST
@@ -348,12 +360,9 @@ $preparedDir = $prefetchCacheRoot . '/prepared';
 if (is_dir($preparedDir)) {
     foreach (new DirectoryIterator($preparedDir) as $markerEntry) {
         if ($markerEntry->isDot() || !$markerEntry->isFile() || $markerEntry->getExtension() !== 'json') continue;
-        $markerData = json_decode((string)file_get_contents($markerEntry->getPathname()), true);
-        $markerTime = is_array($markerData) ? strtotime((string)($markerData['time'] ?? '')) : false;
-        if ($markerTime === false || $markerTime < $cacheCutoff) @unlink($markerEntry->getPathname());
+        if (!isset($activePreparedMarkers[$markerEntry->getFilename()])) @unlink($markerEntry->getPathname());
     }
 }
-
 
 $writePrefetchStatus([
     'status' => 'complete',
