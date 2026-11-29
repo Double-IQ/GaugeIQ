@@ -1376,16 +1376,16 @@ if ($current && !empty($current['observed_at'])) {
                     <span class="weather-map-credit-icon" aria-hidden="true">⌖</span>
                     <div>
                         <span class="weather-map-credit-label">GEOGRAPHICAL BASEMAP</span>
-                        <p>Map tiles and styling by <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a>, using geographical data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>.</p>
-                        <small>GaugeIQ styles the basemap colours and presentation. OpenMapTiles is not listed as a separate tile provider because the app currently loads its basemap styles from OpenFreeMap.</small>
+                        <p><a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> © <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> · Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>.</p>
+                        <small>GaugeIQ customises the basemap styling. OpenStreetMap data is available under the Open Database License (ODbL).</small>
                     </div>
                 </article>
                 <article class="weather-map-credit-source meteo-source">
                     <span class="weather-map-credit-icon" aria-hidden="true">☁</span>
                     <div>
                         <span class="weather-map-credit-label">SATELLITE OBSERVATIONS · MAIN WEATHER LAYERS</span>
-                        <p>Satellite imagery and observed cloud/precipitation products supplied by <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">EUMETSAT</a>.</p>
-                        <small>GaugeIQ prepares, tiles and visually styles these observations. These layers are observations, not ECMWF forecast output.</small>
+                        <p>Contains modified <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">EUMETSAT</a> Meteosat data (2026).</p>
+                        <small>GaugeIQ processes, tiles and styles the satellite observations. These are observed satellite products, not ECMWF forecast output.</small>
                     </div>
                 </article>
             </div>
