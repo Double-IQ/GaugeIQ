@@ -147,12 +147,7 @@ try {
             'type' => 'past',
             'time' => $time,
             'source' => 'EUMETSAT MSG satellite observation',
-            'diagnostics' => [
-            'latestByLayer' => $layerLatestTimestamps,
-            'latestCommon' => $commonLatestTimestamp,
-            'latestCommonAgeMinutes' => max(0, (int)floor((time() - (int)end($availableTimes)) / 60)),
-        ],
-        'serverProxy' => true,
+            'serverProxy' => true,
             'regionBounds' => $regionBounds,
         ];
     }
@@ -175,6 +170,11 @@ try {
         'cadence' => 'hourly',
         'frames' => $frames,
         'refreshedAt' => gmdate('Y-m-d\TH:i:s\Z'),
+        'diagnostics' => [
+            'latestByLayer' => $layerLatestTimestamps,
+            'latestCommon' => $commonLatestTimestamp,
+            'latestCommonAgeMinutes' => max(0, (int)floor((time() - (int)end($availableTimes)) / 60)),
+        ],
         'serverProxy' => true,
     ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 } catch (Throwable $error) {
