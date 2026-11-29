@@ -205,7 +205,6 @@ if ($lock === false || !flock($lock, LOCK_EX | LOCK_NB)) {
 }
 
 $startedAt = gmdate('c');
-$writeStatus(['status' => 'running', 'started_at' => $startedAt]);
 session_write_close();
 
 $respondImmediately = function_exists('fastcgi_finish_request');
@@ -218,35 +217,57 @@ if ($respondImmediately) {
 ignore_user_abort(true);
 @set_time_limit(0);
 $log = '';
+$skippedBecauseBusy = false;
 try {
     ob_start();
     require $root . '/cron/prefetch-eumetsat-observations.php';
     $log = trim((string)ob_get_clean());
-    if (!str_contains($log, 'EUMETSAT frame prepared:') && !str_contains($log, 'EUMETSAT frame already prepared:')) {
-        throw new RuntimeException('The prefetch job did not confirm any prepared frames. It may already be running in the scheduled cron.');
+
+    if (str_contains($log, 'EUMETSAT_PREFETCH_SKIPPED_LOCK_BUSY')) {
+        // A scheduled run owns the shared lock. Leave its status untouched.
+        $skippedBecauseBusy = true;
+    } else {
+        $cronStatus = $readStatus();
+        $locationIds = ['1'];
+        $config = require $root . '/config/local.php';
+        require_once $root . '/app/Database.php';
+        $pdo = (new Database($config))->pdo();
+        $second = $pdo->prepare("SELECT value FROM gaugeiq_settings WHERE `key` = ? LIMIT 1");
+        $second->execute(['second_location_enabled']);
+        if ((string)$second->fetchColumn() === '1') $locationIds[] = '2';
+
+        $allLocationsVerified = ($cronStatus['status'] ?? '') === 'complete';
+        foreach ($locationIds as $locationId) {
+            if ((int)($cronStatus['diagnostics'][$locationId]['preparedFrameCount'] ?? 0) !== 4) {
+                $allLocationsVerified = false;
+                break;
+            }
+        }
+        if (!$allLocationsVerified) {
+            $failure = (string)($cronStatus['message'] ?? 'The prefetch did not verify all four frames for every configured location.');
+            throw new RuntimeException($failure);
+        }
+        // The cron is the sole authority for completion; never infer success
+        // from a single log line or overwrite its verified result.
     }
-    $cronStatus = $readStatus();
-    $writeStatus(array_merge(is_array($cronStatus) ? $cronStatus : [], [
-        'status' => 'complete',
-        'started_at' => $startedAt,
-        'finished_at' => gmdate('c'),
-        'run_type' => 'manual',
-        'message' => $log !== '' ? substr($log, 0, 1200) : '',
-    ]));
 } catch (Throwable $error) {
     if (ob_get_level() > 0) $log = trim((string)ob_get_clean());
     error_log('GaugeIQ manual EUMETSAT prefetch failed: ' . $error->getMessage());
-    $writeStatus([
+    $existing = $readStatus();
+    $writeStatus(array_merge($existing, [
         'status' => 'failed',
-        'started_at' => $startedAt,
+        'started_at' => $existing['started_at'] ?? $startedAt,
         'finished_at' => gmdate('c'),
         'message' => substr($error->getMessage(), 0, 500),
-    ]);
+    ]));
 } finally {
     flock($lock, LOCK_UN);
     fclose($lock);
 }
 
+if ($skippedBecauseBusy && !$respondImmediately) {
+    eumetsatAdminResponse(409, ['status' => 'running', 'message' => 'A scheduled satellite prefetch is already running. Its status has been left unchanged.']);
+}
 if (!$respondImmediately) {
     eumetsatAdminResponse(200, $readStatus());
 }
