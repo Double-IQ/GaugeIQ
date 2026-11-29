@@ -29,6 +29,30 @@ if (!is_dir($prefetchCacheRoot) && !mkdir($prefetchCacheRoot, 0750, true) && !is
 
 // Prevent overlapping hourly runs from duplicating upstream requests or racing
 // prepared-frame publication. A busy run is harmless; the next cron retries.
+$statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
+$statusDir = dirname($statusPath);
+if (!is_dir($statusDir)) @mkdir($statusDir, 0750, true);
+$prefetchStartedAt = gmdate('c');
+$prefetchDiagnostics = [];
+$writePrefetchStatus = static function (array $state) use ($statusPath): void {
+    $tmp = $statusPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+    $json = json_encode($state, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    if (file_put_contents($tmp, $json, LOCK_EX) === strlen($json)) @rename($tmp, $statusPath);
+    else @unlink($tmp);
+};
+$writePrefetchStatus(['status' => 'running', 'started_at' => $prefetchStartedAt, 'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual']);
+register_shutdown_function(static function () use ($statusPath, $prefetchStartedAt, $prefetchDiagnostics, $writePrefetchStatus): void {
+    $current = is_file($statusPath) ? json_decode((string)@file_get_contents($statusPath), true) : null;
+    if (is_array($current) && ($current['status'] ?? '') === 'running') {
+        $last = error_get_last();
+        $writePrefetchStatus([
+            'status' => 'failed', 'started_at' => $prefetchStartedAt, 'finished_at' => gmdate('c'),
+            'run_type' => $current['run_type'] ?? 'scheduled',
+            'message' => $last ? (string)$last['message'] : 'Prefetch ended before completion.',
+            'diagnostics' => $current['diagnostics'] ?? [],
+        ]);
+    }
+});
 $prefetchLock = fopen($prefetchCacheRoot . '/prefetch.lock', 'c');
 if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
     if (is_resource($prefetchLock)) fclose($prefetchLock);
@@ -96,6 +120,17 @@ foreach ($locations as $locationId) {
     }
     $diagnostics = is_array($schedule['diagnostics'] ?? null) ? $schedule['diagnostics'] : [];
     $latestByLayer = is_array($diagnostics['latestByLayer'] ?? null) ? $diagnostics['latestByLayer'] : [];
+    $prefetchDiagnostics[$locationId] = [
+        'latestByLayer' => $latestByLayer,
+        'latestCommon' => $diagnostics['latestCommon'] ?? null,
+        'latestCommonAgeMinutes' => $diagnostics['latestCommonAgeMinutes'] ?? null,
+        'selectedFrames' => array_values(array_map(static fn(array $f): string => (string)($f['time'] ?? ''), $schedule['frames'])),
+    ];
+    $writePrefetchStatus([
+        'status' => 'running', 'started_at' => $prefetchStartedAt,
+        'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
+        'diagnostics' => $prefetchDiagnostics,
+    ]);
     printf(
         "EUMETSAT catalogue Location %s: cloud latest %s; precipitation latest %s; latest common %s (%s min old).\\n",
         $locationId,
@@ -259,3 +294,12 @@ if (is_dir($preparedDir)) {
         if ($markerTime === false || $markerTime < $cacheCutoff) @unlink($markerEntry->getPathname());
     }
 }
+
+
+$writePrefetchStatus([
+    'status' => 'complete',
+    'started_at' => $prefetchStartedAt,
+    'finished_at' => gmdate('c'),
+    'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
+    'diagnostics' => $prefetchDiagnostics,
+]);
