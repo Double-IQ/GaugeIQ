@@ -2,6 +2,8 @@
     const button = document.getElementById('runEumetsatPrefetch');
     const status = document.getElementById('eumetsatPrefetchStatus');
     const diagnosticsView = document.getElementById('eumetsatPrefetchDiagnostics');
+    const flushButton = document.getElementById('flushEumetsatFrames');
+    const nextExpected = document.getElementById('eumetsatNextExpected');
     if (!button || !status) return;
 
     const endpoint = 'api/admin-eumetsat-prefetch.php';
@@ -47,6 +49,11 @@
             if (!response.ok) throw new Error(data.error || 'Could not read prefetch status.');
 
             renderDiagnostics(data);
+            if (nextExpected) {
+                const lastRun = data.finished_at ? new Date(data.finished_at) : null;
+                const nextRun = lastRun && !Number.isNaN(lastRun.getTime()) ? new Date(lastRun.getTime() + 3600000) : null;
+                nextExpected.textContent = 'Next expected update: ' + (nextRun ? nextRun.toLocaleString() : 'Waiting for first completed prefetch') + ' (hourly schedule)';
+            }
             if (data.status === 'running') {
                 const started = formatTime(data.started_at);
                 showStatus('Preparing satellite frames…' + (started ? ' Started ' + started + '.' : ''));
@@ -58,6 +65,8 @@
             if (data.status === 'complete') {
                 const finished = formatTime(data.finished_at);
                 showStatus((data.run_type === 'scheduled' ? 'Last scheduled prefetch completed' : 'Last prefetch completed') + (finished ? ' · ' + finished : '') + '.', 'success');
+            } else if (data.status === 'flushed') {
+                showStatus(data.message || 'Latest frame invalidated. Run prefetch to rebuild it.', 'success');
             } else if (data.status === 'failed') {
                 const finished = formatTime(data.finished_at);
                 showStatus('Last run failed' + (finished ? ' · ' + finished : '') + (data.message ? ': ' + data.message : '.'), 'error');
@@ -75,6 +84,25 @@
         pollTimer = window.setTimeout(poll, 4000);
     };
 
+    if (flushButton) flushButton.addEventListener('click', async () => {
+        if (!window.confirm('Flush only the newest prepared satellite frame for each configured location? The other three frames will remain cached.')) return;
+        flushButton.disabled = true;
+        try {
+            const response = await fetch(endpoint, {
+                method: 'POST', credentials: 'same-origin', cache: 'no-store',
+                headers: { 'X-GaugeIQ-CSRF': flushButton.dataset.csrf || '', 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'action=flush_latest'
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Could not flush the latest frame.');
+            await poll();
+        } catch (error) {
+            showStatus(error.message || 'Unable to flush latest frame.', 'error');
+        } finally {
+            flushButton.disabled = false;
+        }
+    });
+
     button.addEventListener('click', async () => {
         if (!window.confirm('Run the EUMETSAT satellite prefetch now? This downloads and prepares the latest four observed frames for the configured locations.')) return;
         button.disabled = true;
@@ -85,7 +113,8 @@
                 method: 'POST',
                 credentials: 'same-origin',
                 cache: 'no-store',
-                headers: { 'X-GaugeIQ-CSRF': button.dataset.csrf || '' }
+                headers: { 'X-GaugeIQ-CSRF': button.dataset.csrf || '', 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'action=run'
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Could not start the satellite prefetch.');
