@@ -418,6 +418,29 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'frame ready';
         $publishTileProgress();
     }
+
+    // Do not report a successful run unless all four selected frame markers
+    // are present and match this location's exact bounds.
+    $verifiedPreparedFrames = [];
+    foreach ($schedule['frames'] as $verifiedFrame) {
+        $verifiedTime = (string)($verifiedFrame['time'] ?? '');
+        $verifiedMarker = $preparedDir . '/' . hash('sha256', $verifiedTime . '|' . $regionHash) . '.json';
+        $verifiedData = is_file($verifiedMarker)
+            ? json_decode((string)file_get_contents($verifiedMarker), true)
+            : null;
+        if (!is_array($verifiedData) ||
+            ($verifiedData['time'] ?? null) !== $verifiedTime ||
+            ($verifiedData['bounds'] ?? null) !== $bounds ||
+            (int)($verifiedData['maxZoom'] ?? 0) !== 4) {
+            throw new RuntimeException('Location ' . $locationId . ' is missing a valid prepared marker for observed frame ' . $verifiedTime . '.');
+        }
+        $verifiedPreparedFrames[] = $verifiedTime;
+    }
+    $prefetchDiagnostics[$locationId]['preparedFrameCount'] = count($verifiedPreparedFrames);
+    $prefetchDiagnostics[$locationId]['verifiedPreparedFrames'] = $verifiedPreparedFrames;
+    $locationProgress['completed_frames'] = count($verifiedPreparedFrames);
+    $locationProgress['stage'] = 'verified 4 of 4 frames';
+    $publishTileProgress();
 }
 
 // Keep a rolling set of exactly four published satellite observations per
