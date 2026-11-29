@@ -49,8 +49,10 @@
                 '<dt>Latest shared observation</dt><dd>' + fmt(item.latestCommon) + ' · ' + age + ' old</dd>' +
                 '<dt>Saved download bounds</dt><dd>' + boundsText + '</dd>' +
                 '<dt>Tiles per zoom (per layer/frame)</dt><dd>' + zoomRows + '</dd>' +
-                '<dt>Maximum tiles for four frames</dt><dd>' + maxTiles + '</dd></dl>' +
-                (frames.length ? '<p>Frames selected: ' + frames.map(fmt).join(' · ') + '</p>' : '') + '</section>';
+                '<dt>Maximum tiles for four frames</dt><dd>' + maxTiles + '</dd>' +
+                '<dt>Prepared frames verified</dt><dd>' + (Number.isFinite(Number(item.preparedFrameCount)) ? Number(item.preparedFrameCount) + ' / 4' : 'Not verified yet') + '</dd></dl>' +
+                (frames.length ? '<p>Frames selected: ' + frames.map(fmt).join(' · ') + '</p>' : '') +
+                (Array.isArray(item.verifiedPreparedFrames) && item.verifiedPreparedFrames.length ? '<p>Verified ready: ' + item.verifiedPreparedFrames.map(fmt).join(' · ') + '</p>' : '') + '</section>';
         });
         diagnosticsView.replaceChildren();
         if (blocks.length) {
