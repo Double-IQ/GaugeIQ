@@ -212,6 +212,7 @@ foreach ($locations as $locationId) {
                 continue;
             }
         }
+        $cloudSatelliteComplete = true;
         foreach (['precipitation' => 'msg_fes:h60b', 'cloud_cover' => 'msg_fes:clm'] as $variable => $layer) {
             // Zoom 0-4 covers the configured region with a bounded tile count.
             // MapLibre overzooms the prepared native tiles at higher display zooms.
@@ -237,11 +238,12 @@ foreach ($locations as $locationId) {
                             // Upgrade already-cached cloud tiles once, without refetching them.
                             $cachedPng = file_get_contents($path);
                             $satellitePng = $fetchCloudSatellitePng($time, $z, $x, $y);
+                            if ($satellitePng === null) $cloudSatelliteComplete = false;
                             $recoloured = is_string($cachedPng) ? $recolourCloudMask($cachedPng, $satellitePng) : null;
                             if ($recoloured !== null) {
                                 $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
                                 if (file_put_contents($upgradeTmp, $recoloured, LOCK_EX) === strlen($recoloured) && rename($upgradeTmp, $path)) {
-                                    file_put_contents($cloudColourMarker, 'v5', LOCK_EX);
+                                    if ($satellitePng !== null) file_put_contents($cloudColourMarker, 'v5', LOCK_EX);
                                 } else {
                                     @unlink($upgradeTmp);
                                     throw new RuntimeException('Could not upgrade cached EUMETSAT cloud tile.');
@@ -290,6 +292,7 @@ foreach ($locations as $locationId) {
                             if ($recoloured !== null) $png = $recoloured;
                             else error_log('GaugeIQ cloud-mask recolouring skipped: PHP GD is unavailable or PNG decode failed.');
                             if ($satellitePng === null) {
+                                $cloudSatelliteComplete = false;
                                 error_log('GaugeIQ Natural Colour Enhanced RGB unavailable for ' . $time . ' tile ' . $z . '/' . $x . '/' . $y . '; retaining white cloud-mask fallback.');
                             }
                         }
@@ -298,7 +301,8 @@ foreach ($locations as $locationId) {
                             @unlink($tmp);
                             throw new RuntimeException('Could not atomically store EUMETSAT observation tile.');
                         }
-                        if ($variable === 'cloud_cover' && function_exists('imagecreatefromstring') && $recoloured !== null) {
+                        if ($variable === 'cloud_cover' && function_exists('imagecreatefromstring') &&
+                            $recoloured !== null && $satellitePng !== null) {
                             file_put_contents($cloudColourMarker, 'v5', LOCK_EX);
                         }
                     }
@@ -310,7 +314,7 @@ foreach ($locations as $locationId) {
             throw new RuntimeException('Could not create EUMETSAT prepared-frame directory.');
         }
         $marker = $preparedDir . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
-        $markerData = ['time' => $time, 'bounds' => $bounds, 'preparedAt' => gmdate('c'), 'maxZoom' => 4, 'cloudStyleVersion' => 5];
+        $markerData = ['time' => $time, 'bounds' => $bounds, 'preparedAt' => gmdate('c'), 'maxZoom' => 4, 'cloudStyleVersion' => $cloudSatelliteComplete ? 5 : 4];
         $tmp = $marker . '.' . bin2hex(random_bytes(5)) . '.tmp';
         $encoded = json_encode($markerData, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         if (file_put_contents($tmp, $encoded, LOCK_EX) !== strlen($encoded) || !rename($tmp, $marker)) {
