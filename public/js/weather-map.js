@@ -528,7 +528,9 @@ protocolOptions.fileReaderConfig = {
                     layers: animationLayers,
                     sources: animationSources,
                     currentFrame: animationCurrentFrame,
-                    wasPlaying: animationTimer !== null
+                    wasPlaying: animationTimer !== null,
+                    sourceAdder: animationFrameSourceAdder,
+                    loadError: animationLoadError
                 }
                 : null;
 
@@ -552,6 +554,8 @@ protocolOptions.fileReaderConfig = {
                 animationLayers = [];
                 animationSources = [];
                 animationCurrentFrame = 0;
+                animationFrameSourceAdder = null;
+                animationLoadError = null;
             } else {
                 clearAnimation();
             }
@@ -596,6 +600,8 @@ protocolOptions.fileReaderConfig = {
                     animationLayers = previousAnimation.layers;
                     animationSources = previousAnimation.sources;
                     animationCurrentFrame = previousAnimation.currentFrame;
+                    animationFrameSourceAdder = previousAnimation.sourceAdder;
+                    animationLoadError = previousAnimation.loadError;
                     showFrame(animationCurrentFrame);
                     const lastFrame = animationFrames[animationCurrentFrame] || animationFrames[0];
                     const lastTime = lastFrame
