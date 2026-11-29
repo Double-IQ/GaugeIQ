@@ -34,6 +34,21 @@ $statusDir = dirname($statusPath);
 if (!is_dir($statusDir)) @mkdir($statusDir, 0750, true);
 $prefetchStartedAt = gmdate('c');
 $prefetchDiagnostics = [];
+$locationProgress = [];
+$publishTileProgress = static function () use ($statusPath, $prefetchStartedAt, &$prefetchDiagnostics, &$locationProgress): void {
+    $total = max(1, (int)($locationProgress['total_tiles'] ?? 1));
+    $completed = min($total, (int)($locationProgress['completed_tiles'] ?? 0));
+    $locationProgress['percent'] = (int)floor(($completed / $total) * 100);
+    $state = [
+        'status' => 'running', 'started_at' => $prefetchStartedAt,
+        'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
+        'diagnostics' => $prefetchDiagnostics, 'progress' => $locationProgress,
+    ];
+    $tmp = $statusPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+    $json = json_encode($state, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    if (file_put_contents($tmp, $json, LOCK_EX) === strlen($json)) @rename($tmp, $statusPath);
+    else @unlink($tmp);
+};
 $writePrefetchStatus = static function (array $state) use ($statusPath): void {
     $tmp = $statusPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
     $json = json_encode($state, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -241,6 +256,13 @@ foreach ($locations as $locationId) {
         }
     }
 
+    $locationProgress = [
+        'location' => (string)$locationId, 'frame' => '', 'layer' => '', 'zoom' => null,
+        'tile' => '', 'stage' => 'starting', 'completed_tiles' => 0,
+        'total_tiles' => $tilesPerFramePerLayer * 2 * count($schedule['frames']),
+    ];
+    $publishTileProgress();
+
     foreach ($schedule['frames'] as $frame) {
         $time = (string)($frame['time'] ?? '');
         $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $time, new DateTimeZone('UTC'));
@@ -254,6 +276,10 @@ foreach ($locations as $locationId) {
             if (is_array($markerData) && ($markerData['time'] ?? null) === $time &&
                 ($markerData['bounds'] ?? null) === $bounds && (int)($markerData['maxZoom'] ?? 0) === 4 &&
                 (int)($markerData['cloudStyleVersion'] ?? 0) >= 6) {
+                $locationProgress['completed_tiles'] = min((int)$locationProgress['total_tiles'], (int)$locationProgress['completed_tiles'] + ($tilesPerFramePerLayer * 2));
+                $locationProgress['frame'] = $time;
+                $locationProgress['stage'] = 'frame already prepared';
+                $publishTileProgress();
                 printf("EUMETSAT frame already prepared: Location %s, %s\n", $locationId, $time);
                 continue;
             }
@@ -273,6 +299,12 @@ foreach ($locations as $locationId) {
                 $yMin = $tileY($north); $yMax = $tileY($south);
                 for ($x = $xMin; $x <= $xMax; $x++) {
                     for ($y = $yMin; $y <= $yMax; $y++) {
+                        $locationProgress['frame'] = $time;
+                        $locationProgress['layer'] = $variable;
+                        $locationProgress['zoom'] = $z;
+                        $locationProgress['tile'] = $z . '/' . $x . '/' . $y;
+                        $locationProgress['stage'] = 'downloading';
+                        $publishTileProgress();
                         $regionCacheRoot = $prefetchCacheRoot . '/' . $regionHash;
                         if (!is_dir($regionCacheRoot) && !mkdir($regionCacheRoot, 0750, true) && !is_dir($regionCacheRoot)) {
                             throw new RuntimeException('Could not create region-specific EUMETSAT cache directory.');
@@ -284,7 +316,11 @@ foreach ($locations as $locationId) {
                         $path = $directory . '/' . $y . '.png';
                         $cloudColourMarker = $path . '.cloud-colour-v6';
                         if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n") {
-                            if ($variable !== 'cloud_cover' || is_file($cloudColourMarker)) continue;
+                            if ($variable !== 'cloud_cover' || is_file($cloudColourMarker)) {
+                                $locationProgress['completed_tiles']++;
+                                $publishTileProgress();
+                                continue;
+                            }
                             // Upgrade already-cached cloud tiles once, without refetching them.
                             $cachedPng = file_get_contents($path);
                             $satellitePng = $fetchCloudSatellitePng($time, $z, $x, $y);
@@ -301,6 +337,8 @@ foreach ($locations as $locationId) {
                             } else {
                                 error_log('GaugeIQ cloud-mask recolouring skipped: PHP GD is unavailable or PNG decode failed.');
                             }
+                            $locationProgress['completed_tiles']++;
+                            $publishTileProgress();
                             continue;
                         }
 
@@ -355,6 +393,8 @@ foreach ($locations as $locationId) {
                             $recoloured !== null && $satellitePng !== null) {
                             file_put_contents($cloudColourMarker, 'v6', LOCK_EX);
                         }
+                        $locationProgress['completed_tiles']++;
+                        $publishTileProgress();
                     }
                 }
             }
@@ -364,6 +404,9 @@ foreach ($locations as $locationId) {
             throw new RuntimeException('Could not create EUMETSAT prepared-frame directory.');
         }
         $marker = $preparedDir . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
+        $locationProgress['stage'] = 'publishing frame';
+        $locationProgress['frame'] = $time;
+        $publishTileProgress();
         $markerData = ['time' => $time, 'bounds' => $bounds, 'preparedAt' => gmdate('c'), 'maxZoom' => 4, 'cloudStyleVersion' => $cloudSatelliteComplete ? 6 : 5];
         $tmp = $marker . '.' . bin2hex(random_bytes(5)) . '.tmp';
         $encoded = json_encode($markerData, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -372,6 +415,8 @@ foreach ($locations as $locationId) {
             throw new RuntimeException('Could not publish EUMETSAT prepared-frame marker.');
         }
         printf("EUMETSAT frame prepared: Location %s, %s\n", $locationId, $time);
+        $locationProgress['stage'] = 'frame ready';
+        $publishTileProgress();
     }
 }
 
