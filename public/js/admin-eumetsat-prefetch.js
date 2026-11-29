@@ -4,6 +4,9 @@
     const diagnosticsView = document.getElementById('eumetsatPrefetchDiagnostics');
     const flushButton = document.getElementById('flushEumetsatFrames');
     const nextExpected = document.getElementById('eumetsatNextExpected');
+    const progressWrap = document.getElementById('eumetsatPrefetchProgress');
+    const progressBar = document.getElementById('eumetsatPrefetchProgressBar');
+    const progressText = document.getElementById('eumetsatPrefetchProgressText');
     if (!button || !status) return;
 
     const endpoint = 'api/admin-eumetsat-prefetch.php';
@@ -63,6 +66,16 @@
             if (!response.ok) throw new Error(data.error || 'Could not read prefetch status.');
 
             renderDiagnostics(data);
+            const progress = data.progress && typeof data.progress === 'object' ? data.progress : null;
+            if (progress && progressBar && progressText && progressWrap) {
+                const percent = Math.max(0, Math.min(100, Number(progress.percent) || 0));
+                progressBar.value = percent;
+                progressWrap.hidden = false;
+                const where = [progress.layer, progress.zoom !== null && progress.zoom !== undefined ? 'z' + progress.zoom : '', progress.tile ? 'tile ' + progress.tile : ''].filter(Boolean).join(' · ');
+                progressText.textContent = 'Location ' + (progress.location || '?') + ' · ' + (Number(progress.completed_tiles) || 0).toLocaleString() + ' / ' + (Number(progress.total_tiles) || 0).toLocaleString() + ' tiles (' + percent + '%)' + (progress.frame ? ' · ' + formatTime(progress.frame) : '') + (where ? ' · ' + where : '') + (progress.stage ? ' · ' + progress.stage : '');
+            } else if (progressWrap && data.status !== 'running') {
+                progressWrap.hidden = true;
+            }
             if (nextExpected) {
                 const lastRun = data.finished_at ? new Date(data.finished_at) : null;
                 const nextRun = lastRun && !Number.isNaN(lastRun.getTime()) ? new Date(lastRun.getTime() + 3600000) : null;
