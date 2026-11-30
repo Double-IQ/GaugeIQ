@@ -119,13 +119,25 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng = null)
                     // Every remaining opaque mask pixel is cloud. The source
                     // sometimes encodes cloud as black/dark pixels, so treating
                     // only white as cloud leaves those pixels black on the map.
+                    $useSatelliteColour = false;
                     if ($satellite !== false) {
                         $satelliteRgba = imagecolorsforindex($satellite, imagecolorat($satellite, $px, $py));
+                        // GD alpha 127 is fully transparent. Transparent RGB values
+                        // are often stored as black and must never become opaque clouds.
+                        $satelliteBrightness = (int)round(
+                            0.2126 * $satelliteRgba['red'] +
+                            0.7152 * $satelliteRgba['green'] +
+                            0.0722 * $satelliteRgba['blue']
+                        );
+                        $useSatelliteColour = $satelliteRgba['alpha'] < 127 && $satelliteBrightness >= 18;
+                    }
+                    if ($useSatelliteColour) {
                         $r = $satelliteRgba['red'];
                         $g = $satelliteRgba['green'];
                         $b = $satelliteRgba['blue'];
                     } else {
-                        [$r, $g, $b] = [255, 255, 255]; // opaque white cloud fallback
+                        // Also use white for opaque but near-black night-side RGB.
+                        [$r, $g, $b] = [255, 255, 255];
                     }
                     $a = 0; // PHP GD alpha 0 = fully opaque
                 }
@@ -317,7 +329,7 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
                         $path = $directory . '/' . $y . '.png';
-                        $cloudColourMarker = $path . '.cloud-colour-v6';
+                        $cloudColourMarker = $path . '.cloud-colour-v7';
                         if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n") {
                             if ($variable !== 'cloud_cover' || is_file($cloudColourMarker)) {
                                 $locationProgress['completed_tiles']++;
@@ -332,7 +344,7 @@ foreach ($locations as $locationId) {
                             if ($recoloured !== null) {
                                 $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
                                 if (file_put_contents($upgradeTmp, $recoloured, LOCK_EX) === strlen($recoloured) && rename($upgradeTmp, $path)) {
-                                    if ($satellitePng !== null) file_put_contents($cloudColourMarker, 'v6', LOCK_EX);
+                                    if ($satellitePng !== null) file_put_contents($cloudColourMarker, 'v7', LOCK_EX);
                                 } else {
                                     @unlink($upgradeTmp);
                                     throw new RuntimeException('Could not upgrade cached EUMETSAT cloud tile.');
@@ -394,7 +406,7 @@ foreach ($locations as $locationId) {
                         }
                         if ($variable === 'cloud_cover' && function_exists('imagecreatefromstring') &&
                             $recoloured !== null && $satellitePng !== null) {
-                            file_put_contents($cloudColourMarker, 'v6', LOCK_EX);
+                            file_put_contents($cloudColourMarker, 'v7', LOCK_EX);
                         }
                         $locationProgress['completed_tiles']++;
                         $publishTileProgress();
@@ -432,7 +444,7 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        $markerData = ['time' => $time, 'bounds' => $bounds, 'preparedAt' => gmdate('c'), 'maxZoom' => 4, 'cloudStyleVersion' => $cloudSatelliteComplete ? 6 : 5];
+        $markerData = ['time' => $time, 'bounds' => $bounds, 'preparedAt' => gmdate('c'), 'maxZoom' => 4, 'cloudStyleVersion' => $cloudSatelliteComplete ? 7 : 5];
         $tmp = $marker . '.' . bin2hex(random_bytes(5)) . '.tmp';
         $encoded = json_encode($markerData, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         if (file_put_contents($tmp, $encoded, LOCK_EX) !== strlen($encoded) || !rename($tmp, $marker)) {
