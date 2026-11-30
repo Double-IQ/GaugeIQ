@@ -6101,7 +6101,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 .rainfall-radar-card .rainfall-nowcast-footnote{color:var(--muted)}
 @keyframes rainfall-radar-rotation{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @media(max-width:560px){
- .rainfall-radar-card{padding:12px}
+ .rainfall-radar-card{padding:12px 12px 6px}
  .rainfall-radar-layout{grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:8px;align-items:stretch}
  .rainfall-radar-scope-wrap{padding:7px;justify-content:flex-start}
  .rainfall-radar-plot{width:min(100%,238px);margin:4px auto 0}
