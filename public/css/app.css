@@ -7310,3 +7310,17 @@ body.gaugeiq-menu-open{overflow:hidden}
 .surf-connection-status.is-linked{border-color:rgba(67,210,177,.25);background:rgba(23,169,133,.08);color:#86e8cc}
 
 
+
+
+/* Weather map toolbar zoom readout replaces the layer picker. */
+.gaugeiq-weather-map-controls .gaugeiq-weather-map-zoom-readout{
+  display:flex;align-items:center;justify-content:flex-start;min-height:38px;height:38px;
+  padding:0 11px;border:1px solid rgba(104,210,255,.48);border-radius:9px;
+  color:#9be8ff;font-size:12px;font-weight:700;font-variant-numeric:tabular-nums;
+  white-space:nowrap;background:linear-gradient(180deg,rgba(104,210,255,.13),rgba(53,196,235,.055));
+}
+:root[data-theme="light"] .gaugeiq-weather-map-controls .gaugeiq-weather-map-zoom-readout{
+  color:#087da5;background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(222,246,252,.72));border-color:rgba(8,151,194,.48);
+}
+.gaugeiq-weather-map-controls{justify-content:flex-start}
+.weather-map-credits-card{display:block}
