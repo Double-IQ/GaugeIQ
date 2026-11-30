@@ -720,10 +720,10 @@ protocolOptions.fileReaderConfig = {
                     return tileUrl;
                 };
 
-                // Verify the actual PNG tile endpoint, not just the decoded cache files.
-                // A second schedule request forces server-cache reconciliation before
-                // we decide that browser-side decoding is necessary.
-                const probeZoom = Math.max(0, Math.min(4, Math.floor(map.getZoom())));
+                // Verify tile availability with lightweight HEAD requests. Never
+                // fetch image bodies during a schedule check or map re-entry:
+                // the browser's versioned GET cache supplies already-downloaded PNGs.
+                const probeZoom = Math.max(2, Math.min(4, Math.floor(map.getZoom())));
                 const probeCount = 2 ** probeZoom;
                 const probeCenter = map.getCenter();
                 const probeLongitude = Math.max(-180, Math.min(180, probeCenter.lng));
@@ -737,12 +737,14 @@ protocolOptions.fileReaderConfig = {
                     for (const item of variables) {
                         try {
                             const probeUrl = buildPreparedTileUrl(frame, item, probeZoom, probeX, probeY);
-                            const probeResponse = await fetch(probeUrl.href, { cache: 'no-store' });
+                            const probeResponse = await fetch(probeUrl.href, {
+                                method: 'HEAD',
+                                cache: 'no-store'
+                            });
                             const contentType = probeResponse.headers.get('content-type') || '';
                             if (!probeResponse.ok || !contentType.toLowerCase().includes('image/png')) {
-                                const responseText = (await probeResponse.text()).slice(0, 220).replace(/\s+/g, ' ').trim();
                                 failure = 'HTTP ' + probeResponse.status + ' ' +
-                                    (responseText || probeResponse.statusText || 'Invalid tile response');
+                                    (probeResponse.statusText || 'Invalid prepared tile');
                                 break;
                             }
                         } catch (probeError) {
@@ -750,11 +752,11 @@ protocolOptions.fileReaderConfig = {
                             break;
                         }
                     }
-
                     if (failure) {
                         throw new Error('EUMETSAT observation tile verification failed for ' + frame.frameTime + ': ' + failure);
                     }
                 }
+
                 animationFrames = [...pastFrames].map(frame => ({
                     ...frame,
                     layerIds: [],
