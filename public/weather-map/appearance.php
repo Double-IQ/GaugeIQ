@@ -552,6 +552,18 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
     try {
         const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
         if (saved && typeof saved === 'object') settings = { ...defaults, ...saved };
+    // One-time correction for cloud opacity and rectangular coverage display.
+    if (Number(settings.weatherMapCoverageFixVersion || 0) < 1) {
+        settings.cloudOpacity = 100;
+        settings.cloudColorOpacities = [100, 100, 100, 100];
+        settings.mapProjection = 'mercator';
+        settings.weatherMapCoverageFixVersion = 1;
+        try {
+            localStorage.setItem(KEY, JSON.stringify(settings));
+        } catch (error) {
+            console.warn('Could not save weather-map appearance migration.', error);
+        }
+    }
         settings.weatherRegionBoundsByLocation = settings.weatherRegionBoundsByLocation &&
             typeof settings.weatherRegionBoundsByLocation === 'object'
             ? { ...settings.weatherRegionBoundsByLocation } : {};
