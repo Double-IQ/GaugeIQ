@@ -2272,7 +2272,7 @@ updateNetworkDiagnostics();
         byId('rainfallRadarNearestDistance').textContent =
             Number.isFinite(nearest) ? Math.round(nearest) + ' km' : '—';
         byId('rainfallRadarNearestAmount').textContent =
-            Number.isFinite(nearestAmount) ? nearestAmount.toFixed(2) + ' mm/h at cell' : 'No wet cells';
+            Number.isFinite(nearestAmount) ? nearestAmount.toFixed(2) + ' mm/h' : 'No wet cells';
         byId('rainfallRadarTrendLabel').textContent = current ? 'SCAN TIME' : 'RAIN MOVEMENT';
         const movementLabels = {
             closing: 'Moving closer',
