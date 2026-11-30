@@ -238,7 +238,7 @@ try {
 <script type="module">
 import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-gl.mjs';
 
-(() => {
+(async () => {
     const KEY = 'gaugeiqWeatherMapAppearance';
     const LOCATION_ID = <?= json_encode($locationId) ?>;
     const selectedLocation = {
@@ -595,8 +595,28 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
     } catch (error) {
         console.warn('Could not load saved appearance settings.', error);
     }
-    // Load the saved rectangle before initialising the map; otherwise the map
-    // starts with the default bounds even though the settings are saved.
+    // The server is authoritative for the region actually used by satellite
+    // prefetch. Reconcile the selector with it before drawing the rectangle so
+    // stale browser-local settings cannot make the UI show a different region.
+    try {
+        const response = await fetch('/api/weather-map-region.php?location_id=' + encodeURIComponent(LOCATION_ID), {
+            credentials: 'same-origin', cache: 'no-store', headers: { 'Accept': 'application/json' }
+        });
+        if (!response.ok) throw new Error('Could not read the saved server coverage.');
+        const serverRegion = await response.json();
+        if (serverRegion.saved === true && validBounds(serverRegion.bounds)) {
+            settings.weatherRegionBounds = serverRegion.bounds.map(Number);
+            settings.weatherRegionBoundsByLocation = {
+                ...(settings.weatherRegionBoundsByLocation && typeof settings.weatherRegionBoundsByLocation === 'object'
+                    ? settings.weatherRegionBoundsByLocation : {}),
+                [String(LOCATION_ID)]: [...settings.weatherRegionBounds]
+            };
+            localStorage.setItem(KEY, JSON.stringify(settings));
+        }
+    } catch (error) {
+        console.warn('Could not reconcile the coverage selector with server settings.', error);
+    }
+    // Load the authoritative saved rectangle before initialising the map.
     if (!validBounds(settings.weatherRegionBounds)) settings.weatherRegionBounds = makeDefaultBounds();
     regionBounds = [...settings.weatherRegionBounds];
 
@@ -750,7 +770,7 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
             };
             if (LOCATION_ID === 1) settings.weatherRegionBounds = [...regionBounds];
             localStorage.setItem(KEY, JSON.stringify(settings));
-            document.getElementById('status').textContent = 'Coverage and appearance saved. Reload the weather map to apply the new server region.';
+            document.getElementById('status').textContent = 'Server coverage saved for Location ' + LOCATION_ID + '. Run satellite prefetch to rebuild the four frames using this rectangle, then reload the weather map.';
         } catch (error) {
             document.getElementById('status').textContent = error?.message || 'Could not save weather coverage.';
         } finally {
