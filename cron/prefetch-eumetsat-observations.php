@@ -87,65 +87,52 @@ register_shutdown_function(static function () use ($statusPath, $prefetchStarted
         ]);
     }
 });
-// Recolour the four EUMETSAT cloud-mask classes for GaugeIQ:
-// clear land = muted green, clear water = muted blue, cloud = satellite RGB,
-// with opaque white fallback; transparent/no-data pixels remain transparent.
+// Build a cloud-only overlay from the EUMETSAT classification mask and
+// Natural Colour Enhanced RGB. Clear land and sea are both fully transparent;
+// cloud pixels retain their real satellite RGB and share one opacity control.
 $recolourCloudMask = static function (string $png, ?string $satellitePng = null): ?string {
-    if (!function_exists('imagecreatefromstring') || !function_exists('imagepng')) return null;
+    if (!function_exists('imagecreatefromstring') || !function_exists('imagepng') || !is_string($satellitePng)) return null;
     $source = @imagecreatefromstring($png);
-    if ($source === false) return null;
-    $satellite = is_string($satellitePng) ? @imagecreatefromstring($satellitePng) : false;
+    $satellite = @imagecreatefromstring($satellitePng);
+    if ($source === false || $satellite === false) {
+        if ($source !== false) imagedestroy($source);
+        if ($satellite !== false) imagedestroy($satellite);
+        return null;
+    }
     $width = imagesx($source);
     $height = imagesy($source);
-    if ($satellite !== false && (imagesx($satellite) !== $width || imagesy($satellite) !== $height)) {
+    if (imagesx($satellite) !== $width || imagesy($satellite) !== $height) {
+        imagedestroy($source);
         imagedestroy($satellite);
-        $satellite = false;
+        return null;
     }
     $target = imagecreatetruecolor($width, $height);
     imagealphablending($target, false);
     imagesavealpha($target, true);
+    $transparent = imagecolorallocatealpha($target, 0, 0, 0, 127);
+    imagefill($target, 0, 0, $transparent);
     for ($py = 0; $py < $height; $py++) {
         for ($px = 0; $px < $width; $px++) {
-            $rgba = imagecolorsforindex($source, imagecolorat($source, $px, $py));
-            $r = $rgba['red']; $g = $rgba['green']; $b = $rgba['blue']; $a = $rgba['alpha'];
-            if ($a < 127) {
-                // The source WMS classes are near-pure green land, pure-blue water,
-                // and neutral white cloud. Tolerances allow minor PNG colour variation.
-                if ($g > 150 && $g > ($r * 2) && $g > ($b * 2)) {
-                    [$r, $g, $b] = [76, 145, 91]; // muted land green
-                } elseif ($b > 150 && $b > ($r * 2) && $b > ($g * 2)) {
-                    [$r, $g, $b] = [7, 24, 52]; // deep navy sea
-                } else {
-                    // Every remaining opaque mask pixel is cloud. The source
-                    // sometimes encodes cloud as black/dark pixels, so treating
-                    // only white as cloud leaves those pixels black on the map.
-                    $useSatelliteColour = false;
-                    if ($satellite !== false) {
-                        $satelliteRgba = imagecolorsforindex($satellite, imagecolorat($satellite, $px, $py));
-                        // GD alpha 127 is fully transparent. Transparent RGB values
-                        // are often stored as black and must never become opaque clouds.
-                        $satelliteBrightness = (int)round(
-                            0.2126 * $satelliteRgba['red'] +
-                            0.7152 * $satelliteRgba['green'] +
-                            0.0722 * $satelliteRgba['blue']
-                        );
-                        $useSatelliteColour = $satelliteRgba['alpha'] < 127 && $satelliteBrightness >= 18;
-                    }
-                    if ($useSatelliteColour) {
-                        $r = $satelliteRgba['red'];
-                        $g = $satelliteRgba['green'];
-                        $b = $satelliteRgba['blue'];
-                    } else {
-                        // If satellite colour is unavailable (or the pixel is on
-                        // the dark night side), keep a soft white cloud mask rather
-                        // than painting an opaque white tile over the basemap.
-                        [$r, $g, $b] = [255, 255, 255];
-                        $a = 58; // GD alpha 58 ~= 54% opacity; basemap remains visible.
-                    }
-                    if ($useSatelliteColour) $a = 0; // Real satellite RGB stays fully opaque in the tile.
-                }
-            }
-            $color = imagecolorallocatealpha($target, $r, $g, $b, $a);
+            $mask = imagecolorsforindex($source, imagecolorat($source, $px, $py));
+            if ($mask['alpha'] >= 127) continue;
+            $r = $mask['red']; $g = $mask['green']; $b = $mask['blue'];
+            // EUMETSAT clear-land and clear-water classes are green and blue.
+            // Leave both transparent so the basemap has identical visibility
+            // beneath the cloud layer regardless of whether it is land or sea.
+            $isClearLand = $g > 150 && $g > ($r * 2) && $g > ($b * 2);
+            $isClearWater = $b > 150 && $b > ($r * 2) && $b > ($g * 2);
+            if ($isClearLand || $isClearWater) continue;
+
+            // All remaining valid mask pixels are cloud. Keep the satellite RGB
+            // even on the night side; brightness is image detail, not validity.
+            $sat = imagecolorsforindex($satellite, imagecolorat($satellite, $px, $py));
+            $color = imagecolorallocatealpha(
+                $target,
+                $sat['red'],
+                $sat['green'],
+                $sat['blue'],
+                0 // Uniform pixel opacity; the map's cloud-opacity setting controls blending.
+            );
             imagesetpixel($target, $px, $py, $color);
         }
     }
@@ -153,13 +140,13 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng = null)
     imagepng($target);
     $result = ob_get_clean();
     imagedestroy($source);
-    if ($satellite !== false) imagedestroy($satellite);
+    imagedestroy($satellite);
     imagedestroy($target);
     return is_string($result) && substr($result, 0, 8) === "\x89PNG\r\n\x1a\n" ? $result : null;
 };
 
 // Fetch Natural Colour Enhanced RGB on the exact same Web Mercator tile bounds
-// as the cloud mask. Failure leaves the established white-mask fallback intact.
+// as the cloud mask. A missing RGB tile is a preparation failure, never a fake mask.
 $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y): ?string {
     $world = 20037508.342789244;
     $count = 1 << $z;
@@ -349,7 +336,7 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
                         $path = $directory . '/' . $y . '.png';
-                        $cloudColourMarker = $path . '.cloud-colour-v7';
+                        $cloudColourMarker = $path . '.cloud-colour-v8';
                         if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n") {
                             if ($variable !== 'cloud_cover' || is_file($cloudColourMarker)) {
                                 $locationProgress['completed_tiles']++;
@@ -359,12 +346,15 @@ foreach ($locations as $locationId) {
                             // Upgrade already-cached cloud tiles once, without refetching them.
                             $cachedPng = file_get_contents($path);
                             $satellitePng = $fetchCloudSatellitePng($time, $z, $x, $y);
-                            if ($satellitePng === null) $cloudSatelliteComplete = false;
+                            if ($satellitePng === null) {
+                                $cloudSatelliteComplete = false;
+                                throw new RuntimeException('Natural Colour Enhanced RGB unavailable while rebuilding cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
+                            }
                             $recoloured = is_string($cachedPng) ? $recolourCloudMask($cachedPng, $satellitePng) : null;
                             if ($recoloured !== null) {
                                 $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
                                 if (file_put_contents($upgradeTmp, $recoloured, LOCK_EX) === strlen($recoloured) && rename($upgradeTmp, $path)) {
-                                    if ($satellitePng !== null) file_put_contents($cloudColourMarker, 'v7', LOCK_EX);
+                                    if ($satellitePng !== null) file_put_contents($cloudColourMarker, 'v8', LOCK_EX);
                                 } else {
                                     @unlink($upgradeTmp);
                                     throw new RuntimeException('Could not upgrade cached EUMETSAT cloud tile.');
@@ -424,7 +414,7 @@ foreach ($locations as $locationId) {
                             $png = $recoloured;
                             if ($satellitePng === null) {
                                 $cloudSatelliteComplete = false;
-                                error_log('GaugeIQ Natural Colour Enhanced RGB unavailable for ' . $time . ' tile ' . $z . '/' . $x . '/' . $y . '; retaining white cloud-mask fallback.');
+                                throw new RuntimeException('Natural Colour Enhanced RGB unavailable for cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '; refusing to publish an artificial cloud mask.');
                             }
                         }
                         $tmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
@@ -472,7 +462,7 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        $markerData = ['time' => $time, 'bounds' => $bounds, 'preparedAt' => gmdate('c'), 'maxZoom' => 4, 'cloudStyleVersion' => $cloudSatelliteComplete ? 7 : 5];
+        $markerData = ['time' => $time, 'bounds' => $bounds, 'preparedAt' => gmdate('c'), 'maxZoom' => 4, 'cloudStyleVersion' => $cloudSatelliteComplete ? 8 : 0];
         $tmp = $marker . '.' . bin2hex(random_bytes(5)) . '.tmp';
         $encoded = json_encode($markerData, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         if (file_put_contents($tmp, $encoded, LOCK_EX) !== strlen($encoded) || !rename($tmp, $marker)) {
