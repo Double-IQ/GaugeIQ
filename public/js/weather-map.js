@@ -778,6 +778,8 @@ protocolOptions.fileReaderConfig = {
                                 type: 'raster',
                                 tiles: [tileUrl.href + '&z={z}&x={x}&y={y}'],
                                 tileSize: 256,
+                                bounds: weatherRegionBounds,
+                                minzoom: 2,
                                 maxzoom: 4
                             };
                             frame.usingPreparedTiles = true;
@@ -948,6 +950,8 @@ protocolOptions.fileReaderConfig = {
                     type: 'raster',
                     tiles: [urls[index] + '&z={z}&x={x}&y={y}'],
                     tileSize: 256,
+                    bounds: weatherRegionBounds,
+                    minzoom: 2,
                     maxzoom: 8
                 });
                 map.addLayer({
