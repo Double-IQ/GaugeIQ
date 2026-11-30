@@ -6050,10 +6050,10 @@ body.gaugeiq-menu-open{overflow:hidden}
 .rainfall-radar-system-status.is-offline{color:#f07878;background:rgba(240,120,120,.09);border-color:rgba(240,120,120,.32)}
 .rainfall-radar-card .rainfall-nowcast-heading h2,.rainfall-radar-card .rainfall-nowcast-heading .label{color:var(--text);font-size:22px;font-weight:750;letter-spacing:-.02em}
 .rainfall-radar-card .rainfall-nowcast-source{padding:6px 8px;border:1px solid rgba(104,210,255,.25);border-radius:6px;background:rgba(53,196,235,.08);color:#9bd0ff;font-size:9px;font-weight:800;letter-spacing:.1em}
-.rainfall-radar-layout{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(150px,.88fr);gap:16px;align-items:center;margin-top:14px}
-.rainfall-radar-scope-wrap{min-width:0;display:flex;flex-direction:column;align-items:center}
+.rainfall-radar-layout{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:12px;align-items:stretch;margin-top:14px}
+.rainfall-radar-scope-wrap{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
 .rainfall-radar-topline{width:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;color:#83a8bd;font-size:9px;font-weight:800;letter-spacing:.1em}.rainfall-radar-topline .rainfall-radar-range{display:block}.rainfall-radar-section-label{width:100%;display:flex;justify-content:space-between;gap:8px;color:#83a8bd;font-size:9px;font-weight:800;letter-spacing:.1em}
-.rainfall-radar-plot{position:relative;width:min(100%,350px);aspect-ratio:1;margin:4px auto 0;overflow:visible}
+.rainfall-radar-plot{position:relative;width:min(100%,310px);aspect-ratio:1;margin:4px auto 0;overflow:visible}
 .rainfall-radar-plot>.rainfall-radar-map.maplibregl-map{position:absolute;z-index:0;left:6.25%;top:6.25%;width:87.5%;height:87.5%;overflow:hidden;border-radius:50%;background:radial-gradient(circle at 50% 50%,#102E3B 0%,#07131D 100%);transform:rotate(0deg);transform-origin:50% 50%;transition:transform 180ms ease-out;will-change:transform}
 .rainfall-radar-map .maplibregl-canvas-container,.rainfall-radar-map .maplibregl-canvas{border-radius:50%}
 .rainfall-radar-map .maplibregl-control-container{display:none}
@@ -6072,13 +6072,13 @@ body.gaugeiq-menu-open{overflow:hidden}
 .rainfall-radar-legend i{display:inline-block;width:7px;height:7px;border-radius:50%}
 .rainfall-legend-low{background:#36b9d6}.rainfall-legend-mid{background:#45d69d}.rainfall-legend-high{background:#e7c84b}
 .rainfall-radar-empty{margin:8px 0 0;color:#91a9c7;font-size:10px;text-align:center}
-.rainfall-radar-readouts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
-.rainfall-radar-readout-primary,.rainfall-radar-readout-grid>div{padding:11px 12px;border:1px solid var(--border);border-radius:9px;background:var(--surface);min-width:0}
-.rainfall-radar-readout-primary{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.rainfall-radar-readouts{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;min-width:0;align-content:stretch}
+.rainfall-radar-readout-primary,.rainfall-radar-readout-grid>div{padding:11px 12px;border:1px solid var(--border);border-radius:9px;background:var(--card);min-width:0}
+.rainfall-radar-readout-primary{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px}
 .rainfall-radar-readout-primary>span,.rainfall-radar-readout-grid>div>span{display:block;color:var(--muted);font-size:9px;font-weight:700;letter-spacing:.07em}
 .rainfall-radar-readout-primary>strong{display:block;color:var(--text);font-size:24px;line-height:1.1;font-weight:750;white-space:nowrap}
 .rainfall-radar-readout-primary>strong small{font-size:12px;color:var(--muted)}
-.rainfall-radar-readout-grid{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.rainfall-radar-readout-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
 .rainfall-radar-readout-grid>div strong{display:block;margin-top:5px;color:var(--text);font-size:15px;line-height:1.25;overflow-wrap:anywhere}
 .rainfall-radar-readout-grid>div small{display:block;margin-top:3px;color:var(--muted);font-size:10px}
 .rainfall-radar-timeline{margin-top:16px;padding:13px;border:1px solid rgba(117,164,211,.18);border-radius:12px;background:rgba(4,17,29,.46)}
@@ -6102,7 +6102,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 @keyframes rainfall-radar-rotation{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @media(max-width:560px){
  .rainfall-radar-card{padding:16px}
- .rainfall-radar-layout{grid-template-columns:minmax(0,1fr);gap:12px}
+ .rainfall-radar-layout{grid-template-columns:minmax(0,1fr);gap:12px}\n .rainfall-radar-scope-wrap{padding:10px}\n .rainfall-radar-plot{width:min(100%,330px)}\n .rainfall-radar-readouts{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:8px}\n .rainfall-radar-readout-primary{flex-direction:row;align-items:center;justify-content:space-between}\n .rainfall-radar-readout-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .rainfall-radar-plot{width:min(100%,330px)}
  .rainfall-radar-readouts{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
  .rainfall-radar-readout-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
