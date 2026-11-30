@@ -161,7 +161,7 @@ try {
     if (PHP_SAPI !== 'cli' && !defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
         $preparedDirectory = $directory . '/prepared';
         $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
-        foreach ($frames as $frame) {
+        foreach ($frames as &$frame) {
             $marker = $preparedDirectory . '/' . hash('sha256', $frame['time'] . '|' . $regionHash) . '.json';
             if (!is_file($marker)) {
                 throw new RuntimeException('The selected EUMETSAT observations have not yet been fully prepared on the server.');
@@ -175,6 +175,7 @@ try {
             $frame['preparedAt'] = (string)$markerData['preparedAt'];
             $frame['cloudStyleVersion'] = (int)($markerData['cloudStyleVersion'] ?? 0);
         }
+        unset($frame);
     }
 
     echo json_encode([
