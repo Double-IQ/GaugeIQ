@@ -119,8 +119,10 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng = null)
             // EUMETSAT clear-land and clear-water classes are green and blue.
             // Leave both transparent so the basemap has identical visibility
             // beneath the cloud layer regardless of whether it is land or sea.
-            $isClearLand = $g > 150 && $g > ($r * 2) && $g > ($b * 2);
-            $isClearWater = $b > 150 && $b > ($r * 2) && $b > ($g * 2);
+            $isLegacyRecolouredLand = abs($r - 76) <= 3 && abs($g - 145) <= 3 && abs($b - 91) <= 3;
+            $isLegacyRecolouredWater = abs($r - 7) <= 3 && abs($g - 24) <= 3 && abs($b - 52) <= 3;
+            $isClearLand = ($g > 150 && $g > ($r * 2) && $g > ($b * 2)) || $isLegacyRecolouredLand;
+            $isClearWater = ($b > 150 && $b > ($r * 2) && $b > ($g * 2)) || $isLegacyRecolouredWater;
             if ($isClearLand || $isClearWater) continue;
 
             // All remaining valid mask pixels are cloud. Keep the satellite RGB
