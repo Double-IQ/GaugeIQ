@@ -32,6 +32,20 @@ const appearanceDefaults = {
             console.warn('Could not read saved weather-map appearance settings.', error);
         }
 
+        // One-time correction: clouds must be opaque and regional coverage is
+        // shown on a flat map, not as a globe-shaped projection.
+        if (Number(appearance.weatherMapCoverageFixVersion || 0) < 1) {
+            appearance.cloudOpacity = 100;
+            appearance.cloudColorOpacities = [100, 100, 100, 100];
+            appearance.mapProjection = 'mercator';
+            appearance.weatherMapCoverageFixVersion = 1;
+            try {
+                localStorage.setItem('gaugeiqWeatherMapAppearance', JSON.stringify(appearance));
+            } catch (error) {
+                console.warn('Could not save weather-map appearance migration.', error);
+            }
+        }
+
         // The map can be restored from the browser back/forward cache after
         // changing Appearance. Re-read saved settings on restoration so the
         // protocol's colour scale (including per-colour cloud alpha) is rebuilt.
