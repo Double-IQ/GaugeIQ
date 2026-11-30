@@ -661,6 +661,8 @@ protocolOptions.fileReaderConfig = {
                     type: item.type,
                     time: Date.parse(item.time),
                     frameTime: String(item.time),
+                    preparedAt: String(item.preparedAt || ''),
+                    cloudStyleVersion: Number(item.cloudStyleVersion || 0),
                     url: item.url,
                     serverProxy: item.serverProxy === true,
                     // All observed frames are rendered only through GaugeIQ's server tile endpoint.
@@ -1173,9 +1175,18 @@ protocolOptions.fileReaderConfig = {
                 if (!response.ok) return;
                 const schedule = await response.json();
                 if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) return;
-                const publishedTimes = schedule.frames.map(frame => String(frame.time || '')).sort().join('|');
-                const displayedTimes = animationFrames.map(frame => String(frame.frameTime || '')).sort().join('|');
-                if (publishedTimes && publishedTimes !== displayedTimes) {
+                // Compare the prepared generation as well as timestamps. A
+                // Flush All + rebuild can recreate the same four observation
+                // times with new PNGs; comparing timestamps alone leaves the
+                // browser showing its old (possibly black) decoded tiles.
+                const generationKey = frames => frames.map(frame => [
+                    String(frame.time || frame.frameTime || ''),
+                    String(frame.preparedAt || ''),
+                    String(frame.cloudStyleVersion || 0)
+                ].join('@')).sort().join('|');
+                const publishedGeneration = generationKey(schedule.frames);
+                const displayedGeneration = generationKey(animationFrames);
+                if (publishedGeneration && publishedGeneration !== displayedGeneration) {
                     prepareAnimation(true);
                 }
             } catch (error) {
@@ -1185,8 +1196,9 @@ protocolOptions.fileReaderConfig = {
                 scheduleCheckInProgress = false;
             }
         };
-        // Satellite observations update hourly, so a 15-minute check is sufficient.
-        window.setInterval(checkForNewObservationFrames, 30 * 60 * 1000);
+        // Check frequently enough to pick up an admin flush/rebuild promptly.
+        // The endpoint is cache-free and only returns a complete four-frame set.
+        window.setInterval(checkForNewObservationFrames, 60 * 1000);
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') checkForNewObservationFrames();
         });
