@@ -115,15 +115,17 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng = null)
                     [$r, $g, $b] = [76, 145, 91]; // muted land green
                 } elseif ($b > 150 && $b > ($r * 2) && $b > ($g * 2)) {
                     [$r, $g, $b] = [7, 24, 52]; // deep navy sea
-                } elseif ($r >= 220 && $g >= 220 && $b >= 220 &&
-                    (max($r, $g, $b) - min($r, $g, $b)) <= 24) {
+                } else {
+                    // Every remaining opaque mask pixel is cloud. The source
+                    // sometimes encodes cloud as black/dark pixels, so treating
+                    // only white as cloud leaves those pixels black on the map.
                     if ($satellite !== false) {
                         $satelliteRgba = imagecolorsforindex($satellite, imagecolorat($satellite, $px, $py));
                         $r = $satelliteRgba['red'];
                         $g = $satelliteRgba['green'];
                         $b = $satelliteRgba['blue'];
                     } else {
-                        [$r, $g, $b] = [255, 255, 255]; // fallback when RGB imagery is unavailable
+                        [$r, $g, $b] = [255, 255, 255]; // opaque white cloud fallback
                     }
                     $a = 0; // PHP GD alpha 0 = fully opaque
                 }
