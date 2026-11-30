@@ -147,7 +147,13 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
             $isLegacyRecolouredWater = abs($r - 7) <= 3 && abs($g - 24) <= 3 && abs($b - 52) <= 3;
             $isClearLand = ($g > 150 && $g > ($r * 2) && $g > ($b * 2)) || $isLegacyRecolouredLand;
             $isClearWater = ($b > 150 && $b > ($r * 2) && $b > ($g * 2)) || $isLegacyRecolouredWater;
-            if ($isClearLand || $isClearWater) continue;
+            if ($isClearLand || $isClearWater) {
+                // Restore the opaque styled land/sea base beneath the cloud pixels.
+                $base = $isClearLand ? [76, 145, 91] : [7, 24, 52];
+                $color = imagecolorallocatealpha($target, $base[0], $base[1], $base[2], 0);
+                imagesetpixel($target, $px, $py, $color);
+                continue;
+            }
 
             // All remaining valid mask pixels are cloud. Keep the satellite RGB
             // even on the night side; brightness is image detail, not validity.
