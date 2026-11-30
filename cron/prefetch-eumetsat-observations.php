@@ -235,7 +235,7 @@ foreach ($locations as $locationId) {
     // this run. Counts mirror the same Web Mercator range calculations below.
     $tileCoverage = [];
     $tilesPerFramePerLayer = 0;
-    for ($z = 0; $z <= 4; $z++) {
+    for ($z = 2; $z <= 4; $z++) {
         $count = 1 << $z;
         $tileX = static fn(float $lon): int => max(0, min($count - 1, (int)floor(($lon + 180.0) / 360.0 * $count)));
         $tileY = static function (float $lat) use ($count): int {
@@ -310,9 +310,9 @@ foreach ($locations as $locationId) {
         // based on its marker; validate/reuse each PNG individually in the tile loop.
         $cloudSatelliteComplete = true;
         foreach (['precipitation' => 'msg_fes:h60b', 'cloud_cover' => 'msg_fes:clm'] as $variable => $layer) {
-            // Zoom 0-4 covers the configured region with a bounded tile count.
+            // Zoom 2-4 matches the supported weather-map display range.
             // MapLibre overzooms the prepared native tiles at higher display zooms.
-            for ($z = 0; $z <= 4; $z++) {
+            for ($z = 2; $z <= 4; $z++) {
                 $count = 1 << $z;
                 $tileX = static fn(float $lon): int => max(0, min($count - 1, (int)floor(($lon + 180.0) / 360.0 * $count)));
                 $tileY = static function (float $lat) use ($count): int {
@@ -464,7 +464,7 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        $markerData = ['time' => $time, 'bounds' => $bounds, 'preparedAt' => gmdate('c'), 'maxZoom' => 4, 'cloudStyleVersion' => $cloudSatelliteComplete ? 8 : 0];
+        $markerData = ['time' => $time, 'bounds' => $bounds, 'preparedAt' => gmdate('c'), 'minZoom' => 2, 'maxZoom' => 4, 'cloudStyleVersion' => $cloudSatelliteComplete ? 8 : 0];
         $tmp = $marker . '.' . bin2hex(random_bytes(5)) . '.tmp';
         $encoded = json_encode($markerData, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         if (file_put_contents($tmp, $encoded, LOCK_EX) !== strlen($encoded) || !rename($tmp, $marker)) {
@@ -488,6 +488,7 @@ foreach ($locations as $locationId) {
         if (!is_array($verifiedData) ||
             ($verifiedData['time'] ?? null) !== $verifiedTime ||
             ($verifiedData['bounds'] ?? null) !== $bounds ||
+            (int)($verifiedData['minZoom'] ?? 0) !== 2 ||
             (int)($verifiedData['maxZoom'] ?? 0) !== 4) {
             throw new RuntimeException('Location ' . $locationId . ' is missing a valid prepared marker for observed frame ' . $verifiedTime . '.');
         }
