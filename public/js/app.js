@@ -355,8 +355,8 @@ function updateWindCompassButton() {
 async function enableWindCompass() {
     if (!('DeviceOrientationEvent' in window)) {
         if (windCompassStatus) windCompassStatus.textContent = 'Compass unavailable';
-        if (windCompassButton) windCompassButton.disabled = true;
-        return;
+        updateWindCompassButton();
+        return false;
     }
 
     try {
@@ -2338,7 +2338,7 @@ updateNetworkDiagnostics();
         if (permissionPreviouslyGranted) {
             localStorage.setItem(permissionStorageKey, 'true');
         }
-        enabled = !permissionApi && localStorage.getItem(storageKey) === 'true';
+        enabled = windCompassEnabled;
     } catch {}
     let listening = false;
     let nativeHeadingSeen = false;
