@@ -1506,6 +1506,14 @@ body.gaugeiq-menu-open{overflow:hidden}
 }
 .wind-hud-card .wind-hud-compass-switch.is-enabled:hover{background:rgba(255,193,132,.24)}
 .wind-hud-card .wind-hud-compass-switch:disabled{opacity:.55;cursor:not-allowed}
+.wind-hud-card .wind-hud-compass-switch:not(.is-enabled):not(:disabled),
+.rainfall-radar-card .rainfall-radar-compass-button:not(.is-enabled):not(:disabled){
+  animation:compass-switch-pulse 1.8s ease-in-out infinite;
+}
+@keyframes compass-switch-pulse{
+  0%,100%{box-shadow:0 0 0 0 rgba(53,196,235,0),inset 0 1px 0 rgba(255,255,255,.06)}
+  50%{box-shadow:0 0 0 4px rgba(53,196,235,.13),0 0 13px rgba(53,196,235,.24),inset 0 1px 0 rgba(255,255,255,.06)}
+}
 .wind-hud-card .wind-compass-controls{margin-top:8px;min-height:0}
 @media(max-width:420px){.wind-hud-card .wind-hud-compass-switch{min-height:29px;padding:5px 8px;font-size:9px}}
 
@@ -6122,8 +6130,19 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 
 /* Keep the radar card aligned with the dashboard card theme; the radar plot itself remains dark for contrast. */
-.rainfall-radar-card .rainfall-radar-source,
-.rainfall-radar-card .rainfall-radar-compass-button{color:var(--text);border-color:var(--border);background:var(--surface)}
+.rainfall-radar-card .rainfall-radar-source{color:var(--muted)}
+.rainfall-radar-card .rainfall-radar-compass-button{
+  color:#35c4eb;border:1px solid rgba(53,196,235,.7);background:rgba(53,196,235,.16);
+  border-radius:7px;font-weight:800;letter-spacing:.045em;text-transform:uppercase;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
+  transition:background .16s ease,border-color .16s ease,color .16s ease;
+}
+.rainfall-radar-card .rainfall-radar-compass-button:hover{background:rgba(53,196,235,.24)}
+.rainfall-radar-card .rainfall-radar-compass-button.is-enabled{
+  border-color:rgba(255,193,132,.78);background:rgba(255,193,132,.16);color:#ffc184;
+}
+.rainfall-radar-card .rainfall-radar-compass-button.is-enabled:hover{background:rgba(255,193,132,.24)}
+.rainfall-radar-card .rainfall-radar-compass-button:disabled{opacity:.55;cursor:not-allowed}
 .rainfall-radar-card .rainfall-radar-topline,
 .rainfall-radar-card .rainfall-radar-section-label,
 .rainfall-radar-card .rainfall-radar-empty,
