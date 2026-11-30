@@ -1363,7 +1363,7 @@ if ($current && !empty($current['observed_at'])) {
         <div class="weather-map-credits-heading">
             <span class="weather-map-credits-kicker">TRANSPARENCY &amp; SOURCES</span>
             <span class="weather-map-credits-title" id="weatherMapCreditsTitle">Credits &amp; Data Sources</span>
-            <span class="weather-map-credits-intro">Map imagery and forecast layers, with source information and licensing.</span>
+            <span class="weather-map-credits-intro"></span>
             <span class="weather-map-inline-attribution" aria-label="Map and satellite data attribution">
                 <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">© OpenFreeMap</a>
                 · <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a>
