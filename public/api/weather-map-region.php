@@ -8,10 +8,35 @@ function regionApiFail(int $status,string $message): never {
     http_response_code($status); echo json_encode(['error'=>$message]); exit;
 }
 try {
-    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
-        header('Allow: POST'); regionApiFail(405,'Method not allowed.');
-    }
+    $method = strtoupper((string)($_SERVER['REQUEST_METHOD'] ?? 'GET'));
     if (!is_file($configPath)) regionApiFail(503,'GaugeIQ is not installed.');
+    if ($method === 'GET') {
+        $locationId = filter_var($_GET['location_id'] ?? null, FILTER_VALIDATE_INT);
+        if (!in_array($locationId, [1, 2], true)) regionApiFail(400, 'Invalid GaugeIQ location.');
+        require_once __DIR__.'/../../app/Database.php';
+        require_once __DIR__.'/../../app/WeatherMapRegionSettings.php';
+        $config = require $configPath;
+        $pdo = (new Database($config))->pdo();
+        $stmt = $pdo->prepare('SELECT value FROM gaugeiq_settings WHERE `key` = ? LIMIT 1');
+        $stmt->execute(['weather_map_region_bounds_location_'.$locationId]);
+        $stored = $stmt->fetchColumn();
+        $hasSavedBounds = false;
+        if (is_string($stored)) {
+            $decoded = json_decode($stored, true);
+            if (is_array($decoded)) {
+                try { WeatherMapRegionSettings::validate($decoded); $hasSavedBounds = true; } catch (Throwable) {}
+            }
+        }
+        echo json_encode([
+            'saved' => $hasSavedBounds,
+            'location_id' => $locationId,
+            'bounds' => WeatherMapRegionSettings::get($pdo, $locationId),
+        ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        exit;
+    }
+    if ($method !== 'POST') {
+        header('Allow: GET, POST'); regionApiFail(405,'Method not allowed.');
+    }
     $origin=(string)($_SERVER['HTTP_ORIGIN'] ?? '');
     $host=strtolower((string)($_SERVER['HTTP_HOST'] ?? ''));
     $originParts=$origin!==''?parse_url($origin):false;
