@@ -282,6 +282,23 @@ foreach ($locations as $locationId) {
         }
     }
 
+    // Withdraw the entire published window before rebuilding it. The public
+    // frames API requires all four markers, so clients can never observe a
+    // partially rebuilt mixture of old and new frames.
+    $preparedDir = $prefetchCacheRoot . '/prepared';
+    if (!is_dir($preparedDir) && !mkdir($preparedDir, 0750, true) && !is_dir($preparedDir)) {
+        throw new RuntimeException('Could not create EUMETSAT prepared-frame directory.');
+    }
+    foreach ($schedule['frames'] as $scheduledFrame) {
+        $scheduledTime = (string)($scheduledFrame['time'] ?? '');
+        if ($scheduledTime !== '') {
+            $oldMarker = $preparedDir . '/' . hash('sha256', $scheduledTime . '|' . $regionHash) . '.json';
+            if (is_file($oldMarker) && !@unlink($oldMarker)) {
+                throw new RuntimeException('Could not withdraw the previous prepared-frame marker.');
+            }
+        }
+    }
+
     $locationProgress = [
         'location' => (string)$locationId, 'frame' => '', 'layer' => '', 'zoom' => null,
         'tile' => '', 'stage' => 'starting', 'completed_tiles' => 0,
@@ -350,7 +367,10 @@ foreach ($locations as $locationId) {
                                     throw new RuntimeException('Could not upgrade cached EUMETSAT cloud tile.');
                                 }
                             } else {
-                                error_log('GaugeIQ cloud-mask recolouring skipped: PHP GD is unavailable or PNG decode failed.');
+                                throw new RuntimeException(
+                                    'Cloud tile recolouring failed for ' . $time . ' tile ' .
+                                    $z . '/' . $x . '/' . $y . '; refusing to publish a possibly black cloud frame.'
+                                );
                             }
                             $locationProgress['completed_tiles']++;
                             $publishTileProgress();
@@ -392,8 +412,13 @@ foreach ($locations as $locationId) {
                         if ($variable === 'cloud_cover') {
                             $satellitePng = $fetchCloudSatellitePng($time, $z, $x, $y);
                             $recoloured = $recolourCloudMask($png, $satellitePng);
-                            if ($recoloured !== null) $png = $recoloured;
-                            else error_log('GaugeIQ cloud-mask recolouring skipped: PHP GD is unavailable or PNG decode failed.');
+                            if ($recoloured === null) {
+                                throw new RuntimeException(
+                                    'Cloud tile recolouring failed for ' . $time . ' tile ' .
+                                    $z . '/' . $x . '/' . $y . '; refusing to store an unprocessed cloud mask.'
+                                );
+                            }
+                            $png = $recoloured;
                             if ($satellitePng === null) {
                                 $cloudSatelliteComplete = false;
                                 error_log('GaugeIQ Natural Colour Enhanced RGB unavailable for ' . $time . ' tile ' . $z . '/' . $x . '/' . $y . '; retaining white cloud-mask fallback.');
