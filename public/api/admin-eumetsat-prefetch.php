@@ -142,7 +142,7 @@ if (!AdminAuth::verifyCsrf($csrf)) {
 }
 
 $action = (string)($_POST['action'] ?? 'run');
-if ($action === 'flush_latest') {
+if ($action === 'flush_all') {
     $config = require $root . '/config/local.php';
     $cacheBase = (string)($config['weather_map_cache']['directory'] ?? ($root . '/storage/weather-map-cache'));
     if ($cacheBase === '' || $cacheBase[0] !== '/') eumetsatAdminResponse(500, ['error' => 'Invalid weather-map cache directory.']);
@@ -161,105 +161,83 @@ if ($action === 'flush_latest') {
         $stmt = $pdo->prepare("SELECT value FROM gaugeiq_settings WHERE `key` = ? LIMIT 1");
         $stmt->execute(['second_location_enabled']);
         if ((string)$stmt->fetchColumn() === '1') $locationIds[] = '2';
+
         $flushed = [];
         $preparedDir = $cacheRoot . '/prepared';
         foreach ($locationIds as $locationId) {
-            $oldGet = $_GET;
-            $_GET = ['location_id' => $locationId];
-            ob_start();
-            try {
-                if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) define('GAUGEIQ_EUMETSAT_PREFETCH', true);
-                require $root . '/public/api/weather-map-frames.php';
-                $scheduleJson = (string)ob_get_contents();
-            } finally {
-                ob_end_clean();
-                $_GET = $oldGet;
-            }
-            $schedule = json_decode($scheduleJson, true);
-            $frames = is_array($schedule['frames'] ?? null) ? $schedule['frames'] : [];
-            $latestTime = (string)($frames[0]['time'] ?? '');
-            if ($latestTime === '') continue;
             $bounds = WeatherMapRegionSettings::get($pdo, (int)$locationId);
             $regionHash = hash('sha256', json_encode($bounds, JSON_THROW_ON_ERROR));
-            $marker = $preparedDir . '/' . hash('sha256', $latestTime . '|' . $regionHash) . '.json';
-            $frameDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $latestTime, new DateTimeZone('UTC'));
-            if (!$frameDate || $frameDate->format('Y-m-d\\TH:i:s\\Z') !== $latestTime) {
-                throw new RuntimeException('The latest satellite frame has an invalid timestamp; nothing was deleted.');
+            $regionDirectory = $cacheRoot . '/' . $regionHash;
+            $deletedTiles = 0;
+            $deletedFiles = 0;
+            $deletedFrames = 0;
+
+            // Remove every downloaded observation timestamp for this saved region,
+            // not just the newest one. Both precipitation and cloud tiles are removed.
+            if (is_dir($regionDirectory)) {
+                foreach (new DirectoryIterator($regionDirectory) as $frameEntry) {
+                    if ($frameEntry->isDot() || !$frameEntry->isDir() || !preg_match('/^\\d{12}$/', $frameEntry->getFilename())) continue;
+                    $iterator = new RecursiveIteratorIterator(
+                        new RecursiveDirectoryIterator($frameEntry->getPathname(), FilesystemIterator::SKIP_DOTS),
+                        RecursiveIteratorIterator::CHILD_FIRST
+                    );
+                    foreach ($iterator as $entry) {
+                        $path = $entry->getPathname();
+                        if ($entry->isDir()) {
+                            if (!@rmdir($path)) throw new RuntimeException('Could not remove satellite cache directory: ' . $path);
+                        } else {
+                            if (!@unlink($path)) throw new RuntimeException('Could not delete satellite cache file: ' . $path);
+                            $deletedFiles++;
+                            if (str_ends_with($path, '.png')) $deletedTiles++;
+                        }
+                    }
+                    if (!@rmdir($frameEntry->getPathname())) throw new RuntimeException('Could not remove satellite frame directory.');
+                    $deletedFrames++;
+                }
+                @rmdir($regionDirectory);
             }
 
-            // The marker alone is not the cached frame. Remove the complete
-            // region/timestamp directory (both layers, every zoom and tile),
-            // then remove its publication marker so the audit reports NOT READY.
-            $frameDirectory = $cacheRoot . '/' . $regionHash . '/' . $frameDate->format('YmdHi');
-            $deletedTiles = 0;
-            if (is_dir($frameDirectory)) {
-                $iterator = new RecursiveIteratorIterator(
-                    new RecursiveDirectoryIterator($frameDirectory, FilesystemIterator::SKIP_DOTS),
-                    RecursiveIteratorIterator::CHILD_FIRST
-                );
-                foreach ($iterator as $entry) {
-                    $path = $entry->getPathname();
-                    if ($entry->isDir()) {
-                        if (!@rmdir($path)) throw new RuntimeException('Could not remove satellite cache directory: ' . $path);
-                    } else {
-                        if (!@unlink($path)) throw new RuntimeException('Could not delete satellite cache file: ' . $path);
-                        if (str_ends_with($path, '.png')) $deletedTiles++;
+            // Prepared markers are publication records, not tile data. Remove all
+            // markers belonging to this region so no old frame can be advertised.
+            $deletedMarkers = 0;
+            if (is_dir($preparedDir)) {
+                foreach (new DirectoryIterator($preparedDir) as $markerEntry) {
+                    if ($markerEntry->isDot() || !$markerEntry->isFile() || $markerEntry->getExtension() !== 'json') continue;
+                    $markerData = json_decode((string)@file_get_contents($markerEntry->getPathname()), true);
+                    if (is_array($markerData) && ($markerData['bounds'] ?? null) === $bounds) {
+                        if (!@unlink($markerEntry->getPathname())) throw new RuntimeException('Could not remove a prepared satellite-frame marker.');
+                        $deletedMarkers++;
                     }
                 }
-                if (!@rmdir($frameDirectory)) {
-                    throw new RuntimeException('Could not remove the latest satellite frame directory.');
-                }
             }
-            $markerDeleted = !is_file($marker) || @unlink($marker);
-            if (!$markerDeleted) throw new RuntimeException('Satellite tiles were deleted, but the prepared-frame marker could not be removed.');
             $flushed[] = [
-                'location' => $locationId,
-                'time' => $latestTime,
-                'deleted_tiles' => $deletedTiles,
-                'marker_deleted' => is_file($marker) ? false : true,
+                'location' => $locationId, 'deleted_frames' => $deletedFrames,
+                'deleted_tiles' => $deletedTiles, 'deleted_files' => $deletedFiles,
+                'deleted_markers' => $deletedMarkers,
             ];
         }
-        $state = $readStatus();
-        // Keep the visible progress/diagnostics in sync with the physical cache
-        // deletion. The previous prefetch's final 4/4 and 100% values must not
-        // survive a flush and make the deleted frame appear to still exist.
-        foreach ($flushed as $item) {
-            $locationId = (string)($item['location'] ?? '');
-            $latestTime = (string)($item['time'] ?? '');
-            if ($locationId === '' || !isset($state['diagnostics'][$locationId]) || !is_array($state['diagnostics'][$locationId])) continue;
-            $diagnostic =& $state['diagnostics'][$locationId];
-            $selected = is_array($diagnostic['selectedFrames'] ?? null) ? $diagnostic['selectedFrames'] : [];
-            $verified = is_array($diagnostic['verifiedPreparedFrames'] ?? null) ? $diagnostic['verifiedPreparedFrames'] : $selected;
-            $verified = array_values(array_filter($verified, static fn($time): bool => (string)$time !== $latestTime));
-            $diagnostic['verifiedPreparedFrames'] = $verified;
-            $diagnostic['preparedFrameCount'] = count($verified);
-            unset($diagnostic);
 
-            $coverage = $state['diagnostics'][$locationId]['tileCoverage'] ?? [];
-            $tilesPerFrame = (int)($coverage['tilesPerFramePerLayer'] ?? 0) * (int)($coverage['layersPerFrame'] ?? 2);
-            $frameTotal = max(1, (int)($coverage['frames'] ?? 4));
-            $totalTiles = $tilesPerFrame * $frameTotal;
-            if ($tilesPerFrame > 0) {
-                $remainingFrames = count($verified);
-                $completedTiles = min($totalTiles, $tilesPerFrame * $remainingFrames);
-                $state['progress'] = array_merge(is_array($state['progress'] ?? null) ? $state['progress'] : [], [
-                    'location' => $locationId,
-                    'completed_tiles' => $completedTiles,
-                    'total_tiles' => $totalTiles,
-                    'percent' => (int)floor(($completedTiles / $totalTiles) * 100),
-                    'completed_frames' => $remainingFrames,
-                    'stage' => $remainingFrames . ' of ' . $frameTotal . ' frames remain after flush',
-                    'frame' => $latestTime,
-                ]);
+        $state = $readStatus();
+        foreach ($locationIds as $locationId) {
+            if (isset($state['diagnostics'][$locationId]) && is_array($state['diagnostics'][$locationId])) {
+                $state['diagnostics'][$locationId]['preparedFrameCount'] = 0;
+                $state['diagnostics'][$locationId]['verifiedPreparedFrames'] = [];
             }
         }
+        $state['progress'] = [
+            'completed_tiles' => 0, 'total_tiles' => 0, 'percent' => 0,
+            'completed_frames' => 0, 'stage' => 'all downloaded satellite frames flushed',
+        ];
         $state['status'] = 'flushed';
-        $state['latest_frame_flushed_at'] = gmdate('c');
-        $state['latest_frame_flushed'] = $flushed;
-        $deletedTileTotal = array_sum(array_map(static fn(array $item): int => (int)($item['deleted_tiles'] ?? 0), $flushed));
-        $state['message'] = count($flushed)
-            ? sprintf('Latest server-side frame flushed for %d location(s): %d cached PNG tiles deleted. Older frames retained; run prefetch to rebuild it.', count($flushed), $deletedTileTotal)
-            : 'No latest server-side frame data or prepared marker was found.';
+        $state['all_frames_flushed_at'] = gmdate('c');
+        $state['all_frames_flushed'] = $flushed;
+        $deletedTileTotal = array_sum(array_map(static fn(array $item): int => (int)$item['deleted_tiles'], $flushed));
+        $deletedFrameTotal = array_sum(array_map(static fn(array $item): int => (int)$item['deleted_frames'], $flushed));
+        $deletedMarkerTotal = array_sum(array_map(static fn(array $item): int => (int)$item['deleted_markers'], $flushed));
+        $state['message'] = sprintf(
+            'All cached satellite frames flushed for %d location(s): %d frame directories, %d PNG tiles and %d prepared markers deleted. Run prefetch to download all four frames again.',
+            count($flushed), $deletedFrameTotal, $deletedTileTotal, $deletedMarkerTotal
+        );
         $writeStatus($state);
     } finally {
         flock($cacheLock, LOCK_UN);
