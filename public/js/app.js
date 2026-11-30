@@ -2278,10 +2278,13 @@ updateNetworkDiagnostics();
             closing: 'Moving closer',
             receding: 'Moving away',
             steady: 'Staying steady',
-            not_assessed: 'Not enough data',
         };
-        const movement = movementLabels[scans.movement_trend] || 'Not enough data';
-        byId('rainfallRadarTrendValue').textContent = current ? (time || 'Latest available') : movement;
+        const movementAvailable = Object.prototype.hasOwnProperty.call(movementLabels, scans.movement_trend);
+        const movementValue = movementLabels[scans.movement_trend] || 'ⓘ';
+        const movementElement = byId('rainfallRadarTrendValue');
+        movementElement.textContent = current ? (time || 'Latest available') : movementValue;
+        movementElement.title = current ? 'Current scan time' : (movementAvailable ? 'Rain movement: ' + movementValue : 'Not enough data to determine rain movement');
+        movementElement.setAttribute('aria-label', current ? (time || 'Latest available') : (movementAvailable ? movementValue : 'Not enough data to determine rain movement'));
         document.querySelectorAll('.rainfall-radar-timeline,.rainfall-radar-consistency').forEach(el => {
             el.hidden = current;
         });
