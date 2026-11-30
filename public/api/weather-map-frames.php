@@ -69,9 +69,44 @@ try {
     // observation timestamp by rounding the catalogue's latest time to :00.
     $layerTimes = [];
     $layerLatestTimestamps = [];
+    $catalogueForceRefreshed = false;
     foreach (['msg_fes:h60b', 'msg_fes:clm'] as $layerName) {
         $nameNodes = $xpath->query('//*[local-name()="Layer"]/*[local-name()="Name" and normalize-space(text())="' . $layerName . '"]');
-        if (!$nameNodes || $nameNodes->length !== 1) throw new RuntimeException('Required EUMETSAT layer is missing: ' . $layerName);
+        // EUMETView can briefly serve a partial/stale capabilities document.
+        // If a required layer is absent, bypass the hourly local cache once
+        // before declaring the upstream layer unavailable.
+        if ((!$nameNodes || $nameNodes->length !== 1) && !$catalogueForceRefreshed) {
+            $catalogueForceRefreshed = true;
+            $ch = curl_init('https://view.eumetsat.int/geoserver/ows?service=WMS&version=1.3.0&request=GetCapabilities');
+            curl_setopt_array($ch, [
+                CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
+                CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 45,
+                CURLOPT_HTTPHEADER => ['Accept: application/xml,text/xml'],
+                CURLOPT_USERAGENT => 'GaugeIQ-WeatherMap/1.0',
+            ]);
+            $freshXml = curl_exec($ch);
+            $freshStatus = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+            curl_close($ch);
+            if (is_string($freshXml) && $freshStatus === 200 && stripos($freshXml, '<WMS_Capabilities') !== false) {
+                $freshDocument = new DOMDocument();
+                $previous = libxml_use_internal_errors(true);
+                $freshLoaded = $freshDocument->loadXML($freshXml, LIBXML_NONET | LIBXML_NOBLANKS);
+                libxml_clear_errors();
+                libxml_use_internal_errors($previous);
+                if ($freshLoaded) {
+                    $freshTmp = $capabilitiesPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+                    if (file_put_contents($freshTmp, $freshXml, LOCK_EX) === strlen($freshXml) && rename($freshTmp, $capabilitiesPath)) {
+                        $document = $freshDocument;
+                        $xpath = new DOMXPath($document);
+                        $xml = $freshXml;
+                        $nameNodes = $xpath->query('//*[local-name()="Layer"]/*[local-name()="Name" and normalize-space(text())="' . $layerName . '"]');
+                    } else {
+                        @unlink($freshTmp);
+                    }
+                }
+            }
+        }
+        if (!$nameNodes || $nameNodes->length !== 1) throw new RuntimeException('Required EUMETSAT layer is missing after a fresh catalogue check: ' . $layerName);
         $layer = $nameNodes->item(0)->parentNode;
         $timeNode = null;
         for ($node = $layer; $node instanceof DOMElement && $timeNode === null; $node = $node->parentNode) {
