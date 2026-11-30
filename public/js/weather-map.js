@@ -32,13 +32,12 @@ const appearanceDefaults = {
             console.warn('Could not read saved weather-map appearance settings.', error);
         }
 
-        // One-time correction: clouds must be opaque and regional coverage is
-        // shown on a flat map, not as a globe-shaped projection.
-        if (Number(appearance.weatherMapCoverageFixVersion || 0) < 1) {
-            appearance.cloudOpacity = 100;
-            appearance.cloudColorOpacities = [100, 100, 100, 100];
+        // Keep regional coverage on a flat Mercator map, while allowing the
+        // basemap to remain visible through the satellite cloud overlay.
+        if (Number(appearance.weatherMapCoverageFixVersion || 0) < 2) {
+            appearance.cloudOpacity = 65;
             appearance.mapProjection = 'mercator';
-            appearance.weatherMapCoverageFixVersion = 1;
+            appearance.weatherMapCoverageFixVersion = 2;
             try {
                 localStorage.setItem('gaugeiqWeatherMapAppearance', JSON.stringify(appearance));
             } catch (error) {
@@ -310,6 +309,7 @@ protocolOptions.fileReaderConfig = {
             // Keep the base-map vector tile grid at 256 px rather than MapLibre's
             // 512 px default. Weather overlays are independent raster sources.
             center: [config.longitude, config.latitude],
+            projection: { name: 'mercator' },
             zoom: savedMapZoom,
             maxZoom: 12,
             cooperativeGestures: false,
