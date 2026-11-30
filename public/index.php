@@ -1336,6 +1336,7 @@ if ($current && !empty($current['observed_at'])) {
                 <div class="gaugeiq-weather-map-server-status is-checking" id="map-server-status" role="status" aria-live="polite">Checking server…</div>
             </div>
             <div class="gaugeiq-weather-map-controls">
+                <select id="layer-select" aria-label="Weather layer" hidden><option value="precipitation_cloud_cover" selected>Combined</option></select>
                 <div class="gaugeiq-weather-map-zoom-readout" id="map-zoom-level" role="status" aria-live="off">Zoom · —</div>
                 <a class="gaugeiq-weather-map-action" href="weather-map/appearance.php?location=<?= $locationId ?>">Appearance</a>
             </div>
