@@ -357,6 +357,9 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
                 }]
             },
             center: [selectedLocation.longitude || 0, selectedLocation.latitude || 0],
+            // Force a flat map projection so the coverage rectangle cannot
+            // be rendered as a globe-shaped ellipse.
+            projection: { name: 'mercator' },
             zoom: 4,
             minZoom: 0,
             maxZoom: 12,
