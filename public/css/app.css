@@ -6102,7 +6102,12 @@ body.gaugeiq-menu-open{overflow:hidden}
 @keyframes rainfall-radar-rotation{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 @media(max-width:560px){
  .rainfall-radar-card{padding:16px}
- .rainfall-radar-layout{grid-template-columns:minmax(0,1fr);gap:12px}\n .rainfall-radar-scope-wrap{padding:10px}\n .rainfall-radar-plot{width:min(100%,330px)}\n .rainfall-radar-readouts{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:8px}\n .rainfall-radar-readout-primary{flex-direction:row;align-items:center;justify-content:space-between}\n .rainfall-radar-readout-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .rainfall-radar-layout{grid-template-columns:minmax(0,1fr);gap:12px}
+ .rainfall-radar-scope-wrap{padding:10px}
+ .rainfall-radar-plot{width:min(100%,330px)}
+ .rainfall-radar-readouts{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:8px}
+ .rainfall-radar-readout-primary{flex-direction:row;align-items:center;justify-content:space-between}
+ .rainfall-radar-readout-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .rainfall-radar-plot{width:min(100%,330px)}
  .rainfall-radar-readouts{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
  .rainfall-radar-readout-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
