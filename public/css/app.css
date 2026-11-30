@@ -6032,7 +6032,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 /* Match the Rain Radar outer card to the Wind HUD in both themes. */
 .rainfall-radar-card{
   margin-top:16px;
-  padding:18px;
+  padding:18px 18px 10px;
   overflow:hidden;
   color:#edf6ff;
   background:radial-gradient(ellipse at 50% -20%,rgba(38,132,201,.18),transparent 54%),linear-gradient(145deg,#10294a 0%,#07172e 52%,#041126 100%);
