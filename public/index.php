@@ -1336,11 +1336,7 @@ if ($current && !empty($current['observed_at'])) {
                 <div class="gaugeiq-weather-map-server-status is-checking" id="map-server-status" role="status" aria-live="polite">Checking server…</div>
             </div>
             <div class="gaugeiq-weather-map-controls">
-                <select id="layer-select" aria-label="Weather layer">
-                    <option value="precipitation_cloud_cover" selected>Combined</option>
-                    <option value="precipitation">Precipitation only</option>
-                    <option value="cloud_cover">Cloud cover only</option>
-                </select>
+                <div class="gaugeiq-weather-map-zoom-readout" id="map-zoom-level" role="status" aria-live="off">Zoom · —</div>
                 <a class="gaugeiq-weather-map-action" href="weather-map/appearance.php?location=<?= $locationId ?>">Appearance</a>
             </div>
         </header>
@@ -1359,46 +1355,36 @@ if ($current && !empty($current['observed_at'])) {
              data-location-id="<?= $locationId ?>">
                         <div class="gaugeiq-weather-map-status" id="map-status" role="status">Loading interactive weather map…</div>
         </div>
-        <div class="gaugeiq-weather-map-zoom-readout" id="map-zoom-level" role="status" aria-live="off">Zoom level · —</div>
         <div class="mth-footer data-usage-footer" data-usage-section="weather-map"><span>DATA USAGE</span><span id="weatherMapDataUsage">Measuring weather tiles…</span><span>THIS VISIT</span></div>
     </section>
-    <details class="weather-map-credits-card">
-        <summary class="weather-map-credits-toggle">
-            <span class="weather-map-credits-heading">
-                <span class="weather-map-credits-kicker">TRANSPARENCY &amp; SOURCES</span>
-                <span class="weather-map-credits-title" id="weatherMapCreditsTitle">Credits &amp; Data Sources</span>
-                <span class="weather-map-credits-intro">Map imagery and forecast layers, with source information and licensing.</span>
-                <span class="weather-map-inline-attribution" aria-label="Map and satellite data attribution">
-                    <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">© OpenFreeMap</a>
-                    · <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a>
-                    · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
-                    · <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">Contains modified EUMETSAT Meteosat data (2026)</a>
-                </span>
+
+    <section class="weather-map-credits-card" aria-label="Credits and data sources">
+        <div class="weather-map-credits-heading">
+            <span class="weather-map-credits-kicker">TRANSPARENCY &amp; SOURCES</span>
+            <span class="weather-map-credits-title" id="weatherMapCreditsTitle">Credits &amp; Data Sources</span>
+            <span class="weather-map-credits-intro">Map imagery and forecast layers, with source information and licensing.</span>
+            <span class="weather-map-inline-attribution" aria-label="Map and satellite data attribution">
+                <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">© OpenFreeMap</a>
+                · <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a>
+                · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
+                · <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">Contains modified EUMETSAT Meteosat data (2026)</a>
             </span>
-            <span class="weather-map-credits-chevron" aria-hidden="true"></span>
-        </summary>
-        <div class="weather-map-credits-content">
-            <div class="weather-map-credit-grid">
-                <article class="weather-map-credit-source map-source">
-                    <span class="weather-map-credit-icon" aria-hidden="true">⌖</span>
+        </div>
+        <div class="weather-map-credit-grid"><span class="weather-map-credit-icon" aria-hidden="true">⌖</span>
                     <div>
                         <span class="weather-map-credit-label">GEOGRAPHICAL BASEMAP</span>
                         <p><a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">OpenFreeMap</a> © <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">OpenMapTiles</a> · Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap contributors</a>.</p>
                         <small>GaugeIQ customises the basemap styling. OpenStreetMap data is available under the Open Database License (ODbL).</small>
                     </div>
-                </article>
+                
                 <article class="weather-map-credit-source meteo-source">
                     <span class="weather-map-credit-icon" aria-hidden="true">☁</span>
                     <div>
                         <span class="weather-map-credit-label">SATELLITE OBSERVATIONS · MAIN WEATHER LAYERS</span>
                         <p>Contains modified <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">EUMETSAT</a> Meteosat data (2026).</p>
                         <small>GaugeIQ processes, tiles and styles the satellite observations. These are observed satellite products, not ECMWF forecast output.</small>
-                    </div>
-                </article>
-            </div>
-
-        </div>
-    </details>
+                    </div></div>
+    </section>
 
 
 
