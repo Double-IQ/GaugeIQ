@@ -6081,7 +6081,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 .rainfall-radar-readout-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
 .rainfall-radar-readout-grid>div strong{display:block;margin-top:5px;color:var(--text);font-size:15px;line-height:1.25;overflow-wrap:anywhere}
 .rainfall-radar-readout-grid>div small{display:block;margin-top:3px;color:var(--muted);font-size:10px}
-.rainfall-radar-timeline{margin-top:16px;padding:13px;border:1px solid rgba(117,164,211,.18);border-radius:12px;background:rgba(4,17,29,.46)}
+.rainfall-radar-timeline{grid-column:1 / -1;margin-top:4px;padding:13px;border:1px solid rgba(117,164,211,.18);border-radius:12px;background:rgba(4,17,29,.46)}
 .rainfall-radar-section-label{margin-bottom:11px}
 .rainfall-radar-time-step{display:grid;grid-template-columns:58px minmax(40px,1fr) auto;align-items:center;gap:9px;padding:8px 0;border-top:1px solid rgba(117,164,211,.12)}
 .rainfall-radar-time-heading strong{display:block;color:#e8f5ff;font-size:12px}
