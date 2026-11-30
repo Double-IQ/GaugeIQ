@@ -6071,7 +6071,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 .rainfall-radar-legend span{display:inline-flex;align-items:center;gap:5px}
 .rainfall-radar-legend i{display:inline-block;width:7px;height:7px;border-radius:50%}
 .rainfall-legend-low{background:#36b9d6}.rainfall-legend-mid{background:#45d69d}.rainfall-legend-high{background:#e7c84b}
-.rainfall-radar-empty{margin:8px 0 0;color:#91a9c7;font-size:10px;text-align:center}
+.rainfall-radar-empty{grid-column:1/-1;margin:0;padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--card);color:#91a9c7;font-size:10px;line-height:1.45;text-align:center}
 .rainfall-radar-readouts{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;min-width:0;align-content:stretch}
 .rainfall-radar-readout-primary,.rainfall-radar-readout-grid>div{padding:11px 12px;border:1px solid var(--border);border-radius:9px;background:var(--card);min-width:0}
 .rainfall-radar-readout-primary{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px}
