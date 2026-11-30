@@ -1178,7 +1178,7 @@ if ($current && !empty($current['observed_at'])) {
             'closing' => 'Moving closer',
             'receding' => 'Moving away',
             'steady' => 'Staying roughly the same',
-            default => 'Movement unavailable',
+            default => 'ⓘ',
         };
         $consistency = (string)($rainfallNowcast['forecast_consistency'] ?? 'no_signal');
         $consistencyLabel = match ($consistency) {
@@ -1294,7 +1294,7 @@ if ($current && !empty($current['observed_at'])) {
                     </div>
                     <div class="rainfall-radar-readout-primary">
                         <span id="rainfallRadarTrendLabel">RAIN MOVEMENT</span>
-                        <strong id="rainfallRadarTrendValue"><?= htmlspecialchars($radarTrendLabel, ENT_QUOTES) ?></strong>
+                        <strong id="rainfallRadarTrendValue" title="<?= $radarTrend === 'closing' || $radarTrend === 'receding' || $radarTrend === 'steady' ? 'Rain movement detected' : 'Not enough data to determine rain movement' ?>" aria-label="<?= htmlspecialchars($radarTrendLabel === 'ⓘ' ? 'Not enough data to determine rain movement' : $radarTrendLabel, ENT_QUOTES) ?>"><?= htmlspecialchars($radarTrendLabel, ENT_QUOTES) ?></strong>
                     </div>
                 </div>
                 <?php if ($radarCells === []): ?>
