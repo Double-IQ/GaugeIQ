@@ -1229,7 +1229,15 @@ protocolOptions.fileReaderConfig = {
             setStatus('Map error' + (sourceId ? ' (' + sourceId + ')' : '') + ': ' + message);
         });
         animationToggle.addEventListener('click', toggleAnimation);
+        const zoomLevelLabel = document.getElementById('map-zoom-level');
+        const updateZoomLevelLabel = () => {
+            if (zoomLevelLabel) zoomLevelLabel.textContent = 'Zoom level · ' + map.getZoom().toFixed(2);
+        };
+        map.on('zoom', updateZoomLevelLabel);
+        map.on('load', updateZoomLevelLabel);
+        updateZoomLevelLabel();
         map.on('zoomend', () => {
+            updateZoomLevelLabel();
             try {
                 localStorage.setItem('gaugeiqWeatherMapZoom', String(map.getZoom()));
             } catch (error) {
