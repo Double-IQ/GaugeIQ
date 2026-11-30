@@ -289,12 +289,15 @@ protocolOptions.fileReaderConfig = {
             OMWeatherMapLayer.omProtocol(params, abortController, protocolOptions)
         );
 
+        // Keep the weather map focused on the useful regional zoom range.
+        // Clamp previously saved values so older settings cannot restore a
+        // zoom level outside the supported 2–4 range.
         const savedMapZoom = (() => {
             try {
                 const value = Number(localStorage.getItem('gaugeiqWeatherMapZoom'));
-                return Number.isFinite(value) && value >= 0 && value <= 12 ? value : 5;
+                return Number.isFinite(value) ? Math.max(2, Math.min(4, value)) : 4;
             } catch (error) {
-                return 5;
+                return 4;
             }
         })();
 
@@ -311,7 +314,8 @@ protocolOptions.fileReaderConfig = {
             center: [config.longitude, config.latitude],
             projection: { name: 'mercator' },
             zoom: savedMapZoom,
-            maxZoom: 12,
+            minZoom: 2,
+            maxZoom: 4,
             cooperativeGestures: false,
             attributionControl: false
         });
