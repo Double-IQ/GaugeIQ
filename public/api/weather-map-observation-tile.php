@@ -58,16 +58,10 @@ try {
         observationTileFail(503, 'Observed tile has not been prepared by the server yet.');
     }
     $path = $directory . '/' . $y . '.png';
-    $etag = '"' . hash('sha256', implode('|', [$layer, $time, $z, $x, $y])) . '"';
-    header('ETag: ' . $etag);
-    header('Cache-Control: public, max-age=86400, immutable');
-    if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag && is_file($path)) {
-        http_response_code(304);
-        exit;
-    }
-
-    // Prefetch writes tiles via atomic rename, so readers never see a partial
-    // PNG and must not create lock files or directories in the cache.
+    // Validate the current server file before evaluating conditional requests.
+    // The frame timestamp and XYZ address can stay identical after Flush All,
+    // even though the PNG has been rebuilt with different processing. An ETag
+    // based only on the address would therefore let browsers reuse stale pixels.
     if (!is_file($path)) {
         observationTileFail(503, 'Observed tile has not been prepared by the server yet.');
     }
@@ -75,6 +69,19 @@ try {
     $signature = file_get_contents($path, false, null, 0, 8);
     if ($size === false || $size <= 8 || $signature !== "\x89PNG\r\n\x1a\n") {
         observationTileFail(503, 'Prepared observation tile is invalid.');
+    }
+    $contentHash = hash_file('sha256', $path);
+    if (!is_string($contentHash)) {
+        observationTileFail(503, 'Could not verify the prepared observation tile.');
+    }
+    $etag = '"' . $contentHash . '"';
+    header('ETag: ' . $etag);
+    // Revalidate on every use. A rebuilt PNG at the same frame/XYZ URL must
+    // replace an older browser-cached tile rather than remain immutable.
+    header('Cache-Control: no-cache, must-revalidate, max-age=0');
+    if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) {
+        http_response_code(304);
+        exit;
     }
     header('Content-Type: image/png');
     header('Content-Length: ' . (string)$size);
