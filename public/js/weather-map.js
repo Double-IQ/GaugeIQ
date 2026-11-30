@@ -708,6 +708,9 @@ protocolOptions.fileReaderConfig = {
                     tileUrl.searchParams.set('z', String(z));
                     tileUrl.searchParams.set('x', String(x));
                     tileUrl.searchParams.set('y', String(y));
+                    // The prepared marker changes on every rebuild, including
+                    // a flush/re-prefetch of the same observation timestamp.
+                    if (frame.preparedAt) tileUrl.searchParams.set('v', frame.preparedAt);
                     return tileUrl;
                 };
 
