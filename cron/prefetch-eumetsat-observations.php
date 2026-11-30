@@ -136,10 +136,13 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng = null)
                         $g = $satelliteRgba['green'];
                         $b = $satelliteRgba['blue'];
                     } else {
-                        // Also use white for opaque but near-black night-side RGB.
+                        // If satellite colour is unavailable (or the pixel is on
+                        // the dark night side), keep a soft white cloud mask rather
+                        // than painting an opaque white tile over the basemap.
                         [$r, $g, $b] = [255, 255, 255];
+                        $a = 58; // GD alpha 58 ~= 54% opacity; basemap remains visible.
                     }
-                    $a = 0; // PHP GD alpha 0 = fully opaque
+                    if ($useSatelliteColour) $a = 0; // Real satellite RGB stays fully opaque in the tile.
                 }
             }
             $color = imagecolorallocatealpha($target, $r, $g, $b, $a);
