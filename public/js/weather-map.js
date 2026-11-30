@@ -1179,18 +1179,19 @@ protocolOptions.fileReaderConfig = {
                 if (!response.ok) return;
                 const schedule = await response.json();
                 if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) return;
-                // Compare the prepared generation as well as timestamps. A
-                // Flush All + rebuild can recreate the same four observation
-                // times with new PNGs; comparing timestamps alone leaves the
-                // browser showing its old (possibly black) decoded tiles.
-                const generationKey = frames => frames.map(frame => [
-                    String(frame.time || frame.frameTime || ''),
-                    String(frame.preparedAt || ''),
-                    String(frame.cloudStyleVersion || 0)
-                ].join('@')).sort().join('|');
-                const publishedGeneration = generationKey(schedule.frames);
-                const displayedGeneration = generationKey(animationFrames);
-                if (publishedGeneration && publishedGeneration !== displayedGeneration) {
+                // A phone should fetch observation tiles only when the server
+                // publishes an observation timestamp that this phone has not
+                // already loaded. Marker rebuilds, cache flushes, or styling
+                // metadata changes for the same timestamps must not trigger a
+                // full four-frame download.
+                const displayedObservationTimes = new Set(animationFrames.map(frame =>
+                    String(frame.frameTime || frame.time || '')
+                ));
+                const hasUndownloadedObservation = schedule.frames.some(frame => {
+                    const observationTime = String(frame.time || frame.frameTime || '');
+                    return observationTime && !displayedObservationTimes.has(observationTime);
+                });
+                if (hasUndownloadedObservation) {
                     prepareAnimation(true);
                 }
             } catch (error) {
