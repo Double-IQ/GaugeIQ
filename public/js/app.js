@@ -342,12 +342,13 @@ function handleWindDeviceOrientation(event) {
 }
 
 function updateWindCompassButton() {
-    if (!windCompassButton) return;
-
-    windCompassButton.textContent = windCompassEnabled ? 'Disable Compass' : 'Enable Compass';
-    windCompassButton.setAttribute('aria-pressed', windCompassEnabled ? 'true' : 'false');
-    windCompassButton.classList.toggle('is-enabled', windCompassEnabled);
-    windCompassButton.disabled = !('DeviceOrientationEvent' in window);
+    const radarButton = document.getElementById('rainfallRadarCompassButton');
+    [windCompassButton, radarButton].filter(Boolean).forEach(button => {
+        button.textContent = windCompassEnabled ? 'Disable Compass' : 'Enable Compass';
+        button.setAttribute('aria-pressed', windCompassEnabled ? 'true' : 'false');
+        button.classList.toggle('is-enabled', windCompassEnabled);
+        button.disabled = !('DeviceOrientationEvent' in window);
+    });
     if (windCompassStatus && !windCompassEnabled) windCompassStatus.hidden = true;
 }
 
@@ -393,12 +394,14 @@ async function enableWindCompass() {
             windCompassStatus.hidden = false;
             windCompassStatus.textContent = 'Finding heading…';
         }
+        return true;
     } catch (error) {
         if (windCompassStatus) {
             windCompassStatus.hidden = false;
             windCompassStatus.textContent = error instanceof Error ? error.message : 'Compass unavailable';
         }
         updateWindCompassButton();
+        return false;
     }
 }
 
@@ -447,16 +450,19 @@ if (windGauge) {
 
     if (windCompassStatus) windCompassStatus.hidden = true;
 
-    if (windCompassButton) {
-        windCompassButton.addEventListener('click', async () => {
+    const radarCompassButton = document.getElementById('rainfallRadarCompassButton');
+    const compassSwitches = [windCompassButton, radarCompassButton].filter(Boolean);
+    compassSwitches.forEach(button => {
+        button.addEventListener('click', async () => {
             if (windCompassEnabled) {
                 disableWindCompass();
-            } else {
-                await enableWindCompass();
+                window.dispatchEvent(new Event('gaugeiq-compass-disable'));
+            } else if (await enableWindCompass()) {
+                window.dispatchEvent(new Event('gaugeiq-compass-enable'));
             }
         });
-        updateWindCompassButton();
-    }
+    });
+    updateWindCompassButton();
 
     if (windCompassEnabled && typeof DeviceOrientationEvent !== 'undefined') {
         // Non-iOS browsers can restore the saved enabled state directly.
@@ -2325,7 +2331,7 @@ updateNetworkDiagnostics();
     const permissionApi = typeof DeviceOrientationEvent !== 'undefined'
         && typeof DeviceOrientationEvent.requestPermission === 'function';
     let permissionPreviouslyGranted = false;
-    let enabled = false;
+    let enabled = windCompassEnabled;
     try {
         permissionPreviouslyGranted = localStorage.getItem(permissionStorageKey) === 'true'
             || localStorage.getItem(legacyPermissionStorageKey) === 'true';
@@ -2418,9 +2424,10 @@ updateNetworkDiagnostics();
             return;
         }
         try {
-            if (typeof DeviceOrientationEvent.requestPermission === 'function') {
-                // Reinvoke from the Enable-button gesture so iOS activates
-                // sensor delivery. An existing native grant is reused silently.
+            if (typeof DeviceOrientationEvent.requestPermission === 'function'
+                && localStorage.getItem(permissionStorageKey) !== 'true') {
+                // The shared Wind switch requests iOS permission once. Radar
+                // then reuses that grant and joins the same sensor session.
                 const permission = await DeviceOrientationEvent.requestPermission();
                 if (permission !== 'granted') throw new Error('Compass permission was not granted.');
                 try {
@@ -2465,9 +2472,11 @@ updateNetworkDiagnostics();
         updateButton();
     }
 
-    radarCompassButton.addEventListener('click', () => {
+    window.addEventListener('gaugeiq-compass-enable', () => {
+        if (!enabled) enableCompass();
+    });
+    window.addEventListener('gaugeiq-compass-disable', () => {
         if (enabled) disableCompass();
-        else enableCompass();
     });
 
     if (enabled) {
