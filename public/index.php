@@ -1290,9 +1290,12 @@ if ($current && !empty($current['observed_at'])) {
                         <span>AT YOUR LOCATION</span>
                         <strong id="rainfallRadarLocalAmount"><?= $radarLocalAmount !== null ? number_format($radarLocalAmount, 1) : '—' ?> <small><?= htmlspecialchars($rainfallDisplayUnit, ENT_QUOTES) ?></small></strong>
                     </div>
-                    <div class="rainfall-radar-readout-grid">
-                        <div><span>NEAREST RAIN</span><strong id="rainfallRadarNearestDistance"><?= $radarNearestKm === null ? '—' : number_format($radarNearestKm, 0) . ' km' ?></strong><small id="rainfallRadarNearestAmount"><?= $radarNearestAmount === null ? 'No wet cells' : number_format($radarNearestAmount, 2) . ' ' . $rainfallDisplayUnit . ' at cell' ?></small></div>
-                        <div><span id="rainfallRadarTrendLabel">RAIN MOVEMENT</span><strong id="rainfallRadarTrendValue"><?= htmlspecialchars($radarTrendLabel, ENT_QUOTES) ?></strong></div>
+                    <div class="rainfall-radar-readout-primary rainfall-radar-activity-box">
+                        <span>RAIN ACTIVITY</span>
+                        <div class="rainfall-radar-readout-grid">
+                            <div><span>NEAREST RAIN</span><strong id="rainfallRadarNearestDistance"><?= $radarNearestKm === null ? '—' : number_format($radarNearestKm, 0) . ' km' ?></strong><small id="rainfallRadarNearestAmount"><?= $radarNearestAmount === null ? 'No wet cells' : number_format($radarNearestAmount, 2) . ' ' . $rainfallDisplayUnit . ' at cell' ?></small></div>
+                            <div><span id="rainfallRadarTrendLabel">RAIN MOVEMENT</span><strong id="rainfallRadarTrendValue"><?= htmlspecialchars($radarTrendLabel, ENT_QUOTES) ?></strong></div>
+                        </div>
                     </div>
                 </div>
             </div>
