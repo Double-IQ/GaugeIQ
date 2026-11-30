@@ -1056,7 +1056,7 @@ if ($current && !empty($current['observed_at'])) {
                         <path class="wind-hud-direction-pulse" d="M170 115.5 L173.8 122.5 L166.2 122.5 Z" fill="#dff7ff" stroke="#62c9ff" stroke-width="1" stroke-linejoin="round" style="--wind-pulse-duration:<?= number_format(max(0.9, min(3.2, 3.2 - (min(60.0, $windSpeed) * 0.04))), 2, '.', '') ?>s"></path>
                         <circle cx="170" cy="90" r="2.2" fill="#d8f2ff" opacity=".75"></circle>
                         <circle cx="170" cy="120" r="4.5" fill="#ffad55" stroke="#ffe1ba" stroke-width="1"></circle>
-                        <path d="M162 67L170 47L178 67L170 62Z" fill="url(#windHudArrow)" stroke="#8bdcff" stroke-width="1"></path>
+                        <path d="M162 67L170 47L178 67L170 62Z" fill="#a3e635" stroke="#a3e635" stroke-width="1"></path>
                     </g>
                     <g class="wind-hud-vector-labels">
                         <text x="18" y="22">FROM</text>
@@ -1069,7 +1069,7 @@ if ($current && !empty($current['observed_at'])) {
                     </g>
                 </svg>
             </div>
-            <p class="wind-hud-help">The orange dot marks where wind comes from; the arrow points where it is going. Use the phone compass to keep the direction aligned as you turn your phone.</p>
+            
             <div class="wind-hud-speed-history" aria-label="Wind speed gauge and 24-hour trend">
                 <div class="wind-hud-speed-history-content climate-gauge-card wind-speed-instrument-scope">
                     <div class="climate-bar-row wind-speed-instrument-row">
