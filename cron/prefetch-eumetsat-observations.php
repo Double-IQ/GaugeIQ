@@ -333,12 +333,20 @@ foreach ($locations as $locationId) {
     if (!is_dir($preparedDir) && !mkdir($preparedDir, 0750, true) && !is_dir($preparedDir)) {
         throw new RuntimeException('Could not create EUMETSAT prepared-frame directory.');
     }
+    $previousFrameMarkers = [];
     foreach ($schedule['frames'] as $scheduledFrame) {
         $scheduledTime = (string)($scheduledFrame['time'] ?? '');
         if ($scheduledTime !== '') {
             $oldMarker = $preparedDir . '/' . hash('sha256', $scheduledTime . '|' . $regionHash) . '.json';
-            if (is_file($oldMarker) && !@unlink($oldMarker)) {
-                throw new RuntimeException('Could not withdraw the previous prepared-frame marker.');
+            if (is_file($oldMarker)) {
+                $oldMarkerContents = file_get_contents($oldMarker);
+                $oldMarkerData = is_string($oldMarkerContents) ? json_decode($oldMarkerContents, true) : null;
+                if (is_array($oldMarkerData)) {
+                    $previousFrameMarkers[$scheduledTime] = $oldMarkerData;
+                }
+                if (!@unlink($oldMarker)) {
+                    throw new RuntimeException('Could not withdraw the previous prepared-frame marker.');
+                }
             }
         }
     }
@@ -352,6 +360,7 @@ foreach ($locations as $locationId) {
 
     foreach ($schedule['frames'] as $frame) {
         $time = (string)($frame['time'] ?? '');
+        $frameContentChanged = false;
         $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $time, new DateTimeZone('UTC'));
         if (!$date || $date->format('Y-m-d\TH:i:s\Z') !== $time) {
             throw new RuntimeException('Invalid observed frame timestamp.');
@@ -408,6 +417,7 @@ foreach ($locations as $locationId) {
                             if ($recoloured !== null) {
                                 $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
                                 if (file_put_contents($upgradeTmp, $recoloured, LOCK_EX) === strlen($recoloured) && rename($upgradeTmp, $path)) {
+                                    $frameContentChanged = true;
                                     if ($satellitePng !== null) file_put_contents($cloudColourMarker, 'v10', LOCK_EX);
                                 } else {
                                     @unlink($upgradeTmp);
@@ -476,6 +486,7 @@ foreach ($locations as $locationId) {
                             @unlink($tmp);
                             throw new RuntimeException('Could not atomically store EUMETSAT observation tile.');
                         }
+                        $frameContentChanged = true;
                         if ($variable === 'cloud_cover' && function_exists('imagecreatefromstring') &&
                             $recoloured !== null && $satellitePng !== null) {
                             file_put_contents($cloudColourMarker, 'v10', LOCK_EX);
@@ -516,7 +527,22 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        $markerData = ['time' => $time, 'bounds' => $bounds, 'preparedAt' => gmdate('c'), 'minZoom' => 2, 'maxZoom' => 4, 'cloudStyleVersion' => $cloudSatelliteComplete ? 10 : 0];
+        $cloudStyleVersion = $cloudSatelliteComplete ? 10 : 0;
+        $previousMarker = $previousFrameMarkers[$time] ?? null;
+        $previousMarkerMatches = is_array($previousMarker) &&
+            ($previousMarker['time'] ?? '') === $time &&
+            ($previousMarker['bounds'] ?? null) === $bounds &&
+            (int)($previousMarker['minZoom'] ?? 0) === 2 &&
+            (int)($previousMarker['maxZoom'] ?? 0) === 4 &&
+            (int)($previousMarker['cloudStyleVersion'] ?? 0) === $cloudStyleVersion &&
+            !empty($previousMarker['preparedAt']);
+        $preparedAt = !$frameContentChanged && $previousMarkerMatches
+            ? (string)$previousMarker['preparedAt']
+            : gmdate('c');
+        $markerData = [
+            'time' => $time, 'bounds' => $bounds, 'preparedAt' => $preparedAt,
+            'minZoom' => 2, 'maxZoom' => 4, 'cloudStyleVersion' => $cloudStyleVersion,
+        ];
         $tmp = $marker . '.' . bin2hex(random_bytes(5)) . '.tmp';
         $encoded = json_encode($markerData, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         if (file_put_contents($tmp, $encoded, LOCK_EX) !== strlen($encoded) || !rename($tmp, $marker)) {
