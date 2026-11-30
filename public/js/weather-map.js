@@ -229,7 +229,6 @@ protocolOptions.fileReaderConfig = {
         const mapElement = document.getElementById('map');
         const status = document.getElementById('map-status');
         const serverStatus = document.getElementById('map-server-status');
-        const layerSelect = document.getElementById('layer-select');
         const animationToggle = document.getElementById('map-animation-toggle');
         const frameTimeLabel = document.getElementById('map-frame-time');
         const frameProgressBar = document.getElementById('map-frame-progress');
@@ -705,7 +704,7 @@ protocolOptions.fileReaderConfig = {
                     frame.deltaTimeHours = deltaHours;
                 });
 
-                const variables = weatherVariables(layerSelect.value);
+                const variables = weatherVariables('precipitation_cloud_cover');
                 const buildPreparedTileUrl = (frame, item, z = 0, x = 0, y = 0) => {
                     const tileUrl = new URL('/api/weather-map-observation-tile.php', window.location.origin);
                     tileUrl.searchParams.set('time', frame.frameTime);
@@ -1023,7 +1022,7 @@ protocolOptions.fileReaderConfig = {
             // compared with the current server schedule below.
             setStatus(savedSnapshot
                 ? 'Checking saved Combined map against the current frame…'
-                : 'Loading ' + layerSelect.selectedOptions[0].textContent.toLowerCase() + '…');
+                : 'Loading combined weather layers…');
 
             frameTimeLabel.textContent = 'Weather frames';
 
@@ -1085,7 +1084,7 @@ protocolOptions.fileReaderConfig = {
                                 console.warn('Could not save the Combined weather-map snapshot.', error);
                             }
                         }
-                        setStatus('Weather layer loaded · ' + layerSelect.selectedOptions[0].textContent);
+                        setStatus('Combined weather layers loaded');
                     }, () => {
                         if (snapshotMatchesLatest) {
                             latest.layerIds.forEach(id => { if (map.getLayer(id)) map.removeLayer(id); });
@@ -1253,9 +1252,6 @@ protocolOptions.fileReaderConfig = {
         });
         mapInstance = map;
         window.GaugeIQWeatherMapResize = () => { if (mapInstance) mapInstance.resize(); };
-        layerSelect.addEventListener('change', () => {
-            if (mapInstance && mapInstance.isStyleLoaded()) prepareAnimation(true);
-        });
         }
     
 
