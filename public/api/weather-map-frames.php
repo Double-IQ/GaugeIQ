@@ -2,9 +2,11 @@
 declare(strict_types=1);
 
 $configPath = __DIR__ . '/../../config/local.php';
-header('Content-Type: application/json; charset=utf-8');
-header('Cache-Control: no-store, max-age=0');
-header('X-Content-Type-Options: nosniff');
+if (PHP_SAPI !== 'cli') {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store, max-age=0');
+    header('X-Content-Type-Options: nosniff');
+}
 
 try {
     if (!is_file($configPath)) throw new RuntimeException('GaugeIQ is not installed.');
