@@ -166,6 +166,14 @@ try {
             if (!is_file($marker)) {
                 throw new RuntimeException('The selected EUMETSAT observations have not yet been fully prepared on the server.');
             }
+            $markerData = json_decode((string)file_get_contents($marker), true);
+            if (!is_array($markerData) || empty($markerData['preparedAt'])) {
+                throw new RuntimeException('The selected EUMETSAT observation has an invalid prepared-frame marker.');
+            }
+            // Publish a cache generation so browsers cannot keep showing an
+            // older PNG after the same timestamp is flushed and rebuilt.
+            $frame['preparedAt'] = (string)$markerData['preparedAt'];
+            $frame['cloudStyleVersion'] = (int)($markerData['cloudStyleVersion'] ?? 0);
         }
     }
 
