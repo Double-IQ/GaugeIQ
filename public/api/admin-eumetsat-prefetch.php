@@ -243,7 +243,10 @@ if ($action === 'flush_all') {
         flock($cacheLock, LOCK_UN);
         fclose($cacheLock);
     }
-    eumetsatAdminResponse(200, $readStatus());
+    // Continue directly into the normal manual prefetch flow. A Flush All
+    // operation therefore rebuilds the four observations immediately instead
+    // of leaving the map empty until the next scheduled run.
+    $action = 'run';
 }
 if ($action !== 'run') eumetsatAdminResponse(400, ['error' => 'Unknown satellite prefetch action.']);
 
