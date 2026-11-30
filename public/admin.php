@@ -187,7 +187,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
         </div>
         <div class="admin-prefetch-actions">
             <button id="runEumetsatPrefetch" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Prepare latest four frames <span aria-hidden="true">→</span></button>
-            <button id="flushEumetsatFrames" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Flush latest frame</button>
+            <button id="flushEumetsatFrames" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Flush all satellite frames</button>
         </div>
     </div>
 </section>
