@@ -14,8 +14,9 @@ function observationTileFail(int $status, string $message): never
 }
 
 try {
-    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
-        header('Allow: GET');
+    $requestMethod = (string)($_SERVER['REQUEST_METHOD'] ?? 'GET');
+    if (!in_array($requestMethod, ['GET', 'HEAD'], true)) {
+        header('Allow: GET, HEAD');
         observationTileFail(405, 'Method not allowed.');
     }
     $time = (string)($_GET['time'] ?? '');
@@ -78,14 +79,16 @@ try {
     header('ETag: ' . $etag);
     // Revalidate on every use. A rebuilt PNG at the same frame/XYZ URL must
     // replace an older browser-cached tile rather than remain immutable.
-    header('Cache-Control: no-cache, must-revalidate, max-age=0');
+    // The URL includes the prepared-frame version. A changed tile receives a
+    // new versioned URL, so unchanged PNGs can safely stay in the browser cache.
+    header('Cache-Control: private, max-age=86400, immutable');
     if (trim((string)($_SERVER['HTTP_IF_NONE_MATCH'] ?? '')) === $etag) {
         http_response_code(304);
         exit;
     }
     header('Content-Type: image/png');
     header('Content-Length: ' . (string)$size);
-    readfile($path);
+    if ($requestMethod !== 'HEAD') readfile($path);
 } catch (Throwable $error) {
     error_log('GaugeIQ EUMETSAT observation tile failed: ' . $error->getMessage());
     observationTileFail(503, 'EUMETSAT observation tile is temporarily unavailable.');
