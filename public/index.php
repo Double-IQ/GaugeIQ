@@ -1365,6 +1365,7 @@ if ($current && !empty($current['observed_at'])) {
                  · <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">Contains modified EUMETSAT Meteosat data (2026)</a>
              </div>
         </div>
+        <div class="gaugeiq-weather-map-zoom-readout" id="map-zoom-level" role="status" aria-live="off">Zoom level · —</div>
         <div class="mth-footer data-usage-footer" data-usage-section="weather-map"><span>DATA USAGE</span><span id="weatherMapDataUsage">Measuring weather tiles…</span><span>THIS VISIT</span></div>
     </section>
     <details class="weather-map-credits-card">
