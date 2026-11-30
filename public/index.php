@@ -1171,7 +1171,7 @@ if ($current && !empty($current['observed_at'])) {
             'no-data' => 'NO DATA',
             default => 'OFFLINE',
         };
-        $showForecastScan = $forecastScanHasData;
+        $showForecastScan = $forecastScanHasRain;
         $rainfallDisplayUnit = (int)($rainfallNowcast['schema_version'] ?? 1) >= 2 ? 'mm/h' : 'mm';
         $radarTrend = (string)($rainfallNowcast['rain_footprint_trend'] ?? 'not_assessed');
         $radarTrendLabel = match ($radarTrend) {
