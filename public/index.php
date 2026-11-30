@@ -1053,7 +1053,7 @@ if ($current && !empty($current['observed_at'])) {
                     <g class="wind-hud-vector-arrow" data-wind-to-degrees="<?= number_format($windToDegrees, 2, '.', '') ?>" transform="rotate(<?= number_format($windToDegrees, 2, '.', '') ?> 170 90)">
                         <path d="M170 120V61" stroke="url(#windHudVectorLine)" stroke-width="3.5" stroke-linecap="round"></path>
                         <circle cx="170" cy="120" r="10" fill="#ffad55" opacity=".12"></circle>
-                        <circle class="wind-hud-direction-pulse" cx="170" cy="120" r="3.1" fill="#dff7ff" stroke="#62c9ff" stroke-width="1"></circle>
+                        <circle class="wind-hud-direction-pulse" cx="170" cy="120" r="3.1" fill="#dff7ff" stroke="#62c9ff" stroke-width="1" style="--wind-pulse-duration:<?= number_format(max(0.9, min(3.2, 3.2 - (min(60.0, $windSpeed) * 0.04))), 2, '.', '') ?>s"></circle>
                         <circle cx="170" cy="120" r="4.5" fill="#ffad55" stroke="#ffe1ba" stroke-width="1"></circle>
                         <path d="M162 67L170 47L178 67L170 62Z" fill="url(#windHudArrow)" stroke="#8bdcff" stroke-width="1"></path>
                     </g>
