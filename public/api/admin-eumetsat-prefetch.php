@@ -182,13 +182,51 @@ if ($action === 'flush_latest') {
             $bounds = WeatherMapRegionSettings::get($pdo, (int)$locationId);
             $regionHash = hash('sha256', json_encode($bounds, JSON_THROW_ON_ERROR));
             $marker = $preparedDir . '/' . hash('sha256', $latestTime . '|' . $regionHash) . '.json';
-            if (is_file($marker) && @unlink($marker)) $flushed[] = ['location' => $locationId, 'time' => $latestTime];
+            $frameDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $latestTime, new DateTimeZone('UTC'));
+            if (!$frameDate || $frameDate->format('Y-m-d\\TH:i:s\\Z') !== $latestTime) {
+                throw new RuntimeException('The latest satellite frame has an invalid timestamp; nothing was deleted.');
+            }
+
+            // The marker alone is not the cached frame. Remove the complete
+            // region/timestamp directory (both layers, every zoom and tile),
+            // then remove its publication marker so the audit reports NOT READY.
+            $frameDirectory = $cacheRoot . '/' . $regionHash . '/' . $frameDate->format('YmdHi');
+            $deletedTiles = 0;
+            if (is_dir($frameDirectory)) {
+                $iterator = new RecursiveIteratorIterator(
+                    new RecursiveDirectoryIterator($frameDirectory, FilesystemIterator::SKIP_DOTS),
+                    RecursiveIteratorIterator::CHILD_FIRST
+                );
+                foreach ($iterator as $entry) {
+                    $path = $entry->getPathname();
+                    if ($entry->isDir()) {
+                        if (!@rmdir($path)) throw new RuntimeException('Could not remove satellite cache directory: ' . $path);
+                    } else {
+                        if (!@unlink($path)) throw new RuntimeException('Could not delete satellite cache file: ' . $path);
+                        if (str_ends_with($path, '.png')) $deletedTiles++;
+                    }
+                }
+                if (!@rmdir($frameDirectory)) {
+                    throw new RuntimeException('Could not remove the latest satellite frame directory.');
+                }
+            }
+            $markerDeleted = !is_file($marker) || @unlink($marker);
+            if (!$markerDeleted) throw new RuntimeException('Satellite tiles were deleted, but the prepared-frame marker could not be removed.');
+            $flushed[] = [
+                'location' => $locationId,
+                'time' => $latestTime,
+                'deleted_tiles' => $deletedTiles,
+                'marker_deleted' => is_file($marker) ? false : true,
+            ];
         }
         $state = $readStatus();
         $state['status'] = 'flushed';
         $state['latest_frame_flushed_at'] = gmdate('c');
         $state['latest_frame_flushed'] = $flushed;
-        $state['message'] = count($flushed) ? 'Latest prepared frame invalidated; older frames retained. Run prefetch to rebuild it.' : 'No prepared latest-frame marker was found.';
+        $deletedTileTotal = array_sum(array_map(static fn(array $item): int => (int)($item['deleted_tiles'] ?? 0), $flushed));
+        $state['message'] = count($flushed)
+            ? sprintf('Latest server-side frame flushed for %d location(s): %d cached PNG tiles deleted. Older frames retained; run prefetch to rebuild it.', count($flushed), $deletedTileTotal)
+            : 'No latest server-side frame data or prepared marker was found.';
         $writeStatus($state);
     } finally {
         flock($cacheLock, LOCK_UN);
