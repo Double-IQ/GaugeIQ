@@ -1280,6 +1280,8 @@ body.gaugeiq-menu-open{overflow:hidden}
 .wind-hud-vector svg{display:block;width:100%;height:auto;max-height:210px}
 .wind-hud-vector-grid{fill:none;stroke:#53769b;stroke-width:.8;opacity:.34}
 .wind-hud-vector-arrow{transition:transform .16s ease-out}
+.wind-hud-direction-pulse{transform-box:view-box;transform-origin:170px 120px;animation:wind-hud-pulse-travel 2.1s ease-in-out infinite;}
+@keyframes wind-hud-pulse-travel{0%{transform:translate(0,0);opacity:.15}82%{transform:translate(0,-59px);opacity:1}100%{transform:translate(0,-59px);opacity:0}}
 .wind-hud-vector-labels{fill:#819fc2;font-size:9px;font-weight:800;letter-spacing:1.2px}
 .wind-hud-vector-labels .wind-hud-from{fill:#ffc184;font-size:13px;letter-spacing:.2px}
 .wind-hud-vector-labels .wind-hud-to{fill:#68d2ff;font-size:13px;letter-spacing:.2px}
