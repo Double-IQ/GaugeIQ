@@ -220,6 +220,39 @@ if ($action === 'flush_latest') {
             ];
         }
         $state = $readStatus();
+        // Keep the visible progress/diagnostics in sync with the physical cache
+        // deletion. The previous prefetch's final 4/4 and 100% values must not
+        // survive a flush and make the deleted frame appear to still exist.
+        foreach ($flushed as $item) {
+            $locationId = (string)($item['location'] ?? '');
+            $latestTime = (string)($item['time'] ?? '');
+            if ($locationId === '' || !isset($state['diagnostics'][$locationId]) || !is_array($state['diagnostics'][$locationId])) continue;
+            $diagnostic =& $state['diagnostics'][$locationId];
+            $selected = is_array($diagnostic['selectedFrames'] ?? null) ? $diagnostic['selectedFrames'] : [];
+            $verified = is_array($diagnostic['verifiedPreparedFrames'] ?? null) ? $diagnostic['verifiedPreparedFrames'] : $selected;
+            $verified = array_values(array_filter($verified, static fn($time): bool => (string)$time !== $latestTime));
+            $diagnostic['verifiedPreparedFrames'] = $verified;
+            $diagnostic['preparedFrameCount'] = count($verified);
+            unset($diagnostic);
+
+            $coverage = $state['diagnostics'][$locationId]['tileCoverage'] ?? [];
+            $tilesPerFrame = (int)($coverage['tilesPerFramePerLayer'] ?? 0) * (int)($coverage['layersPerFrame'] ?? 2);
+            $frameTotal = max(1, (int)($coverage['frames'] ?? 4));
+            $totalTiles = $tilesPerFrame * $frameTotal;
+            if ($tilesPerFrame > 0) {
+                $remainingFrames = count($verified);
+                $completedTiles = min($totalTiles, $tilesPerFrame * $remainingFrames);
+                $state['progress'] = array_merge(is_array($state['progress'] ?? null) ? $state['progress'] : [], [
+                    'location' => $locationId,
+                    'completed_tiles' => $completedTiles,
+                    'total_tiles' => $totalTiles,
+                    'percent' => (int)floor(($completedTiles / $totalTiles) * 100),
+                    'completed_frames' => $remainingFrames,
+                    'stage' => $remainingFrames . ' of ' . $frameTotal . ' frames remain after flush',
+                    'frame' => $latestTime,
+                ]);
+            }
+        }
         $state['status'] = 'flushed';
         $state['latest_frame_flushed_at'] = gmdate('c');
         $state['latest_frame_flushed'] = $flushed;
