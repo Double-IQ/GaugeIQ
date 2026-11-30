@@ -1281,9 +1281,6 @@ if ($current && !empty($current['observed_at'])) {
                     <div class="rainfall-radar-legend">
                         <span><i class="rainfall-legend-low"></i>Lower</span><span><i class="rainfall-legend-mid"></i>Moderate</span><span><i class="rainfall-legend-high"></i>Higher</span>
                     </div>
-                    <?php if ($radarCells === []): ?>
-                        <p class="rainfall-radar-empty"><?= !empty($radarFrame) && array_key_exists('rain_cells', $radarFrame) ? 'No wet grid cells forecast within 100 km at this step.' : (!empty($radarFrame) ? 'Spatial radar detail will appear after the next scheduled ECMWF refresh.' : 'Waiting for the next scheduled ECMWF forecast scan.') ?></p>
-                    <?php endif; ?>
                 </div>
                 <div class="rainfall-radar-readouts">
                     <div class="rainfall-radar-readout-primary">
@@ -1298,6 +1295,9 @@ if ($current && !empty($current['observed_at'])) {
                         </div>
                     </div>
                 </div>
+                <?php if ($radarCells === []): ?>
+                    <p class="rainfall-radar-empty"><?= !empty($radarFrame) && array_key_exists('rain_cells', $radarFrame) ? 'No wet grid cells forecast within 100 km at this step.' : (!empty($radarFrame) ? 'Spatial radar detail will appear after the next scheduled ECMWF refresh.' : 'Waiting for the next scheduled ECMWF forecast scan.') ?></p>
+                <?php endif; ?>
             <?php if ($showForecastScan): ?>
             <div class="rainfall-radar-timeline">
                 <div class="rainfall-radar-section-label"><strong>FORECAST SCAN</strong><span>LOCAL TIME</span></div>
