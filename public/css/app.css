@@ -6053,7 +6053,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 .rainfall-radar-layout{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:12px;align-items:stretch;margin-top:14px}
 .rainfall-radar-scope-wrap{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--surface)}
 .rainfall-radar-topline{width:100%;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:3px;color:#83a8bd;font-size:9px;font-weight:800;letter-spacing:.1em}.rainfall-radar-topline .rainfall-radar-range{display:block}.rainfall-radar-section-label{width:100%;display:flex;justify-content:space-between;gap:8px;color:#83a8bd;font-size:9px;font-weight:800;letter-spacing:.1em}
-.rainfall-radar-plot{position:relative;width:min(100%,310px);aspect-ratio:1;margin:4px auto 0;overflow:visible}
+.rainfall-radar-plot{position:relative;width:min(100%,250px);aspect-ratio:1;margin:4px auto 0;overflow:visible}
 .rainfall-radar-plot>.rainfall-radar-map.maplibregl-map{position:absolute;z-index:0;left:6.25%;top:6.25%;width:87.5%;height:87.5%;overflow:hidden;border-radius:50%;background:radial-gradient(circle at 50% 50%,#102E3B 0%,#07131D 100%);transform:rotate(0deg);transform-origin:50% 50%;transition:transform 180ms ease-out;will-change:transform}
 .rainfall-radar-map .maplibregl-canvas-container,.rainfall-radar-map .maplibregl-canvas{border-radius:50%}
 .rainfall-radar-map .maplibregl-control-container{display:none}
@@ -6104,12 +6104,9 @@ body.gaugeiq-menu-open{overflow:hidden}
  .rainfall-radar-card{padding:16px}
  .rainfall-radar-layout{grid-template-columns:minmax(0,1fr);gap:12px}
  .rainfall-radar-scope-wrap{padding:10px}
- .rainfall-radar-plot{width:min(100%,330px)}
+ .rainfall-radar-plot{width:min(100%,250px)}
  .rainfall-radar-readouts{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;gap:8px}
  .rainfall-radar-readout-primary{flex-direction:row;align-items:center;justify-content:space-between}
- .rainfall-radar-readout-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .rainfall-radar-plot{width:min(100%,330px)}
- .rainfall-radar-readouts{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
  .rainfall-radar-readout-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .rainfall-radar-card .rainfall-nowcast-heading{flex-wrap:wrap;align-items:flex-start}
  .rainfall-radar-card .rainfall-radar-compass-controls{width:100%;justify-content:flex-start}
