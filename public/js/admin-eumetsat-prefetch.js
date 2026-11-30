@@ -141,19 +141,19 @@
     };
 
     if (flushButton) flushButton.addEventListener('click', async () => {
-        if (!window.confirm('Flush only the newest prepared satellite frame for each configured location? The other three frames will remain cached.')) return;
+        if (!window.confirm('Flush ALL downloaded satellite frames for every configured location? This deletes all cached precipitation and cloud tiles and prepared markers. The next prefetch must download all four frames again.')) return;
         flushButton.disabled = true;
         try {
             const response = await fetch(endpoint, {
                 method: 'POST', credentials: 'same-origin', cache: 'no-store',
                 headers: { 'X-GaugeIQ-CSRF': flushButton.dataset.csrf || '', 'Content-Type': 'application/x-www-form-urlencoded' },
-                body: 'action=flush_latest'
+                body: 'action=flush_all'
             });
             const data = await response.json();
-            if (!response.ok) throw new Error(data.error || 'Could not flush the latest frame.');
+            if (!response.ok) throw new Error(data.error || 'Could not flush all satellite frames.');
             await poll();
         } catch (error) {
-            showStatus(error.message || 'Unable to flush latest frame.', 'error');
+            showStatus(error.message || 'Unable to flush all satellite frames.', 'error');
         } finally {
             flushButton.disabled = false;
         }
