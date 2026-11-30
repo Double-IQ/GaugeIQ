@@ -1171,7 +1171,7 @@ if ($current && !empty($current['observed_at'])) {
             'no-data' => 'NO DATA',
             default => 'OFFLINE',
         };
-        $showForecastScan = $forecastScanHasRain;
+        $showForecastScan = $forecastScanHasData;
         $rainfallDisplayUnit = (int)($rainfallNowcast['schema_version'] ?? 1) >= 2 ? 'mm/h' : 'mm';
         $radarTrend = (string)($rainfallNowcast['rain_footprint_trend'] ?? 'not_assessed');
         $radarTrendLabel = match ($radarTrend) {
@@ -1298,7 +1298,6 @@ if ($current && !empty($current['observed_at'])) {
                         </div>
                     </div>
                 </div>
-            </div>
             <?php if ($showForecastScan): ?>
             <div class="rainfall-radar-timeline">
                 <div class="rainfall-radar-section-label"><strong>FORECAST SCAN</strong><span>LOCAL TIME</span></div>
@@ -1318,6 +1317,7 @@ if ($current && !empty($current['observed_at'])) {
                 <?php endforeach; ?>
             </div>
             <?php endif; ?>
+            </div>
             <?php if ($radarHasRainForecast): ?>
             <div class="rainfall-radar-consistency">
                 <span class="rainfall-radar-consistency-dot" data-consistency="<?= htmlspecialchars($consistency, ENT_QUOTES) ?>"></span>
