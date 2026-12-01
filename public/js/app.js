@@ -1927,7 +1927,7 @@ const deviceList = document.getElementById('deviceList');
 function formatDeviceDate(value) {
     if (!value) return 'Not recorded';
     const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? value : date.toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' });
+    return Number.isNaN(date.getTime()) ? value : date.toLocaleString('en-ZA', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Johannesburg' });
 }
 
 async function getCurrentPushEndpointHash() {
@@ -2205,7 +2205,7 @@ updateNetworkDiagnostics();
     const amountOf = frame => Number(frame?.local_precipitation_mm_per_hour ?? frame?.local_precipitation_mm);
     const displayTime = value => {
         const date = new Date(value);
-        return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+        return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString('en-ZA', {hour:'2-digit',minute:'2-digit',timeZone:'Africa/Johannesburg'});
     };
 
     function renderCells(frame) {
