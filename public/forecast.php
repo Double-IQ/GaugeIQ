@@ -233,6 +233,6 @@ $formatHour = static function (?string $time): string {
         <p class="muted forecast-disclaimer">Forecasts are model guidance and can change as new weather data arrives. GaugeIQ refreshes stored forecasts through its scheduled monitor; opening this page does not trigger a weather fetch.</p>
     <?php endif; ?>
 </main>
-<script src="js/app.js?v=20261111-independent-locations"></script>
+<script src="js/app.js?v=20261201-johannesburg-time"></script>
 </body>
 </html>
