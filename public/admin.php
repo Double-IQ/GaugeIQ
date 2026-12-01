@@ -177,20 +177,31 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
         <?php if ($secondMonitorError): ?><p class="admin-monitor-warning"><?= htmlspecialchars($secondMonitorError, ENT_QUOTES) ?></p><?php endif; ?>
     </div>
     <?php endif; ?>
-    <div class="admin-prefetch-controls" aria-labelledby="eumetsatPrefetchTitle">
-        <div class="admin-prefetch-copy">
-            <h3 id="eumetsatPrefetchTitle">Satellite observations</h3>
-            <p class="admin-muted">Prepare the latest four EUMETSAT observed frames for the weather map. This runs only the satellite prefetch job.</p>
+    <section class="admin-prefetch-controls" aria-labelledby="eumetsatPrefetchTitle">
+        <div class="admin-prefetch-header">
+            <div class="admin-prefetch-heading">
+                <span class="admin-prefetch-icon" aria-hidden="true">◉</span>
+                <div>
+                    <p class="admin-prefetch-eyebrow">WEATHER MAP DATA</p>
+                    <h3 id="eumetsatPrefetchTitle">Satellite observations</h3>
+                    <p class="admin-muted">Four recent EUMETSAT observations, prepared for the weather map.</p>
+                </div>
+            </div>
             <p id="eumetsatPrefetchStatus" class="admin-prefetch-status" role="status" aria-live="polite">Checking prefetch status…</p>
-            <div id="eumetsatPrefetchProgress" class="admin-prefetch-progress" hidden><progress id="eumetsatPrefetchProgressBar" max="100" value="0"></progress><p id="eumetsatPrefetchProgressText" class="admin-muted"></p></div>
-            <p id="eumetsatNextExpected" class="admin-muted">Next expected update: checking…</p>
+        </div>
+        <div class="admin-prefetch-details">
+            <div id="eumetsatPrefetchProgress" class="admin-prefetch-progress" hidden>
+                <progress id="eumetsatPrefetchProgressBar" max="100" value="0"></progress>
+                <p id="eumetsatPrefetchProgressText" class="admin-muted"></p>
+            </div>
+            <p id="eumetsatNextExpected" class="admin-prefetch-next">Next expected update: checking…</p>
             <div id="eumetsatPrefetchDiagnostics" class="admin-prefetch-diagnostics" aria-live="polite" hidden></div>
         </div>
         <div class="admin-prefetch-actions">
             <button id="runEumetsatPrefetch" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Prepare latest four frames <span aria-hidden="true">→</span></button>
-            <button id="flushEumetsatFrames" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Flush all satellite frames</button>
+            <button id="flushEumetsatFrames" class="admin-console-button admin-prefetch-button admin-prefetch-danger" type="button" data-csrf="<?= h($csrf) ?>">Flush all satellite frames</button>
         </div>
-    </div>
+    </section>
 </section>
 
 <div class="admin-section-label"><span>CONTROL MODULES</span><i></i></div>
