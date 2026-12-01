@@ -21,7 +21,7 @@
     const formatTime = value => {
         if (!value) return '';
         const date = new Date(value);
-        return Number.isNaN(date.getTime()) ? '' : date.toLocaleString();
+        return Number.isNaN(date.getTime()) ? '' : date.toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' });
     };
 
     const renderDiagnostics = data => {
@@ -81,7 +81,7 @@
             if (nextExpected) {
                 const lastRun = data.finished_at ? new Date(data.finished_at) : null;
                 const nextRun = lastRun && !Number.isNaN(lastRun.getTime()) ? new Date(lastRun.getTime() + 3600000) : null;
-                nextExpected.textContent = 'Next expected update: ' + (nextRun ? nextRun.toLocaleString() : 'Waiting for first completed prefetch') + ' (hourly schedule)';
+                nextExpected.textContent = 'Next expected update: ' + (nextRun ? nextRun.toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' }) : 'Waiting for first completed prefetch') + ' (hourly schedule)';
             }
             if (data.status === 'running') {
                 const started = formatTime(data.started_at);
