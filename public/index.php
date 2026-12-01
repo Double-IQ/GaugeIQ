@@ -1024,6 +1024,8 @@ if ($current && !empty($current['observed_at'])) {
                 </div>
                 <button type="button" class="wind-hud-compass-switch" id="windCompassButton" aria-pressed="false">Enable Compass</button>
             </div>
+            <div class="wind-hud-top-layout">
+                <div class="wind-hud-compass-column">
             <div class="wind-hud-vector" role="img" aria-label="<?= $current ? htmlspecialchars('Wind from ' . $windDirection . ' at ' . number_format($windDegrees, 0) . ' degrees, travelling towards ' . PressureService::directionLabel($windToDegrees) . ' at ' . number_format($windToDegrees, 0) . ' degrees', ENT_QUOTES) : 'Wind direction unavailable' ?>">
                 <svg viewBox="0 0 340 180" aria-hidden="true" focusable="false">
                     <defs>
@@ -1070,8 +1072,8 @@ if ($current && !empty($current['observed_at'])) {
                     </g>
                 </svg>
             </div>
-            
-            <div class="wind-hud-speed-history" aria-label="Wind speed gauge and 24-hour trend">
+                </div>
+                <div class="wind-hud-speed-history" aria-label="Wind speed gauge">
                 <div class="wind-hud-speed-history-content climate-gauge-card wind-speed-instrument-scope">
                     <div class="climate-bar-row wind-speed-instrument-row">
                         <div class="climate-bar-label">WIND SPEED</div>
@@ -1101,6 +1103,12 @@ if ($current && !empty($current['observed_at'])) {
                         </svg>
                         <strong class="climate-bar-change <?= $windSpeedChangeClass ?>"><?= htmlspecialchars($windSpeedChangeDisplay, ENT_QUOTES) ?></strong>
                         <strong class="climate-bar-value"><?= htmlspecialchars($windSpeedDisplay, ENT_QUOTES) ?></strong>
+
+                    </div>
+                    </div>
+                </div>
+            <div class="wind-hud-graph-panel" aria-label="24-hour wind speed trend">
+                <div class="wind-hud-graph-heading">WIND SPEED · 24 HOURS</div>
                         <?php if ($windSpeedTrendCount >= 2): ?>
                             <svg class="climate-bar-sparkline <?= $windSpeed < 15 ? 'wind-speed-band-blue' : 'wind-speed-band-orange' ?>" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="<?= htmlspecialchars('Wind speed trend over the last 24 hours, based on ' . $windSpeedTrendCount . ' stored readings', ENT_QUOTES) ?>">
                                 <polygon class="climate-sparkline-area" points="<?= htmlspecialchars($windSpeedTrendArea, ENT_QUOTES) ?>"></polygon>
@@ -1113,11 +1121,9 @@ if ($current && !empty($current['observed_at'])) {
                         <?php else: ?>
                             <div class="climate-bar-sparkline-unavailable">24-hour wind history unavailable</div>
                         <?php endif; ?>
-                    </div>
-                </div>
+            </div>
             <div class="wind-compass-controls">
                 <span class="wind-compass-status" id="windCompassStatus" hidden></span>
-            </div>
             </div>
         </article>
     </section>
