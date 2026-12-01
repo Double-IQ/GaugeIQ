@@ -1646,6 +1646,6 @@ $historyWeatherLatest = (string)($historyWeatherLatestStmt->fetchColumn() ?: '')
 <script src="js/admin-interactions.js?v=20261116-hud-feedback"></script>
 <script src="js/moon-tide-hud.js?v=20261120-lunar-disc-realistic-v1"></script>
 <script src="js/data-usage.js?v=20261129-observation-tile-usage-v2"></script>
-<script src="js/surf-report.js?v=20261125-surf-report-v1"></script>
+<script src="js/surf-report.js?v=20261201-johannesburg-time"></script>
 </body>
 </html>
