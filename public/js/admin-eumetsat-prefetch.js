@@ -32,23 +32,12 @@
             const frames = Array.isArray(item.selectedFrames) ? item.selectedFrames : [];
             const fmt = value => value ? formatTime(value) : 'Unavailable';
             const age = Number.isFinite(Number(item.latestCommonAgeMinutes)) ? Number(item.latestCommonAgeMinutes) + ' min' : 'Unknown';
-            const bounds = item.regionBounds || {};
-            const coverage = item.tileCoverage || {};
-            const boundsText = ['west', 'south', 'east', 'north'].every(key => Number.isFinite(Number(bounds[key])))
-                ? 'W ' + Number(bounds.west).toFixed(4) + '°, S ' + Number(bounds.south).toFixed(4) +
-                    '°, E ' + Number(bounds.east).toFixed(4) + '°, N ' + Number(bounds.north).toFixed(4) + '°'
-                : 'Not recorded yet';
-            const zoomRows = Array.isArray(coverage.zoomLevels) ? coverage.zoomLevels.map(level =>
-                'z' + Number(level.zoom) + ': ' + Number(level.tileCount) + ' tiles'
-            ).join(' · ') : 'Not recorded yet';
             const maxTiles = Number.isFinite(Number(coverage.maximumTilesForFourFrames))
                 ? Number(coverage.maximumTilesForFourFrames).toLocaleString() : 'Unknown';
             return '<section class="admin-prefetch-diagnostic-location"><strong>Location ' + id + '</strong>' +
                 '<dl><dt>Cloud feed latest</dt><dd>' + fmt(layers['msg_fes:clm']) + '</dd>' +
                 '<dt>Precipitation feed latest</dt><dd>' + fmt(layers['msg_fes:h60b']) + '</dd>' +
                 '<dt>Latest shared observation</dt><dd>' + fmt(item.latestCommon) + ' · ' + age + ' old</dd>' +
-                '<dt>Saved download bounds</dt><dd>' + boundsText + '</dd>' +
-                '<dt>Tiles per zoom (per layer/frame)</dt><dd>' + zoomRows + '</dd>' +
                 '<dt>Maximum tiles for four frames</dt><dd>' + maxTiles + '</dd>' +
                 '<dt>Prepared frames verified</dt><dd>' + (Number.isFinite(Number(item.preparedFrameCount)) ? Number(item.preparedFrameCount) + ' / 4' : 'Not verified yet') + '</dd></dl>' +
                 (frames.length ? '<p>Frames selected: ' + frames.map(fmt).join(' · ') + '</p>' : '') +
