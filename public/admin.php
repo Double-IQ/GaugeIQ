@@ -219,9 +219,8 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
     </a>
 
     <label class="admin-module appearance-card" for="themeSelect">
-        <div class="admin-module-icon" aria-hidden="true">⚙</div><p class="admin-kicker">DISPLAY PREFERENCES</p><h2>Appearance</h2>
-        <span class="admin-theme-label">Interface theme</span>
-        <select id="themeSelect" class="theme-select admin-theme-select" aria-label="Appearance">
+        <div class="admin-module-icon" aria-hidden="true">⚙</div><p class="admin-kicker">APPEARANCE</p><h2>Interface theme</h2>
+        <select id="themeSelect" class="theme-select admin-theme-select" aria-label="Interface theme">
             <option value="system">Follow device</option><option value="light">Light</option><option value="dark">Dark</option>
         </select>
     </label>
