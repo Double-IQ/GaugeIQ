@@ -7388,12 +7388,13 @@ body.gaugeiq-menu-open{overflow:hidden}
 @media(max-width:420px){.wind-hud-graph-panel .climate-bar-sparkline{height:58px}}
 
 
-/* Keep the wind compass and speed-gauge panels equal in size. */
+/* Keep the compass and wind-speed gauge areas exactly the same size. */
 .wind-hud-top-layout{align-items:stretch}
 .wind-hud-compass-column,.wind-hud-speed-history{display:flex;flex-direction:column;min-width:0;margin-top:10px}
-.wind-hud-compass-column .wind-hud-vector,.wind-hud-speed-history-content{flex:1;min-height:208px;overflow:hidden}
+.wind-hud-speed-history{padding:0!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important}
+.wind-hud-compass-column .wind-hud-vector,.wind-hud-speed-history-content{flex:0 0 208px;height:208px;min-height:208px;box-sizing:border-box;overflow:hidden}
 .wind-hud-compass-column .wind-hud-vector{display:flex;align-items:center;padding:4px!important}
 .wind-hud-compass-column .wind-hud-vector svg{width:100%;height:auto;max-height:none}
 .wind-hud-speed-history-content{display:flex;align-items:center;justify-content:center;padding:8px!important}
 .wind-hud-speed-history-content .wind-speed-instrument-row{width:100%;justify-content:center}
-@media(max-width:420px){.wind-hud-compass-column .wind-hud-vector,.wind-hud-speed-history-content{min-height:190px}}
+@media(max-width:420px){.wind-hud-compass-column .wind-hud-vector,.wind-hud-speed-history-content{flex-basis:190px;height:190px;min-height:190px}}
