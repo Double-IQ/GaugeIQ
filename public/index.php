@@ -77,6 +77,7 @@ if ($locationId === 2) {
 }
 $dashboardLatitudeFloat = is_numeric($dashboardLatitude) ? (float)$dashboardLatitude : 0.0;
 $dashboardLongitudeFloat = is_numeric($dashboardLongitude) ? (float)$dashboardLongitude : 0.0;
+$dashboardTimezone = 'Africa/Johannesburg';
 date_default_timezone_set($dashboardTimezone);
 $activeLocationChangedAt = '';
 
