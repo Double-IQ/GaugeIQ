@@ -35,6 +35,7 @@
             const frames = Array.isArray(item.selectedFrames) ? item.selectedFrames : [];
             const fmt = value => value ? formatTime(value) : 'Unavailable';
             const age = Number.isFinite(Number(item.latestCommonAgeMinutes)) ? Number(item.latestCommonAgeMinutes) + ' min' : 'Unknown';
+            const coverage = item.tileCoverage && typeof item.tileCoverage === 'object' ? item.tileCoverage : {};
             const maxTiles = Number.isFinite(Number(coverage.maximumTilesForFourFrames))
                 ? Number(coverage.maximumTilesForFourFrames).toLocaleString() : 'Unknown';
             return '<section class="admin-prefetch-diagnostic-location"><strong>Location ' + id + '</strong>' +
