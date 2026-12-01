@@ -432,7 +432,7 @@ protocolOptions.fileReaderConfig = {
         function updateFrameLabel(index) {
             const frame = selectedAnimationFrames()[index];
             if (!frame) return;
-            const label = new Date(frame.time).toLocaleString(undefined, {
+            const label = new Date(frame.time).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg',
                 weekday: 'short',
                 hour: '2-digit',
                 minute: '2-digit'
@@ -614,7 +614,7 @@ protocolOptions.fileReaderConfig = {
                     showFrame(animationCurrentFrame);
                     const lastFrame = animationFrames[animationCurrentFrame] || animationFrames[0];
                     const lastTime = lastFrame
-                        ? new Date(lastFrame.frameTime || lastFrame.time).toLocaleString()
+                        ? new Date(lastFrame.frameTime || lastFrame.time).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' })
                         : 'unknown time';
                     setStatus('Update failed · could not load the new observations. Still showing the last successful frame from ' + lastTime + '.' + (detail ? ' ' + detail : ''));
                     if (previousAnimation.wasPlaying) runAnimation();
