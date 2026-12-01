@@ -809,9 +809,9 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 .forecast-preview-days{grid-template-columns:repeat(3,minmax(0,1fr));margin-top:16px}
 .forecast-preview-days .forecast-day{min-height:138px}
-.forecast-preview-days .forecast-day{grid-template-rows:18px 76px 20px 16px}
-.forecast-preview-days .forecast-icon{display:grid;place-items:center;width:76px;height:76px;margin:0 auto;font-size:64px}
-.forecast-preview-days .forecast-icon img{display:block;width:76px;height:76px;object-fit:contain;margin:0 auto}
+.forecast-preview-days .forecast-day{grid-template-rows:18px 88px 20px 16px}
+.forecast-preview-days .forecast-icon{display:grid;place-items:center;width:88px;height:88px;margin:0 auto;font-size:72px}
+.forecast-preview-days .forecast-icon img{display:block;width:88px;height:88px;object-fit:contain;margin:0 auto}
 .forecast-preview-days .forecast-temperature{display:flex;align-items:baseline;gap:7px}
 .forecast-preview-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--border);font-size:13px;font-weight:800}
 .forecast-preview-footer span:first-child{color:var(--muted);font-weight:700}
@@ -821,9 +821,9 @@ body.gaugeiq-menu-open{overflow:hidden}
   .forecast-preview-card{padding:17px}
   .forecast-preview-days{gap:5px}
   .forecast-preview-days .forecast-day{min-height:126px;padding:9px 3px}
-  .forecast-preview-days .forecast-day{grid-template-rows:18px 68px 20px 16px}
-  .forecast-preview-days .forecast-icon{width:68px;height:68px;font-size:58px}
-  .forecast-preview-days .forecast-icon img{width:68px;height:68px}
+  .forecast-preview-days .forecast-day{grid-template-rows:18px 80px 20px 16px}
+  .forecast-preview-days .forecast-icon{width:80px;height:80px;font-size:66px}
+  .forecast-preview-days .forecast-icon img{width:80px;height:80px}
   .forecast-preview-footer{align-items:flex-start;flex-direction:column;gap:6px}
 }
 
