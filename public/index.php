@@ -1106,6 +1106,7 @@ if ($current && !empty($current['observed_at'])) {
                     </div>
                     </div>
                 </div>
+            </div> <!-- .wind-hud-top-layout -->
             <div class="wind-hud-graph-panel" aria-label="24-hour wind speed trend">
                 <div class="wind-hud-graph-heading">WIND SPEED · 24 HOURS</div>
                         <?php if ($windSpeedTrendCount >= 2): ?>
