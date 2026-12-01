@@ -7398,4 +7398,5 @@ body.gaugeiq-menu-open{overflow:hidden}
 .wind-hud-compass-column .wind-hud-vector svg{display:block;width:100%;height:auto;max-height:100%}
 .wind-hud-speed-history-content{display:flex;align-items:center;justify-content:center;padding:4px!important}
 .wind-hud-speed-history-content .wind-speed-instrument-row{width:100%;justify-content:center}
+.wind-hud-speed-history-content .climate-mobile-gauge{width:min(78%,116px);max-width:116px;height:auto;flex:0 0 auto;margin:0 auto}
 @media(max-width:420px){.wind-hud-compass-column .wind-hud-vector,.wind-hud-speed-history-content{flex-basis:110px;height:110px;min-height:110px}}
