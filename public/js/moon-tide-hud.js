@@ -46,6 +46,19 @@
     $('mthMoonDistance').textContent = Math.round(distance).toLocaleString() + ' KM';
     $('mthNextFull').textContent = nextFull.toLocaleDateString(undefined, {timeZone:zone,day:'2-digit',month:'short'});
     const disc = $('mthMoonDisc');
+    // Apparent lunar diameter changes with Earth–Moon distance, not phase illumination.
+    // Normalise the real orbital distance range so perigee is 100% and apogee
+    // is about 87.7%, matching the inverse-distance angular-size relationship.
+    function setMoonDiscSize(target, distanceKm) {
+        if (!target || !Number.isFinite(distanceKm) || distanceKm <= 0) return;
+        const perigeeKm = 356500;
+        const apogeeKm = 406700;
+        const boundedDistance = Math.max(perigeeKm, Math.min(apogeeKm, distanceKm));
+        const apparentSize = (perigeeKm / boundedDistance) * 100;
+        target.style.setProperty('--mth-moon-size', apparentSize.toFixed(2) + '%');
+        target.dataset.apparentSize = apparentSize.toFixed(2);
+    }
+    setMoonDiscSize(disc, distance);
     // Apparent orientation of lunar north in the selected observer's local sky.
     let lunarSurfaceRotation = validLocation && lat < 0 ? Math.PI : 0;
     function renderLunarDisc(target, lunarPhase, litFraction) {
@@ -74,7 +87,7 @@
         }
         target.style.setProperty('--mth-phase',String(lunarPhase));
         target.style.setProperty('--mth-illumination',String(litFraction));
-        target.style.setProperty('--mth-moon-size',(58+42*Math.max(0,Math.min(1,litFraction)))+'%');
+        setMoonDiscSize(target, distance);
         target.style.setProperty('--mth-shadow-width','0%');
         target.dataset.phase=lunarPhase.toFixed(4);
         target.dataset.lunarTexture='fallback';
@@ -208,7 +221,7 @@
 
         target.style.setProperty('--mth-phase', String(lunarPhase));
         target.style.setProperty('--mth-illumination', String(litFraction));
-        target.style.setProperty('--mth-moon-size', (58 + 42 * Math.max(0, Math.min(1, litFraction))) + '%');
+        setMoonDiscSize(target, distance);
         target.style.setProperty('--mth-shadow-width', '0%');
         target.dataset.phase = lunarPhase.toFixed(4);
         target.setAttribute('role', 'img');
@@ -250,7 +263,7 @@
         ctx.putImageData(out,0,0); target.replaceChildren(canvas);
         target.style.setProperty('--mth-phase',String(lunarPhase));
         target.style.setProperty('--mth-illumination',String(litFraction));
-        target.style.setProperty('--mth-moon-size',(58+42*Math.max(0,Math.min(1,litFraction)))+'%');
+        setMoonDiscSize(target, distance);
         target.style.setProperty('--mth-shadow-width','0%');
         target.dataset.phase=lunarPhase.toFixed(4);
         target.dataset.lunarTexture='NASA LRO WAC (2D)';
