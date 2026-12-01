@@ -160,27 +160,38 @@ try {
     sort($availableTimes, SORT_NUMERIC);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', (int)end($availableTimes));
 
-    // Select four genuinely hourly observations. Anchor the sequence to the
-    // newest common :00 UTC observation that has completed; never substitute
-    // a :15/:30/:45 frame to fill a missing hour.
+    // Select the latest common observation, then find the nearest available
+    // common timestamp to each one-hour target behind it. This keeps the four
+    // frames roughly an hour apart without forcing timestamps onto :00.
     $nowTimestamp = time();
-    $latestCompleteHour = intdiv($nowTimestamp, 3600) * 3600;
-    $latestHourlyObservation = null;
-    for ($i = count($availableTimes) - 1; $i >= 0; $i--) {
-        $candidate = $availableTimes[$i];
-        if ($candidate <= $latestCompleteHour && $candidate % 3600 === 0) {
-            $latestHourlyObservation = $candidate;
-            break;
-        }
+    $eligibleTimes = array_values(array_filter(
+        $availableTimes,
+        static fn(int $timestamp): bool => $timestamp <= $nowTimestamp
+    ));
+    if ($eligibleTimes === []) {
+        throw new RuntimeException('EUMETSAT has no completed common observation available for both weather layers.');
     }
-    if ($latestHourlyObservation === null) {
-        throw new RuntimeException('EUMETSAT has no completed hourly observation available for both weather layers.');
-    }
+    $latestObservation = max($eligibleTimes);
     $frames = [];
+    $previousSelected = $latestObservation + 1;
+    $maximumOffsetSeconds = 30 * 60;
     for ($slot = 0; $slot < 4; $slot++) {
-        $selected = $latestHourlyObservation - ($slot * 3600);
-        if (!isset($commonTimes[$selected])) {
-            throw new RuntimeException('EUMETSAT is missing one of the four required hourly observations for both weather layers.');
+        $target = $latestObservation - ($slot * 3600);
+        $selected = null;
+        $smallestOffset = PHP_INT_MAX;
+        foreach ($eligibleTimes as $candidate) {
+            // Each frame must be older than the preceding frame. A half-hour
+            // tolerance allows normal 10/15-minute product cadence and gaps,
+            // while avoiding large jumps when an observation is missing.
+            if ($candidate >= $previousSelected) continue;
+            $offset = abs($candidate - $target);
+            if ($offset < $smallestOffset) {
+                $smallestOffset = $offset;
+                $selected = $candidate;
+            }
+        }
+        if ($selected === null || $smallestOffset > $maximumOffsetSeconds) {
+            throw new RuntimeException('EUMETSAT does not have four common observations spaced approximately one hour apart.');
         }
         $time = gmdate('Y-m-d\\TH:i:s\\Z', $selected);
         $frames[] = [
@@ -191,6 +202,7 @@ try {
             'serverProxy' => true,
             'regionBounds' => $regionBounds,
         ];
+        $previousSelected = $selected;
     }
     // Public clients receive only frames whose full configured-region tile
     // set was prepared by the hourly server job. CLI callers are the prefetch
@@ -217,7 +229,7 @@ try {
 
     echo json_encode([
         'source' => 'EUMETSAT',
-        'cadence' => 'hourly',
+        'cadence' => 'approximately-hourly',
         'frames' => $frames,
         'refreshedAt' => gmdate('Y-m-d\TH:i:s\Z'),
         'diagnostics' => [
