@@ -6,6 +6,7 @@ require __DIR__ . '/../app/Schema.php';
 require __DIR__ . '/../app/AdminAuth.php';
 
 $config = require __DIR__ . '/../config/local.php';
+date_default_timezone_set('Africa/Johannesburg');
 $db = new Database($config);
 $pdo = $db->pdo();
 migrateDatabase($pdo);
@@ -57,7 +58,7 @@ function saveGaugeSetting(PDO $pdo, string $key, string $value): void {
 $enabledRuleCount = (int)$pdo->query('SELECT COUNT(*) FROM gaugeiq_alert_rules WHERE location_id = 1 AND enabled = 1')->fetchColumn();
 $secondLocationEnabled = gaugeSetting($pdo, 'second_location_enabled', '0') === '1';
 $secondLocationName = gaugeSetting($pdo, 'second_location_name', 'Location 2') ?? 'Location 2';
-$secondTimezoneName = gaugeSetting($pdo, 'location_timezone_location_2', (string)($config['app']['timezone'] ?? 'UTC')) ?? 'UTC';
+$secondTimezoneName = 'Africa/Johannesburg';
 try { $secondTimezone = new DateTimeZone($secondTimezoneName); } catch (Throwable) { $secondTimezone = new DateTimeZone('UTC'); }
 $secondMonitorSuccess = null;
 $secondMonitorError = '';
