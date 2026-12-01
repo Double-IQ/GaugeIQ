@@ -73,6 +73,10 @@ try {
     // observation timestamp by rounding the catalogue's latest time to :00.
     $layerTimes = [];
     $layerLatestTimestamps = [];
+    // EUMETSAT catalogue ranges can include timestamps later than the current
+    // time. Diagnostics must report completed observations only, in UTC ISO
+    // timestamps; the admin interface converts these to Johannesburg time.
+    $nowTimestamp = time();
     $catalogueForceRefreshed = false;
     foreach (['msg_fes:h60b', 'msg_fes:clm'] as $layerName) {
         $nameNodes = $xpath->query('//*[local-name()="Layer"]/*[local-name()="Name" and normalize-space(text())="' . $layerName . '"]');
@@ -152,7 +156,14 @@ try {
             throw new RuntimeException('Unsupported EUMETSAT time dimension format for ' . $layerName . '.');
         }
         if ($available === []) throw new RuntimeException('EUMETSAT has no usable observation timestamps for ' . $layerName . '.');
-        $layerLatestTimestamps[$layerName] = gmdate('Y-m-d\\TH:i:s\\Z', max(array_map('intval', array_keys($available))));
+        $completedLayerTimes = array_values(array_filter(
+            array_map('intval', array_keys($available)),
+            static fn(int $timestamp): bool => $timestamp <= $nowTimestamp
+        ));
+        if ($completedLayerTimes === []) {
+            throw new RuntimeException('EUMETSAT has no completed observation available for ' . $layerName . '.');
+        }
+        $layerLatestTimestamps[$layerName] = gmdate('Y-m-d\\TH:i:s\\Z', max($completedLayerTimes));
         $layerTimes[] = $available;
     }
 
@@ -160,12 +171,9 @@ try {
     if ($commonTimes === []) throw new RuntimeException('EUMETSAT precipitation and cloud observations have no common timestamps.');
     $availableTimes = array_map('intval', array_keys($commonTimes));
     sort($availableTimes, SORT_NUMERIC);
-    $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', (int)end($availableTimes));
 
-    // Select the latest common observation, then find the nearest available
-    // common timestamp to each one-hour target behind it. This keeps the four
-    // frames roughly an hour apart without forcing timestamps onto :00.
-    $nowTimestamp = time();
+    // Select from completed observations only. Future catalogue entries must
+    // never appear as the latest observation in diagnostics or frame labels.
     $eligibleTimes = array_values(array_filter(
         $availableTimes,
         static fn(int $timestamp): bool => $timestamp <= $nowTimestamp
@@ -174,6 +182,7 @@ try {
         throw new RuntimeException('EUMETSAT has no completed common observation available for both weather layers.');
     }
     $latestObservation = max($eligibleTimes);
+    $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
     $frames = [];
     $previousSelected = $latestObservation + 1;
     $maximumOffsetSeconds = 30 * 60;
@@ -237,7 +246,7 @@ try {
         'diagnostics' => [
             'latestByLayer' => $layerLatestTimestamps,
             'latestCommon' => $commonLatestTimestamp,
-            'latestCommonAgeMinutes' => max(0, (int)floor((time() - (int)end($availableTimes)) / 60)),
+            'latestCommonAgeMinutes' => max(0, (int)floor(($nowTimestamp - $latestObservation) / 60)),
         ],
         'serverProxy' => true,
     ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
