@@ -1372,6 +1372,39 @@ if ($current && !empty($current['observed_at'])) {
         <div class="mth-footer data-usage-footer" data-usage-section="weather-map"><span>DATA USAGE</span><span id="weatherMapDataUsage">Measuring weather tiles…</span><span>THIS VISIT</span></div>
     </section>
 
+    <section class="eumetsat-health-card" id="eumetsatHealth" aria-labelledby="eumetsatHealthTitle" aria-live="polite">
+        <div class="eumetsat-health-heading">
+            <div>
+                <span class="eumetsat-health-kicker">SATELLITE DATA SERVICE</span>
+                <h2 id="eumetsatHealthTitle">EUMETSAT Service Health</h2>
+            </div>
+            <span class="eumetsat-health-overall is-checking" id="eumetsatHealthOverall">Checking feeds…</span>
+        </div>
+        <p class="eumetsat-health-summary" id="eumetsatHealthSummary">Checking the latest cloud and precipitation observations.</p>
+        <div class="eumetsat-health-feeds">
+            <div class="eumetsat-health-feed">
+                <span class="eumetsat-health-feed-name">Cloud imagery</span>
+                <strong class="eumetsat-health-feed-state is-checking" id="eumetsatCloudState">Checking…</strong>
+                <small id="eumetsatCloudTime">Latest observation —</small>
+            </div>
+            <div class="eumetsat-health-feed">
+                <span class="eumetsat-health-feed-name">Precipitation (H60B)</span>
+                <strong class="eumetsat-health-feed-state is-checking" id="eumetsatRainState">Checking…</strong>
+                <small id="eumetsatRainTime">Latest observation —</small>
+            </div>
+            <div class="eumetsat-health-feed eumetsat-health-shared">
+                <span class="eumetsat-health-feed-name">Latest shared observation</span>
+                <strong id="eumetsatSharedAge">—</strong>
+                <small id="eumetsatHealthChecked">Last checked —</small>
+            </div>
+        </div>
+        <div class="eumetsat-health-links">
+            <span>Feed timing is measured from EUMETSAT’s live catalogue.</span>
+            <a href="https://vmasif.eumetsat.int/ossi/" target="_blank" rel="noopener noreferrer">Official service status</a>
+            <a href="https://masif.eumetsat.int/uns/" target="_blank" rel="noopener noreferrer">Service alerts</a>
+        </div>
+    </section>
+
     <section class="weather-map-credits-card" aria-labelledby="weatherMapCreditsTitle">
         <div class="weather-map-credits-heading">
             <span class="weather-map-credits-kicker">TRANSPARENCY &amp; SOURCES</span>
