@@ -207,11 +207,6 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
 
 (async () => {
     const KEY = 'gaugeiqWeatherMapAppearance';
-    const LOCATION_ID = <?= json_encode($locationId) ?>;
-    const selectedLocation = {
-        latitude: <?= json_encode($selectedLatitude) ?>,
-        longitude: <?= json_encode($selectedLongitude) ?>
-    };
     const defaults = {
         mapStyle: 'dark',
         mapProjection: 'mercator',
@@ -222,30 +217,12 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
         cloudColors: ['#e2e8f0', '#cbd5e1', '#94a3b8', '#475569'],
         precipitationColorOpacities: [100, 100, 100, 100, 100],
         cloudColorOpacities: [100, 100, 100, 100],
-        weatherRegionBounds: null
     };
     let settings = { ...defaults };
-    const makeDefaultBounds = () => {
-        const latitude = Math.max(-85, Math.min(85, Number(selectedLocation.latitude) || 0));
-        const longitude = Number(selectedLocation.longitude) || 0;
-        const halfHeightDegrees = 225 / 111.32;
-        const halfWidthDegrees = 400 / (111.32 * Math.max(0.15, Math.cos(latitude * Math.PI / 180)));
-        return [
-            Math.max(-180, longitude - halfWidthDegrees),
-            Math.max(-85, latitude - halfHeightDegrees),
-            Math.min(180, longitude + halfWidthDegrees),
-            Math.min(85, latitude + halfHeightDegrees)
-        ];
-    };
-    const validBounds = value => Array.isArray(value) && value.length === 4 &&
-        value.every(Number.isFinite) && value[0] < value[2] && value[1] < value[3] &&
-        value[0] >= -180 && value[2] <= 180 && value[1] >= -85 && value[3] <= 85;
-    if (!validBounds(settings.weatherRegionBounds)) settings.weatherRegionBounds = makeDefaultBounds();
-
     try {
         const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
         if (saved && typeof saved === 'object') settings = { ...defaults, ...saved };
-    // One-time correction for cloud opacity and rectangular coverage display.
+    // One-time correction for cloud opacity and map projection.
     if (Number(settings.weatherMapCoverageFixVersion || 0) < 1) {
         settings.cloudOpacity = 100;
         settings.cloudColorOpacities = [100, 100, 100, 100];
@@ -257,27 +234,6 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
             console.warn('Could not save weather-map appearance migration.', error);
         }
     }
-        settings.weatherRegionBoundsByLocation = settings.weatherRegionBoundsByLocation &&
-            typeof settings.weatherRegionBoundsByLocation === 'object'
-            ? { ...settings.weatherRegionBoundsByLocation } : {};
-        // Migrate the former single rectangle to Location 1 without losing it
-        // when Location 2 is edited on this device.
-        if (!validBounds(settings.weatherRegionBoundsByLocation['1']) && validBounds(settings.weatherRegionBounds)) {
-            settings.weatherRegionBoundsByLocation['1'] = [...settings.weatherRegionBounds];
-        }
-        const savedLocationBounds = settings.weatherRegionBoundsByLocation[String(LOCATION_ID)];
-        if (validBounds(savedLocationBounds)) {
-            settings.weatherRegionBounds = [...savedLocationBounds];
-            const existingSize = boundsSizeKm(settings.weatherRegionBounds);
-            const aspect = existingSize.widthKm / Math.max(1, existingSize.heightKm);
-            // Convert legacy near-square coverage to the new landscape default,
-            // preserving its centre. Existing deliberately wide/tall selections stay intact.
-            if (aspect >= 0.85 && aspect <= 1.15) {
-                settings.weatherRegionBounds = boundsFromSizeKm(settings.weatherRegionBounds, 800, 450);
-            }
-        } else if (LOCATION_ID === 2 || !validBounds(settings.weatherRegionBounds)) {
-            settings.weatherRegionBounds = makeDefaultBounds();
-        }
         settings.precipitationOpacity = Math.max(0, Math.min(100, Number(settings.precipitationOpacity ?? 100)));
         settings.cloudOpacity = Math.max(0, Math.min(100, Number(settings.cloudOpacity ?? 100)));
         const savedPrecipitationColors = Array.isArray(settings.precipitationColors) ? settings.precipitationColors : defaults.precipitationColors;
