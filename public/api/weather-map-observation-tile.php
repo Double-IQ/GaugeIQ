@@ -46,7 +46,10 @@ try {
     require_once __DIR__ . '/../../app/Database.php';
     require_once __DIR__ . '/../../app/WeatherMapRegionSettings.php';
     $pdo = (new Database($config))->pdo();
-    $regionBounds = WeatherMapRegionSettings::get($pdo, (int)$locationId);
+    // Match the exact location/config fallback used by the frames API and prefetch job.
+    // Without $config, locations that rely on config/local.php resolve to default bounds,
+    // so the tile endpoint looks in a different region-hash cache directory.
+    $regionBounds = WeatherMapRegionSettings::get($pdo, (int)$locationId, $config);
     $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
     $cacheBase = (string)($config['weather_map_cache']['directory'] ?? (dirname(__DIR__, 2) . '/storage/weather-map-cache'));
     if ($cacheBase === '' || $cacheBase[0] !== '/') observationTileFail(500, 'Invalid weather-map cache directory.');
