@@ -515,10 +515,23 @@ foreach ($locations as $locationId) {
                         $type = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
                         $error = curl_error($ch);
                         curl_close($ch);
-                        if (!is_string($png) || $status !== 200 || stripos($type, 'image/png') === false ||
-                            substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") {
-                            throw new RuntimeException('EUMETSAT prefetch failed for ' . $variable . ' tile ' . $z . '/' . $x . '/' . $y .
-                                ' (HTTP ' . $status . '): ' . $error);
+                        $isPng = is_string($png) && substr($png, 0, 8) === "\x89PNG\r\n\x1a\n";
+                        if (!is_string($png) || $status !== 200 || stripos($type, 'image/png') === false || !$isPng) {
+                            // GeoServer can return an XML/HTML exception document with HTTP 200.
+                            // Capture a short sanitised sample so Admin diagnostics explain the rejection.
+                            $sample = is_string($png) ? substr($png, 0, 1200) : '';
+                            $sample = trim(html_entity_decode(strip_tags($sample), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                            $sample = preg_replace('/\\s+/', ' ', $sample) ?? '';
+                            if (strlen($sample) > 220) $sample = substr($sample, 0, 220) . '…';
+                            $signature = is_string($png) ? bin2hex(substr($png, 0, 8)) : 'no-body';
+                            throw new RuntimeException(
+                                'EUMETSAT prefetch rejected ' . $variable . ' tile ' . $z . '/' . $x . '/' . $y .
+                                ' (HTTP ' . $status . ', content-type ' . ($type !== '' ? $type : 'unknown') .
+                                ', bytes ' . (is_string($png) ? strlen($png) : 0) .
+                                ', PNG signature ' . $signature . ')' .
+                                ($error !== '' ? '; cURL: ' . $error : '') .
+                                ($sample !== '' ? '; response: ' . $sample : '')
+                            );
                         }
                         if ($variable === 'precipitation') {
                             $recoloured = $recolourPrecipitation($png);
