@@ -5,6 +5,51 @@ declare(strict_types=1);
 final class WeatherMapRegionSettings
 {
     public const DEFAULT_BOUNDS = [-25.0, -45.0, 60.0, 5.0];
+    public const COVERAGE_WIDTH_KM = 4000.0;
+    public const MAP_ASPECT_RATIO = 16.0 / 9.0;
+
+    /** Derive a 4,000 km-wide, 16:9 footprint centred on the selected location. */
+    public static function forCentre(float $latitude, float $longitude): array
+    {
+        if (!is_finite($latitude) || !is_finite($longitude) ||
+            $latitude < -85.0 || $latitude > 85.0 ||
+            $longitude < -180.0 || $longitude > 180.0) {
+            throw new InvalidArgumentException('Weather-map centre coordinates are invalid.');
+        }
+        $kmPerDegree = 111.32;
+        $halfHeightKm = (self::COVERAGE_WIDTH_KM / self::MAP_ASPECT_RATIO) / 2.0;
+        $halfLatitude = $halfHeightKm / $kmPerDegree;
+        $halfLongitude = (self::COVERAGE_WIDTH_KM / 2.0) /
+            ($kmPerDegree * max(0.087, cos(deg2rad($latitude))));
+        return self::validate([
+            max(-180.0, $longitude - $halfLongitude),
+            max(-85.0, $latitude - $halfLatitude),
+            min(180.0, $longitude + $halfLongitude),
+            min(85.0, $latitude + $halfLatitude),
+        ]);
+    }
+
+    /** Resolve the selected GaugeIQ location and derive its kilometre footprint. */
+    public static function forLocation(PDO $pdo, int $locationId, array $config = []): array
+    {
+        if (!in_array($locationId, [1, 2], true)) $locationId = 1;
+        $keys = $locationId === 2
+            ? ['second_location_latitude', 'second_location_longitude']
+            : ['active_location_latitude', 'active_location_longitude', 'location_latitude', 'location_longitude'];
+        $stmt = $pdo->prepare("SELECT `key`, `value` FROM gaugeiq_settings WHERE `key` IN (" . implode(',', array_fill(0, count($keys), '?')) . ")");
+        $stmt->execute($keys);
+        $stored = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) $stored[(string)$row['key']] = $row['value'];
+        if ($locationId === 2) {
+            $latitude = $stored['second_location_latitude'] ?? null;
+            $longitude = $stored['second_location_longitude'] ?? null;
+        } else {
+            $latitude = $stored['active_location_latitude'] ?? $stored['location_latitude'] ?? ($config['pressure']['latitude'] ?? null);
+            $longitude = $stored['active_location_longitude'] ?? $stored['location_longitude'] ?? ($config['pressure']['longitude'] ?? null);
+        }
+        if (!is_numeric($latitude) || !is_numeric($longitude)) return self::DEFAULT_BOUNDS;
+        return self::forCentre((float)$latitude, (float)$longitude);
+    }
 
     public static function validate(array $bounds): array
     {
@@ -30,7 +75,13 @@ final class WeatherMapRegionSettings
         return [$west, $south, $east, $north];
     }
 
-    public static function get(PDO $pdo, int $locationId): array
+    public static function get(PDO $pdo, int $locationId, array $config = []): array
+    {
+        return self::forLocation($pdo, $locationId, $config);
+    }
+
+    /** Legacy saved bounds are intentionally ignored. */
+    public static function getLegacy(PDO $pdo, int $locationId): array
     {
         if (!in_array($locationId, [1, 2], true)) $locationId = 1;
         $stmt=$pdo->prepare('SELECT value FROM gaugeiq_settings WHERE `key` = ? LIMIT 1');
@@ -61,6 +112,6 @@ final class WeatherMapRegionSettings
     {
         $bounds=self::validate($bounds);
         $signature=implode(',', array_map(static fn(float $v): string => sprintf('%.6F',$v), $bounds));
-        return hash('sha256', $url.'|'.$variable.'|region-grid-v4|'.$signature);
+        return hash('sha256', $url.'|'.$variable.'|region-grid-v5|'.$signature);
     }
 }
