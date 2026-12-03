@@ -1,0 +1,60 @@
+name: Recolour precipitation raster
+on:
+  push:
+    paths:
+      - '.github/workflows/recolour-rain-raster.yml'
+permissions:
+  contents: write
+jobs:
+  recolour:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - run: pip install pillow
+      - name: Recolour 2.png using the agreed intensity palette
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          import numpy as np
+          from pathlib import Path
+
+          path = Path("2.png")
+          image = Image.open(path).convert("RGBA")
+          pixels = np.array(image)
+          rgb = pixels[:, :, :3].astype(np.float32)
+          alpha = pixels[:, :, 3]
+          visible = alpha > 0
+
+          if not visible.any():
+              raise SystemExit("2.png contains no visible pixels")
+
+          # Preserve the source raster's relative intensity ordering and every alpha value.
+          luminance = (0.2126 * rgb[:, :, 0] +
+                       0.7152 * rgb[:, :, 1] +
+                       0.0722 * rgb[:, :, 2])
+          values = luminance[visible]
+          cuts = np.quantile(values, [0.20, 0.40, 0.60, 0.80])
+          palette = np.array([
+              [0x00, 0xE5, 0xFF],  # Light
+              [0xA6, 0xFF, 0x00],  # Moderate
+              [0xFF, 0x8C, 0x00],  # Heavy
+              [0xFF, 0xD0, 0x00],  # Very heavy
+              [0xFF, 0x30, 0x30],  # Extreme
+          ], dtype=np.uint8)
+
+          bands = np.digitize(luminance, cuts)
+          pixels[visible, :3] = palette[bands[visible]]
+          Image.fromarray(pixels, "RGBA").save(path, optimize=True)
+          print(f"Recoloured {image.size[0]}x{image.size[1]} PNG; alpha channel preserved.")
+          print("Intensity thresholds:", cuts.tolist())
+          PY
+      - name: Commit recoloured raster
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add 2.png
+          git commit -m "Recolour precipitation raster with agreed intensity palette" || exit 0
+          git push
