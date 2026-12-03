@@ -7440,3 +7440,20 @@ body.gaugeiq-menu-open{overflow:hidden}
   .eumetsat-health-links{gap:8px 12px}
   .eumetsat-health-links span{flex-basis:100%}
 }
+
+
+/* Keep the EUMETSAT health summary compact; expand diagnostics on demand. */
+.eumetsat-health-details>summary{list-style:none;cursor:pointer}
+.eumetsat-health-details>summary::-webkit-details-marker{display:none}
+.eumetsat-health-heading-copy{display:block;min-width:0}
+.eumetsat-health-title{display:block;margin:0;color:#edf6ff;font-size:16px;font-weight:750}
+.eumetsat-health-summary-side{display:flex;align-items:center;gap:12px;flex:0 0 auto}
+.eumetsat-health-expand-label{color:#8bdcf4;font-size:10px;font-weight:750;white-space:nowrap}
+.eumetsat-health-expand-label:after{content:"＋";display:inline-block;margin-left:6px;transition:transform .18s ease}
+.eumetsat-health-details[open] .eumetsat-health-expand-label:after{content:"−"}
+.eumetsat-health-content{padding-top:2px}
+:root[data-theme="light"] .eumetsat-health-title{color:#243449}
+@media(max-width:620px){
+  .eumetsat-health-summary-side{align-items:flex-end;flex-direction:column;gap:4px}
+  .eumetsat-health-expand-label{font-size:9px}
+}
