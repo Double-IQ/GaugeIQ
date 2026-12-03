@@ -253,6 +253,26 @@ try {
         $previousSelected = $selected;
     }
 
+    // Replace any earlier failure diagnostic after a successful catalogue and
+    // prepared-frame check. Otherwise Admin keeps showing an obsolete failure
+    // timestamp even though the public frames API is healthy again.
+    try {
+        $diagnosticPath = dirname(__DIR__, 2) . '/storage/eumetsat-api-diagnostic.json';
+        $diagnosticDirectory = dirname($diagnosticPath);
+        if (is_dir($diagnosticDirectory) || @mkdir($diagnosticDirectory, 0750, true)) {
+            $diagnostic = [
+                'status' => 'success',
+                'checkedAt' => gmdate('c'),
+                'locationId' => (int)$locationId,
+                'message' => '',
+            ];
+            $temporary = $diagnosticPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+            $encoded = json_encode($diagnostic, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            if (file_put_contents($temporary, $encoded, LOCK_EX) === strlen($encoded)) @rename($temporary, $diagnosticPath);
+            else @unlink($temporary);
+        }
+    } catch (Throwable) {}
+
     echo json_encode([
         'source' => 'EUMETSAT',
         'cadence' => 'approximately-hourly',
