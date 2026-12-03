@@ -1000,6 +1000,7 @@ protocolOptions.fileReaderConfig = {
                 loadFrame(0);
             } catch (error) {
                 if (token !== animationToken) return;
+                setEumetsatUnavailable();
                 failPreparation(error?.message || 'Weather animation could not be prepared.');
             }
         }
@@ -1257,7 +1258,7 @@ protocolOptions.fileReaderConfig = {
         let scheduleCheckInProgress = false;
         const checkForNewObservationFrames = async () => {
             if (scheduleCheckInProgress || animationPreparing ||
-                animationFrames.length !== 4 || document.visibilityState !== 'visible') return;
+                document.visibilityState !== 'visible') return;
             scheduleCheckInProgress = true;
             try {
                 const response = await fetch('/api/weather-map-frames.php?location_id=' +
