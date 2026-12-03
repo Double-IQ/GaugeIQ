@@ -51,6 +51,17 @@
         if (blocks.length) {
             blocks.forEach(html => { const wrap = document.createElement('div'); wrap.innerHTML = html; diagnosticsView.appendChild(wrap.firstElementChild); });
         }
+        if (data.api_diagnostic && typeof data.api_diagnostic === 'object') {
+            const diagnostic = data.api_diagnostic;
+            const section = document.createElement('section');
+            section.className = 'admin-prefetch-diagnostic-location';
+            const heading = document.createElement('strong');
+            heading.textContent = 'Public frames API · Location ' + (diagnostic.locationId || '1');
+            const detail = document.createElement('p');
+            detail.textContent = (diagnostic.checkedAt ? formatTime(diagnostic.checkedAt) + ' · ' : '') + (diagnostic.message || 'No failure detail recorded.');
+            section.append(heading, detail);
+            diagnosticsView.appendChild(section);
+        }
         diagnosticsView.hidden = diagnosticsView.childElementCount === 0;
     };
 
