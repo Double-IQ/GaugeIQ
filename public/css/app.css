@@ -7400,3 +7400,43 @@ body.gaugeiq-menu-open{overflow:hidden}
 .wind-hud-speed-history-content .wind-speed-instrument-row{width:100%;justify-content:center}
 .wind-hud-speed-history-content .climate-mobile-gauge{width:min(78%,116px);max-width:116px;height:auto;flex:0 0 auto;margin:0 auto}
 @media(max-width:420px){.wind-hud-compass-column .wind-hud-vector,.wind-hud-speed-history-content{flex-basis:110px;height:110px;min-height:110px}}
+
+
+/* EUMETSAT service-health panel, placed immediately above map credits. */
+.eumetsat-health-card{
+  margin:14px 0 0;padding:16px 17px;color:#edf6ff;
+  background:radial-gradient(ellipse at 8% 0%,rgba(38,132,201,.16),transparent 48%),linear-gradient(145deg,#10294a 0%,#07172e 58%,#041126 100%);
+  border:1px solid rgba(104,163,218,.32);border-radius:16px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 8px 22px rgba(2,8,23,.13);
+}
+.eumetsat-health-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.eumetsat-health-kicker{display:block;margin-bottom:4px;color:#83cde9;font-size:10px;font-weight:750;letter-spacing:.12em}
+.eumetsat-health-heading h2{margin:0;color:#edf6ff;font-size:16px;font-weight:750}
+.eumetsat-health-overall,.eumetsat-health-feed-state{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:750;white-space:nowrap}
+.eumetsat-health-overall:before,.eumetsat-health-feed-state:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 8px currentColor}
+.eumetsat-health-overall.is-healthy,.eumetsat-health-feed-state.is-healthy{color:#65d89a}
+.eumetsat-health-overall.is-delayed,.eumetsat-health-feed-state.is-delayed{color:#f6bd55}
+.eumetsat-health-overall.is-stale,.eumetsat-health-feed-state.is-stale,.eumetsat-health-overall.is-unavailable,.eumetsat-health-feed-state.is-unavailable{color:#ff8585}
+.eumetsat-health-overall.is-checking,.eumetsat-health-feed-state.is-checking{color:#9bb1ca}
+.eumetsat-health-summary{margin:9px 0 13px;color:#c1d3e8;font-size:12px;line-height:1.45}
+.eumetsat-health-feeds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.eumetsat-health-feed{min-width:0;padding:10px 11px;border:1px solid rgba(148,163,184,.2);border-radius:10px;background:rgba(4,17,38,.42)}
+.eumetsat-health-feed-name{display:block;margin-bottom:6px;color:#a9bfd8;font-size:11px}
+.eumetsat-health-feed-state{display:flex;margin-bottom:5px}
+.eumetsat-health-feed small{display:block;color:#b8c9dd;font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+.eumetsat-health-links{display:flex;align-items:center;flex-wrap:wrap;gap:8px 15px;margin-top:12px;color:#9fb5cf;font-size:10px}
+.eumetsat-health-links a{color:#8bdcf4;font-weight:700;text-decoration:none}
+.eumetsat-health-links a:hover{text-decoration:underline}
+:root[data-theme="light"] .eumetsat-health-card{color:#243449;background:linear-gradient(145deg,#edf5fa,#dce8f1);border-color:#b6c9d8;box-shadow:0 6px 16px rgba(32,43,56,.09)}
+:root[data-theme="light"] .eumetsat-health-heading h2{color:#243449}
+:root[data-theme="light"] .eumetsat-health-summary,:root[data-theme="light"] .eumetsat-health-feed small,:root[data-theme="light"] .eumetsat-health-links{color:#536b82}
+:root[data-theme="light"] .eumetsat-health-feed{background:rgba(255,255,255,.55);border-color:#c7d6e2}
+:root[data-theme="light"] .eumetsat-health-feed-name{color:#536b82}
+:root[data-theme="light"] .eumetsat-health-links a{color:#087da5}
+@media(max-width:620px){
+  .eumetsat-health-card{padding:13px 12px}
+  .eumetsat-health-feeds{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .eumetsat-health-shared{grid-column:1/-1}
+  .eumetsat-health-links{gap:8px 12px}
+  .eumetsat-health-links span{flex-basis:100%}
+}
