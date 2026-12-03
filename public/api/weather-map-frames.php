@@ -172,8 +172,10 @@ try {
     $availableTimes = array_map('intval', array_keys($commonTimes));
     sort($availableTimes, SORT_NUMERIC);
 
-    // Select from completed observations only. Future catalogue entries must
-    // never appear as the latest observation in diagnostics or frame labels.
+    // Diagnostics report the newest common catalogue observation, but public
+    // clients must only be given frames that are already fully prepared.
+    // This keeps the previous complete four-frame animation visible while a
+    // newer set is being downloaded and verified by the hourly job.
     $eligibleTimes = array_values(array_filter(
         $availableTimes,
         static fn(int $timestamp): bool => $timestamp <= $nowTimestamp
@@ -183,17 +185,45 @@ try {
     }
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
+
+    $preparedFrameMarkers = [];
+    if (PHP_SAPI !== 'cli' && !defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
+        $preparedDirectory = $directory . '/prepared';
+        $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
+        $eligibleTimes = array_values(array_filter(
+            $eligibleTimes,
+            static function (int $timestamp) use ($preparedDirectory, $regionHash, &$preparedFrameMarkers): bool {
+                $time = gmdate('Y-m-d\\TH:i:s\\Z', $timestamp);
+                $marker = $preparedDirectory . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
+                if (!is_file($marker)) return false;
+                $markerData = json_decode((string)file_get_contents($marker), true);
+                if (!is_array($markerData) || ($markerData['time'] ?? '') !== $time ||
+                    empty($markerData['preparedAt']) ||
+                    (int)($markerData['minZoom'] ?? 0) !== 2 ||
+                    (int)($markerData['maxZoom'] ?? 0) !== 4) {
+                    return false;
+                }
+                $preparedFrameMarkers[$timestamp] = $markerData;
+                return true;
+            }
+        ));
+        if ($eligibleTimes === []) {
+            throw new RuntimeException('No fully prepared EUMETSAT observation frames are currently available.');
+        }
+    }
+
+    // Choose four approximately hourly observations from the prepared set.
+    // Newer incomplete observations are skipped until the prefetch job has
+    // published all tiles and the corresponding marker.
+    $latestPreparedObservation = max($eligibleTimes);
     $frames = [];
-    $previousSelected = $latestObservation + 1;
+    $previousSelected = $latestPreparedObservation + 1;
     $maximumOffsetSeconds = 30 * 60;
     for ($slot = 0; $slot < 4; $slot++) {
-        $target = $latestObservation - ($slot * 3600);
+        $target = $latestPreparedObservation - ($slot * 3600);
         $selected = null;
         $smallestOffset = PHP_INT_MAX;
         foreach ($eligibleTimes as $candidate) {
-            // Each frame must be older than the preceding frame. A half-hour
-            // tolerance allows normal 10/15-minute product cadence and gaps,
-            // while avoiding large jumps when an observation is missing.
             if ($candidate >= $previousSelected) continue;
             $offset = abs($candidate - $target);
             if ($offset < $smallestOffset) {
@@ -202,10 +232,10 @@ try {
             }
         }
         if ($selected === null || $smallestOffset > $maximumOffsetSeconds) {
-            throw new RuntimeException('EUMETSAT does not have four common observations spaced approximately one hour apart.');
+            throw new RuntimeException('Four fully prepared EUMETSAT observations spaced approximately one hour apart are not yet available.');
         }
         $time = gmdate('Y-m-d\\TH:i:s\\Z', $selected);
-        $frames[] = [
+        $frame = [
             'slot' => $slot,
             'type' => 'past',
             'time' => $time,
@@ -213,29 +243,14 @@ try {
             'serverProxy' => true,
             'regionBounds' => $regionBounds,
         ];
-        $previousSelected = $selected;
-    }
-    // Public clients receive only frames whose full configured-region tile
-    // set was prepared by the hourly server job. CLI callers are the prefetch
-    // job itself and must be able to obtain the schedule before preparing it.
-    if (PHP_SAPI !== 'cli' && !defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
-        $preparedDirectory = $directory . '/prepared';
-        $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
-        foreach ($frames as &$frame) {
-            $marker = $preparedDirectory . '/' . hash('sha256', $frame['time'] . '|' . $regionHash) . '.json';
-            if (!is_file($marker)) {
-                throw new RuntimeException('The selected EUMETSAT observations have not yet been fully prepared on the server.');
-            }
-            $markerData = json_decode((string)file_get_contents($marker), true);
-            if (!is_array($markerData) || empty($markerData['preparedAt'])) {
-                throw new RuntimeException('The selected EUMETSAT observation has an invalid prepared-frame marker.');
-            }
-            // Publish a cache generation so browsers cannot keep showing an
-            // older PNG after the same timestamp is flushed and rebuilt.
-            $frame['preparedAt'] = (string)$markerData['preparedAt'];
-            $frame['cloudStyleVersion'] = (int)($markerData['cloudStyleVersion'] ?? 0);
+        if (isset($preparedFrameMarkers[$selected])) {
+            // The generation changes only when the frame content is rebuilt.
+            // Browsers can therefore retain old tiles until a new frame is ready.
+            $frame['preparedAt'] = (string)$preparedFrameMarkers[$selected]['preparedAt'];
+            $frame['cloudStyleVersion'] = (int)($preparedFrameMarkers[$selected]['cloudStyleVersion'] ?? 0);
         }
-        unset($frame);
+        $frames[] = $frame;
+        $previousSelected = $selected;
     }
 
     echo json_encode([
