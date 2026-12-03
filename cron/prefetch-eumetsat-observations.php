@@ -87,6 +87,44 @@ register_shutdown_function(static function () use ($statusPath, $prefetchStarted
         ]);
     }
 });
+$recolourPrecipitation = static function (string $png): ?string {
+    if (!function_exists('imagecreatefromstring') || !function_exists('imagepng')) return null;
+    $im = @imagecreatefromstring($png);
+    if ($im === false) return null;
+    $w = imagesx($im); $h = imagesy($im);
+    $anchors = [
+        [0, [255,255,204]], [2, [199,233,180]], [5, [127,205,187]],
+        [10, [65,182,196]], [15, [29,145,192]], [20, [34,94,168]],
+        [30, [37,52,148]], [50, [8,29,88]],
+    ];
+    $colours = [[0,229,255],[166,255,0],[255,140,0],[255,208,0],[255,48,48]];
+    $out = imagecreatetruecolor($w, $h);
+    imagealphablending($out, false); imagesavealpha($out, true);
+    imagefill($out, 0, 0, imagecolorallocatealpha($out, 0, 0, 0, 127));
+    for ($y=0; $y<$h; $y++) for ($x=0; $x<$w; $x++) {
+        $p = imagecolorsforindex($im, imagecolorat($im, $x, $y));
+        $a = (int)$p['alpha']; if ($a >= 127) continue;
+        $rgb = [(float)$p['red'],(float)$p['green'],(float)$p['blue']];
+        $best = INF; $rate = 0.0;
+        for ($i=0; $i<count($anchors)-1; $i++) {
+            [$v0,$c0] = $anchors[$i]; [$v1,$c1] = $anchors[$i+1];
+            $d = [$c1[0]-$c0[0],$c1[1]-$c0[1],$c1[2]-$c0[2]];
+            $den = $d[0]*$d[0]+$d[1]*$d[1]+$d[2]*$d[2];
+            $t = $den ? (($rgb[0]-$c0[0])*$d[0]+($rgb[1]-$c0[1])*$d[1]+($rgb[2]-$c0[2])*$d[2])/$den : 0;
+            $t = max(0,min(1,$t));
+            $q = [$c0[0]+$t*$d[0],$c0[1]+$t*$d[1],$c0[2]+$t*$d[2]];
+            $e = ($rgb[0]-$q[0])**2+($rgb[1]-$q[1])**2+($rgb[2]-$q[2])**2;
+            if ($e<$best) { $best=$e; $rate=$v0+$t*($v1-$v0); }
+        }
+        $k = $rate<=1 ? 0 : ($rate<=2 ? 1 : ($rate<=5 ? 2 : ($rate<=10 ? 3 : 4)));
+        [$r,$g,$b] = $colours[$k];
+        imagesetpixel($out,$x,$y,imagecolorallocatealpha($out,$r,$g,$b,$a));
+    }
+    ob_start(); imagepng($out); $result=ob_get_clean();
+    imagedestroy($im); imagedestroy($out);
+    return is_string($result) ? $result : null;
+};
+
 // Build a cloud-only overlay from the EUMETSAT classification mask and
 // Natural Colour Enhanced RGB. Clear land and sea are both fully transparent;
 // cloud pixels retain their real satellite RGB and share one opacity control.
@@ -406,14 +444,30 @@ foreach ($locations as $locationId) {
                         }
                         $path = $directory . '/' . $y . '.png';
                         $cloudColourMarker = $path . '.cloud-colour-v10';
+                        $precipitationColourMarker = $path . '.precip-colour-v1';
                         if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n") {
-                            if ($variable !== 'cloud_cover' || is_file($cloudColourMarker)) {
+                            if (($variable !== 'cloud_cover' || is_file($cloudColourMarker)) &&
+                                ($variable !== 'precipitation' || is_file($precipitationColourMarker))) {
+                                $locationProgress['completed_tiles']++;
+                                $publishTileProgress();
+                                continue;
+                            }
+                            $cachedPng = file_get_contents($path);
+                            if ($variable === 'precipitation' && !is_file($precipitationColourMarker)) {
+                                $recoloured = is_string($cachedPng) ? $recolourPrecipitation($cachedPng) : null;
+                                if ($recoloured === null) throw new RuntimeException('H60B precipitation recolouring failed for cached tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
+                                $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
+                                if (file_put_contents($upgradeTmp, $recoloured, LOCK_EX) !== strlen($recoloured) || !rename($upgradeTmp, $path)) {
+                                    @unlink($upgradeTmp);
+                                    throw new RuntimeException('Could not upgrade cached H60B precipitation tile.');
+                                }
+                                file_put_contents($precipitationColourMarker, 'v1', LOCK_EX);
+                                $frameContentChanged = true;
                                 $locationProgress['completed_tiles']++;
                                 $publishTileProgress();
                                 continue;
                             }
                             // Upgrade already-cached cloud tiles once, without refetching them.
-                            $cachedPng = file_get_contents($path);
                             $satellitePng = $fetchCloudSatellitePng($time, $z, $x, $y);
                             if ($satellitePng === null) {
                                 $cloudSatelliteComplete = false;
@@ -472,7 +526,11 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('EUMETSAT prefetch failed for ' . $variable . ' tile ' . $z . '/' . $x . '/' . $y .
                                 ' (HTTP ' . $status . '): ' . $error);
                         }
-                        if ($variable === 'cloud_cover') {
+                        if ($variable === 'precipitation') {
+                            $recoloured = $recolourPrecipitation($png);
+                            if ($recoloured === null) throw new RuntimeException('H60B precipitation recolouring failed for downloaded tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
+                            $png = $recoloured;
+                        } elseif ($variable === 'cloud_cover') {
                             $satellitePng = $fetchCloudSatellitePng($time, $z, $x, $y);
                             $recoloured = $recolourCloudMask($png, $satellitePng, $time, $z, $x, $y);
                             if ($recoloured === null) {
@@ -493,7 +551,9 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Could not atomically store EUMETSAT observation tile.');
                         }
                         $frameContentChanged = true;
-                        if ($variable === 'cloud_cover' && function_exists('imagecreatefromstring') &&
+                        if ($variable === 'precipitation') {
+                            file_put_contents($precipitationColourMarker, 'v1', LOCK_EX);
+                        } elseif ($variable === 'cloud_cover' && function_exists('imagecreatefromstring') &&
                             $recoloured !== null && $satellitePng !== null) {
                             file_put_contents($cloudColourMarker, 'v10', LOCK_EX);
                         }
