@@ -1373,36 +1373,43 @@ if ($current && !empty($current['observed_at'])) {
     </section>
 
     <section class="eumetsat-health-card" id="eumetsatHealth" aria-labelledby="eumetsatHealthTitle" aria-live="polite">
-        <div class="eumetsat-health-heading">
-            <div>
-                <span class="eumetsat-health-kicker">SATELLITE DATA SERVICE</span>
-                <h2 id="eumetsatHealthTitle">EUMETSAT Service Health</h2>
+        <details class="eumetsat-health-details">
+            <summary class="eumetsat-health-heading">
+                <span class="eumetsat-health-heading-copy">
+                    <span class="eumetsat-health-kicker">SATELLITE DATA SERVICE</span>
+                    <span class="eumetsat-health-title" id="eumetsatHealthTitle">EUMETSAT Service Health</span>
+                </span>
+                <span class="eumetsat-health-summary-side">
+                    <span class="eumetsat-health-overall is-checking" id="eumetsatHealthOverall">Checking feeds…</span>
+                    <span class="eumetsat-health-expand-label">View details</span>
+                </span>
+            </summary>
+            <div class="eumetsat-health-content">
+                <p class="eumetsat-health-summary" id="eumetsatHealthSummary">Checking the latest cloud and precipitation observations.</p>
+                <div class="eumetsat-health-feeds">
+                    <div class="eumetsat-health-feed">
+                        <span class="eumetsat-health-feed-name">Cloud imagery</span>
+                        <strong class="eumetsat-health-feed-state is-checking" id="eumetsatCloudState">Checking…</strong>
+                        <small id="eumetsatCloudTime">Latest observation —</small>
+                    </div>
+                    <div class="eumetsat-health-feed">
+                        <span class="eumetsat-health-feed-name">Precipitation (H60B)</span>
+                        <strong class="eumetsat-health-feed-state is-checking" id="eumetsatRainState">Checking…</strong>
+                        <small id="eumetsatRainTime">Latest observation —</small>
+                    </div>
+                    <div class="eumetsat-health-feed eumetsat-health-shared">
+                        <span class="eumetsat-health-feed-name">Latest shared observation</span>
+                        <strong id="eumetsatSharedAge">—</strong>
+                        <small id="eumetsatHealthChecked">Last checked —</small>
+                    </div>
+                </div>
+                <div class="eumetsat-health-links">
+                    <span>Feed timing is measured from EUMETSAT’s live catalogue.</span>
+                    <a href="https://vmasif.eumetsat.int/ossi/" target="_blank" rel="noopener noreferrer">Official service status</a>
+                    <a href="https://masif.eumetsat.int/uns/" target="_blank" rel="noopener noreferrer">Service alerts</a>
+                </div>
             </div>
-            <span class="eumetsat-health-overall is-checking" id="eumetsatHealthOverall">Checking feeds…</span>
-        </div>
-        <p class="eumetsat-health-summary" id="eumetsatHealthSummary">Checking the latest cloud and precipitation observations.</p>
-        <div class="eumetsat-health-feeds">
-            <div class="eumetsat-health-feed">
-                <span class="eumetsat-health-feed-name">Cloud imagery</span>
-                <strong class="eumetsat-health-feed-state is-checking" id="eumetsatCloudState">Checking…</strong>
-                <small id="eumetsatCloudTime">Latest observation —</small>
-            </div>
-            <div class="eumetsat-health-feed">
-                <span class="eumetsat-health-feed-name">Precipitation (H60B)</span>
-                <strong class="eumetsat-health-feed-state is-checking" id="eumetsatRainState">Checking…</strong>
-                <small id="eumetsatRainTime">Latest observation —</small>
-            </div>
-            <div class="eumetsat-health-feed eumetsat-health-shared">
-                <span class="eumetsat-health-feed-name">Latest shared observation</span>
-                <strong id="eumetsatSharedAge">—</strong>
-                <small id="eumetsatHealthChecked">Last checked —</small>
-            </div>
-        </div>
-        <div class="eumetsat-health-links">
-            <span>Feed timing is measured from EUMETSAT’s live catalogue.</span>
-            <a href="https://vmasif.eumetsat.int/ossi/" target="_blank" rel="noopener noreferrer">Official service status</a>
-            <a href="https://masif.eumetsat.int/uns/" target="_blank" rel="noopener noreferrer">Service alerts</a>
-        </div>
+        </details>
     </section>
 
     <section class="weather-map-credits-card" aria-labelledby="weatherMapCreditsTitle">
