@@ -266,6 +266,23 @@ try {
         'serverProxy' => true,
     ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 } catch (Throwable $error) {
+    // Keep the precise server-side reason in private storage for the authenticated
+    // Admin diagnostics. The public API continues to return a generic message.
+    try {
+        $diagnosticPath = dirname(__DIR__, 2) . '/storage/eumetsat-api-diagnostic.json';
+        $diagnosticDirectory = dirname($diagnosticPath);
+        if (is_dir($diagnosticDirectory) || @mkdir($diagnosticDirectory, 0750, true)) {
+            $diagnostic = [
+                'checkedAt' => gmdate('c'),
+                'locationId' => (int)$locationId,
+                'message' => substr($error->getMessage(), 0, 700),
+            ];
+            $temporary = $diagnosticPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+            $encoded = json_encode($diagnostic, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            if (file_put_contents($temporary, $encoded, LOCK_EX) === strlen($encoded)) @rename($temporary, $diagnosticPath);
+            else @unlink($temporary);
+        }
+    } catch (Throwable) {}
     error_log('GaugeIQ EUMETSAT observation schedule failed: ' . $error->getMessage());
     http_response_code(503);
     $message = defined('GAUGEIQ_EUMETSAT_PREFETCH')
