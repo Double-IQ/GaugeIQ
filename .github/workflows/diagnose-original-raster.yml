@@ -1,29 +1,100 @@
-name: Diagnose original precipitation raster
+name: Apply GaugeIQ precipitation palette
 on:
   push:
     paths:
       - '.github/workflows/diagnose-original-raster.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
-  inspect:
+  recolour:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 151b3ae231f426e0eaae074c5a0a7f610d2ddc81
+          ref: main
+          fetch-depth: 0
       - name: Install image decoder
         run: python -m pip install Pillow
-      - name: Inspect original PNG colour classes
+      - name: Recolour original H60B raster by rainfall-rate scale
         run: |
+          git show 151b3ae231f426e0eaae074c5a0a7f610d2ddc81:2.png > /tmp/2-original.png
           python - <<'PY'
           from PIL import Image
-          from collections import Counter
-          im=Image.open('2.png').convert('RGBA')
-          print('SIZE', im.size)
-          c=Counter(im.getdata())
-          print('UNIQUE_RGBA', len(c))
-          for rgba,n in c.most_common(100):
-              print(rgba, n)
+          import math
+
+          source = Image.open('/tmp/2-original.png').convert('RGBA')
+          if source.size != (256, 256):
+              raise SystemExit(f'Unexpected dimensions: {source.size}')
+
+          # H60B legend scale (mm/h), represented by the source YlGnBu-style
+          # colour ramp from pale yellow/green through cyan and blue.
+          anchors = [
+              (0.0,  (255, 255, 204)),
+              (2.0,  (199, 233, 180)),
+              (5.0,  (127, 205, 187)),
+              (10.0, (65, 182, 196)),
+              (15.0, (29, 145, 192)),
+              (20.0, (34, 94, 168)),
+              (30.0, (37, 52, 148)),
+              (50.0, (8, 29, 88)),
+          ]
+          target = [
+              (1.0,  (0, 229, 255)),   # Light
+              (2.0,  (166, 255, 0)),   # Moderate
+              (5.0,  (255, 140, 0)),   # Heavy
+              (10.0, (255, 208, 0)),   # Very heavy
+              (float('inf'), (255, 48, 48)), # Extreme
+          ]
+
+          def estimate_rate(rgb):
+              best = (float('inf'), 0.0)
+              for (v0, c0), (v1, c1) in zip(anchors, anchors[1:]):
+                  d = [c1[i] - c0[i] for i in range(3)]
+                  denom = sum(x*x for x in d)
+                  t = 0.0 if denom == 0 else sum((rgb[i]-c0[i])*d[i] for i in range(3))/denom
+                  t = max(0.0, min(1.0, t))
+                  projected = tuple(c0[i] + t*d[i] for i in range(3))
+                  error = sum((rgb[i]-projected[i])**2 for i in range(3))
+                  if error < best[0]:
+                      best = (error, v0 + t*(v1-v0))
+              return best[1]
+
+          out = Image.new('RGBA', source.size, (0, 0, 0, 0))
+          src = source.load()
+          dst = out.load()
+          counts = [0, 0, 0, 0, 0]
+          transparent = 0
+          for y in range(source.height):
+              for x in range(source.width):
+                  r, g, b, a = src[x, y]
+                  if a == 0:
+                      transparent += 1
+                      continue
+                  rate = estimate_rate((r, g, b))
+                  # GaugeIQ's existing bands: 0–1, 1.1–2, 2.1–5,
+                  # 5.1–10 and above 10 mm/h.
+                  idx = 0 if rate <= 1.0 else 1 if rate <= 2.0 else 2 if rate <= 5.0 else 3 if rate <= 10.0 else 4
+                  rr, gg, bb = target[idx][1]
+                  dst[x, y] = (rr, gg, bb, a)
+                  counts[idx] += 1
+
+          out.save('2.png', format='PNG', optimize=True)
+          check = Image.open('2.png').convert('RGBA')
+          if check.size != (256, 256):
+              raise SystemExit('Output dimensions changed')
+          if sum(counts) + transparent != 256*256:
+              raise SystemExit('Pixel accounting failed')
+          print('OUTPUT_SIZE', check.size)
+          print('CLASS_PIXEL_COUNTS', counts)
+          print('TRANSPARENT_PIXELS', transparent)
+          print('OUTPUT_PALETTE', sorted(set(check.getdata())))
           PY
+      - name: Commit verified raster and remove temporary workflow
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm .github/workflows/diagnose-original-raster.yml
+          git add 2.png
+          git commit -m "Recolour precipitation raster using H60B rainfall scale"
+          git push origin HEAD:main
