@@ -1,0 +1,41 @@
+name: Recolour precipitation raster
+on:
+  push:
+    paths:
+      - '.github/workflows/recolour-rain-raster.yml'
+permissions:
+  contents: write
+jobs:
+  recolour:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - run: pip install pillow numpy
+      - name: Recolour raster
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          import numpy as np
+          p='2.png'
+          im=Image.open(p).convert('RGBA')
+          a=np.array(im)
+          rgb=a[:,:,:3].astype(float)
+          mask=a[:,:,3]>0
+          lum=0.2126*rgb[:,:,0]+0.7152*rgb[:,:,1]+0.0722*rgb[:,:,2]
+          cuts=np.quantile(lum[mask],[.2,.4,.6,.8])
+          palette=np.array([[0,229,255],[166,255,0],[255,140,0],[255,208,0],[255,48,48]],dtype=np.uint8)
+          bands=np.digitize(lum,cuts)
+          a[mask,:3]=palette[bands[mask]]
+          Image.fromarray(a,'RGBA').save(p,optimize=True)
+          print('Recoloured', im.size, 'alpha preserved; thresholds:', cuts.tolist())
+          PY
+      - name: Commit result
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add 2.png
+          git commit -m "Recolour precipitation raster with agreed palette"
+          git push
