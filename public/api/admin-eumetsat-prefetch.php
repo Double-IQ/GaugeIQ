@@ -43,6 +43,11 @@ $writeStatus = static function (array $state) use ($statusPath): void {
 $method = (string)($_SERVER['REQUEST_METHOD'] ?? 'GET');
 if ($method === 'GET') {
     $state = $readStatus();
+    $diagnosticPath = $storage . '/eumetsat-api-diagnostic.json';
+    if (is_file($diagnosticPath)) {
+        $diagnostic = json_decode((string)file_get_contents($diagnosticPath), true);
+        if (is_array($diagnostic)) $state['api_diagnostic'] = $diagnostic;
+    }
     eumetsatAdminResponse(200, $state);
 }
 if ($method !== 'POST') {
