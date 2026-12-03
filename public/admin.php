@@ -4,6 +4,7 @@ declare(strict_types=1);
 require __DIR__ . '/../app/Database.php';
 require __DIR__ . '/../app/Schema.php';
 require __DIR__ . '/../app/AdminAuth.php';
+require __DIR__ . '/../app/Version.php';
 
 $config = require __DIR__ . '/../config/local.php';
 date_default_timezone_set('Africa/Johannesburg');
@@ -103,7 +104,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 <link rel="stylesheet" href="css/admin-interactions.css?v=20261116-hud-feedback">
 <title>GaugeIQ Administration</title>
 </head>
-<body class="gaugeiq-admin-page">
+<body class="gaugeiq-admin-page" data-gaugeiq-version="<?= h(GaugeIQVersion::VERSION) ?>">
 <div id="gaugeiqUpdateLoadingScreen" class="gaugeiq-update-loading-screen" role="status" aria-live="polite" aria-label="Updating GaugeIQ" hidden>
     <img src="/branding/gaugeiq-logo-dark-background-original.png" alt="GaugeIQ" width="300" height="120" fetchpriority="high">
     <p>Updating GaugeIQ…</p>
