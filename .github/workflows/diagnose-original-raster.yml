@@ -13,6 +13,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: 151b3ae231f426e0eaae074c5a0a7f610d2ddc81
+      - name: Install image decoder
+        run: python -m pip install Pillow
       - name: Inspect original PNG colour classes
         run: |
           python - <<'PY'
@@ -22,6 +24,6 @@ jobs:
           print('SIZE', im.size)
           c=Counter(im.getdata())
           print('UNIQUE_RGBA', len(c))
-          for rgba,n in c.most_common(80):
+          for rgba,n in c.most_common(100):
               print(rgba, n)
           PY
