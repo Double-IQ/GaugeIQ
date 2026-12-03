@@ -364,6 +364,84 @@ protocolOptions.fileReaderConfig = {
             status.hidden = !message;
         }
 
+        function updateEumetsatHealth(schedule) {
+            const card = document.getElementById('eumetsatHealth');
+            if (!card) return;
+            const overall = document.getElementById('eumetsatHealthOverall');
+            const summary = document.getElementById('eumetsatHealthSummary');
+            const checked = document.getElementById('eumetsatHealthChecked');
+            const sharedAge = document.getElementById('eumetsatSharedAge');
+            const cloudState = document.getElementById('eumetsatCloudState');
+            const rainState = document.getElementById('eumetsatRainState');
+            const cloudTime = document.getElementById('eumetsatCloudTime');
+            const rainTime = document.getElementById('eumetsatRainTime');
+            const diagnostics = schedule?.diagnostics || {};
+            const latest = diagnostics.latestByLayer || {};
+            const now = Date.now();
+            const formatAge = minutes => {
+                if (!Number.isFinite(minutes) || minutes < 0) return 'Age unavailable';
+                if (minutes < 60) return Math.round(minutes) + ' min ago';
+                const hours = Math.floor(minutes / 60);
+                const remainder = Math.round(minutes % 60);
+                return hours + ' hr' + (hours === 1 ? '' : 's') + (remainder ? ' ' + remainder + ' min' : '') + ' ago';
+            };
+            const formatObservation = value => {
+                const timestamp = Date.parse(String(value || ''));
+                if (!Number.isFinite(timestamp)) return 'Latest observation unavailable';
+                return 'Latest · ' + new Date(timestamp).toLocaleString('en-ZA', {
+                    timeZone: 'Africa/Johannesburg', day: '2-digit', month: 'short',
+                    hour: '2-digit', minute: '2-digit', hour12: false
+                }) + ' SAST';
+            };
+            const feed = (timestampValue, stateElement, timeElement) => {
+                const timestamp = Date.parse(String(timestampValue || ''));
+                if (!Number.isFinite(timestamp)) {
+                    stateElement.textContent = 'Unavailable';
+                    stateElement.className = 'eumetsat-health-feed-state is-unavailable';
+                    timeElement.textContent = 'Latest observation unavailable';
+                    return 'unavailable';
+                }
+                const ageMinutes = Math.max(0, (now - timestamp) / 60000);
+                const state = ageMinutes <= 45 ? 'healthy' : ageMinutes <= 90 ? 'delayed' : 'stale';
+                stateElement.textContent = state === 'healthy' ? 'Operational' : state === 'delayed' ? 'Delayed' : 'Stale';
+                stateElement.className = 'eumetsat-health-feed-state is-' + state;
+                timeElement.textContent = formatObservation(timestampValue) + ' · ' + formatAge(ageMinutes);
+                return state;
+            };
+            const cloud = feed(latest['msg_fes:clm'], cloudState, cloudTime);
+            const rain = feed(latest['msg_fes:h60b'], rainState, rainTime);
+            const commonAge = Number(diagnostics.latestCommonAgeMinutes);
+            sharedAge.textContent = Number.isFinite(commonAge) ? formatAge(commonAge) : 'Unavailable';
+            const checkedAt = Date.parse(String(schedule?.refreshedAt || ''));
+            checked.textContent = Number.isFinite(checkedAt)
+                ? 'Catalogue checked · ' + new Date(checkedAt).toLocaleTimeString('en-ZA', { timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hour12: false }) + ' SAST'
+                : 'Last checked unavailable';
+            const states = [cloud, rain];
+            const state = states.includes('unavailable') ? 'unavailable'
+                : states.includes('stale') ? 'stale'
+                : states.includes('delayed') ? 'delayed' : 'healthy';
+            overall.className = 'eumetsat-health-overall is-' + state;
+            overall.textContent = state === 'healthy' ? 'Feeds operational'
+                : state === 'delayed' ? 'Feed delay detected'
+                : state === 'stale' ? 'Feed data stale' : 'Feed status unavailable';
+            summary.textContent = state === 'healthy'
+                ? 'Cloud and precipitation observations are arriving within the expected monitoring window.'
+                : state === 'delayed'
+                    ? 'One or more EUMETSAT feeds are running behind. GaugeIQ keeps displaying the last complete, timestamp-matched frames.'
+                    : state === 'stale'
+                        ? 'One or more EUMETSAT feeds have not published a recent observation. GaugeIQ keeps the last complete frames rather than mixing timestamps.'
+                        : 'GaugeIQ could not confirm the current feed status. Previously prepared map frames are left unchanged.';
+        }
+
+        function setEumetsatUnavailable() {
+            const overall = document.getElementById('eumetsatHealthOverall');
+            const summary = document.getElementById('eumetsatHealthSummary');
+            if (!overall || !summary) return;
+            overall.className = 'eumetsat-health-overall is-unavailable';
+            overall.textContent = 'Status check failed';
+            summary.textContent = 'GaugeIQ could not reach the EUMETSAT observation catalogue. Existing complete map frames remain unchanged.';
+        }
+
         function weatherVariables(selection) {
             return selection === 'precipitation_cloud_cover'
                 ? [
@@ -629,6 +707,7 @@ protocolOptions.fileReaderConfig = {
                 const scheduleResponse = await fetch('/api/weather-map-frames.php?location_id=' + encodeURIComponent(activeLocationId), { cache: 'no-store' });
                 if (!scheduleResponse.ok) throw new Error('The scheduled weather-map frames could not be loaded.');
                 const schedule = await scheduleResponse.json();
+                updateEumetsatHealth(schedule);
                 if (token !== animationToken) return;
 
                 if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) {
@@ -1183,8 +1262,12 @@ protocolOptions.fileReaderConfig = {
             try {
                 const response = await fetch('/api/weather-map-frames.php?location_id=' +
                     encodeURIComponent(activeLocationId), { cache: 'no-store' });
-                if (!response.ok) return;
+                if (!response.ok) {
+                    setEumetsatUnavailable();
+                    return;
+                }
                 const schedule = await response.json();
+                updateEumetsatHealth(schedule);
                 if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) return;
                 // A phone should fetch observation tiles only when the server
                 // publishes an observation timestamp that this phone has not
