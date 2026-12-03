@@ -89,17 +89,6 @@ try {
         .reset { background: transparent; }
         #status { min-height: 18px; color: #86efac; font-size: 12px; }
         .note { margin: 17px 2px 0; color: #9fb2d4; font-size: 11px; line-height: 1.5; }
-        .region-size-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:14px 0 4px; }
-        .region-size-control { min-width:0; }
-        .region-size-control label { display:flex; justify-content:space-between; gap:8px; margin-bottom:5px; color:#dbeafe; font-size:12px; font-weight:650; }
-        .region-size-control output { color:#93c5fd; font-variant-numeric:tabular-nums; }
-        .region-size-control input { width:100%; accent-color:#60a5fa; }
-        #region-map { width: 100%; height: 320px; overflow: hidden; border: 1px solid rgba(148,163,184,.35); border-radius: 11px; }
-        .region-tools { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin: 12px 0 8px; }
-        .region-tools button.active { background:#1d4ed8; border-color:#60a5fa; }
-        #region-readout { color:#dbeafe; font-size:12px; line-height:1.5; }
-        .region-help { margin:0 0 12px; color:#b9c9e8; font-size:12px; line-height:1.5; }
-        @media(max-width:480px){ #region-map{height:240px;} .region-size-controls{grid-template-columns:1fr;gap:10px;} }
         @media (max-width: 480px) { .page { padding-left: 13px; padding-right: 13px; } .panel { padding: 14px; } .colors { gap: 7px; } .color-stop label { font-size: 10px; } input[type="color"] { height: 38px; } }
     </style>
 </head>
@@ -108,7 +97,7 @@ try {
     <header>
         <div>
             <h1>Weather Map Appearance</h1>
-            <div class="subtitle">Adjust the weather overlay colours and transparency.</div>
+            <div class="subtitle">Adjust the map style, weather interpolation, colours and transparency.</div>
         </div>
         <a class="back" href="../index.php?location=<?= $locationId ?>">Back to map</a>
     </header>
@@ -151,28 +140,6 @@ try {
             </div>
         </div>
         <p class="note">Colour blending remains enabled independently of this setting. Cubic is the default.</p>
-    </section>
-
-    <section class="panel" aria-labelledby="region-heading">
-        <h2 id="region-heading">Weather coverage area</h2>
-        <p class="description">Choose the rectangular area used to generate precipitation and cloud-cover overlays. The initial area is centred on your selected GaugeIQ location.</p>
-        <div id="region-map" role="application" aria-label="Map for selecting the weather coverage rectangle"></div>
-        <div class="region-size-controls">
-            <div class="region-size-control">
-                <label for="region-width">Rectangle width <output id="region-width-value">800 km</output></label>
-                <input id="region-width" type="range" min="250" max="3000" step="50" value="800">
-            </div>
-            <div class="region-size-control">
-                <label for="region-height">Rectangle height <output id="region-height-value">450 km</output></label>
-                <input id="region-height" type="range" min="150" max="2000" step="50" value="450">
-            </div>
-        </div>
-        <div class="region-tools">
-            <button type="button" id="region-draw">Draw rectangle</button>
-            <button type="button" class="reset" id="region-centre">Reset around selected location</button>
-        </div>
-        <p class="region-help">Select Draw rectangle, then drag from one corner to the opposite corner. When drawing is off, double-tap and hold the second tap, then drag one finger to pan the map.</p>
-        <div id="region-readout" aria-live="polite">Loading coverage area…</div>
     </section>
 
     <section class="panel" aria-labelledby="precip-heading">
@@ -233,7 +200,7 @@ try {
         <button class="reset" id="reset" type="button">Reset defaults</button>
         <span id="status" role="status" aria-live="polite"></span>
     </div>
-    <p class="note">Weather coverage is saved to GaugeIQ for the selected location. Other appearance preferences remain saved in this browser. Reload the map after saving to apply the new server-decoded coverage.</p>
+    <p class="note">Appearance preferences are saved in this browser. Reload the map to apply changes.</p>
 </main>
 <script type="module">
 import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-gl.mjs';
@@ -274,283 +241,6 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
         value.every(Number.isFinite) && value[0] < value[2] && value[1] < value[3] &&
         value[0] >= -180 && value[2] <= 180 && value[1] >= -85 && value[3] <= 85;
     if (!validBounds(settings.weatherRegionBounds)) settings.weatherRegionBounds = makeDefaultBounds();
-
-    let regionMap = null;
-    let drawingRegion = false;
-    let regionStart = null;
-    let regionBounds = [...settings.weatherRegionBounds];
-    const regionSourceId = 'gaugeiq-region-selection';
-    function rectangleFeature(bounds) {
-        const [west, south, east, north] = bounds;
-        return {
-            type: 'Feature',
-            properties: {},
-            geometry: { type: 'Polygon', coordinates: [[
-                [west, south], [east, south], [east, north],
-                [west, north], [west, south]
-            ]] }
-        };
-    }
-    function boundsSizeKm(bounds) {
-        const centreLat = (bounds[1] + bounds[3]) / 2;
-        const widthKm = (bounds[2] - bounds[0]) * 111.32 * Math.max(0.15, Math.cos(centreLat * Math.PI / 180));
-        const heightKm = (bounds[3] - bounds[1]) * 111.32;
-        return { widthKm, heightKm };
-    }
-    function boundsFromSizeKm(bounds, widthKm, heightKm) {
-        const centreLon = (bounds[0] + bounds[2]) / 2;
-        const centreLat = (bounds[1] + bounds[3]) / 2;
-        const halfLon = widthKm / (2 * 111.32 * Math.max(0.15, Math.cos(centreLat * Math.PI / 180)));
-        const halfLat = heightKm / (2 * 111.32);
-        return [
-            Math.max(-180, centreLon - halfLon),
-            Math.max(-85, centreLat - halfLat),
-            Math.min(180, centreLon + halfLon),
-            Math.min(85, centreLat + halfLat)
-        ];
-    }
-    function syncRegionSizeControls(bounds) {
-        const size = boundsSizeKm(bounds);
-        const width = Math.max(250, Math.min(3000, Math.round(size.widthKm / 50) * 50));
-        const height = Math.max(150, Math.min(2000, Math.round(size.heightKm / 50) * 50));
-        document.getElementById('region-width').value = width;
-        document.getElementById('region-height').value = height;
-        document.getElementById('region-width-value').textContent = width + ' km';
-        document.getElementById('region-height-value').textContent = height + ' km';
-    }
-    function showRegionBounds(bounds) {
-        regionBounds = [...bounds];
-        syncRegionSizeControls(bounds);
-        const readout = document.getElementById('region-readout');
-        readout.textContent = 'West ' + bounds[0].toFixed(3) + '° · South ' + bounds[1].toFixed(3) +
-            '° · East ' + bounds[2].toFixed(3) + '° · North ' + bounds[3].toFixed(3) + '°';
-        if (regionMap?.getSource(regionSourceId)) {
-            regionMap.getSource(regionSourceId).setData(rectangleFeature(bounds));
-        }
-    }
-    function initRegionMap() {
-        // Use an inline raster style instead of fetching a remote style JSON.
-        // This avoids a hard dependency on the OpenFreeMap style endpoint, which
-        // can fail on some hosting networks while leaving the map completely blank.
-        regionMap = new maplibregl.Map({
-            container: 'region-map',
-            style: {
-                version: 8,
-                sources: {
-                    'gaugeiq-base-tiles': {
-                        type: 'raster',
-                        // CARTO tile requests are failing from some deployments.
-                        // Use the OpenStreetMap standard raster endpoint for this small
-                        // interactive selector map instead.
-                        tiles: [
-                            'https://tile.openstreetmap.org/{z}/{x}/{y}.png'
-                        ],
-                        tileSize: 256,
-                        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap contributors</a>'
-                    }
-                },
-                layers: [{
-                    id: 'gaugeiq-base-layer',
-                    type: 'raster',
-                    source: 'gaugeiq-base-tiles',
-                    paint: { 'raster-fade-duration': 0 }
-                }]
-            },
-            center: [selectedLocation.longitude || 0, selectedLocation.latitude || 0],
-            // Force a flat map projection so the coverage rectangle cannot
-            // be rendered as a globe-shaped ellipse.
-            projection: { name: 'mercator' },
-            zoom: 4,
-            minZoom: 0,
-            maxZoom: 12,
-            attributionControl: true
-        });
-        regionMap.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-        regionMap.on('error', event => {
-            const message = event?.error?.message || 'The map tiles could not be loaded.';
-            document.getElementById('region-readout').textContent = 'Map loading issue: ' + message;
-            console.error('GaugeIQ coverage map error:', event?.error || event);
-        });
-        regionMap.on('load', () => {
-            regionMap.resize();
-            regionMap.addSource(regionSourceId, { type: 'geojson', data: rectangleFeature(regionBounds) });
-            regionMap.addLayer({
-                id: 'gaugeiq-region-fill', type: 'fill', source: regionSourceId,
-                paint: { 'fill-color': '#38bdf8', 'fill-opacity': 0.16 }
-            });
-            regionMap.addLayer({
-                id: 'gaugeiq-region-outline', type: 'line', source: regionSourceId,
-                paint: { 'line-color': '#38bdf8', 'line-width': 2.5, 'line-dasharray': [2, 1] }
-            });
-            regionMap.fitBounds([[regionBounds[0], regionBounds[1]], [regionBounds[2], regionBounds[3]]], { padding: 35, maxZoom: 3.5, duration: 0 });
-        });
-        // Handle drawing on the canvas with Pointer Events so mouse, pen and
-        // touch all work consistently. Pointer capture keeps the drag alive
-        // even if the pointer briefly leaves the map canvas.
-        const mapCanvas = regionMap.getCanvas();
-        mapCanvas.style.touchAction = 'none';
-        document.getElementById('region-map').style.touchAction = 'none';
-        const pointerLngLat = event => {
-            const rect = mapCanvas.getBoundingClientRect();
-            return regionMap.unproject([
-                event.clientX - rect.left,
-                event.clientY - rect.top
-            ]);
-        };
-        mapCanvas.addEventListener('pointerdown', event => {
-            if (!drawingRegion || event.pointerType === 'touch' || (event.pointerType === 'mouse' && event.button !== 0)) return;
-            event.preventDefault();
-            regionStart = pointerLngLat(event);
-            mapCanvas.setPointerCapture(event.pointerId);
-            mapCanvas.style.cursor = 'crosshair';
-        });
-        mapCanvas.addEventListener('pointermove', event => {
-            if (!drawingRegion || !regionStart) return;
-            const end = pointerLngLat(event);
-            const bounds = [
-                Math.min(regionStart.lng, end.lng), Math.min(regionStart.lat, end.lat),
-                Math.max(regionStart.lng, end.lng), Math.max(regionStart.lat, end.lat)
-            ];
-            if (bounds[0] !== bounds[2] && bounds[1] !== bounds[3]) showRegionBounds(bounds);
-        });
-        const finishRegionPointer = event => {
-            if (!regionStart) return;
-            const end = pointerLngLat(event);
-            const bounds = [
-                Math.max(-180, Math.min(regionStart.lng, end.lng)),
-                Math.max(-85, Math.min(regionStart.lat, end.lat)),
-                Math.min(180, Math.max(regionStart.lng, end.lng)),
-                Math.min(85, Math.max(regionStart.lat, end.lat))
-            ];
-            regionStart = null;
-            if (bounds[0] < bounds[2] && bounds[1] < bounds[3]) {
-                showRegionBounds(bounds);
-                // Reframe the map after a selection so the complete coverage
-                // rectangle remains visible with useful surrounding context.
-                regionMap.fitBounds(
-                    [[bounds[0], bounds[1]], [bounds[2], bounds[3]]],
-                    { padding: 48, maxZoom: 0.5, duration: 500 }
-                );
-            }
-        };
-        mapCanvas.addEventListener('pointerup', finishRegionPointer);
-        mapCanvas.addEventListener('pointercancel', () => { regionStart = null; });
-
-        // Mobile map navigation: double-tap, keep the second tap held, then
-        // drag with one finger to pan. A normal one-finger gesture remains
-        // available for MapLibre controls; rectangle drawing keeps its own
-        // single-finger drag behaviour below.
-        let lastTap = null;
-        let touchPanActive = false;
-        let lastPanPoint = null;
-        const touchPoint = touch => ({ x: touch.clientX, y: touch.clientY });
-        mapCanvas.addEventListener('touchstart', event => {
-            if (drawingRegion || event.touches.length !== 1 || !event.changedTouches.length) return;
-            const point = touchPoint(event.changedTouches[0]);
-            const now = Date.now();
-            const isSecondTap = lastTap && now - lastTap.time < 350 &&
-                Math.hypot(point.x - lastTap.x, point.y - lastTap.y) < 28;
-            if (isSecondTap) {
-                touchPanActive = true;
-                lastPanPoint = point;
-                lastTap = null;
-                event.preventDefault();
-                event.stopImmediatePropagation();
-            } else {
-                lastTap = { ...point, time: now };
-            }
-        }, { capture: true, passive: false });
-        mapCanvas.addEventListener('touchmove', event => {
-            if (!touchPanActive || drawingRegion || !event.touches.length) return;
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            const point = touchPoint(event.touches[0]);
-            if (lastPanPoint) {
-                regionMap.panBy([
-                    point.x - lastPanPoint.x,
-                    point.y - lastPanPoint.y
-                ], { animate: false });
-            }
-            lastPanPoint = point;
-        }, { capture: true, passive: false });
-        const finishTouchPan = event => {
-            if (!touchPanActive) return;
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            touchPanActive = false;
-            lastPanPoint = null;
-        };
-        mapCanvas.addEventListener('touchend', finishTouchPan, { capture: true, passive: false });
-        mapCanvas.addEventListener('touchcancel', finishTouchPan, { capture: true, passive: false });
-
-        // Mobile Safari and some embedded browsers still route touch gestures
-        // through MapLibre's own touch handlers before pointer capture settles.
-        // In drawing mode, take ownership of the touch sequence in capture phase.
-        const touchLngLat = touch => {
-            const rect = mapCanvas.getBoundingClientRect();
-            return regionMap.unproject([
-                touch.clientX - rect.left,
-                touch.clientY - rect.top
-            ]);
-        };
-        mapCanvas.addEventListener('touchstart', event => {
-            if (!drawingRegion || !event.changedTouches.length) return;
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            regionStart = touchLngLat(event.changedTouches[0]);
-            mapCanvas.style.cursor = 'crosshair';
-        }, { capture: true, passive: false });
-        mapCanvas.addEventListener('touchmove', event => {
-            if (!drawingRegion || !regionStart || !event.changedTouches.length) return;
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            const end = touchLngLat(event.changedTouches[0]);
-            const bounds = [
-                Math.min(regionStart.lng, end.lng), Math.min(regionStart.lat, end.lat),
-                Math.max(regionStart.lng, end.lng), Math.max(regionStart.lat, end.lat)
-            ];
-            if (bounds[0] !== bounds[2] && bounds[1] !== bounds[3]) showRegionBounds(bounds);
-        }, { capture: true, passive: false });
-        mapCanvas.addEventListener('touchend', event => {
-            if (!drawingRegion || !regionStart || !event.changedTouches.length) return;
-            event.preventDefault();
-            event.stopImmediatePropagation();
-            finishRegionPointer({
-                clientX: event.changedTouches[0].clientX,
-                clientY: event.changedTouches[0].clientY
-            });
-        }, { capture: true, passive: false });
-        mapCanvas.addEventListener('touchcancel', () => { regionStart = null; }, { capture: true, passive: false });
-        document.getElementById('region-draw').addEventListener('click', () => {
-            drawingRegion = !drawingRegion;
-            regionStart = null;
-            if (drawingRegion) regionMap.dragPan.disable();
-            else regionMap.dragPan.enable();
-            document.getElementById('region-draw').classList.toggle('active', drawingRegion);
-            document.getElementById('region-draw').textContent = drawingRegion ? 'Finish drawing' : 'Draw rectangle';
-            regionMap.getCanvas().style.cursor = drawingRegion ? 'crosshair' : '';
-        });
-        ['width', 'height'].forEach(dimension => {
-            document.getElementById('region-' + dimension).addEventListener('input', event => {
-                const size = boundsSizeKm(regionBounds);
-                const widthKm = dimension === 'width' ? Number(event.target.value) : size.widthKm;
-                const heightKm = dimension === 'height' ? Number(event.target.value) : size.heightKm;
-                const bounds = boundsFromSizeKm(regionBounds, widthKm, heightKm);
-                showRegionBounds(bounds);
-            });
-        });
-        document.getElementById('region-centre').addEventListener('click', () => {
-            drawingRegion = false;
-            document.getElementById('region-draw').classList.remove('active');
-            document.getElementById('region-draw').textContent = 'Draw rectangle';
-            regionMap.dragPan.enable();
-            regionMap.getCanvas().style.cursor = '';
-            const bounds = makeDefaultBounds();
-            showRegionBounds(bounds);
-            regionMap.fitBounds([[bounds[0], bounds[1]], [bounds[2], bounds[3]]], { padding: 35, maxZoom: 7 });
-        });
-        showRegionBounds(regionBounds);
-    }
 
     try {
         const saved = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -598,31 +288,6 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
     } catch (error) {
         console.warn('Could not load saved appearance settings.', error);
     }
-    // The server is authoritative for the region actually used by satellite
-    // prefetch. Reconcile the selector with it before drawing the rectangle so
-    // stale browser-local settings cannot make the UI show a different region.
-    try {
-        const response = await fetch('/api/weather-map-region.php?location_id=' + encodeURIComponent(LOCATION_ID), {
-            credentials: 'same-origin', cache: 'no-store', headers: { 'Accept': 'application/json' }
-        });
-        if (!response.ok) throw new Error('Could not read the saved server coverage.');
-        const serverRegion = await response.json();
-        if (serverRegion.saved === true && validBounds(serverRegion.bounds)) {
-            settings.weatherRegionBounds = serverRegion.bounds.map(Number);
-            settings.weatherRegionBoundsByLocation = {
-                ...(settings.weatherRegionBoundsByLocation && typeof settings.weatherRegionBoundsByLocation === 'object'
-                    ? settings.weatherRegionBoundsByLocation : {}),
-                [String(LOCATION_ID)]: [...settings.weatherRegionBounds]
-            };
-            localStorage.setItem(KEY, JSON.stringify(settings));
-        }
-    } catch (error) {
-        console.warn('Could not reconcile the coverage selector with server settings.', error);
-    }
-    // Load the authoritative saved rectangle before initialising the map.
-    if (!validBounds(settings.weatherRegionBounds)) settings.weatherRegionBounds = makeDefaultBounds();
-    regionBounds = [...settings.weatherRegionBounds];
-
     function paintGradient(type) {
         const colors = settings[type + 'Colors'];
         const opacityKey = type === 'precipitation' ? 'precipitationColorOpacities' : 'cloudColorOpacities';
@@ -751,58 +416,23 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
         }
     });
 
-    document.getElementById('save').addEventListener('click', async () => {
-        const saveButton = document.getElementById('save');
-        saveButton.disabled = true;
-        document.getElementById('status').textContent = 'Saving weather coverage to GaugeIQ…';
+    document.getElementById('save').addEventListener('click', () => {
         try {
-            const response = await fetch('/api/weather-map-region.php', {
-                method: 'POST',
-                credentials: 'same-origin',
-                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                body: JSON.stringify({ location_id: LOCATION_ID, bounds: [...regionBounds] })
-            });
-            const result = await response.json();
-            if (!response.ok || result.saved !== true) {
-                throw new Error(result.error || 'The server could not save the selected coverage.');
-            }
-            settings.weatherRegionBoundsByLocation = {
-                ...(settings.weatherRegionBoundsByLocation && typeof settings.weatherRegionBoundsByLocation === 'object'
-                    ? settings.weatherRegionBoundsByLocation : {}),
-                [String(LOCATION_ID)]: [...regionBounds]
-            };
-            if (LOCATION_ID === 1) settings.weatherRegionBounds = [...regionBounds];
             localStorage.setItem(KEY, JSON.stringify(settings));
-            document.getElementById('status').textContent = 'Server coverage saved for Location ' + LOCATION_ID + '. Run satellite prefetch to rebuild the four frames using this rectangle, then reload the weather map.';
+            document.getElementById('status').textContent = 'Appearance settings saved.';
         } catch (error) {
-            document.getElementById('status').textContent = error?.message || 'Could not save weather coverage.';
-        } finally {
-            saveButton.disabled = false;
+            document.getElementById('status').textContent = 'Could not save appearance settings.';
         }
     });
 
     document.getElementById('reset').addEventListener('click', () => {
-        const existingLocationBounds = settings.weatherRegionBoundsByLocation && typeof settings.weatherRegionBoundsByLocation === 'object'
-            ? settings.weatherRegionBoundsByLocation : {};
         settings = JSON.parse(JSON.stringify(defaults));
-        settings.weatherRegionBoundsByLocation = { ...existingLocationBounds };
-        settings.weatherRegionBounds = makeDefaultBounds();
-        settings.weatherRegionBoundsByLocation[String(LOCATION_ID)] = [...settings.weatherRegionBounds];
-        showRegionBounds(settings.weatherRegionBounds);
         render();
         document.getElementById('status').textContent = 'Defaults restored. Save to keep them.';
     });
 
     render();
-    try {
-        initRegionMap();
-        // Ensure MapLibre measures the final visible panel dimensions.
-        requestAnimationFrame(() => regionMap?.resize());
-    } catch (error) {
-        console.error('Could not initialise the GaugeIQ coverage map.', error);
-        document.getElementById('region-readout').textContent =
-            'The map could not be started: ' + (error?.message || 'Map initialisation failed.');
-    }
+
 })();
 </script>
 </body>
