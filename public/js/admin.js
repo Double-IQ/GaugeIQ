@@ -94,7 +94,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (!response.ok) throw new Error('GitHub release lookup failed.');
         const release = await response.json();
         const tag = String(release.tag_name || '');
-        const match = tag.match(/^v([0-9]+\\.[0-9]+\\.[0-9]+(?:-[A-Za-z0-9.-]+)?)$/);
+        const match = tag.match(/^v([0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?)$/);
         if (!match || release.draft || release.prerelease || !Array.isArray(release.assets)) {
             throw new Error('GitHub returned an invalid stable release.');
         }
@@ -115,12 +115,12 @@ document.addEventListener('DOMContentLoaded', async () => {
             status.textContent = 'Version ' + latestVersion + ' was found, but its release package is not ready yet. GaugeIQ will check again later.';
             return;
         }
-        if (!/^\\d+\\.\\d+\\.\\d+(?:-[A-Za-z0-9.-]+)?$/.test(currentVersion)) {
+        if (!/^\d+\.\d+\.\d+(?:-[A-Za-z0-9.-]+)?$/.test(currentVersion)) {
             throw new Error('The installed GaugeIQ version is invalid.');
         }
         const compare = (a, b) => {
-            const left = a.split(/[.-]/).map(part => /^\\d+$/.test(part) ? Number(part) : part);
-            const right = b.split(/[.-]/).map(part => /^\\d+$/.test(part) ? Number(part) : part);
+            const left = a.split(/[.-]/).map(part => /^\d+$/.test(part) ? Number(part) : part);
+            const right = b.split(/[.-]/).map(part => /^\d+$/.test(part) ? Number(part) : part);
             for (let i = 0; i < Math.max(left.length, right.length); i++) {
                 const x = left[i] ?? 0;
                 const y = right[i] ?? 0;
