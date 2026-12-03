@@ -325,6 +325,8 @@ protocolOptions.fileReaderConfig = {
         const mapCanvas = map.getCanvas();
         mapCanvas.style.touchAction = 'pan-y pinch-zoom';
         map.addControl(new maplibregl.NavigationControl(), 'top-right');
+        // Show a live metric scale so coverage can be specified in kilometres.
+        map.addControl(new maplibregl.ScaleControl({ maxWidth: 140, unit: 'metric' }), 'bottom-left');
         const locationMarker = document.createElement('div');
         locationMarker.className = 'gaugeiq-map-location-marker';
         locationMarker.setAttribute('aria-hidden', 'true');
