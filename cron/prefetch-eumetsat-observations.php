@@ -370,9 +370,10 @@ foreach ($locations as $locationId) {
         }
     }
 
-    // Withdraw the entire published window before rebuilding it. The public
-    // frames API requires all four markers, so clients can never observe a
-    // partially rebuilt mixture of old and new frames.
+    // Keep the currently published markers visible while rebuilding. Each
+    // replacement marker is atomically published only after every tile for
+    // that frame has been verified. If preparation fails, the previous
+    // complete animation remains available to public clients.
     $preparedDir = $prefetchCacheRoot . '/prepared';
     if (!is_dir($preparedDir) && !mkdir($preparedDir, 0750, true) && !is_dir($preparedDir)) {
         throw new RuntimeException('Could not create EUMETSAT prepared-frame directory.');
@@ -380,19 +381,12 @@ foreach ($locations as $locationId) {
     $previousFrameMarkers = [];
     foreach ($schedule['frames'] as $scheduledFrame) {
         $scheduledTime = (string)($scheduledFrame['time'] ?? '');
-        if ($scheduledTime !== '') {
-            $oldMarker = $preparedDir . '/' . hash('sha256', $scheduledTime . '|' . $regionHash) . '.json';
-            if (is_file($oldMarker)) {
-                $oldMarkerContents = file_get_contents($oldMarker);
-                $oldMarkerData = is_string($oldMarkerContents) ? json_decode($oldMarkerContents, true) : null;
-                if (is_array($oldMarkerData)) {
-                    $previousFrameMarkers[$scheduledTime] = $oldMarkerData;
-                }
-                if (!@unlink($oldMarker)) {
-                    throw new RuntimeException('Could not withdraw the previous prepared-frame marker.');
-                }
-            }
-        }
+        if ($scheduledTime === '') continue;
+        $oldMarker = $preparedDir . '/' . hash('sha256', $scheduledTime . '|' . $regionHash) . '.json';
+        if (!is_file($oldMarker)) continue;
+        $oldMarkerContents = file_get_contents($oldMarker);
+        $oldMarkerData = is_string($oldMarkerContents) ? json_decode($oldMarkerContents, true) : null;
+        if (is_array($oldMarkerData)) $previousFrameMarkers[$scheduledTime] = $oldMarkerData;
     }
 
     $locationProgress = [
