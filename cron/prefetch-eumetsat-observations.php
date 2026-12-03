@@ -323,7 +323,7 @@ foreach ($locations as $locationId) {
     foreach ($schedule['frames'] as $scheduledFrame) {
         printf("EUMETSAT selected frame Location %s: %s\\n", $locationId, (string)($scheduledFrame['time'] ?? 'unknown'));
     }
-    $bounds = WeatherMapRegionSettings::get($pdo, (int)$locationId);
+    $bounds = WeatherMapRegionSettings::get($pdo, (int)$locationId, $config);
     [$west, $south, $east, $north] = $bounds;
     $regionHash = hash('sha256', json_encode($bounds, JSON_THROW_ON_ERROR));
 
