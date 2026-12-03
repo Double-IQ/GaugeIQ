@@ -1,0 +1,27 @@
+name: Diagnose original precipitation raster
+on:
+  push:
+    paths:
+      - '.github/workflows/diagnose-original-raster.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 151b3ae231f426e0eaae074c5a0a7f610d2ddc81
+      - name: Inspect original PNG colour classes
+        run: |
+          python - <<'PY'
+          from PIL import Image
+          from collections import Counter
+          im=Image.open('2.png').convert('RGBA')
+          print('SIZE', im.size)
+          c=Counter(im.getdata())
+          print('UNIQUE_RGBA', len(c))
+          for rgba,n in c.most_common(80):
+              print(rgba, n)
+          PY
