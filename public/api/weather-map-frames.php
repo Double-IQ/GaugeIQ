@@ -174,8 +174,7 @@ try {
 
     // Diagnostics report the newest common catalogue observation, but public
     // clients must only be given frames that are already fully prepared.
-    // This keeps the previous complete six-frame animation visible while a
-    // newer pair of observations and its interpolated frames are prepared.
+    // Public clients only receive complete, prepared observed frames.
     $eligibleTimes = array_values(array_filter(
         $availableTimes,
         static fn(int $timestamp): bool => $timestamp <= $nowTimestamp
@@ -281,67 +280,6 @@ try {
     } catch (Throwable) {}
     error_log('GaugeIQ EUMETSAT observation schedule failed: ' . $error->getMessage());
 
-    // A catalogue outage must not make a previously published animation
-    // disappear, including after the user reopens the app. Return the last
-    // complete generation when the live catalogue cannot be checked.
-    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH') &&
-        isset($directory, $regionBounds) && is_array($regionBounds)) {
-        try {
-            $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
-            $lastManifestPath = $directory . '/prepared/animation-' . $regionHash . '.json';
-            $lastManifest = is_file($lastManifestPath)
-                ? json_decode((string)file_get_contents($lastManifestPath), true)
-                : null;
-            $lastFrames = is_array($lastManifest['frames'] ?? null) ? $lastManifest['frames'] : [];
-            $lastGeneration = (string)($lastManifest['generation'] ?? '');
-            if (count($lastFrames) === 6 &&
-                preg_match('/^[a-f0-9]{24}$/', $lastGeneration) === 1 &&
-                is_file($directory . '/prepared/animation-' . $regionHash . '-' . $lastGeneration . '.json') &&
-                ($lastManifest['bounds'] ?? null) === $regionBounds) {
-                $fallbackFrames = [];
-                foreach ($lastFrames as $lastFrame) {
-                    $lastTime = (string)($lastFrame['time'] ?? '');
-                    $lastDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $lastTime, new DateTimeZone('UTC'));
-                    if (!$lastDate || $lastDate->format('Y-m-d\\TH:i:s\\Z') !== $lastTime ||
-                        (string)($lastFrame['preparedAt'] ?? '') !== $lastGeneration) {
-                        $fallbackFrames = [];
-                        break;
-                    }
-                    $fallbackFrames[] = [
-                        'slot' => (int)($lastFrame['slot'] ?? count($fallbackFrames)),
-                        'type' => 'past',
-                        'time' => $lastTime,
-                        'source' => 'Last complete EUMETSAT animation',
-                        'serverProxy' => true,
-                        'regionBounds' => $regionBounds,
-                        'preparedAt' => $lastGeneration,
-                        'cloudStyleVersion' => 11,
-                    ];
-                }
-                if (count($fallbackFrames) === 6) {
-                    http_response_code(200);
-                    echo json_encode([
-                        'source' => 'EUMETSAT',
-                        'cadence' => 'approximately-12-minute',
-                        'frames' => $fallbackFrames,
-                        'refreshedAt' => (string)($lastManifest['createdAt'] ?? gmdate('Y-m-d\\TH:i:s\\Z')),
-                        'diagnostics' => [
-                            'latestByLayer' => [],
-                            'latestCommon' => (string)($lastManifest['endTime'] ?? ''),
-                            'latestCommonAgeMinutes' => isset($lastManifest['endTime'])
-                                ? max(0, (int)floor((time() - strtotime((string)$lastManifest['endTime'])) / 60))
-                                : null,
-                        ],
-                        'serverProxy' => true,
-                        'usingLastCompleteAnimation' => true,
-                    ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-                    exit;
-                }
-            }
-        } catch (Throwable $fallbackError) {
-            error_log('GaugeIQ could not read the last complete animation: ' . $fallbackError->getMessage());
-        }
-    }
 
     http_response_code(503);
     $message = defined('GAUGEIQ_EUMETSAT_PREFETCH')
