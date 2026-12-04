@@ -1379,6 +1379,7 @@ if ($current && !empty($current['observed_at'])) {
                 <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">© OpenFreeMap</a>
                 · <a href="https://openmaptiles.org/" target="_blank" rel="noopener noreferrer">© OpenMapTiles</a>
                 · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">© OpenStreetMap</a>
+                · <a href="https://cloudless.eox.at/" target="_blank" rel="noopener noreferrer">EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017)</a>
                 · <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">Contains modified EUMETSAT Meteosat data (2026)</a>
             </div>
         </div>
