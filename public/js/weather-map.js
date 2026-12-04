@@ -655,7 +655,7 @@ protocolOptions.fileReaderConfig = {
             animationToggle.disabled = true;
             setStatus(previousAnimation
                 ? 'Updating observations · showing the last successful frame…'
-                : 'Preparing ' + (Array.isArray(schedule?.frames) ? schedule.frames.length : 6) + ' past weather frames…');
+                : 'Preparing six past weather frames…');
 
             const failPreparation = detail => {
                 if (token !== animationToken) return;
