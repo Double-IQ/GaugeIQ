@@ -1248,7 +1248,6 @@ protocolOptions.fileReaderConfig = {
             // above both basemap layers. The imagery is background only.
             try {
                 const styleLayers = map.getStyle()?.layers || [];
-                const firstSymbolLayer = styleLayers.find(layer => layer.type === 'symbol');
                 map.addSource('gaugeiq-satellite-basemap-2016', {
                     type: 'raster',
                     tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],
@@ -1256,12 +1255,20 @@ protocolOptions.fileReaderConfig = {
                     maxzoom: 14,
                     attribution: 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)'
                 });
+                // Put imagery above every vector fill/land-cover layer so the
+                // original green vector land cannot tint or cover the satellite
+                // raster. Then restore the style's symbol layers above imagery
+                // so place names and labels remain readable.
                 map.addLayer({
                     id: 'gaugeiq-satellite-basemap-2016',
                     type: 'raster',
                     source: 'gaugeiq-satellite-basemap-2016',
                     paint: { 'raster-opacity': 1, 'raster-fade-duration': 250 }
-                }, firstSymbolLayer?.id);
+                });
+                const symbolLayers = styleLayers.filter(layer => layer.type === 'symbol');
+                for (const layer of symbolLayers.reverse()) {
+                    if (map.getLayer(layer.id)) map.moveLayer(layer.id);
+                }
                 console.info('GaugeIQ EOxCloudless 2016 satellite basemap enabled.');
             } catch (error) {
                 console.warn('GaugeIQ satellite basemap unavailable; retaining the vector basemap.', error);
