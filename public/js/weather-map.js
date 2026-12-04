@@ -871,7 +871,7 @@ protocolOptions.fileReaderConfig = {
                             source: sourceId,
                             paint: {
                                 'raster-opacity': 0.001,
-                                'raster-opacity-transition': { duration: 100, delay: 0 }
+                                'raster-opacity-transition': { duration: 0, delay: 0 }
                             }
                         });
 
