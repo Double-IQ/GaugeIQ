@@ -693,7 +693,7 @@ foreach ($locations as $locationId) {
 // Keep the two genuine endpoint observations required by the current animation per
 // configured location. New frames are fully written and their prepared markers
 // published above before any older frame is removed. If preparation fails, this
-// cleanup is never reached and the previous four-frame set remains available.
+// cleanup is never reached and the previous complete animation remains available.
 $cacheIterator = new DirectoryIterator($prefetchCacheRoot);
 foreach ($cacheIterator as $regionEntry) {
     if ($regionEntry->isDot() || !$regionEntry->isDir() || !preg_match('/^[a-f0-9]{64}$/', $regionEntry->getFilename())) continue;
@@ -732,7 +732,8 @@ foreach (new DirectoryIterator($prefetchCacheRoot) as $legacyEntry) {
 $preparedDir = $prefetchCacheRoot . '/prepared';
 if (is_dir($preparedDir)) {
     foreach (new DirectoryIterator($preparedDir) as $markerEntry) {
-        if ($markerEntry->isDot() || !$markerEntry->isFile() || $markerEntry->getExtension() !== 'json') continue;
+        if ($markerEntry->isDot() || !$markerEntry->isFile() || $markerEntry->getExtension() !== 'json' ||
+            str_starts_with($markerEntry->getFilename(), 'animation-')) continue;
         if (!isset($activePreparedMarkers[$markerEntry->getFilename()])) @unlink($markerEntry->getPathname());
     }
 }
