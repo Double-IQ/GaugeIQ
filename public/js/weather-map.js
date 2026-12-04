@@ -605,7 +605,7 @@ protocolOptions.fileReaderConfig = {
                 showFrame(animationCurrentFrame);
                 setStatus('');
 
-            }, 2500);
+            }, 700);
         }
 
         async function prepareAnimation(autoStart = true) {
@@ -871,7 +871,7 @@ protocolOptions.fileReaderConfig = {
                             source: sourceId,
                             paint: {
                                 'raster-opacity': 0.001,
-                                'raster-opacity-transition': { duration: 1500, delay: 0 }
+                                'raster-opacity-transition': { duration: 100, delay: 0 }
                             }
                         });
 
