@@ -13,6 +13,7 @@ if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) define('GAUGEIQ_EUMETSAT_PREFETCH', t
 $config = require __DIR__ . '/../config/local.php';
 require_once __DIR__ . '/../app/Database.php';
 require_once __DIR__ . '/../app/WeatherMapRegionSettings.php';
+require_once __DIR__ . '/../app/EumetsatAnimationBuilder.php';
 
 $pdo = (new Database($config))->pdo();
 $locations = ['1'];
@@ -291,9 +292,9 @@ foreach ($locations as $locationId) {
         $_GET = $oldGet;
     }
     $schedule = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
-    if (!is_array($schedule['frames'] ?? null) || count($schedule['frames']) !== 4) {
+    if (!is_array($schedule['frames'] ?? null) || count($schedule['frames']) !== 2) {
         $reason = is_array($schedule) ? trim((string)($schedule['error'] ?? '')) : '';
-        throw new RuntimeException('The EUMETSAT API did not return four observed frames for Location ' . $locationId . '.' . ($reason !== '' ? ' ' . $reason : ''));
+        throw new RuntimeException('The EUMETSAT API did not return two genuine endpoint observations for Location ' . $locationId . '.' . ($reason !== '' ? ' ' . $reason : ''));
     }
     $diagnostics = is_array($schedule['diagnostics'] ?? null) ? $schedule['diagnostics'] : [];
     $latestByLayer = is_array($diagnostics['latestByLayer'] ?? null) ? $diagnostics['latestByLayer'] : [];
@@ -351,7 +352,9 @@ foreach ($locations as $locationId) {
         'tilesPerFramePerLayer' => $tilesPerFramePerLayer,
         'layersPerFrame' => 2,
         'frames' => count($schedule['frames']),
-        'maximumTilesForFourFrames' => $tilesPerFramePerLayer * 2 * count($schedule['frames']),
+        'sourceObservations' => 2,
+        'interpolatedFrames' => 4,
+        'maximumTilesForTwoSourceFrames' => $tilesPerFramePerLayer * 2 * count($schedule['frames']),
     ];
     $writePrefetchStatus([
         'status' => 'running', 'started_at' => $prefetchStartedAt,
@@ -388,10 +391,11 @@ foreach ($locations as $locationId) {
     $locationProgress = [
         'location' => (string)$locationId, 'frame' => '', 'layer' => '', 'zoom' => null,
         'tile' => '', 'stage' => 'starting', 'completed_tiles' => 0,
-        'total_tiles' => $tilesPerFramePerLayer * 2 * count($schedule['frames']),
+        'total_tiles' => $tilesPerFramePerLayer * 2 * 8, // two source observations plus six published animation frames
     ];
     $publishTileProgress();
 
+    $verifiedEndpointFrames = [];
     foreach ($schedule['frames'] as $frame) {
         $time = (string)($frame['time'] ?? '');
         $frameContentChanged = false;
@@ -623,7 +627,7 @@ foreach ($locations as $locationId) {
         $publishTileProgress();
     }
 
-    // Do not report a successful run unless all four selected frame markers
+    // Do not report a successful run unless both selected endpoint markers
     // are present and match this location's exact bounds.
     $verifiedPreparedFrames = [];
     foreach ($schedule['frames'] as $verifiedFrame) {
@@ -640,15 +644,53 @@ foreach ($locations as $locationId) {
             throw new RuntimeException('Location ' . $locationId . ' is missing a valid prepared marker for observed frame ' . $verifiedTime . '.');
         }
         $verifiedPreparedFrames[] = $verifiedTime;
+        $verifiedEndpointFrames[] = [
+            'time' => $verifiedTime,
+            'preparedAt' => (string)($verifiedData['preparedAt'] ?? ''),
+        ];
     }
     $prefetchDiagnostics[$locationId]['preparedFrameCount'] = count($verifiedPreparedFrames);
     $prefetchDiagnostics[$locationId]['verifiedPreparedFrames'] = $verifiedPreparedFrames;
-    $locationProgress['completed_frames'] = count($verifiedPreparedFrames);
-    $locationProgress['stage'] = 'verified 4 of 4 frames';
+
+    // Generate four intermediate images between the two genuine observations.
+    // The six-frame manifest is published atomically only after all generated
+    // and copied tiles have passed PNG verification. A failure leaves the old
+    // manifest and its complete animation untouched.
+    $sourceCompletedTiles = (int)($locationProgress['completed_tiles'] ?? 0);
+    $locationProgress['stage'] = 'interpolating animation frames';
+    $locationProgress['total_tiles'] = $tilesPerFramePerLayer * 2 * 8;
+    $publishTileProgress();
+    $animationManifest = EumetsatAnimationBuilder::build(
+        $prefetchCacheRoot,
+        $regionHash,
+        $bounds,
+        $verifiedEndpointFrames,
+        $tileCoverage,
+        static function (int $completed, int $total, int $slot, string $variable, string $tile) use (
+            &$locationProgress, $sourceCompletedTiles, $publishTileProgress, $time
+        ): void {
+            $locationProgress['stage'] = 'interpolating animation frames';
+            $locationProgress['frame'] = 'animation-' . ($slot + 1) . '/6';
+            $locationProgress['layer'] = $variable;
+            $locationProgress['tile'] = $tile;
+            $locationProgress['completed_tiles'] = $sourceCompletedTiles + $completed;
+            $locationProgress['total_tiles'] = $sourceCompletedTiles + $total;
+            $publishTileProgress();
+        }
+    );
+    $prefetchDiagnostics[$locationId]['animation'] = [
+        'sourceObservations' => 2,
+        'interpolatedFrames' => 4,
+        'publishedFrames' => count($animationManifest['frames'] ?? []),
+        'generation' => $animationManifest['generation'] ?? null,
+    ];
+    $locationProgress['completed_frames'] = 6;
+    $locationProgress['stage'] = 'verified 6 of 6 animation frames';
+    $locationProgress['completed_tiles'] = (int)$locationProgress['total_tiles'];
     $publishTileProgress();
 }
 
-// Keep a rolling set of exactly four published satellite observations per
+// Keep the two genuine endpoint observations required by the current animation per
 // configured location. New frames are fully written and their prepared markers
 // published above before any older frame is removed. If preparation fails, this
 // cleanup is never reached and the previous four-frame set remains available.
