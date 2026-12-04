@@ -173,11 +173,17 @@ if ($action === 'flush_all') {
             if (isset($state['diagnostics'][$locationId]) && is_array($state['diagnostics'][$locationId])) {
                 $state['diagnostics'][$locationId]['preparedFrameCount'] = 0;
                 $state['diagnostics'][$locationId]['verifiedPreparedFrames'] = [];
+                $state['diagnostics'][$locationId]['animation'] = [
+                    'sourceObservations' => 0,
+                    'interpolatedFrames' => 0,
+                    'publishedFrames' => 0,
+                    'generation' => null,
+                ];
             }
         }
         $state['progress'] = [
             'completed_tiles' => 0, 'total_tiles' => 0, 'percent' => 0,
-            'completed_frames' => 0, 'stage' => 'all downloaded satellite frames flushed',
+            'completed_frames' => 0, 'stage' => 'all source and generated animation frames flushed',
         ];
         $state['status'] = 'flushed';
         $state['all_frames_flushed_at'] = gmdate('c');
