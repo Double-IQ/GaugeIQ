@@ -1255,16 +1255,21 @@ protocolOptions.fileReaderConfig = {
                     maxzoom: 14,
                     attribution: 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)'
                 });
-                // Put imagery above every vector fill/land-cover layer so the
-                // original green vector land cannot tint or cover the satellite
-                // raster. Then restore the style's symbol layers above imagery
-                // so place names and labels remain readable.
+                // The satellite image is the sole land/ocean basemap. Remove
+                // the vector fill layers entirely so no green land tint or
+                // duplicate polygon styling can appear over the imagery.
+                for (const layer of styleLayers) {
+                    if (layer.type === 'fill' && map.getLayer(layer.id)) {
+                        map.removeLayer(layer.id);
+                    }
+                }
                 map.addLayer({
                     id: 'gaugeiq-satellite-basemap-2016',
                     type: 'raster',
                     source: 'gaugeiq-satellite-basemap-2016',
                     paint: { 'raster-opacity': 1, 'raster-fade-duration': 250 }
                 });
+                // Keep place names and labels above the satellite imagery.
                 const symbolLayers = styleLayers.filter(layer => layer.type === 'symbol');
                 for (const layer of symbolLayers.reverse()) {
                     if (map.getLayer(layer.id)) map.moveLayer(layer.id);
