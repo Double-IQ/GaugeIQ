@@ -200,6 +200,7 @@ try {
             $generation = (string)($animationManifest['generation'] ?? '');
             $validManifest = count($manifestFrames) === 6 &&
                 preg_match('/^[a-f0-9]{24}$/', $generation) === 1 &&
+                is_file($directory . '/prepared/animation-' . $regionHash . '-' . $generation . '.json') &&
                 ($animationManifest['bounds'] ?? null) === $regionBounds;
             if ($validManifest) {
                 $publicFrames = [];
@@ -402,6 +403,7 @@ try {
             $lastGeneration = (string)($lastManifest['generation'] ?? '');
             if (count($lastFrames) === 6 &&
                 preg_match('/^[a-f0-9]{24}$/', $lastGeneration) === 1 &&
+                is_file($directory . '/prepared/animation-' . $regionHash . '-' . $lastGeneration . '.json') &&
                 ($lastManifest['bounds'] ?? null) === $regionBounds) {
                 $fallbackFrames = [];
                 foreach ($lastFrames as $lastFrame) {
