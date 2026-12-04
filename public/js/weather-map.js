@@ -324,7 +324,7 @@ protocolOptions.fileReaderConfig = {
         map.doubleClickZoom.disable();
         const mapCanvas = map.getCanvas();
         mapCanvas.style.touchAction = 'pan-y pinch-zoom';
-        map.addControl(new maplibregl.NavigationControl(), 'top-right');
+        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
         // Show a live metric scale so coverage can be specified in kilometres.
         map.addControl(new maplibregl.ScaleControl({ maxWidth: 140, unit: 'metric' }), 'bottom-left');
         const locationMarker = document.createElement('div');
