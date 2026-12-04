@@ -139,8 +139,8 @@ try {
                 // WMS time dimensions can span several years. Expanding the
                 // entire history with a small fixed iteration cap silently
                 // stopped at old dates, leaving no observations near "now".
-                // GaugeIQ only needs a recent window to select four hourly
-                // frames, so expand the latest 48 hours of each range.
+                // GaugeIQ only needs a recent window to select the two one-hour
+                // animation endpoints, so expand the latest 48 hours of each range.
                 $windowStart = $last->modify('-48 hours');
                 $cursor = $rangeStart > $windowStart ? $rangeStart : $windowStart;
                 for (; $cursor <= $last; $cursor = $cursor->modify('+' . $stepSeconds . ' seconds')) {
