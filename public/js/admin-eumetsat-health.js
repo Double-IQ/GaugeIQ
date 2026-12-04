@@ -44,8 +44,11 @@
             return 'unavailable';
         }
         const ageMinutes = Math.max(0, (now - timestamp) / 60000);
-        const state = ageMinutes <= 45 ? 'healthy' : ageMinutes <= 90 ? 'delayed' : 'stale';
-        stateElement.textContent = state === 'healthy' ? 'Operational' : state === 'delayed' ? 'Delayed' : 'Stale';
+        const state = ageMinutes < 120 ? 'healthy' : ageMinutes < 240 ? 'delayed' : 'stale';
+        const label = ageMinutes < 120 ? 'Operational'
+            : ageMinutes < 240 ? 'Delayed'
+            : ageMinutes < 360 ? 'Significantly delayed' : 'Stale';
+        stateElement.textContent = label;
         stateElement.className = 'eumetsat-health-feed-state is-' + state;
         timeElement.textContent = formatObservation(timestampValue) + ' · ' + formatAge(ageMinutes);
         return state;
@@ -68,20 +71,30 @@
             : 'Last checked unavailable';
 
         const states = [cloud, rain];
+        const ageMinutes = [
+            Date.parse(String(latest['msg_fes:clm'] || '')),
+            Date.parse(String(latest['msg_fes:h60b'] || ''))
+        ].filter(Number.isFinite).map(timestamp => Math.max(0, (now - timestamp) / 60000));
+        const worstAge = ageMinutes.length ? Math.max(...ageMinutes) : NaN;
         const state = states.includes('unavailable') ? 'unavailable'
-            : states.includes('stale') ? 'stale'
-            : states.includes('delayed') ? 'delayed' : 'healthy';
+            : worstAge < 120 ? 'healthy'
+            : worstAge < 240 ? 'delayed'
+            : 'stale';
+        const severityLabel = worstAge >= 360 ? 'Feed data stale'
+            : worstAge >= 240 ? 'Significantly delayed'
+            : state === 'healthy' ? 'Feeds operational'
+            : state === 'delayed' ? 'Feed delay detected' : 'Feed status unavailable';
         overall.className = 'eumetsat-health-overall is-' + state;
-        overall.textContent = state === 'healthy' ? 'Feeds operational'
-            : state === 'delayed' ? 'Feed delay detected'
-            : state === 'stale' ? 'Feed data stale' : 'Feed status unavailable';
+        overall.textContent = severityLabel;
         summary.textContent = state === 'healthy'
-            ? 'Cloud and precipitation observations are arriving within the expected monitoring window.'
+            ? 'Cloud and precipitation observations less than two hours old are considered operational.'
             : state === 'delayed'
-                ? 'One or more EUMETSAT feeds are running behind. GaugeIQ keeps displaying the last complete, timestamp-matched frames.'
-                : state === 'stale'
-                    ? 'One or more EUMETSAT feeds have not published a recent observation. GaugeIQ keeps the last complete frames rather than mixing timestamps.'
-                    : 'GaugeIQ could not confirm the current feed status. Previously prepared map frames are left unchanged.';
+                ? 'One or more EUMETSAT feeds are 2 to under 4 hours old. GaugeIQ keeps displaying the last complete, timestamp-matched frames.'
+                : state === 'stale' && worstAge < 360
+                    ? 'One or more EUMETSAT feeds are 4 to under 6 hours old and significantly delayed. GaugeIQ keeps the last complete frames rather than mixing timestamps.'
+                    : state === 'stale'
+                        ? 'One or more EUMETSAT feeds are at least 6 hours old. GaugeIQ keeps the last complete frames rather than mixing timestamps.'
+                        : 'GaugeIQ could not confirm the current feed status. Previously prepared map frames are left unchanged.';
     };
 
     const fail = () => {
