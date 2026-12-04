@@ -7464,3 +7464,18 @@ body.gaugeiq-menu-open{overflow:hidden}
 .gaugeiq-weather-map-canvas .maplibregl-ctrl-top-right .maplibregl-ctrl-group button{opacity:.78;transition:opacity .16s ease,background-color .16s ease}
 .gaugeiq-weather-map-canvas .maplibregl-ctrl-top-right .maplibregl-ctrl-group button:hover,.gaugeiq-weather-map-canvas .maplibregl-ctrl-top-right .maplibregl-ctrl-group button:focus-visible{opacity:.96;background-color:rgba(53,196,235,.12)}
 :root[data-theme="light"] .gaugeiq-weather-map-canvas .maplibregl-ctrl-top-right .maplibregl-ctrl-group{background:rgba(245,249,252,.78);border-color:rgba(45,78,110,.22)}
+
+
+/* Compact prefetch summary above the weather map, using the existing data-footer visual language. */
+.weather-map-prefetch-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 0;padding:8px 0;border-top:1px solid rgba(104,163,218,.16);font-size:9px;font-weight:750;letter-spacing:.045em;font-variant-numeric:tabular-nums}
+.weather-map-prefetch-strip span:first-child{color:#819fc2;text-align:left;min-width:0;overflow-wrap:anywhere}
+.weather-map-prefetch-strip span:last-child{color:#9cb6d5;text-align:right;white-space:nowrap}
+.weather-map-prefetch-strip.is-success span:first-child{color:#65d89a}
+.weather-map-prefetch-strip.is-error span:first-child{color:#ff8585}
+.weather-map-prefetch-strip.is-running span:first-child{color:#f6bd55}
+:root[data-theme="light"] .weather-map-prefetch-strip{border-top-color:rgba(45,78,110,.16)}
+:root[data-theme="light"] .weather-map-prefetch-strip span:first-child{color:#536b82}
+:root[data-theme="light"] .weather-map-prefetch-strip span:last-child{color:#405c78}
+:root[data-theme="light"] .weather-map-prefetch-strip.is-success span:first-child{color:#198754}
+:root[data-theme="light"] .weather-map-prefetch-strip.is-error span:first-child{color:#c0392b}
+@media(max-width:480px){.weather-map-prefetch-strip{gap:6px;font-size:8px}.weather-map-prefetch-strip span:last-child{font-size:8px}}
