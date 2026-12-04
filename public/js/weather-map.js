@@ -326,7 +326,6 @@ protocolOptions.fileReaderConfig = {
         mapCanvas.style.touchAction = 'pan-y pinch-zoom';
         map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
         // Show a live metric scale so coverage can be specified in kilometres.
-        map.addControl(new maplibregl.ScaleControl({ maxWidth: 140, unit: 'metric' }), 'bottom-left');
         const locationMarker = document.createElement('div');
         locationMarker.className = 'gaugeiq-map-location-marker';
         locationMarker.setAttribute('aria-hidden', 'true');
@@ -1325,13 +1324,6 @@ protocolOptions.fileReaderConfig = {
             setStatus('Map error' + (sourceId ? ' (' + sourceId + ')' : '') + ': ' + message);
         });
         animationToggle.addEventListener('click', toggleAnimation);
-        const zoomLevelLabel = document.getElementById('map-zoom-level');
-        const updateZoomLevelLabel = () => {
-            if (zoomLevelLabel) zoomLevelLabel.textContent = 'Zoom level · ' + map.getZoom().toFixed(2);
-        };
-        map.on('zoom', updateZoomLevelLabel);
-        map.on('load', updateZoomLevelLabel);
-        updateZoomLevelLabel();
         map.on('zoomend', () => {
             updateZoomLevelLabel();
             try {
