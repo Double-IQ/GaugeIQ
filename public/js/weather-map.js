@@ -1243,6 +1243,30 @@ protocolOptions.fileReaderConfig = {
         map.on('load', () => {
             map.setProjection({ type: appearance.mapProjection === 'globe' ? 'globe' : 'mercator' });
 
+            // EOxCloudless Sentinel-2 2016: CC BY 4.0. Keep the existing
+            // vector labels above the imagery and all EUMETSAT weather layers
+            // above both basemap layers. The imagery is background only.
+            try {
+                const styleLayers = map.getStyle()?.layers || [];
+                const firstSymbolLayer = styleLayers.find(layer => layer.type === 'symbol');
+                map.addSource('gaugeiq-satellite-basemap-2016', {
+                    type: 'raster',
+                    tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],
+                    tileSize: 256,
+                    maxzoom: 14,
+                    attribution: 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)'
+                });
+                map.addLayer({
+                    id: 'gaugeiq-satellite-basemap-2016',
+                    type: 'raster',
+                    source: 'gaugeiq-satellite-basemap-2016',
+                    paint: { 'raster-opacity': 1, 'raster-fade-duration': 250 }
+                }, firstSymbolLayer?.id);
+                console.info('GaugeIQ EOxCloudless 2016 satellite basemap enabled.');
+            } catch (error) {
+                console.warn('GaugeIQ satellite basemap unavailable; retaining the vector basemap.', error);
+            }
+
             // Keep the latest single weather layer visible while the four-frame
             // animation is prepared sequentially. Once every frame is ready,
             // prepareAnimation() starts playback automatically. Sequential loading
