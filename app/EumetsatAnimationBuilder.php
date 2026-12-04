@@ -44,6 +44,51 @@ final class EumetsatAnimationBuilder
             (string)($endpoints[1]['preparedAt'] ?? '') . '|animation-v1'
         ), 0, 24);
         $regionDirectory = rtrim($cacheRoot, '/') . '/' . $regionHash;
+        $preparedDirectory = rtrim($cacheRoot, '/') . '/prepared';
+        $currentPath = $preparedDirectory . '/animation-' . $regionHash . '.json';
+        $existingManifest = is_file($currentPath)
+            ? json_decode((string)file_get_contents($currentPath), true)
+            : null;
+
+        // If this exact pair of observations already has a complete published
+        // generation, keep it and avoid repeating the image interpolation on
+        // every hourly run when EUMETSAT has not supplied anything newer.
+        if (is_array($existingManifest) &&
+            (string)($existingManifest['generation'] ?? '') === $generation &&
+            count(is_array($existingManifest['frames'] ?? null) ? $existingManifest['frames'] : []) === 6) {
+            $complete = true;
+            foreach ($existingManifest['frames'] as $existingFrame) {
+                $relative = (string)($existingFrame['cachePath'] ?? '');
+                if (preg_match('~^animations/[a-f0-9]{24}/frame-[0-5]$~', $relative) !== 1) {
+                    $complete = false;
+                    break;
+                }
+                foreach (['cloud_cover', 'precipitation'] as $variable) {
+                    foreach ($tileCoverage as $coverage) {
+                        $z = (int)$coverage['zoom'];
+                        for ($x = (int)$coverage['xMin']; $x <= (int)$coverage['xMax']; $x++) {
+                            for ($y = (int)$coverage['yMin']; $y <= (int)$coverage['yMax']; $y++) {
+                                $tilePath = $regionDirectory . '/' . $relative . '/' . $variable .
+                                    '/' . $z . '/' . $x . '/' . $y . '.png';
+                                if (!is_file($tilePath) || (int)(filesize($tilePath) ?: 0) <= 8 ||
+                                    file_get_contents($tilePath, false, null, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+                                    $complete = false;
+                                    break 4;
+                                }
+                            }
+                        }
+                    }
+                    if (!$complete) break;
+                }
+                if (!$complete) break;
+            }
+            if ($complete) return $existingManifest;
+
+            // Repair into a new isolated generation. Never overwrite tiles
+            // referenced by the currently published manifest in place.
+            $generation = substr(hash('sha256', $generation . '|repair|' . bin2hex(random_bytes(8))), 0, 24);
+        }
+
         $generationDirectory = $regionDirectory . '/animations/' . $generation;
         if (!is_dir($generationDirectory) &&
             !mkdir($generationDirectory, 0750, true) && !is_dir($generationDirectory)) {
