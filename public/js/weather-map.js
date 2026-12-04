@@ -518,11 +518,12 @@ protocolOptions.fileReaderConfig = {
             });
             frameTimeLabel.textContent = label;
             if (frameProgressBar) {
-                const frameCount = Math.max(1, frameProgressBar.children.length);
+                const frameCount = Math.max(1, selectedAnimationFrames().length);
                 const indicatorPosition = ((index + 0.5) / frameCount) * 100;
                 frameTimeLabel.style.left = indicatorPosition + '%';
+                frameProgressBar.setAttribute('aria-valuemax', String(frameCount));
                 frameProgressBar.setAttribute('aria-valuenow', String(index + 1));
-                frameProgressBar.setAttribute('aria-valuetext', 'Frame ' + (index + 1) + ' of 4 · ' + label);
+                frameProgressBar.setAttribute('aria-valuetext', 'Frame ' + (index + 1) + ' of ' + frameCount + ' · ' + label);
                 Array.from(frameProgressBar.children).forEach((step, stepIndex) => {
                     step.classList.toggle('is-complete', stepIndex < index);
                     step.classList.toggle('is-current', stepIndex === index);
@@ -654,7 +655,7 @@ protocolOptions.fileReaderConfig = {
             animationToggle.disabled = true;
             setStatus(previousAnimation
                 ? 'Updating observations · showing the last successful frame…'
-                : 'Preparing four past weather frames…');
+                : 'Preparing ' + (Array.isArray(schedule?.frames) ? schedule.frames.length : 6) + ' past weather frames…');
 
             const failPreparation = detail => {
                 if (token !== animationToken) return;
@@ -709,8 +710,8 @@ protocolOptions.fileReaderConfig = {
                 updateEumetsatHealth(schedule);
                 if (token !== animationToken) return;
 
-                if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) {
-                    throw new Error('The server has not supplied all 4 scheduled past weather frames.');
+                if (!Array.isArray(schedule.frames) || ![4, 6].includes(schedule.frames.length)) {
+                    throw new Error('The server has not supplied a complete prepared weather animation.');
                 }
 
                 // The server's saved Appearance coverage is authoritative. Use
@@ -760,8 +761,8 @@ protocolOptions.fileReaderConfig = {
                 }
 
                 const pastFrames = scheduledFrames.filter(frame => frame.type === 'past');
-                if (pastFrames.length !== 4 || scheduledFrames.some(frame => frame.type !== 'past')) {
-                    throw new Error('The server schedule must contain exactly four past frames.');
+                if (pastFrames.length !== scheduledFrames.length || scheduledFrames.some(frame => frame.type !== 'past')) {
+                    throw new Error('The server schedule contains an incomplete or invalid past-frame set.');
                 }
 
                 // Open-Meteo requires delta_time_hours for accumulated variables
@@ -889,8 +890,8 @@ protocolOptions.fileReaderConfig = {
                 const initialNextFrame = () => selectedAnimationFrames()[(animationCurrentFrame + 1) % selectedAnimationFrames().length];
                 // Load one frame at a time. In Combined mode that means only
                 // two new raster sources are introduced per step. This limits
-                // cold-cache network/decode bursts while still having all four
-                // past frames ready before playback begins.
+                // cold-cache network/decode bursts while all six animation
+                // frames are verified before playback begins.
                 const requiredFrames = selectedAnimationFrames();
                 const isFrameLoaded = frame => isAnimationFrameLoaded(frame);
                 const formatBytes = bytes => bytes >= 1024 * 1024
@@ -910,7 +911,7 @@ protocolOptions.fileReaderConfig = {
                         : loadedSources + '/' + totalSources + ' sources ready';
                     const transfer = network.bytes ? ' · ' + formatBytes(network.bytes) : '';
                     const failed = network.failed ? ' · ' + network.failed + ' request errors' : '';
-                    setStatus('Loading frame ' + (index + 1) + '/4 · ' + phase + ' · ' + phaseDetail + transfer + failed);
+                    setStatus('Loading frame ' + (index + 1) + '/' + requiredFrames.length + ' · ' + phase + ' · ' + phaseDetail + transfer + failed);
                 };
                 animationLoadTimeout = setTimeout(() => {
                     if (token !== animationToken) return;
@@ -987,7 +988,7 @@ protocolOptions.fileReaderConfig = {
                         if (animationLoadPoll === poll) animationLoadPoll = null;
                         // Give MapLibre a render turn before adding the next
                         // frame's sources, rather than stacking source creation.
-                        setStatus('Weather frame ' + (index + 1) + '/4 ready…');
+                        setStatus('Weather frame ' + (index + 1) + '/' + requiredFrames.length + ' ready…');
                         map.once('render', () => {
                             if (token === animationToken) loadFrame(index + 1);
                         });
@@ -1009,7 +1010,7 @@ protocolOptions.fileReaderConfig = {
             if (!response.ok) throw new Error('Observed EUMETSAT weather frames could not be loaded.');
             const schedule = await response.json();
             const frames = Array.isArray(schedule.frames) ? schedule.frames : [];
-            if (frames.length !== 4) throw new Error('The server has not supplied all 4 observed weather frames.');
+            if (![4, 6].includes(frames.length)) throw new Error('The server has not supplied a complete observed weather animation.');
             const currentFrame = frames.slice().sort((a, b) => Date.parse(b.time) - Date.parse(a.time))[0];
             if (!currentFrame || !Number.isFinite(Date.parse(currentFrame.time))) throw new Error('No usable EUMETSAT observation was found.');
             return variables.map(item => {
@@ -1249,7 +1250,7 @@ protocolOptions.fileReaderConfig = {
                 console.warn('GaugeIQ satellite basemap unavailable; retaining the vector basemap.', error);
             }
 
-            // Keep the latest single weather layer visible while the four-frame
+            // Keep the latest single weather layer visible while the six-frame
             // animation is prepared sequentially. Once every frame is ready,
             // prepareAnimation() starts playback automatically. Sequential loading
             // limits cold-cache network/decode bursts on mobile browsers.
@@ -1257,9 +1258,9 @@ protocolOptions.fileReaderConfig = {
             prepareAnimation(true);
         });
 
-        // Check the server's published four-frame satellite window periodically.
+        // Check the server's published six-frame satellite animation periodically.
         // The server prepares new observations in the background; the phone only
-        // stages a replacement after all four published frames are ready.
+        // stages a replacement after all six published frames are ready.
         let scheduleCheckInProgress = false;
         const checkForNewObservationFrames = async () => {
             if (scheduleCheckInProgress || animationPreparing ||
@@ -1274,12 +1275,11 @@ protocolOptions.fileReaderConfig = {
                 }
                 const schedule = await response.json();
                 updateEumetsatHealth(schedule);
-                if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) return;
-                // A phone should fetch observation tiles only when the server
-                // publishes an observation timestamp that this phone has not
-                // already loaded. Marker rebuilds, cache flushes, or styling
-                // metadata changes for the same timestamps must not trigger a
-                // full four-frame download.
+                if (!Array.isArray(schedule.frames) || ![4, 6].includes(schedule.frames.length)) return;
+                // A phone should fetch animation tiles only when the server publishes
+                // a frame timestamp that this phone has not already loaded.
+                // Marker rebuilds or styling metadata changes for the same
+                // timestamps must not trigger a full animation download.
                 const displayedObservationTimes = new Set(animationFrames.map(frame =>
                     String(frame.frameTime || frame.time || '')
                 ));
@@ -1292,18 +1292,18 @@ protocolOptions.fileReaderConfig = {
                 }
             } catch (error) {
                 // A not-yet-published server update is retried on the next check;
-                // the currently displayed four frames remain untouched.
+                // the currently displayed complete animation remains untouched.
             } finally {
                 scheduleCheckInProgress = false;
             }
         };
         // Check frequently enough to pick up an admin flush/rebuild promptly.
-        // The endpoint is cache-free and only returns a complete four-frame set.
+        // The endpoint is cache-free and only returns a complete published frame set.
         window.setInterval(checkForNewObservationFrames, 60 * 1000);
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') checkForNewObservationFrames();
         });
-        // Keep the four-frame animation running during map zoom and movement.
+        // Keep the animation running during map zoom and movement.
         // MapLibre can render raster opacity changes while the viewport changes;
         // pausing playback here made zooming appear to stop the animation.
         map.on('error', event => {
