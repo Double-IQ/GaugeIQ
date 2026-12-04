@@ -36,14 +36,16 @@
             const fmt = value => value ? formatTime(value) : 'Unavailable';
             const age = Number.isFinite(Number(item.latestCommonAgeMinutes)) ? Number(item.latestCommonAgeMinutes) + ' min' : 'Unknown';
             const coverage = item.tileCoverage && typeof item.tileCoverage === 'object' ? item.tileCoverage : {};
-            const maxTiles = Number.isFinite(Number(coverage.maximumTilesForFourFrames))
+            const maxTiles = Number.isFinite(Number(coverage.maximumTilesForTwoSourceFrames))
                 ? Number(coverage.maximumTilesForFourFrames).toLocaleString() : 'Unknown';
             return '<section class="admin-prefetch-diagnostic-location"><strong>Location ' + id + '</strong>' +
                 '<dl><dt>Cloud feed latest</dt><dd>' + fmt(layers['msg_fes:clm']) + '</dd>' +
                 '<dt>Precipitation feed latest</dt><dd>' + fmt(layers['msg_fes:h60b']) + '</dd>' +
                 '<dt>Latest shared observation</dt><dd>' + fmt(item.latestCommon) + ' · ' + age + ' old</dd>' +
-                '<dt>Maximum tiles for four frames</dt><dd>' + maxTiles + '</dd>' +
-                '<dt>Prepared frames verified</dt><dd>' + (Number.isFinite(Number(item.preparedFrameCount)) ? Number(item.preparedFrameCount) + ' / 4' : 'Not verified yet') + '</dd></dl>' +
+                '<dt>Maximum tiles for two source observations</dt><dd>' + maxTiles + '</dd>' +
+                '<dt>Source observations verified</dt><dd>' + (Number.isFinite(Number(item.preparedFrameCount)) ? Number(item.preparedFrameCount) + ' / 2' : 'Not verified yet') + '</dd>' +
+                '<dt>Animation frames generated</dt><dd>' + (Number.isFinite(Number(item.animation?.publishedFrames)) ? Number(item.animation.publishedFrames) + ' / 6' : 'Not verified yet') + '</dd>' +
+                '<dt>Interpolated frames</dt><dd>4</dd></dl>' +
                 (frames.length ? '<p>Frames selected: ' + frames.map(fmt).join(' · ') + '</p>' : '') +
                 (Array.isArray(item.verifiedPreparedFrames) && item.verifiedPreparedFrames.length ? '<p>Verified ready: ' + item.verifiedPreparedFrames.map(fmt).join(' · ') + '</p>' : '') + '</section>';
         });
@@ -89,7 +91,7 @@
             }
             if (data.status === 'running') {
                 const started = formatTime(data.started_at);
-                showStatus('Preparing satellite frames…' + (started ? ' Started ' + started + '.' : ''));
+                showStatus('Preparing two observations and generating six animation frames…' + (started ? ' Started ' + started + '.' : ''));
                 button.disabled = true;
                 schedulePoll();
                 return;
@@ -118,7 +120,7 @@
     };
 
     if (flushButton) flushButton.addEventListener('click', async () => {
-        if (!window.confirm('Flush ALL downloaded satellite frames for every configured location? This deletes all cached precipitation and cloud tiles and prepared markers. The next prefetch must download all four frames again.')) return;
+        if (!window.confirm('Flush ALL satellite animation data for every configured location? This deletes the two source observations, all six generated animation frames, and their publication markers. The next prefetch downloads two observations and generates six frames again.')) return;
         flushButton.disabled = true;
         try {
             const response = await fetch(endpoint, {
@@ -137,7 +139,7 @@
     });
 
     button.addEventListener('click', async () => {
-        if (!window.confirm('Run the EUMETSAT satellite prefetch now? This downloads and prepares the latest four observed frames for the configured locations.')) return;
+        if (!window.confirm('Run the EUMETSAT satellite prefetch now? This downloads two synchronised observations and generates four intermediate frames for a six-frame animation.')) return;
         button.disabled = true;
         button.classList.add('gaugeiq-is-loading');
         showStatus('Starting satellite frame preparation…');
@@ -151,7 +153,7 @@
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Could not start the satellite prefetch.');
-            showStatus('Satellite prefetch started. This may take a few minutes.');
+            showStatus('Two source observations are being prepared and the six-frame animation is being generated. This may take a few minutes.');
             schedulePoll();
         } catch (error) {
             button.disabled = false;
