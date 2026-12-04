@@ -55,7 +55,34 @@ try {
     if ($cacheBase === '' || $cacheBase[0] !== '/') observationTileFail(500, 'Invalid weather-map cache directory.');
     $layer = $variable === 'precipitation' ? 'msg_fes:h60b' : 'msg_fes:clm';
     $cacheRoot = rtrim($cacheBase, '/') . '/eumetsat';
-    $directory = $cacheRoot . '/' . $regionHash . '/' . $date->format('YmdHi') . '/' . $variable . '/' . $z . '/' . $x;
+    $regionDirectory = $cacheRoot . '/' . $regionHash;
+    $directory = $regionDirectory . '/' . $date->format('YmdHi') . '/' . $variable . '/' . $z . '/' . $x;
+
+    // Six-frame animation URLs carry the published generation. Resolve their
+    // timestamp through that immutable generation manifest so old clients can
+    // finish loading the previous complete animation during publication.
+    $generation = trim((string)($_GET['v'] ?? ''));
+    if (preg_match('/^[a-f0-9]{24}$/', $generation) === 1) {
+        $manifestPath = $cacheRoot . '/prepared/animation-' . $regionHash . '-' . $generation . '.json';
+        $manifest = is_file($manifestPath)
+            ? json_decode((string)file_get_contents($manifestPath), true)
+            : null;
+        $matchedFrame = null;
+        foreach (is_array($manifest['frames'] ?? null) ? $manifest['frames'] : [] as $frame) {
+            if ((string)($frame['time'] ?? '') === $time &&
+                (string)($frame['preparedAt'] ?? '') === $generation) {
+                $matchedFrame = $frame;
+                break;
+            }
+        }
+        $cachePath = is_array($matchedFrame) ? (string)($matchedFrame['cachePath'] ?? '') : '';
+        if ($cachePath === '' ||
+            preg_match('~^animations/[a-f0-9]{24}/frame-[0-5]$~', $cachePath) !== 1) {
+            observationTileFail(503, 'The requested animation frame is not part of a published generation.');
+        }
+        $directory = $regionDirectory . '/' . $cachePath . '/' . $variable . '/' . $z . '/' . $x;
+    }
+
     // This endpoint is strictly read-only: only the hourly server prefetcher
     // creates cache directories and files. Native prepared coverage is limited to z2–z4.
     if ($z < 2 || $z > 4 || !is_dir($directory)) {
