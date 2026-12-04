@@ -186,118 +186,13 @@ try {
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
 
-    // Public clients use the last atomically published six-frame animation.
-    // The prefetch job bypasses this branch and receives only its two genuine
-    // observation endpoints below. If no six-frame manifest exists yet, retain
-    // the legacy four-observation response until the first animation is built.
-    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
-        $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
-        $animationManifestPath = $directory . '/prepared/animation-' . $regionHash . '.json';
-        if (is_file($animationManifestPath)) {
-            $animationManifest = json_decode((string)file_get_contents($animationManifestPath), true);
-            $manifestFrames = is_array($animationManifest['frames'] ?? null)
-                ? $animationManifest['frames'] : [];
-            $generation = (string)($animationManifest['generation'] ?? '');
-            $validManifest = count($manifestFrames) === 6 &&
-                preg_match('/^[a-f0-9]{24}$/', $generation) === 1 &&
-                is_file($directory . '/prepared/animation-' . $regionHash . '-' . $generation . '.json') &&
-                ($animationManifest['bounds'] ?? null) === $regionBounds;
-            if ($validManifest) {
-                $publicFrames = [];
-                foreach ($manifestFrames as $manifestFrame) {
-                    $frameTime = (string)($manifestFrame['time'] ?? '');
-                    $frameDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $frameTime, new DateTimeZone('UTC'));
-                    if (!$frameDate || $frameDate->format('Y-m-d\\TH:i:s\\Z') !== $frameTime ||
-                        (string)($manifestFrame['preparedAt'] ?? '') !== $generation) {
-                        $validManifest = false;
-                        break;
-                    }
-                    $publicFrames[] = [
-                        'slot' => (int)($manifestFrame['slot'] ?? count($publicFrames)),
-                        'type' => 'past',
-                        'time' => $frameTime,
-                        'source' => 'EUMETSAT MSG satellite observation and server interpolation',
-                        'serverProxy' => true,
-                        'regionBounds' => $regionBounds,
-                        'preparedAt' => $generation,
-                        'cloudStyleVersion' => 11,
-                    ];
-                }
-                if ($validManifest && count($publicFrames) === 6) {
-                    // Keep Admin's API diagnostic aligned with this successful
-                    // catalogue check instead of leaving an older failure visible.
-                    try {
-                        $diagnosticPath = dirname(__DIR__, 2) . '/storage/eumetsat-api-diagnostic.json';
-                        $diagnosticDirectory = dirname($diagnosticPath);
-                        if (is_dir($diagnosticDirectory) || @mkdir($diagnosticDirectory, 0750, true)) {
-                            $diagnostic = [
-                                'status' => 'success',
-                                'checkedAt' => gmdate('c'),
-                                'locationId' => (int)$locationId,
-                                'message' => '',
-                            ];
-                            $temporary = $diagnosticPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
-                            $encodedDiagnostic = json_encode($diagnostic, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-                            if (file_put_contents($temporary, $encodedDiagnostic, LOCK_EX) === strlen($encodedDiagnostic)) {
-                                @rename($temporary, $diagnosticPath);
-                            } else {
-                                @unlink($temporary);
-                            }
-                        }
-                    } catch (Throwable) {}
-
-                    echo json_encode([
-                        'source' => 'EUMETSAT',
-                        'cadence' => 'approximately-12-minute',
-                        'frames' => $publicFrames,
-                        'refreshedAt' => gmdate('Y-m-d\\TH:i:s\\Z'),
-                        'diagnostics' => [
-                            'latestByLayer' => $layerLatestTimestamps,
-                            'latestCommon' => $commonLatestTimestamp,
-                            'latestCommonAgeMinutes' => max(0, (int)floor(($nowTimestamp - $latestObservation) / 60)),
-                        ],
-                        'serverProxy' => true,
-                    ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-                    exit;
-                }
-            }
-        }
-    }
-
-    $preparedFrameMarkers = [];
-    if (PHP_SAPI !== 'cli' && !defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
-        $preparedDirectory = $directory . '/prepared';
-        $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
-        $eligibleTimes = array_values(array_filter(
-            $eligibleTimes,
-            static function (int $timestamp) use ($preparedDirectory, $regionHash, &$preparedFrameMarkers): bool {
-                $time = gmdate('Y-m-d\\TH:i:s\\Z', $timestamp);
-                $marker = $preparedDirectory . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
-                if (!is_file($marker)) return false;
-                $markerData = json_decode((string)file_get_contents($marker), true);
-                if (!is_array($markerData) || ($markerData['time'] ?? '') !== $time ||
-                    empty($markerData['preparedAt']) ||
-                    (int)($markerData['minZoom'] ?? 0) !== 2 ||
-                    (int)($markerData['maxZoom'] ?? 0) !== 4) {
-                    return false;
-                }
-                $preparedFrameMarkers[$timestamp] = $markerData;
-                return true;
-            }
-        ));
-        if ($eligibleTimes === []) {
-            throw new RuntimeException('No fully prepared EUMETSAT observation frames are currently available.');
-        }
-    }
-
-    // The prefetcher selects only the two genuine endpoints for a one-hour
-    // animation. Public clients use a published six-frame manifest when one
-    // exists, with the legacy four-observation schedule retained during rollout.
+    // Public clients and the hourly prefetcher use the same four genuine
+    // observed frames; no synthetic animation frames are generated.
     $latestPreparedObservation = max($eligibleTimes);
     $frames = [];
     $previousSelected = $latestPreparedObservation + 1;
-    $maximumOffsetSeconds = defined('GAUGEIQ_EUMETSAT_PREFETCH') ? 15 * 60 : 30 * 60;
-    $requiredFrameCount = defined('GAUGEIQ_EUMETSAT_PREFETCH') ? 2 : 4;
+    $maximumOffsetSeconds = 30 * 60;
+    $requiredFrameCount = 4;
     for ($slot = 0; $slot < $requiredFrameCount; $slot++) {
         $target = $latestPreparedObservation - ($slot * 3600);
         $selected = null;
@@ -312,9 +207,7 @@ try {
         }
         if ($selected === null || $smallestOffset > $maximumOffsetSeconds) {
             throw new RuntimeException(
-                $requiredFrameCount === 2
-                    ? 'Two fully prepared EUMETSAT observations approximately one hour apart are not yet available.'
-                    : 'Four fully prepared EUMETSAT observations spaced approximately one hour apart are not yet available.'
+                'Four fully prepared EUMETSAT observations spaced approximately one hour apart are not yet available.'
             );
         }
         $time = gmdate('Y-m-d\\TH:i:s\\Z', $selected);
