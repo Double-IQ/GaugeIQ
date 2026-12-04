@@ -1333,20 +1333,9 @@ protocolOptions.fileReaderConfig = {
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') checkForNewObservationFrames();
         });
-        // Avoid changing raster layers while MapLibre is re-rendering the map
-        // during zoom, pan, pitch or rotation gestures. Resume only if playback
-        // was active before the user interacted with the map.
-        map.on('movestart', () => {
-            if (animationTimer === null) return;
-            clearInterval(animationTimer);
-            animationTimer = null;
-            animationPausedForMapInteraction = true;
-        });
-        map.on('moveend', () => {
-            if (!animationPausedForMapInteraction) return;
-            animationPausedForMapInteraction = false;
-            runAnimation();
-        });
+        // Keep the four-frame animation running during map zoom and movement.
+        // MapLibre can render raster opacity changes while the viewport changes;
+        // pausing playback here made zooming appear to stop the animation.
         map.on('error', event => {
             const message = event?.error?.message || 'A map resource failed to load.';
             const sourceId = event?.sourceId || event?.source?.id || '';
