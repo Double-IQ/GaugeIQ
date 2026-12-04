@@ -84,7 +84,7 @@ if ($action === 'flush_all') {
         $flushed = [];
         $preparedDir = $cacheRoot . '/prepared';
         foreach ($locationIds as $locationId) {
-            $bounds = WeatherMapRegionSettings::get($pdo, (int)$locationId);
+            $bounds = WeatherMapRegionSettings::get($pdo, (int)$locationId, $config);
             $regionHash = hash('sha256', json_encode($bounds, JSON_THROW_ON_ERROR));
             $regionDirectory = $cacheRoot . '/' . $regionHash;
             $deletedTiles = 0;
