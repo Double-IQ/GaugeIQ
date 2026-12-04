@@ -38,7 +38,7 @@ final class EumetsatAnimationBuilder
         $generation = substr(hash('sha256',
             $regionHash . '|' . $startTime . '|' . $endTime . '|' .
             (string)($endpoints[0]['preparedAt'] ?? '') . '|' .
-            (string)($endpoints[1]['preparedAt'] ?? '') . '|animation-v1'
+            (string)($endpoints[1]['preparedAt'] ?? '') . '|animation-v2'
         ), 0, 24);
         $regionDirectory = rtrim($cacheRoot, '/') . '/' . $regionHash;
         $preparedDirectory = rtrim($cacheRoot, '/') . '/prepared';
@@ -112,6 +112,7 @@ final class EumetsatAnimationBuilder
         $completedFiles = 0;
         $variables = ['cloud_cover', 'precipitation'];
         $frameManifest = [];
+        $motionCache = [];
 
         for ($slot = 0; $slot < 6; $slot++) {
             $fraction = $slot / 5;
@@ -174,7 +175,17 @@ final class EumetsatAnimationBuilder
                                 if (!is_string($firstPng) || !is_string($secondPng)) {
                                     throw new RuntimeException('An endpoint tile is missing during interpolation.');
                                 }
-                                $png = self::blendPng($firstPng, $secondPng, $fraction);
+                                // Estimate the dominant displacement from the two
+                                // observed alpha masks once per tile/layer. Move both
+                                // endpoints toward a common intermediate position before
+                                // blending, so cloud/rain structures travel instead of
+                                // appearing as two translucent copies.
+                                $motionKey = $variable . $tileRelative;
+                                if (!isset($motionCache[$motionKey])) {
+                                    $motionCache[$motionKey] = self::estimateTranslation($firstPng, $secondPng);
+                                }
+                                [$motionX, $motionY] = $motionCache[$motionKey];
+                                $png = self::blendPng($firstPng, $secondPng, $fraction, $motionX, $motionY);
                                 self::writeAtomically($targetPath, $png);
                             }
 
@@ -201,7 +212,7 @@ final class EumetsatAnimationBuilder
         }
 
         $manifest = [
-            'version' => 1,
+            'version' => 2,
             'generation' => $generation,
             'createdAt' => gmdate('c'),
             'bounds' => $bounds,
@@ -276,8 +287,103 @@ final class EumetsatAnimationBuilder
         }
     }
 
-    private static function blendPng(string $firstPng, string $secondPng, float $fraction): string
+    /**
+     * Estimate the dominant tile displacement from downsampled alpha masks.
+     * This is deliberately bounded and conservative: if there is too little
+     * moving texture or no clear improvement over a stationary match, return
+     * zero motion rather than inventing a direction.
+     *
+     * @return array{0: float, 1: float}
+     */
+    private static function estimateTranslation(string $firstPng, string $secondPng): array
     {
+        $first = @imagecreatefromstring($firstPng);
+        $second = @imagecreatefromstring($secondPng);
+        if ($first === false || $second === false) {
+            if ($first !== false) imagedestroy($first);
+            if ($second !== false) imagedestroy($second);
+            return [0.0, 0.0];
+        }
+
+        $width = imagesx($first);
+        $height = imagesy($first);
+        if ($width !== imagesx($second) || $height !== imagesy($second) || $width < 32 || $height < 32) {
+            imagedestroy($first);
+            imagedestroy($second);
+            return [0.0, 0.0];
+        }
+
+        $sampleSize = 32;
+        $smallA = imagecreatetruecolor($sampleSize, $sampleSize);
+        $smallB = imagecreatetruecolor($sampleSize, $sampleSize);
+        foreach ([$smallA, $smallB] as $small) {
+            imagealphablending($small, false);
+            imagesavealpha($small, true);
+            $clear = imagecolorallocatealpha($small, 0, 0, 0, 127);
+            imagefill($small, 0, 0, $clear);
+        }
+        imagecopyresampled($smallA, $first, 0, 0, 0, 0, $sampleSize, $sampleSize, $width, $height);
+        imagecopyresampled($smallB, $second, 0, 0, 0, 0, $sampleSize, $sampleSize, $width, $height);
+
+        $best = null;
+        $stationaryScore = null;
+        $bestDx = 0;
+        $bestDy = 0;
+        $limit = 6;
+        for ($dy = -$limit; $dy <= $limit; $dy++) {
+            for ($dx = -$limit; $dx <= $limit; $dx++) {
+                $score = 0.0;
+                $samples = 0;
+                for ($y = $limit; $y < $sampleSize - $limit; $y++) {
+                    for ($x = $limit; $x < $sampleSize - $limit; $x++) {
+                        $a = imagecolorsforindex($smallA, imagecolorat($smallA, $x, $y));
+                        $b = imagecolorsforindex($smallB, imagecolorat($smallB, $x + $dx, $y + $dy));
+                        $alphaA = 127 - (int)$a['alpha'];
+                        $alphaB = 127 - (int)$b['alpha'];
+                        if ($alphaA < 4 && $alphaB < 4) continue;
+                        $score += abs($alphaA - $alphaB);
+                        $samples++;
+                    }
+                }
+                if ($samples < 12) continue;
+                $score /= $samples;
+                if ($dx === 0 && $dy === 0) $stationaryScore = $score;
+                if ($best === null || $score < $best) {
+                    $best = $score;
+                    $bestDx = $dx;
+                    $bestDy = $dy;
+                }
+            }
+        }
+
+        imagedestroy($smallA);
+        imagedestroy($smallB);
+        imagedestroy($first);
+        imagedestroy($second);
+
+        // Reject ambiguous and edge-of-search matches. A weak estimate is
+        // worse than a stationary frame, especially on mostly clear tiles.
+        if ($best === null || $stationaryScore === null ||
+            ($bestDx === 0 && $bestDy === 0) ||
+            abs($bestDx) === $limit || abs($bestDy) === $limit ||
+            $best >= $stationaryScore * 0.94) {
+            return [0.0, 0.0];
+        }
+
+        return [
+            $bestDx * ($width / $sampleSize),
+            $bestDy * ($height / $sampleSize),
+        ];
+    }
+
+    private static function blendPng(
+        string $firstPng,
+        string $secondPng,
+        float $fraction,
+        float $motionX = 0.0,
+        float $motionY = 0.0
+    ): string {
+
         $first = @imagecreatefromstring($firstPng);
         $second = @imagecreatefromstring($secondPng);
         if ($first === false || $second === false) {
@@ -302,8 +408,18 @@ final class EumetsatAnimationBuilder
 
         for ($y = 0; $y < $height; $y++) {
             for ($x = 0; $x < $width; $x++) {
-                $a = imagecolorsforindex($first, imagecolorat($first, $x, $y));
-                $b = imagecolorsforindex($second, imagecolorat($second, $x, $y));
+                // Move the earlier observation forward and the later
+                // observation backward to their shared intermediate position.
+                $sourceAx = (int)round($x - ($motionX * $fraction));
+                $sourceAy = (int)round($y - ($motionY * $fraction));
+                $sourceBx = (int)round($x + ($motionX * (1.0 - $fraction)));
+                $sourceBy = (int)round($y + ($motionY * (1.0 - $fraction)));
+                $a = ($sourceAx >= 0 && $sourceAx < $width && $sourceAy >= 0 && $sourceAy < $height)
+                    ? imagecolorsforindex($first, imagecolorat($first, $sourceAx, $sourceAy))
+                    : ['red' => 0, 'green' => 0, 'blue' => 0, 'alpha' => 127];
+                $b = ($sourceBx >= 0 && $sourceBx < $width && $sourceBy >= 0 && $sourceBy < $height)
+                    ? imagecolorsforindex($second, imagecolorat($second, $sourceBx, $sourceBy))
+                    : ['red' => 0, 'green' => 0, 'blue' => 0, 'alpha' => 127];
                 $alphaA = (127 - (int)$a['alpha']) / 127.0;
                 $alphaB = (127 - (int)$b['alpha']) / 127.0;
                 $weightedA = $alphaA * $inverse;
