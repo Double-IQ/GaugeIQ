@@ -25,7 +25,7 @@ try {
     $regionBounds = WeatherMapRegionSettings::get($pdo, $locationId, $config);
 
     // Cache the source catalogue for one hour: GaugeIQ, not the phone, decides
-    // which four observed timestamps are used for the animation.
+    // which synchronised observation timestamps are used for the animation.
     $cacheRoot = (string)($config['weather_map_cache']['directory'] ?? (dirname(__DIR__, 2) . '/storage/weather-map-cache'));
     if ($cacheRoot === '' || $cacheRoot[0] !== '/') throw new RuntimeException('Invalid weather-map cache directory.');
     $directory = rtrim($cacheRoot, '/') . '/eumetsat';
@@ -174,8 +174,8 @@ try {
 
     // Diagnostics report the newest common catalogue observation, but public
     // clients must only be given frames that are already fully prepared.
-    // This keeps the previous complete four-frame animation visible while a
-    // newer set is being downloaded and verified by the hourly job.
+    // This keeps the previous complete six-frame animation visible while a
+    // newer pair of observations and its interpolated frames are prepared.
     $eligibleTimes = array_values(array_filter(
         $availableTimes,
         static fn(int $timestamp): bool => $timestamp <= $nowTimestamp
