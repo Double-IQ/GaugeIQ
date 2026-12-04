@@ -43,8 +43,7 @@
                 '<dt>Precipitation feed latest</dt><dd>' + fmt(layers['msg_fes:h60b']) + '</dd>' +
                 '<dt>Latest shared observation</dt><dd>' + fmt(item.latestCommon) + ' · ' + age + ' old</dd>' +
                 '<dt>Maximum tiles for two source observations</dt><dd>' + maxTiles + '</dd>' +
-                '<dt>Source observations verified</dt><dd>' + (Number.isFinite(Number(item.preparedFrameCount)) ? Number(item.preparedFrameCount) + ' / 2' : 'Not verified yet') + '</dd>' +
-                '<dt>Animation frames generated</dt><dd>' + (Number.isFinite(Number(item.animation?.publishedFrames)) ? Number(item.animation.publishedFrames) + ' / 6' : 'Not verified yet') + '</dd>' +
+                '<dt>Observed frames verified</dt><dd>' + (Number.isFinite(Number(item.preparedFrameCount)) ? Number(item.preparedFrameCount) + ' / 4' : 'Not verified yet') + '</dd>' +
                 '<dt>Interpolated frames</dt><dd>4</dd></dl>' +
                 (frames.length ? '<p>Frames selected: ' + frames.map(fmt).join(' · ') + '</p>' : '') +
                 (Array.isArray(item.verifiedPreparedFrames) && item.verifiedPreparedFrames.length ? '<p>Verified ready: ' + item.verifiedPreparedFrames.map(fmt).join(' · ') + '</p>' : '') + '</section>';
@@ -91,7 +90,7 @@
             }
             if (data.status === 'running') {
                 const started = formatTime(data.started_at);
-                showStatus('Preparing two observations and generating six animation frames…' + (started ? ' Started ' + started + '.' : ''));
+                showStatus('Preparing four observed satellite frames…' + (started ? ' Started ' + started + '.' : ''));
                 button.disabled = true;
                 schedulePoll();
                 return;
@@ -120,7 +119,7 @@
     };
 
     if (flushButton) flushButton.addEventListener('click', async () => {
-        if (!window.confirm('Flush ALL satellite animation data for every configured location? This deletes the two source observations, all six generated animation frames, and their publication markers. The next prefetch downloads two observations and generates six frames again.')) return;
+        if (!window.confirm('Flush ALL cached satellite data for every configured location? This deletes the four observed frames and their prepared markers. The next prefetch downloads four observed frames again.')) return;
         flushButton.disabled = true;
         try {
             const response = await fetch(endpoint, {
@@ -139,7 +138,7 @@
     });
 
     button.addEventListener('click', async () => {
-        if (!window.confirm('Run the EUMETSAT satellite prefetch now? This downloads two synchronised observations and generates four intermediate frames for a six-frame animation.')) return;
+        if (!window.confirm('Run the EUMETSAT satellite prefetch now? This downloads four synchronised observed frames.')) return;
         button.disabled = true;
         button.classList.add('gaugeiq-is-loading');
         showStatus('Starting satellite frame preparation…');
@@ -153,7 +152,7 @@
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Could not start the satellite prefetch.');
-            showStatus('Two source observations are being prepared and the six-frame animation is being generated. This may take a few minutes.');
+            showStatus('Four observed satellite frames are being prepared. This may take a few minutes.');
             schedulePoll();
         } catch (error) {
             button.disabled = false;
