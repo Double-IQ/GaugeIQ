@@ -164,26 +164,35 @@ final class EumetsatAnimationBuilder
         }
         $encoded = json_encode($manifest, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         $archivePath = $preparedDirectory . '/animation-' . $regionHash . '-' . $generation . '.json';
+        $currentPath = $preparedDirectory . '/animation-' . $regionHash . '.json';
+        $previousManifest = is_file($currentPath)
+            ? json_decode((string)file_get_contents($currentPath), true)
+            : null;
+        $previousGeneration = is_array($previousManifest)
+            ? (string)($previousManifest['generation'] ?? '')
+            : '';
         self::writeAtomically($archivePath, $encoded);
         // This pointer is the sole publication step. The previous complete
         // animation remains authoritative until this atomic rename succeeds.
-        $currentPath = $preparedDirectory . '/animation-' . $regionHash . '.json';
         self::writeAtomically($currentPath, $encoded);
 
-        // Retain the current and previous complete generations so already-open
-        // clients can finish loading their old frame URLs during a transition.
+        // Retain the current and previously published complete generations so
+        // already-open clients can finish loading old frame URLs. Failed,
+        // unpublished generations must never displace the current generation.
         $animationRoot = $regionDirectory . '/animations';
         $generations = [];
         if (is_dir($animationRoot)) {
             foreach (new DirectoryIterator($animationRoot) as $entry) {
                 if (!$entry->isDot() && $entry->isDir() &&
                     preg_match('/^[a-f0-9]{24}$/', $entry->getFilename())) {
-                    $generations[$entry->getFilename()] = (int)$entry->getMTime();
+                    $generations[$entry->getFilename()] = true;
                 }
             }
         }
-        arsort($generations, SORT_NUMERIC);
-        $keep = array_slice(array_keys($generations), 0, 2);
+        $keep = array_values(array_unique(array_filter(
+            [$generation, $previousGeneration],
+            static fn(string $value): bool => $value !== '' && isset($generations[$value])
+        )));
         foreach (array_keys($generations) as $oldGeneration) {
             if (in_array($oldGeneration, $keep, true)) continue;
             $oldDirectory = $animationRoot . '/' . $oldGeneration;
