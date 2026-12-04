@@ -223,6 +223,28 @@ try {
                     ];
                 }
                 if ($validManifest && count($publicFrames) === 6) {
+                    // Keep Admin's API diagnostic aligned with this successful
+                    // catalogue check instead of leaving an older failure visible.
+                    try {
+                        $diagnosticPath = dirname(__DIR__, 2) . '/storage/eumetsat-api-diagnostic.json';
+                        $diagnosticDirectory = dirname($diagnosticPath);
+                        if (is_dir($diagnosticDirectory) || @mkdir($diagnosticDirectory, 0750, true)) {
+                            $diagnostic = [
+                                'status' => 'success',
+                                'checkedAt' => gmdate('c'),
+                                'locationId' => (int)$locationId,
+                                'message' => '',
+                            ];
+                            $temporary = $diagnosticPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+                            $encodedDiagnostic = json_encode($diagnostic, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+                            if (file_put_contents($temporary, $encodedDiagnostic, LOCK_EX) === strlen($encodedDiagnostic)) {
+                                @rename($temporary, $diagnosticPath);
+                            } else {
+                                @unlink($temporary);
+                            }
+                        }
+                    } catch (Throwable) {}
+
                     echo json_encode([
                         'source' => 'EUMETSAT',
                         'cadence' => 'approximately-12-minute',
