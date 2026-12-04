@@ -599,7 +599,7 @@ protocolOptions.fileReaderConfig = {
 
                 // Cross-fade between already-loaded raster layers. Both opacity changes
                 // are applied in the same render turn: the outgoing frame fades
-                // down while the incoming frame fades up. Keep all four sources
+                // down while the incoming frame fades up. Keep all six sources
                 // alive so the outgoing image remains underneath during the fade.
                 animationCurrentFrame = nextIndex;
                 showFrame(animationCurrentFrame);
