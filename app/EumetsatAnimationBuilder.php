@@ -55,6 +55,7 @@ final class EumetsatAnimationBuilder
         // every hourly run when EUMETSAT has not supplied anything newer.
         if (is_array($existingManifest) &&
             (string)($existingManifest['generation'] ?? '') === $generation &&
+            is_file($preparedDirectory . '/animation-' . $regionHash . '-' . $generation . '.json') &&
             count(is_array($existingManifest['frames'] ?? null) ? $existingManifest['frames'] : []) === 6) {
             $complete = true;
             foreach ($existingManifest['frames'] as $existingFrame) {
