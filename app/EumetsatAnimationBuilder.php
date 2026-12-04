@@ -182,10 +182,9 @@ final class EumetsatAnimationBuilder
                                 // appearing as two translucent copies.
                                 $motionKey = $variable . $tileRelative;
                                 if (!isset($motionCache[$motionKey])) {
-                                    $motionCache[$motionKey] = self::estimateTranslation($firstPng, $secondPng);
+                                    $motionCache[$motionKey] = self::estimateMotionField($firstPng, $secondPng);
                                 }
-                                [$motionX, $motionY] = $motionCache[$motionKey];
-                                $png = self::blendPng($firstPng, $secondPng, $fraction, $motionX, $motionY);
+                                $png = self::blendPng($firstPng, $secondPng, $fraction, $motionCache[$motionKey]);
                                 self::writeAtomically($targetPath, $png);
                             }
 
@@ -288,21 +287,20 @@ final class EumetsatAnimationBuilder
     }
 
     /**
-     * Estimate the dominant tile displacement from downsampled alpha masks.
-     * This is deliberately bounded and conservative: if there is too little
-     * moving texture or no clear improvement over a stationary match, return
-     * zero motion rather than inventing a direction.
+     * Estimate a local motion field from both alpha coverage and visible
+     * texture. Each grid cell is matched independently, allowing separate
+     * cloud/rain structures in one tile to travel in different directions.
      *
-     * @return array{0: float, 1: float}
+     * @return array{grid: array<int, array<int, array{0: float, 1: float}>>, scaleX: float, scaleY: float, width: int, height: int}
      */
-    private static function estimateTranslation(string $firstPng, string $secondPng): array
+    private static function estimateMotionField(string $firstPng, string $secondPng): array
     {
         $first = @imagecreatefromstring($firstPng);
         $second = @imagecreatefromstring($secondPng);
         if ($first === false || $second === false) {
             if ($first !== false) imagedestroy($first);
             if ($second !== false) imagedestroy($second);
-            return [0.0, 0.0];
+            return ['grid' => [[[0.0, 0.0]]], 'scaleX' => 1.0, 'scaleY' => 1.0, 'width' => 1, 'height' => 1];
         }
 
         $width = imagesx($first);
@@ -310,10 +308,10 @@ final class EumetsatAnimationBuilder
         if ($width !== imagesx($second) || $height !== imagesy($second) || $width < 32 || $height < 32) {
             imagedestroy($first);
             imagedestroy($second);
-            return [0.0, 0.0];
+            return ['grid' => [[[0.0, 0.0]]], 'scaleX' => 1.0, 'scaleY' => 1.0, 'width' => $width, 'height' => $height];
         }
 
-        $sampleSize = 32;
+        $sampleSize = 64;
         $smallA = imagecreatetruecolor($sampleSize, $sampleSize);
         $smallB = imagecreatetruecolor($sampleSize, $sampleSize);
         foreach ([$smallA, $smallB] as $small) {
@@ -324,66 +322,121 @@ final class EumetsatAnimationBuilder
         }
         imagecopyresampled($smallA, $first, 0, 0, 0, 0, $sampleSize, $sampleSize, $width, $height);
         imagecopyresampled($smallB, $second, 0, 0, 0, 0, $sampleSize, $sampleSize, $width, $height);
-
-        $best = null;
-        $stationaryScore = null;
-        $bestDx = 0;
-        $bestDy = 0;
-        $limit = 6;
-        for ($dy = -$limit; $dy <= $limit; $dy++) {
-            for ($dx = -$limit; $dx <= $limit; $dx++) {
-                $score = 0.0;
-                $samples = 0;
-                for ($y = $limit; $y < $sampleSize - $limit; $y++) {
-                    for ($x = $limit; $x < $sampleSize - $limit; $x++) {
-                        $a = imagecolorsforindex($smallA, imagecolorat($smallA, $x, $y));
-                        $b = imagecolorsforindex($smallB, imagecolorat($smallB, $x + $dx, $y + $dy));
-                        $alphaA = 127 - (int)$a['alpha'];
-                        $alphaB = 127 - (int)$b['alpha'];
-                        if ($alphaA < 4 && $alphaB < 4) continue;
-                        $score += abs($alphaA - $alphaB);
-                        $samples++;
-                    }
-                }
-                if ($samples < 12) continue;
-                $score /= $samples;
-                if ($dx === 0 && $dy === 0) $stationaryScore = $score;
-                if ($best === null || $score < $best) {
-                    $best = $score;
-                    $bestDx = $dx;
-                    $bestDy = $dy;
-                }
-            }
-        }
-
-        imagedestroy($smallA);
-        imagedestroy($smallB);
         imagedestroy($first);
         imagedestroy($second);
 
-        // Reject ambiguous and edge-of-search matches. A weak estimate is
-        // worse than a stationary frame, especially on mostly clear tiles.
-        if ($best === null || $stationaryScore === null ||
-            ($bestDx === 0 && $bestDy === 0) ||
-            abs($bestDx) === $limit || abs($bestDy) === $limit ||
-            $best >= $stationaryScore * 0.94) {
-            return [0.0, 0.0];
+        $fieldCells = 8;
+        $patchRadius = 3;
+        $searchRadius = 8;
+        $grid = [];
+        for ($gy = 0; $gy < $fieldCells; $gy++) {
+            $grid[$gy] = [];
+            for ($gx = 0; $gx < $fieldCells; $gx++) {
+                $cx = (int)round(($gx + 0.5) * $sampleSize / $fieldCells);
+                $cy = (int)round(($gy + 0.5) * $sampleSize / $fieldCells);
+                $bestScore = INF;
+                $stationaryScore = INF;
+                $bestDx = 0;
+                $bestDy = 0;
+                $bestSamples = 0;
+
+                for ($dy = -$searchRadius; $dy <= $searchRadius; $dy++) {
+                    for ($dx = -$searchRadius; $dx <= $searchRadius; $dx++) {
+                        $score = 0.0;
+                        $samples = 0;
+                        for ($py = -$patchRadius; $py <= $patchRadius; $py++) {
+                            for ($px = -$patchRadius; $px <= $patchRadius; $px++) {
+                                $ax = $cx + $px;
+                                $ay = $cy + $py;
+                                $bx = $ax + $dx;
+                                $by = $ay + $dy;
+                                if ($ax < 0 || $ay < 0 || $bx < 0 || $by < 0 ||
+                                    $ax >= $sampleSize || $ay >= $sampleSize ||
+                                    $bx >= $sampleSize || $by >= $sampleSize) continue;
+                                $a = imagecolorsforindex($smallA, imagecolorat($smallA, $ax, $ay));
+                                $b = imagecolorsforindex($smallB, imagecolorat($smallB, $bx, $by));
+                                $alphaA = 127 - (int)$a['alpha'];
+                                $alphaB = 127 - (int)$b['alpha'];
+                                // Alpha locates the weather feature; luminance
+                                // adds texture where a layer is fully opaque.
+                                $signalA = ($alphaA / 127.0) * (0.35 + 0.65 * (((int)$a['red'] + (int)$a['green'] + (int)$a['blue']) / 765.0));
+                                $signalB = ($alphaB / 127.0) * (0.35 + 0.65 * (((int)$b['red'] + (int)$b['green'] + (int)$b['blue']) / 765.0));
+                                if ($alphaA < 3 && $alphaB < 3) continue;
+                                $score += abs($signalA - $signalB);
+                                $samples++;
+                            }
+                        }
+                        if ($samples < 8) continue;
+                        $score /= $samples;
+                        if ($dx === 0 && $dy === 0) $stationaryScore = $score;
+                        if ($score < $bestScore) {
+                            $bestScore = $score;
+                            $bestDx = $dx;
+                            $bestDy = $dy;
+                            $bestSamples = $samples;
+                        }
+                    }
+                }
+
+                // A weak/ambiguous match is treated as stationary. This
+                // avoids making clear-sky or newly-formed features drift.
+                if ($bestSamples < 8 || !is_finite($stationaryScore) ||
+                    ($bestDx === 0 && $bestDy === 0) ||
+                    abs($bestDx) === $searchRadius || abs($bestDy) === $searchRadius ||
+                    $bestScore >= $stationaryScore * 0.96) {
+                    $grid[$gy][$gx] = [0.0, 0.0];
+                } else {
+                    $grid[$gy][$gx] = [
+                        $bestDx * ($width / $sampleSize),
+                        $bestDy * ($height / $sampleSize),
+                    ];
+                }
+            }
         }
+        imagedestroy($smallA);
+        imagedestroy($smallB);
 
         return [
-            $bestDx * ($width / $sampleSize),
-            $bestDy * ($height / $sampleSize),
+            'grid' => $grid,
+            'scaleX' => $fieldCells / $width,
+            'scaleY' => $fieldCells / $height,
+            'width' => $width,
+            'height' => $height,
         ];
+    }
+
+    /** Bilinearly interpolate the local motion vectors at a source pixel. */
+    private static function motionAt(array $field, int $x, int $y): array
+    {
+        $grid = $field['grid'];
+        $rows = count($grid);
+        $columns = count($grid[0] ?? []);
+        if ($rows < 1 || $columns < 1) return [0.0, 0.0];
+        $fx = max(0.0, min($columns - 1.0, (($x + 0.5) * $field['scaleX']) - 0.5));
+        $fy = max(0.0, min($rows - 1.0, (($y + 0.5) * $field['scaleY']) - 0.5));
+        $x0 = (int)floor($fx);
+        $y0 = (int)floor($fy);
+        $x1 = min($columns - 1, $x0 + 1);
+        $y1 = min($rows - 1, $y0 + 1);
+        $tx = $fx - $x0;
+        $ty = $fy - $y0;
+        $dx = $grid[$y0][$x0][0] * (1 - $tx) * (1 - $ty) +
+            $grid[$y0][$x1][0] * $tx * (1 - $ty) +
+            $grid[$y1][$x0][0] * (1 - $tx) * $ty +
+            $grid[$y1][$x1][0] * $tx * $ty;
+        $dy = $grid[$y0][$x0][1] * (1 - $tx) * (1 - $ty) +
+            $grid[$y0][$x1][1] * $tx * (1 - $ty) +
+            $grid[$y1][$x0][1] * (1 - $tx) * $ty +
+            $grid[$y1][$x1][1] * $tx * $ty;
+        return [$dx, $dy];
     }
 
     private static function blendPng(
         string $firstPng,
         string $secondPng,
         float $fraction,
-        float $motionX = 0.0,
-        float $motionY = 0.0
+        array $motionField
     ): string {
-
         $first = @imagecreatefromstring($firstPng);
         $second = @imagecreatefromstring($secondPng);
         if ($first === false || $second === false) {
@@ -404,34 +457,41 @@ final class EumetsatAnimationBuilder
         imagesavealpha($output, true);
         $transparent = imagecolorallocatealpha($output, 0, 0, 0, 127);
         imagefill($output, 0, 0, $transparent);
-        $inverse = 1.0 - $fraction;
 
         for ($y = 0; $y < $height; $y++) {
             for ($x = 0; $x < $width; $x++) {
-                // Move the earlier observation forward and the later
-                // observation backward to their shared intermediate position.
-                $sourceAx = (int)round($x - ($motionX * $fraction));
-                $sourceAy = (int)round($y - ($motionY * $fraction));
-                $sourceBx = (int)round($x + ($motionX * (1.0 - $fraction)));
-                $sourceBy = (int)round($y + ($motionY * (1.0 - $fraction)));
-                $a = ($sourceAx >= 0 && $sourceAx < $width && $sourceAy >= 0 && $sourceAy < $height)
-                    ? imagecolorsforindex($first, imagecolorat($first, $sourceAx, $sourceAy))
+                [$motionX, $motionY] = self::motionAt($motionField, $x, $y);
+                // Back-warp both observations to the same moving position.
+                $ax = (int)round($x - $motionX * $fraction);
+                $ay = (int)round($y - $motionY * $fraction);
+                $bx = (int)round($x + $motionX * (1.0 - $fraction));
+                $by = (int)round($y + $motionY * (1.0 - $fraction));
+                $a = ($ax >= 0 && $ax < $width && $ay >= 0 && $ay < $height)
+                    ? imagecolorsforindex($first, imagecolorat($first, $ax, $ay))
                     : ['red' => 0, 'green' => 0, 'blue' => 0, 'alpha' => 127];
-                $b = ($sourceBx >= 0 && $sourceBx < $width && $sourceBy >= 0 && $sourceBy < $height)
-                    ? imagecolorsforindex($second, imagecolorat($second, $sourceBx, $sourceBy))
+                $b = ($bx >= 0 && $bx < $width && $by >= 0 && $by < $height)
+                    ? imagecolorsforindex($second, imagecolorat($second, $bx, $by))
                     : ['red' => 0, 'green' => 0, 'blue' => 0, 'alpha' => 127];
+
                 $alphaA = (127 - (int)$a['alpha']) / 127.0;
                 $alphaB = (127 - (int)$b['alpha']) / 127.0;
-                $weightedA = $alphaA * $inverse;
-                $weightedB = $alphaB * $fraction;
-                $alpha = $weightedA + $weightedB;
-                if ($alpha <= 0.00001) continue;
+                if ($alphaA <= 0.00001 && $alphaB <= 0.00001) continue;
 
-                // Blend premultiplied colour so transparent cloud/rain pixels
-                // do not create dark halos around partially transparent edges.
-                $red = (int)round(((int)$a['red'] * $weightedA + (int)$b['red'] * $weightedB) / $alpha);
-                $green = (int)round(((int)$a['green'] * $weightedA + (int)$b['green'] * $weightedB) / $alpha);
-                $blue = (int)round(((int)$a['blue'] * $weightedA + (int)$b['blue'] * $weightedB) / $alpha);
+                // Preserve the weather feature's coverage while it travels.
+                // Using the stronger aligned coverage avoids the visible
+                // midpoint disappearance caused by alpha cross-fading.
+                $alpha = max($alphaA, $alphaB);
+                $weightA = $alphaA * (1.0 - $fraction);
+                $weightB = $alphaB * $fraction;
+                $weightTotal = $weightA + $weightB;
+                if ($weightTotal <= 0.00001) {
+                    $weightA = $alphaA;
+                    $weightB = $alphaB;
+                    $weightTotal = $weightA + $weightB;
+                }
+                $red = (int)round(((int)$a['red'] * $weightA + (int)$b['red'] * $weightB) / $weightTotal);
+                $green = (int)round(((int)$a['green'] * $weightA + (int)$b['green'] * $weightB) / $weightTotal);
+                $blue = (int)round(((int)$a['blue'] * $weightA + (int)$b['blue'] * $weightB) / $weightTotal);
                 $gdAlpha = 127 - (int)round(max(0.0, min(1.0, $alpha)) * 127);
                 $colour = imagecolorallocatealpha(
                     $output,
