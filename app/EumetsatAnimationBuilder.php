@@ -16,9 +16,6 @@ final class EumetsatAnimationBuilder
         array $tileCoverage,
         callable $onProgress
     ): array {
-        if (!function_exists('imagecreatefromstring') || !function_exists('imagepng')) {
-            throw new RuntimeException('PHP GD is required to generate interpolated EUMETSAT frames.');
-        }
         if (count($endpoints) !== 2) {
             throw new RuntimeException('Exactly two synchronised EUMETSAT observations are required.');
         }
@@ -96,6 +93,10 @@ final class EumetsatAnimationBuilder
             // A broken or incomplete current manifest must be replaced through
             // a fresh directory, never repaired in place while clients use it.
             $generation = substr(hash('sha256', $generation . '|repair|' . bin2hex(random_bytes(8))), 0, 24);
+        }
+
+        if (!function_exists('imagecreatefromstring') || !function_exists('imagepng')) {
+            throw new RuntimeException('PHP GD is required to generate interpolated EUMETSAT frames.');
         }
 
         $generationDirectory = $regionDirectory . '/animations/' . $generation;
