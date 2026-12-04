@@ -682,7 +682,7 @@ protocolOptions.fileReaderConfig = {
                 animationToggle.disabled = false;
                 animationToggle.textContent = 'Play';
                 animationToggle.setAttribute('aria-pressed', 'false');
-                updateServerStatus('offline');
+                updateServerStatus(previousAnimation ? 'online' : 'offline');
 
                 if (previousAnimation) {
                     animationFrames = previousAnimation.frames;
