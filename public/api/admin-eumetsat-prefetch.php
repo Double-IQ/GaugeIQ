@@ -113,6 +113,38 @@ if ($action === 'flush_all') {
                     if (!@rmdir($frameEntry->getPathname())) throw new RuntimeException('Could not remove satellite frame directory.');
                     $deletedFrames++;
                 }
+
+                // Flush every generated animation generation as well as the
+                // two genuine source-observation folders.
+                $animationRoot = $regionDirectory . '/animations';
+                if (is_dir($animationRoot)) {
+                    foreach (new DirectoryIterator($animationRoot) as $generationEntry) {
+                        if ($generationEntry->isDot() || !$generationEntry->isDir()) continue;
+                        foreach (new DirectoryIterator($generationEntry->getPathname()) as $animationFrameEntry) {
+                            if ($animationFrameEntry->isDot() || !$animationFrameEntry->isDir()) continue;
+                            $iterator = new RecursiveIteratorIterator(
+                                new RecursiveDirectoryIterator($animationFrameEntry->getPathname(), FilesystemIterator::SKIP_DOTS),
+                                RecursiveIteratorIterator::CHILD_FIRST
+                            );
+                            foreach ($iterator as $entry) {
+                                $path = $entry->getPathname();
+                                if ($entry->isDir()) {
+                                    if (!@rmdir($path)) throw new RuntimeException('Could not remove generated animation directory: ' . $path);
+                                } else {
+                                    if (!@unlink($path)) throw new RuntimeException('Could not delete generated animation tile: ' . $path);
+                                    $deletedFiles++;
+                                    if (str_ends_with($path, '.png')) $deletedTiles++;
+                                }
+                            }
+                            if (!@rmdir($animationFrameEntry->getPathname())) {
+                                throw new RuntimeException('Could not remove generated animation frame directory.');
+                            }
+                            $deletedFrames++;
+                        }
+                        @rmdir($generationEntry->getPathname());
+                    }
+                    @rmdir($animationRoot);
+                }
                 @rmdir($regionDirectory);
             }
 
@@ -154,7 +186,7 @@ if ($action === 'flush_all') {
         $deletedFrameTotal = array_sum(array_map(static fn(array $item): int => (int)$item['deleted_frames'], $flushed));
         $deletedMarkerTotal = array_sum(array_map(static fn(array $item): int => (int)$item['deleted_markers'], $flushed));
         $state['message'] = sprintf(
-            'All cached satellite frames flushed for %d location(s): %d frame directories, %d PNG tiles and %d prepared markers deleted. Run prefetch to download all four frames again.',
+            'All cached satellite frames flushed for %d location(s): %d frame directories, %d PNG tiles and %d prepared markers deleted. Run prefetch to prepare two genuine observations and generate the six-frame animation.',
             count($flushed), $deletedFrameTotal, $deletedTileTotal, $deletedMarkerTotal
         );
         $writeStatus($state);
@@ -163,8 +195,8 @@ if ($action === 'flush_all') {
         fclose($cacheLock);
     }
     // Continue directly into the normal manual prefetch flow. A Flush All
-    // operation therefore rebuilds the four observations immediately instead
-    // of leaving the map empty until the next scheduled run.
+    // operation therefore downloads the two genuine endpoints and regenerates
+    // all six animation frames immediately instead of waiting for the next run.
     $action = 'run';
 }
 if ($action !== 'run') eumetsatAdminResponse(400, ['error' => 'Unknown satellite prefetch action.']);
@@ -209,13 +241,14 @@ try {
 
         $allLocationsVerified = ($cronStatus['status'] ?? '') === 'complete';
         foreach ($locationIds as $locationId) {
-            if ((int)($cronStatus['diagnostics'][$locationId]['preparedFrameCount'] ?? 0) !== 4) {
+            if ((int)($cronStatus['diagnostics'][$locationId]['preparedFrameCount'] ?? 0) !== 2 ||
+                (int)($cronStatus['diagnostics'][$locationId]['animation']['publishedFrames'] ?? 0) !== 6) {
                 $allLocationsVerified = false;
                 break;
             }
         }
         if (!$allLocationsVerified) {
-            $failure = (string)($cronStatus['message'] ?? 'The prefetch did not verify all four frames for every configured location.');
+            $failure = (string)($cronStatus['message'] ?? 'The prefetch did not verify both source observations and all six animation frames for every configured location.');
             throw new RuntimeException($failure);
         }
         // The cron is the sole authority for completion; never infer success
