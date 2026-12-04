@@ -183,7 +183,7 @@ if ($action === 'flush_all') {
         }
         $state['progress'] = [
             'completed_tiles' => 0, 'total_tiles' => 0, 'percent' => 0,
-            'completed_frames' => 0, 'stage' => 'all source and generated animation frames flushed',
+            'completed_frames' => 0, 'stage' => 'all four observed frames flushed',
         ];
         $state['status'] = 'flushed';
         $state['all_frames_flushed_at'] = gmdate('c');
@@ -192,7 +192,7 @@ if ($action === 'flush_all') {
         $deletedFrameTotal = array_sum(array_map(static fn(array $item): int => (int)$item['deleted_frames'], $flushed));
         $deletedMarkerTotal = array_sum(array_map(static fn(array $item): int => (int)$item['deleted_markers'], $flushed));
         $state['message'] = sprintf(
-            'All cached satellite frames flushed for %d location(s): %d frame directories, %d PNG tiles and %d prepared markers deleted. Run prefetch to prepare two genuine observations and generate the six-frame animation.',
+            'All cached satellite frames flushed for %d location(s): %d frame directories, %d PNG tiles and %d prepared markers deleted. Run prefetch to prepare four genuine observed frames.',
             count($flushed), $deletedFrameTotal, $deletedTileTotal, $deletedMarkerTotal
         );
         $writeStatus($state);
