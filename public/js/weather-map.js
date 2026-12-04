@@ -597,10 +597,8 @@ protocolOptions.fileReaderConfig = {
                     return;
                 }
 
-                // Cross-fade between already-loaded raster layers. Both opacity changes
-                // are applied in the same render turn: the outgoing frame fades
-                // down while the incoming frame fades up. Keep all six sources
-                // alive so the outgoing image remains underneath during the fade.
+                // Switch directly between fully loaded observed frames. No opacity fade
+                // is applied, so the satellite imagery remains crisp at each step.
                 animationCurrentFrame = nextIndex;
                 showFrame(animationCurrentFrame);
                 setStatus('');
