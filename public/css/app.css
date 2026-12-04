@@ -7457,3 +7457,10 @@ body.gaugeiq-menu-open{overflow:hidden}
   .eumetsat-health-summary-side{align-items:flex-end;flex-direction:column;gap:4px}
   .eumetsat-health-expand-label{font-size:9px}
 }
+
+
+/* Weather-map navigation: retain zoom buttons, soften their visual weight. */
+.gaugeiq-weather-map-canvas .maplibregl-ctrl-top-right .maplibregl-ctrl-group{background:rgba(7,19,29,.72);border:1px solid rgba(126,164,196,.24);box-shadow:0 3px 12px rgba(0,0,0,.16);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px)}
+.gaugeiq-weather-map-canvas .maplibregl-ctrl-top-right .maplibregl-ctrl-group button{opacity:.78;transition:opacity .16s ease,background-color .16s ease}
+.gaugeiq-weather-map-canvas .maplibregl-ctrl-top-right .maplibregl-ctrl-group button:hover,.gaugeiq-weather-map-canvas .maplibregl-ctrl-top-right .maplibregl-ctrl-group button:focus-visible{opacity:.96;background-color:rgba(53,196,235,.12)}
+:root[data-theme="light"] .gaugeiq-weather-map-canvas .maplibregl-ctrl-top-right .maplibregl-ctrl-group{background:rgba(245,249,252,.78);border-color:rgba(45,78,110,.22)}
