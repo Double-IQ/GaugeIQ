@@ -557,7 +557,6 @@ foreach ($locations as $locationId) {
                                 @unlink($intensityTmp);
                                 throw new RuntimeException('Could not atomically store H60B numerical intensity sidecar.');
                             }
-                            file_put_contents($precipitationIntensityMarker, 'palette-decoded-mm-h-v1', LOCK_EX);
                             $recoloured = $recolourPrecipitation($png);
                             if ($recoloured === null) throw new RuntimeException('H60B precipitation recolouring failed for downloaded tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
                             $png = $recoloured;
@@ -584,6 +583,7 @@ foreach ($locations as $locationId) {
                         $frameContentChanged = true;
                         if ($variable === 'precipitation') {
                             file_put_contents($precipitationColourMarker, 'v1', LOCK_EX);
+                            file_put_contents($precipitationIntensityMarker, 'palette-decoded-mm-h-v1', LOCK_EX);
                         } elseif ($variable === 'cloud_cover' && function_exists('imagecreatefromstring') &&
                             $recoloured !== null && $satellitePng !== null) {
                             file_put_contents($cloudColourMarker, 'v11', LOCK_EX);
