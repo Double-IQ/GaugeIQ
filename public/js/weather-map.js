@@ -1210,6 +1210,36 @@ protocolOptions.fileReaderConfig = {
             prepareAnimation();
         }
 
+        // Apply the ocean colour after MapLibre has parsed the remote style.
+        // transformStyle is a setStyle option, not a Map constructor option, so
+        // passing it to the constructor can leave the original grey water intact.
+        const applyOceanColour = () => {
+            const layers = map.getStyle()?.layers;
+            if (!Array.isArray(layers)) return;
+            let changed = 0;
+            for (const layer of layers) {
+                if (!layer || layer.type !== 'fill') continue;
+                const id = String(layer.id || '').toLowerCase();
+                const sourceLayer = String(layer['source-layer'] || '').toLowerCase();
+                const isWater = sourceLayer === 'water' || sourceLayer === 'ocean' ||
+                    /(^|[-_])(water|ocean)([-_]|$)/.test(id) ||
+                    id.includes('water-fill') || id.includes('ocean-fill');
+                if (!isWater) continue;
+                try {
+                    map.setPaintProperty(layer.id, 'fill-color', '#071834');
+                    changed++;
+                } catch (error) {
+                    console.warn('Could not apply GaugeIQ ocean colour to basemap layer:', layer.id, error);
+                }
+            }
+            if (changed === 0) {
+                console.warn('GaugeIQ could not find a water fill layer in the loaded basemap style.');
+            } else {
+                console.info('GaugeIQ ocean colour applied to', changed, 'basemap layer(s).');
+            }
+        };
+        map.on('style.load', applyOceanColour);
+
         map.on('load', () => {
             map.setProjection({ type: appearance.mapProjection === 'globe' ? 'globe' : 'mercator' });
 
@@ -1225,13 +1255,11 @@ protocolOptions.fileReaderConfig = {
                     maxzoom: 14,
                     attribution: 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)'
                 });
-                // Satellite imagery is the sole land/ocean basemap. Remove
-                // every vector surface-colour layer (including water/ocean,
-                // land and background fills) so neither the old green land
-                // tint nor the navy ocean styling can cover the imagery.
+                // The satellite image is the sole land/ocean basemap. Remove
+                // the vector fill layers entirely so no green land tint or
+                // duplicate polygon styling can appear over the imagery.
                 for (const layer of styleLayers) {
-                    if (['fill', 'fill-extrusion', 'background'].includes(layer.type) &&
-                        map.getLayer(layer.id)) {
+                    if (layer.type === 'fill' && map.getLayer(layer.id)) {
                         map.removeLayer(layer.id);
                     }
                 }
