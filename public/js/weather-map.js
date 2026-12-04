@@ -1251,7 +1251,7 @@ protocolOptions.fileReaderConfig = {
                 const firstSymbolLayer = styleLayers.find(layer => layer.type === 'symbol');
                 map.addSource('gaugeiq-satellite-basemap-2016', {
                     type: 'raster',
-                    tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],
+                    tiles: ['https://e.tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],
                     tileSize: 256,
                     maxzoom: 14,
                     attribution: 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)'
