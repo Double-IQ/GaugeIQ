@@ -201,8 +201,7 @@ if ($action === 'flush_all') {
         fclose($cacheLock);
     }
     // Continue directly into the normal manual prefetch flow. A Flush All
-    // operation therefore downloads the two genuine endpoints and regenerates
-    // all six animation frames immediately instead of waiting for the next run.
+    // operation therefore downloads the four genuine observed frames immediately.
     $action = 'run';
 }
 if ($action !== 'run') eumetsatAdminResponse(400, ['error' => 'Unknown satellite prefetch action.']);
@@ -247,14 +246,13 @@ try {
 
         $allLocationsVerified = ($cronStatus['status'] ?? '') === 'complete';
         foreach ($locationIds as $locationId) {
-            if ((int)($cronStatus['diagnostics'][$locationId]['preparedFrameCount'] ?? 0) !== 2 ||
-                (int)($cronStatus['diagnostics'][$locationId]['animation']['publishedFrames'] ?? 0) !== 6) {
+            if ((int)($cronStatus['diagnostics'][$locationId]['preparedFrameCount'] ?? 0) !== 4) {
                 $allLocationsVerified = false;
                 break;
             }
         }
         if (!$allLocationsVerified) {
-            $failure = (string)($cronStatus['message'] ?? 'The prefetch did not verify both source observations and all six animation frames for every configured location.');
+            $failure = (string)($cronStatus['message'] ?? 'The prefetch did not verify all four observed frames for every configured location.');
             throw new RuntimeException($failure);
         }
         // The cron is the sole authority for completion; never infer success
