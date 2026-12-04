@@ -433,7 +433,7 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
                         $path = $directory . '/' . $y . '.png';
-                        $cloudColourMarker = $path . '.cloud-colour-v10';
+                        $cloudColourMarker = $path . '.cloud-colour-v11';
                         $precipitationColourMarker = $path . '.precip-colour-v1';
                         if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n") {
                             if (($variable !== 'cloud_cover' || is_file($cloudColourMarker)) &&
@@ -468,7 +468,7 @@ foreach ($locations as $locationId) {
                                 $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
                                 if (file_put_contents($upgradeTmp, $recoloured, LOCK_EX) === strlen($recoloured) && rename($upgradeTmp, $path)) {
                                     $frameContentChanged = true;
-                                    if ($satellitePng !== null) file_put_contents($cloudColourMarker, 'v10', LOCK_EX);
+                                    if ($satellitePng !== null) file_put_contents($cloudColourMarker, 'v11', LOCK_EX);
                                 } else {
                                     @unlink($upgradeTmp);
                                     throw new RuntimeException('Could not upgrade cached EUMETSAT cloud tile.');
@@ -558,7 +558,7 @@ foreach ($locations as $locationId) {
                             file_put_contents($precipitationColourMarker, 'v1', LOCK_EX);
                         } elseif ($variable === 'cloud_cover' && function_exists('imagecreatefromstring') &&
                             $recoloured !== null && $satellitePng !== null) {
-                            file_put_contents($cloudColourMarker, 'v10', LOCK_EX);
+                            file_put_contents($cloudColourMarker, 'v11', LOCK_EX);
                         }
                         $locationProgress['completed_tiles']++;
                         $publishTileProgress();
