@@ -59,7 +59,7 @@ final class EumetsatAnimationBuilder
             $complete = true;
             foreach ($existingManifest['frames'] as $existingFrame) {
                 $relative = (string)($existingFrame['cachePath'] ?? '');
-                if (preg_match('~^animations/[a-f0-9]{24}/frame-[0-5]$~', $relative) !== 1) {
+                if (preg_match('~^animations/' . preg_quote($generation, '~') . '/frame-[0-5]$~', $relative) !== 1) {
                     $complete = false;
                     break;
                 }
