@@ -89,6 +89,14 @@ final class EumetsatAnimationBuilder
             // referenced by the currently published manifest in place.
             $generation = substr(hash('sha256', $generation . '|repair|' . bin2hex(random_bytes(8))), 0, 24);
         }
+        if (is_array($existingManifest) &&
+            (string)($existingManifest['generation'] ?? '') === $generation &&
+            (!is_file($preparedDirectory . '/animation-' . $regionHash . '-' . $generation . '.json') ||
+                count(is_array($existingManifest['frames'] ?? null) ? $existingManifest['frames'] : []) !== 6)) {
+            // A broken or incomplete current manifest must be replaced through
+            // a fresh directory, never repaired in place while clients use it.
+            $generation = substr(hash('sha256', $generation . '|repair|' . bin2hex(random_bytes(8))), 0, 24);
+        }
 
         $generationDirectory = $regionDirectory . '/animations/' . $generation;
         if (!is_dir($generationDirectory) &&
