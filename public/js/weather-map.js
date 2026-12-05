@@ -718,7 +718,7 @@ protocolOptions.fileReaderConfig = {
                 updateEumetsatHealth(schedule);
                 if (token !== animationToken) return;
 
-                if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) {
+                if (!Array.isArray(schedule.frames) || ![4, 7].includes(schedule.frames.length)) {
                     throw new Error('The server has not supplied a complete prepared weather animation.');
                 }
 
@@ -751,6 +751,9 @@ protocolOptions.fileReaderConfig = {
                     id: item.type + '-' + item.slot,
                     slot: Number(item.slot),
                     type: item.type,
+                    frameKind: String(item.frameKind || 'observed'),
+                    sourceStart: String(item.sourceStart || ''),
+                    sourceEnd: String(item.sourceEnd || ''),
                     time: Date.parse(item.time),
                     frameTime: String(item.time),
                     preparedAt: String(item.preparedAt || ''),
@@ -1022,7 +1025,7 @@ protocolOptions.fileReaderConfig = {
             if (!response.ok) throw new Error('Observed EUMETSAT weather frames could not be loaded.');
             const schedule = await response.json();
             const frames = Array.isArray(schedule.frames) ? schedule.frames : [];
-            if (frames.length !== 4) throw new Error('The server has not supplied a complete observed weather animation.');
+            if (![4, 7].includes(frames.length)) throw new Error('The server has not supplied a complete observed weather animation.');
             const currentFrame = frames.slice().sort((a, b) => Date.parse(b.time) - Date.parse(a.time))[0];
             if (!currentFrame || !Number.isFinite(Date.parse(currentFrame.time))) throw new Error('No usable EUMETSAT observation was found.');
             return variables.map(item => {
@@ -1287,7 +1290,7 @@ protocolOptions.fileReaderConfig = {
                 }
                 const schedule = await response.json();
                 updateEumetsatHealth(schedule);
-                if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) return;
+                if (!Array.isArray(schedule.frames) || ![4, 7].includes(schedule.frames.length)) return;
                 // A phone should fetch animation tiles only when the server publishes
                 // a frame timestamp that this phone has not already loaded.
                 // Marker rebuilds or styling metadata changes for the same
