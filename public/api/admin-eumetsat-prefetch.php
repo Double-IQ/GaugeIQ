@@ -183,7 +183,7 @@ if ($action === 'flush_all') {
         }
         $state['progress'] = [
             'completed_tiles' => 0, 'total_tiles' => 0, 'percent' => 0,
-            'completed_frames' => 0, 'stage' => 'all four observed frames flushed',
+            'completed_frames' => 0, 'stage' => 'all selected observed frames flushed',
         ];
         $state['status'] = 'flushed';
         $state['all_frames_flushed_at'] = gmdate('c');
@@ -192,7 +192,7 @@ if ($action === 'flush_all') {
         $deletedFrameTotal = array_sum(array_map(static fn(array $item): int => (int)$item['deleted_frames'], $flushed));
         $deletedMarkerTotal = array_sum(array_map(static fn(array $item): int => (int)$item['deleted_markers'], $flushed));
         $state['message'] = sprintf(
-            'All cached satellite frames flushed for %d location(s): %d frame directories, %d PNG tiles and %d prepared markers deleted. Run prefetch to prepare four genuine observed frames.',
+            'All cached satellite frames flushed for %d location(s): %d frame directories, %d PNG tiles and %d prepared markers deleted. Run prefetch to prepare the complete available observed frame set.',
             count($flushed), $deletedFrameTotal, $deletedTileTotal, $deletedMarkerTotal
         );
         $writeStatus($state);
@@ -201,7 +201,7 @@ if ($action === 'flush_all') {
         fclose($cacheLock);
     }
     // Continue directly into the normal manual prefetch flow. A Flush All
-    // operation therefore downloads the four genuine observed frames immediately.
+    // operation therefore downloads the complete available observed frame set immediately.
     $action = 'run';
 }
 if ($action !== 'run') eumetsatAdminResponse(400, ['error' => 'Unknown satellite prefetch action.']);
@@ -246,13 +246,17 @@ try {
 
         $allLocationsVerified = ($cronStatus['status'] ?? '') === 'complete';
         foreach ($locationIds as $locationId) {
-            if ((int)($cronStatus['diagnostics'][$locationId]['preparedFrameCount'] ?? 0) !== 4) {
+            $locationDiagnostic = $cronStatus['diagnostics'][$locationId] ?? [];
+            $expectedFrameCount = (int)($locationDiagnostic['expectedFrameCount'] ?? 0);
+            $preparedFrameCount = (int)($locationDiagnostic['preparedFrameCount'] ?? 0);
+            if (!in_array($expectedFrameCount, [4, 7], true) ||
+                $preparedFrameCount !== $expectedFrameCount) {
                 $allLocationsVerified = false;
                 break;
             }
         }
         if (!$allLocationsVerified) {
-            $failure = (string)($cronStatus['message'] ?? 'The prefetch did not verify all four observed frames for every configured location.');
+            $failure = (string)($cronStatus['message'] ?? 'The prefetch did not verify the complete selected observed frame set for every configured location.');
             throw new RuntimeException($failure);
         }
         // The cron is the sole authority for completion; never infer success
