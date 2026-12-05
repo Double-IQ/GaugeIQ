@@ -224,13 +224,16 @@ try {
 
     $selectedTimestamps = $selectCadence(1800);
     if ($selectedTimestamps === null) {
+        // The hourly fallback deliberately uses four frames, matching the
+        // original lighter animation rather than stretching it to seven hours.
+        $requiredFrameCount = 4;
         $selectedCadenceSeconds = 3600;
         $selectedCadenceLabel = 'approximately-hourly-fallback';
         $selectedTimestamps = $selectCadence($selectedCadenceSeconds);
     }
     if ($selectedTimestamps === null) {
         throw new RuntimeException(
-            'Neither seven synchronised 30-minute observations nor seven synchronised hourly observations are available.'
+            'Neither seven synchronised 30-minute observations nor four synchronised hourly observations are available.'
         );
     }
 
