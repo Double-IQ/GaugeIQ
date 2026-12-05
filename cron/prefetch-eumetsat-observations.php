@@ -730,7 +730,8 @@ $preparedDir = $prefetchCacheRoot . '/prepared';
 if (is_dir($preparedDir)) {
     foreach (new DirectoryIterator($preparedDir) as $markerEntry) {
         if ($markerEntry->isDot() || !$markerEntry->isFile() || $markerEntry->getExtension() !== 'json' ||
-            str_starts_with($markerEntry->getFilename(), 'animation-')) continue;
+            str_starts_with($markerEntry->getFilename(), 'animation-') ||
+            str_starts_with($markerEntry->getFilename(), 'published-set-')) continue;
         if (!isset($activePreparedMarkers[$markerEntry->getFilename()])) @unlink($markerEntry->getPathname());
     }
 }
