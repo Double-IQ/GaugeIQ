@@ -666,6 +666,7 @@ foreach ($locations as $locationId) {
     // matching cloud tiles over authenticated SFTP and returns only generated
     // midpoint tiles; this request never changes the live published frames.
     $chronologicalTimes = array_values(array_reverse($verifiedPreparedFrames));
+    $sourcePreparedAt = array_values(array_map(static fn(array $item): string => (string)$item['preparedAt'], $verifiedEndpointFrames));
     $midpointJobsDir = $prefetchCacheRoot . '/midpoint-jobs';
     $midpointRequestPath = $midpointJobsDir . '/location-' . (int)$locationId . '.json';
     $activePointerPath = $prefetchCacheRoot . '/prepared/active-animation-' . $regionHash . '.json';
@@ -688,7 +689,6 @@ foreach ($locations as $locationId) {
         if (!is_dir($midpointJobsDir) && !mkdir($midpointJobsDir, 0750, true) && !is_dir($midpointJobsDir)) {
             throw new RuntimeException('Could not create the midpoint job request directory.');
         }
-    $sourcePreparedAt = array_values(array_map(static fn(array $item): string => (string)$item['preparedAt'], $verifiedEndpointFrames));
     $midpointJobSeed = json_encode([
         'locationId' => (int)$locationId,
         'regionHash' => $regionHash,
