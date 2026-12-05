@@ -32,12 +32,11 @@ const appearanceDefaults = {
             console.warn('Could not read saved weather-map appearance settings.', error);
         }
 
-        // Keep regional coverage on a flat Mercator map, while allowing the
-        // basemap to remain visible through the satellite cloud overlay.
-        if (Number(appearance.weatherMapCoverageFixVersion || 0) < 2) {
-            appearance.cloudOpacity = 65;
-            appearance.mapProjection = 'mercator';
-            appearance.weatherMapCoverageFixVersion = 2;
+        // Regional weather coverage must always use a flat Mercator map.
+        // Older saved preferences may still contain the Globe projection.
+        appearance.mapProjection = 'mercator';
+        if (Number(appearance.weatherMapCoverageFixVersion || 0) < 3) {
+            appearance.weatherMapCoverageFixVersion = 3;
             try {
                 localStorage.setItem('gaugeiqWeatherMapAppearance', JSON.stringify(appearance));
             } catch (error) {
@@ -315,6 +314,10 @@ protocolOptions.fileReaderConfig = {
             zoom: savedMapZoom,
             minZoom: 2,
             maxZoom: 4,
+            maxBounds: [
+                [weatherRegionBounds[0], weatherRegionBounds[1]],
+                [weatherRegionBounds[2], weatherRegionBounds[3]]
+            ],
             cooperativeGestures: false,
             attributionControl: false
         });
@@ -1223,8 +1226,29 @@ protocolOptions.fileReaderConfig = {
             prepareAnimation();
         }
 
+        const applyCoverageZoomLimit = () => {
+            if (!mapInstance && !map) return;
+            const bounds = [
+                [weatherRegionBounds[0], weatherRegionBounds[1]],
+                [weatherRegionBounds[2], weatherRegionBounds[3]]
+            ];
+            // Calculate the furthest-out zoom that still fits the complete
+            // configured weather rectangle in the current viewport.
+            const fittedCamera = map.cameraForBounds(bounds, { padding: 0 });
+            const coverageMinZoom = Number.isFinite(fittedCamera?.zoom)
+                ? Math.max(2, Math.min(4, fittedCamera.zoom))
+                : 2;
+            map.setMinZoom(coverageMinZoom);
+            if (map.getZoom() < coverageMinZoom) {
+                map.jumpTo({ zoom: coverageMinZoom });
+            }
+        };
+
         map.on('load', () => {
-            map.setProjection({ type: appearance.mapProjection === 'globe' ? 'globe' : 'mercator' });
+            // Never restore a globe projection: the coverage is a regional
+            // rectangle and must remain a flat Mercator map.
+            map.setProjection({ type: 'mercator' });
+            applyCoverageZoomLimit();
 
             // EOxCloudless Sentinel-2 2016: CC BY 4.0. Keep the existing
             // vector labels above the imagery and all EUMETSAT weather layers
@@ -1340,7 +1364,11 @@ protocolOptions.fileReaderConfig = {
             }
         });
         mapInstance = map;
-        window.GaugeIQWeatherMapResize = () => { if (mapInstance) mapInstance.resize(); };
+        window.GaugeIQWeatherMapResize = () => {
+            if (!mapInstance) return;
+            mapInstance.resize();
+            applyCoverageZoomLimit();
+        };
         }
     
 
