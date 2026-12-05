@@ -107,6 +107,20 @@ def build(times: list[str], rainfall_files: list[Path],
                 ])
                 tile_count += 1
 
+            rainfall_tiles = {
+                path.relative_to(rainfall_tile_dir)
+                for path in rainfall_tile_dir.rglob("*.png") if path.is_file()
+            }
+            cloud_tiles = {
+                path.relative_to(cloud_out_dir)
+                for path in cloud_out_dir.rglob("*.png") if path.is_file()
+            }
+            if not rainfall_tiles or rainfall_tiles != cloud_tiles:
+                raise RuntimeError(
+                    f"Rainfall/cloud midpoint tile coverage differs at {key}: "
+                    f"{len(rainfall_tiles)} rain tiles, {len(cloud_tiles)} cloud tiles"
+                )
+
             frames.append({
                 "type": "interpolated",
                 "time": midpoint.isoformat(timespec="seconds").replace("+00:00", "Z"),
@@ -124,6 +138,9 @@ def build(times: list[str], rainfall_files: list[Path],
             "schemaVersion": 1,
             "source": "EUMETSAT MSG / H-SAF H60B",
             "frameType": "synthetic_temporal_midpoint",
+            "regionBounds": list(bounds),
+            "minZoom": min_zoom,
+            "maxZoom": max_zoom,
             "sourceObservations": [
                 {"time": value.isoformat(timespec="seconds").replace("+00:00", "Z")}
                 for value in parsed
