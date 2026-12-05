@@ -185,7 +185,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
                 <div>
                     <p class="admin-prefetch-eyebrow">WEATHER MAP DATA</p>
                     <h3 id="eumetsatPrefetchTitle">Satellite observations</h3>
-                    <p class="admin-muted">Four genuine, synchronised EUMETSAT observations, displayed directly.</p>
+                    <p class="admin-muted">Seven genuine, synchronised observations at 30-minute intervals when available; otherwise four hourly observations. Both modes cover three hours. No interpolated frames.</p>
                 </div>
             </div>
             <p id="eumetsatPrefetchStatus" class="admin-prefetch-status" role="status" aria-live="polite">Checking prefetch status…</p>
@@ -199,7 +199,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
             <div id="eumetsatPrefetchDiagnostics" class="admin-prefetch-diagnostics" aria-live="polite" hidden></div>
         </div>
         <div class="admin-prefetch-actions">
-            <button id="runEumetsatPrefetch" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Prepare four observed frames <span aria-hidden="true">→</span></button>
+            <button id="runEumetsatPrefetch" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Prepare observed frames <span aria-hidden="true">→</span></button>
             <button id="flushEumetsatFrames" class="admin-console-button admin-prefetch-button admin-prefetch-danger" type="button" data-csrf="<?= h($csrf) ?>">Flush all satellite frames</button>
         </div>
     </section>
