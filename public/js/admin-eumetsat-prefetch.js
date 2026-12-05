@@ -31,12 +31,22 @@
         if (!diagnosticsView) return;
         const locations = data.diagnostics && typeof data.diagnostics === 'object' ? data.diagnostics : {};
         diagnosticsView.replaceChildren();
+        const latestObservation = document.getElementById('eumetsatLatestObservation');
         const make = (tag, className, value) => {
             const element = document.createElement(tag);
             if (className) element.className = className;
             if (value !== undefined) element.textContent = value;
             return element;
         };
+        const sharedObservations = Object.entries(locations)
+            .filter(([, item]) => item && item.latestCommon)
+            .map(([id, item]) => {
+                const age = Number.isFinite(Number(item.latestCommonAgeMinutes)) ? ' · ' + Number(item.latestCommonAgeMinutes) + ' min old' : '';
+                return 'Location ' + id + ': ' + formatTime(item.latestCommon) + age;
+            });
+        if (latestObservation) latestObservation.textContent = sharedObservations.length
+            ? 'LATEST OBSERVATION · ' + sharedObservations.join('  |  ')
+            : 'LATEST OBSERVATION · Waiting for a shared cloud and precipitation observation';
         Object.entries(locations).forEach(([id, item]) => {
             const layers = item.latestByLayer || {};
             const frames = Array.isArray(item.selectedFrames) ? item.selectedFrames : [];
