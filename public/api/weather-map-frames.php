@@ -186,15 +186,35 @@ try {
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
 
     // The scheduled prefetch job selects source observations before their
-    // tiles exist. Public clients must only receive observations whose full
-    // cloud + precipitation tile footprint has been published.
+    // tiles exist. Public clients consume only the last atomically published
+    // complete set, so a partially prepared replacement never leaks to phones.
     $preparedFrameMarkers = [];
     if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
         $preparedDirectory = $directory . '/prepared';
         $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
+        $publishedSetPath = $preparedDirectory . '/published-set-' . $regionHash . '.json';
+        $publishedSetContents = is_file($publishedSetPath) ? file_get_contents($publishedSetPath) : false;
+        $publishedSet = is_string($publishedSetContents) ? json_decode($publishedSetContents, true) : null;
+        $publishedFrames = is_array($publishedSet['frames'] ?? null) ? $publishedSet['frames'] : [];
+        $publishedCadence = (string)($publishedSet['cadence'] ?? '');
+        $expectedPublishedCount = $publishedCadence === 'approximately-30-minute' ? 7
+            : ($publishedCadence === 'approximately-hourly-fallback' ? 4 : 0);
+        if (!is_array($publishedSet) ||
+            ($publishedSet['bounds'] ?? null) !== $regionBounds ||
+            (int)($publishedSet['minZoom'] ?? 0) !== 2 ||
+            (int)($publishedSet['maxZoom'] ?? 0) !== 4 ||
+            $expectedPublishedCount === 0 ||
+            count($publishedFrames) !== $expectedPublishedCount) {
+            throw new RuntimeException('No complete prepared EUMETSAT observation set is currently published.');
+        }
         $preparedTimes = [];
-        foreach ($eligibleTimes as $candidateTimestamp) {
-            $candidateTime = gmdate('Y-m-d\\TH:i:s\\Z', $candidateTimestamp);
+        foreach ($publishedFrames as $publishedFrame) {
+            if (!is_array($publishedFrame)) continue;
+            $candidateTime = (string)($publishedFrame['time'] ?? '');
+            $candidateDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $candidateTime, new DateTimeZone('UTC'));
+            if (!$candidateDate || $candidateDate->format('Y-m-d\\TH:i:s\\Z') !== $candidateTime) continue;
+            $candidateTimestamp = $candidateDate->getTimestamp();
+            if (!in_array($candidateTimestamp, $eligibleTimes, true)) continue;
             $markerPath = $preparedDirectory . '/' .
                 hash('sha256', $candidateTime . '|' . $regionHash) . '.json';
             if (!is_file($markerPath)) continue;
@@ -205,16 +225,17 @@ try {
                 ($markerData['bounds'] ?? null) !== $regionBounds ||
                 (int)($markerData['minZoom'] ?? 0) !== 2 ||
                 (int)($markerData['maxZoom'] ?? 0) !== 4 ||
-                trim((string)($markerData['preparedAt'] ?? '')) === '') {
+                trim((string)($markerData['preparedAt'] ?? '')) === '' ||
+                (string)($publishedFrame['preparedAt'] ?? '') !== (string)$markerData['preparedAt']) {
                 continue;
             }
             $preparedFrameMarkers[$candidateTimestamp] = $markerData;
             $preparedTimes[] = $candidateTimestamp;
         }
-        $eligibleTimes = $preparedTimes;
-        if ($eligibleTimes === []) {
-            throw new RuntimeException('No fully prepared, synchronised EUMETSAT observation tiles are currently published.');
+        if (count($preparedTimes) !== $expectedPublishedCount) {
+            throw new RuntimeException('The published EUMETSAT frame set is incomplete or its prepared tiles are missing.');
         }
+        $eligibleTimes = $preparedTimes;
     }
 
     // Prefer seven genuine observations at 30-minute spacing. If that
