@@ -167,6 +167,7 @@ def main() -> int:
                 "--job-id", job_id,
                 "--location-id", str(args.location_id),
                 "--region-hash", region_hash,
+                "--source-prepared-at", *(str(value) for value in request.get("sourcePreparedAt", [])),
             ], check=True, env=os.environ.copy())
 
             staging_remote = posixpath.join(remote_root, "midpoint-incoming",
