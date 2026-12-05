@@ -680,18 +680,21 @@ foreach ($locations as $locationId) {
         ? json_decode((string)file_get_contents($activeManifestPath), true)
         : null;
     $alreadyPublished = is_array($activeManifest) &&
-        ($activeManifest['sourceObservations'] ?? null) === $chronologicalTimes;
+        ($activeManifest['sourceObservations'] ?? null) === $chronologicalTimes &&
+        ($activeManifest['sourcePreparedAt'] ?? null) === $sourcePreparedAt;
     if ($alreadyPublished) {
         @unlink($midpointRequestPath);
     } else {
         if (!is_dir($midpointJobsDir) && !mkdir($midpointJobsDir, 0750, true) && !is_dir($midpointJobsDir)) {
             throw new RuntimeException('Could not create the midpoint job request directory.');
         }
+    $sourcePreparedAt = array_values(array_map(static fn(array $item): string => (string)$item['preparedAt'], $verifiedEndpointFrames));
     $midpointJobSeed = json_encode([
         'locationId' => (int)$locationId,
         'regionHash' => $regionHash,
         'bounds' => $bounds,
         'times' => $chronologicalTimes,
+        'sourcePreparedAt' => $sourcePreparedAt,
     ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     $midpointJobId = substr(hash('sha256', $midpointJobSeed), 0, 32);
     $midpointRequest = [
@@ -703,6 +706,7 @@ foreach ($locations as $locationId) {
         'minZoom' => 2,
         'maxZoom' => 4,
         'times' => $chronologicalTimes,
+        'sourcePreparedAt' => $sourcePreparedAt,
         'createdAt' => gmdate('c'),
     ];
     $midpointRequestPath = $midpointJobsDir . '/location-' . (int)$locationId . '.json';
