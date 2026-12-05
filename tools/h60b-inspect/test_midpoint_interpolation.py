@@ -109,7 +109,7 @@ def test_complete_three_frame_sequence(tmp: Path) -> None:
         cv2.imwrite(str(tile_dir / "1.png"), cv2.cvtColor(cloud, cv2.COLOR_RGBA2BGRA))
 
     output = tmp / "complete-seven-frame-set"
-    manifest = build_midpoint_sequence(times, rainfall_files, cloud_root, output)
+    manifest = build_midpoint_sequence(times, rainfall_files, cloud_root, output, (-10.0, -10.0, 10.0, 10.0))
     assert len(manifest["sourceObservations"]) == 4
     frames = manifest["interpolatedFrames"]
     assert len(frames) == 3
@@ -121,7 +121,9 @@ def test_complete_three_frame_sequence(tmp: Path) -> None:
     assert all(frame["type"] == "interpolated" for frame in frames)
     assert all(frame["fraction"] == 0.5 for frame in frames)
     assert all(frame["cloudTileCount"] == 1 for frame in frames)
-    assert all((output / frame["rainfall"]).is_file() for frame in frames)
+    assert all((output / frame["rainfallRaster"]).is_file() for frame in frames)
+    assert all(frame["rainfallTileCount"] > 0 for frame in frames)
+    assert all(any((output / frame["rainfallTileDirectory"]).rglob("*.png")) for frame in frames)
     assert all((output / frame["cloudTileDirectory"] / "2" / "1" / "1.png").is_file()
                for frame in frames)
     saved = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
