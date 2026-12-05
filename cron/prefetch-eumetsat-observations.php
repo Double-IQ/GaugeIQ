@@ -38,6 +38,16 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
     return;
 }
 
+// Import a fully uploaded midpoint package before the ordinary cache rotates
+// its four source observations. The importer switches the seven-frame pointer
+// only after all source and synthetic tiles have been copied and verified.
+require_once __DIR__ . '/import-eumetsat-midpoints.php';
+try {
+    gaugeiqImportEumetsatMidpoints($config, $pdo);
+} catch (Throwable $midpointImportError) {
+    error_log('GaugeIQ midpoint package import deferred: ' . $midpointImportError->getMessage());
+}
+
 $statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
 $statusDir = dirname($statusPath);
 if (!is_dir($statusDir)) @mkdir($statusDir, 0750, true);
@@ -343,6 +353,20 @@ foreach ($locations as $locationId) {
             'yMin' => $yMin, 'yMax' => $yMax, 'tileCount' => $tileCount,
         ];
     }
+    $activeAnimationPointerPath = $prefetchCacheRoot . '/prepared/active-animation-' . $regionHash . '.json';
+    $activeAnimationPointer = is_file($activeAnimationPointerPath)
+        ? json_decode((string)file_get_contents($activeAnimationPointerPath), true)
+        : null;
+    $activeAnimationGeneration = (string)($activeAnimationPointer['generation'] ?? '');
+    $activeAnimationManifestPath = preg_match('/^[a-f0-9]{24}$/', $activeAnimationGeneration) === 1
+        ? $prefetchCacheRoot . '/prepared/animation-' . $regionHash . '-' . $activeAnimationGeneration . '.json'
+        : '';
+    $activeAnimationManifest = $activeAnimationManifestPath !== '' && is_file($activeAnimationManifestPath)
+        ? json_decode((string)file_get_contents($activeAnimationManifestPath), true)
+        : null;
+    $publishedAnimationFrameCount = is_array($activeAnimationManifest['frames'] ?? null)
+        ? count($activeAnimationManifest['frames'])
+        : 0;
     $prefetchDiagnostics[$locationId]['regionBounds'] = [
         'west' => $west, 'south' => $south, 'east' => $east, 'north' => $north,
     ];
@@ -352,7 +376,8 @@ foreach ($locations as $locationId) {
         'layersPerFrame' => 2,
         'frames' => count($schedule['frames']),
         'sourceObservations' => 4,
-        'interpolatedFrames' => 0,
+        'interpolatedFrames' => $publishedAnimationFrameCount === 7 ? 3 : 0,
+        'publishedAnimationFrames' => $publishedAnimationFrameCount,
         'maximumTilesForFourObservedFrames' => $tilesPerFramePerLayer * 2 * count($schedule['frames']),
     ];
     $writePrefetchStatus([
@@ -650,6 +675,123 @@ foreach ($locations as $locationId) {
     }
     $prefetchDiagnostics[$locationId]['preparedFrameCount'] = count($verifiedPreparedFrames);
     $prefetchDiagnostics[$locationId]['verifiedPreparedFrames'] = $verifiedPreparedFrames;
+
+    // Build all three synthetic frames on this cPanel server. The worker reads
+    // the already-prepared cloud cache and fetches only the four matching H60B
+    // endpoint products directly from H-SAF. No GitHub runner or SFTP is involved.
+    $chronologicalTimes = array_values(array_reverse($verifiedPreparedFrames));
+    $sourcePreparedAt = array_values(array_map(static fn(array $item): string => (string)$item['preparedAt'], array_reverse($verifiedEndpointFrames)));
+    $midpointJobsDir = $prefetchCacheRoot . '/midpoint-jobs';
+    if (!is_dir($midpointJobsDir) && !mkdir($midpointJobsDir, 0750, true) && !is_dir($midpointJobsDir)) {
+        throw new RuntimeException('Could not create the midpoint job request directory.');
+    }
+    $activePointerPath = $prefetchCacheRoot . '/prepared/active-animation-' . $regionHash . '.json';
+    $activePointer = is_file($activePointerPath)
+        ? json_decode((string)file_get_contents($activePointerPath), true)
+        : null;
+    $activeGeneration = (string)($activePointer['generation'] ?? '');
+    $activeManifestPath = preg_match('/^[a-f0-9]{24}$/', $activeGeneration) === 1
+        ? $prefetchCacheRoot . '/prepared/animation-' . $regionHash . '-' . $activeGeneration . '.json'
+        : '';
+    $activeManifest = $activeManifestPath !== '' && is_file($activeManifestPath)
+        ? json_decode((string)file_get_contents($activeManifestPath), true)
+        : null;
+    $alreadyPublished = is_array($activeManifest) &&
+        ($activeManifest['sourceObservations'] ?? null) === $chronologicalTimes &&
+        ($activeManifest['sourcePreparedAt'] ?? null) === $sourcePreparedAt;
+    if (!$alreadyPublished) {
+        $midpointJobSeed = json_encode([
+            'locationId' => (int)$locationId,
+            'regionHash' => $regionHash,
+            'bounds' => $bounds,
+            'times' => $chronologicalTimes,
+            'sourcePreparedAt' => $sourcePreparedAt,
+        ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $midpointJobId = substr(hash('sha256', $midpointJobSeed), 0, 32);
+        $midpointRequest = [
+            'schemaVersion' => 1,
+            'jobId' => $midpointJobId,
+            'locationId' => (int)$locationId,
+            'regionHash' => $regionHash,
+            'bounds' => $bounds,
+            'minZoom' => 2,
+            'maxZoom' => 4,
+            'times' => $chronologicalTimes,
+            'sourcePreparedAt' => $sourcePreparedAt,
+            'createdAt' => gmdate('c'),
+        ];
+        $midpointRequestPath = $midpointJobsDir . '/location-' . (int)$locationId . '.json';
+        $midpointRequestTmp = $midpointRequestPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+        $midpointRequestJson = json_encode($midpointRequest, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        if (file_put_contents($midpointRequestTmp, $midpointRequestJson, LOCK_EX) !== strlen($midpointRequestJson) ||
+            !rename($midpointRequestTmp, $midpointRequestPath)) {
+            @unlink($midpointRequestTmp);
+            throw new RuntimeException('Could not publish the H60B midpoint job request.');
+        }
+
+        $python = (string)($config['weather_map_cache']['python_executable'] ?? '/usr/bin/python3');
+        $pythonScript = dirname(__DIR__) . '/tools/h60b-inspect/run_midpoint_local.py';
+        $ftpUser = (string)($config['hsaf_ftp']['user'] ?? '');
+        $ftpPassword = (string)($config['hsaf_ftp']['password'] ?? '');
+        if ($ftpUser === '' || $ftpPassword === '') {
+            $prefetchDiagnostics[$locationId]['midpointStatus'] = 'waiting_for_server_ftp_credentials';
+            $prefetchDiagnostics[$locationId]['midpointMessage'] = 'H-SAF FTP credentials are not configured in config/local.php.';
+        } elseif (!function_exists('proc_open')) {
+            $prefetchDiagnostics[$locationId]['midpointStatus'] = 'php_process_execution_unavailable';
+            $prefetchDiagnostics[$locationId]['midpointMessage'] = 'PHP proc_open is disabled on this hosting account.';
+        } elseif (!is_file($pythonScript) || !is_executable($python)) {
+            $prefetchDiagnostics[$locationId]['midpointStatus'] = 'server_python_unavailable';
+            $prefetchDiagnostics[$locationId]['midpointMessage'] = 'The configured Python executable or local midpoint worker is unavailable.';
+        } else {
+            $oldFtpUser = getenv('HSAF_FTP_USER');
+            $oldFtpPassword = getenv('HSAF_FTP_PASSWORD');
+            putenv('HSAF_FTP_USER=' . $ftpUser);
+            putenv('HSAF_FTP_PASSWORD=' . $ftpPassword);
+            $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+            $process = proc_open(
+                [$python, $pythonScript, '--request', $midpointRequestPath, '--cache-root', $prefetchCacheRoot],
+                $descriptors,
+                $pipes,
+                dirname(__DIR__)
+            );
+            if (is_resource($process)) {
+                fclose($pipes[0]);
+                $workerOutput = stream_get_contents($pipes[1]);
+                fclose($pipes[1]);
+                $workerError = stream_get_contents($pipes[2]);
+                fclose($pipes[2]);
+                $workerExit = proc_close($process);
+                if ($workerExit === 0) {
+                    $prefetchDiagnostics[$locationId]['midpointStatus'] = 'generated_on_server';
+                    $prefetchDiagnostics[$locationId]['midpointOutput'] = trim((string)$workerOutput);
+                } else {
+                    $prefetchDiagnostics[$locationId]['midpointStatus'] = 'generation_deferred';
+                    $prefetchDiagnostics[$locationId]['midpointMessage'] = trim((string)$workerError) ?: ('Local midpoint worker exited with code ' . $workerExit . '.');
+                    error_log('GaugeIQ local midpoint worker failed for Location ' . $locationId . ': ' . $prefetchDiagnostics[$locationId]['midpointMessage']);
+                }
+            } else {
+                $prefetchDiagnostics[$locationId]['midpointStatus'] = 'worker_start_failed';
+                $prefetchDiagnostics[$locationId]['midpointMessage'] = 'Could not start the local midpoint worker process.';
+            }
+            if ($oldFtpUser === false) putenv('HSAF_FTP_USER'); else putenv('HSAF_FTP_USER=' . $oldFtpUser);
+            if ($oldFtpPassword === false) putenv('HSAF_FTP_PASSWORD'); else putenv('HSAF_FTP_PASSWORD=' . $oldFtpPassword);
+        }
+
+        // Import only a fully generated package. The importer validates the
+        // four source generations and all seven complete frame footprints before
+        // atomically switching the active animation pointer.
+        try {
+            gaugeiqImportEumetsatMidpoints($config, $pdo);
+            $prefetchDiagnostics[$locationId]['publishedAnimationFrames'] = 7;
+        } catch (Throwable $midpointImportError) {
+            $prefetchDiagnostics[$locationId]['midpointStatus'] = 'import_deferred';
+            $prefetchDiagnostics[$locationId]['midpointMessage'] = $midpointImportError->getMessage();
+            error_log('GaugeIQ local midpoint import deferred: ' . $midpointImportError->getMessage());
+        }
+    } else {
+        @unlink($midpointJobsDir . '/location-' . (int)$locationId . '.json');
+        $prefetchDiagnostics[$locationId]['midpointStatus'] = 'already_current';
+    }
 
     $locationProgress['completed_frames'] = count($verifiedPreparedFrames);
     $locationProgress['stage'] = 'verified ' . count($verifiedPreparedFrames) . ' of 4 observed frames';

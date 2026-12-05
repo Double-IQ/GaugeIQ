@@ -185,8 +185,8 @@ try {
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
 
-    // Public clients and the hourly prefetcher use the same four genuine
-    // observed frames; no synthetic animation frames are generated.
+    // The hourly prefetcher selects four genuine synchronized observations.
+    // A complete seven-frame generation, when available, is substituted below.
     $latestPreparedObservation = max($eligibleTimes);
     $frames = [];
     $previousSelected = $latestPreparedObservation + 1;
@@ -226,6 +226,51 @@ try {
         }
         $frames[] = $frame;
         $previousSelected = $selected;
+    }
+
+    // Prefer the last atomically published seven-frame generation. Its four
+    // genuine endpoints and three synthetic midpoints live in one immutable
+    // cache generation, so hourly source-cache rotation cannot break playback.
+    $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
+    $preparedDirectory = $directory . '/prepared';
+    $activeAnimationPath = $preparedDirectory . '/active-animation-' . $regionHash . '.json';
+    if (is_file($activeAnimationPath)) {
+        $activeAnimation = json_decode((string)file_get_contents($activeAnimationPath), true);
+        $generation = (string)($activeAnimation['generation'] ?? '');
+        if (preg_match('/^[a-f0-9]{24}$/', $generation) === 1) {
+            $animationPath = $preparedDirectory . '/animation-' . $regionHash . '-' . $generation . '.json';
+            $animation = is_file($animationPath)
+                ? json_decode((string)file_get_contents($animationPath), true)
+                : null;
+            $publishedFrames = is_array($animation['frames'] ?? null) ? $animation['frames'] : [];
+            $validAnimation = is_array($animation) &&
+                (string)($animation['generation'] ?? '') === $generation &&
+                (string)($animation['regionHash'] ?? '') === $regionHash &&
+                count($publishedFrames) === 7 &&
+                count($animation['sourceObservations'] ?? []) === 4;
+            if ($validAnimation) {
+                $lastFrameTime = null;
+                foreach ($publishedFrames as $index => $publishedFrame) {
+                    $frameTime = (string)($publishedFrame['time'] ?? '');
+                    $frameDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $frameTime, new DateTimeZone('UTC'));
+                    $expectedCachePath = 'animations/' . $generation . '/frame-' . $index;
+                    if (!$frameDate || $frameDate->format('Y-m-d\\TH:i:s\\Z') !== $frameTime ||
+                        (int)($publishedFrame['slot'] ?? -1) !== $index ||
+                        ($publishedFrame['type'] ?? '') !== 'past' ||
+                        ($publishedFrame['preparedAt'] ?? '') !== $generation ||
+                        ($publishedFrame['cachePath'] ?? '') !== $expectedCachePath ||
+                        !in_array(($publishedFrame['frameKind'] ?? ''), ['observed', 'interpolated'], true) ||
+                        ($lastFrameTime !== null && $frameDate->getTimestamp() <= $lastFrameTime)) {
+                        $validAnimation = false;
+                        break;
+                    }
+                    $lastFrameTime = $frameDate->getTimestamp();
+                }
+            }
+            if ($validAnimation) {
+                $frames = $publishedFrames;
+            }
+        }
     }
 
     // Replace any earlier failure diagnostic after a successful catalogue and

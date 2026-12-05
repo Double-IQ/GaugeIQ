@@ -3,6 +3,7 @@
 from __future__ import annotations
 import argparse
 import os
+import time
 from ftplib import FTP, error_perm
 from pathlib import Path
 
@@ -92,18 +93,38 @@ def main() -> int:
         parser.error("Set HSAF_FTP_USER and HSAF_FTP_PASSWORD in your environment; credentials are not stored in this script.")
 
     args.out.mkdir(parents=True, exist_ok=True)
-    with FTP(args.host, timeout=45) as ftp:
-        ftp.login(user, password)
-        remote_path, names = locate_product_directory(ftp, args.remote_dir)
-        print(f"Using H-SAF directory: {remote_path}")
-        samples = [n for n in names if n.lower().endswith(".nc.gz")]
-        if not samples:
-            raise RuntimeError(f"No .nc.gz samples found in {remote_path}; visible entries: {', '.join(names[:40])}")
-        chosen = sorted(samples)[-1]
-        target = args.out / Path(chosen).name
-        print(f"Downloading {chosen} -> {target}")
-        with target.open("wb") as handle:
-            ftp.retrbinary(f"RETR {chosen}", handle.write, blocksize=1024 * 128)
+    # The H-SAF endpoint can intermittently stall new connections.
+    # Retry the complete session and publish only a complete non-empty file.
+    last_error: Exception | None = None
+    target: Path | None = None
+    for attempt in range(1, 4):
+        try:
+            with FTP(args.host, timeout=90) as ftp:
+                ftp.login(user, password)
+                remote_path, names = locate_product_directory(ftp, args.remote_dir)
+                print(f"Using H-SAF directory: {remote_path}")
+                samples = [n for n in names if n.lower().endswith(".nc.gz")]
+                if not samples:
+                    raise RuntimeError(f"No .nc.gz samples found in {remote_path}; visible entries: {', '.join(names[:40])}")
+                chosen = sorted(samples)[-1]
+                target = args.out / Path(chosen).name
+                partial = target.with_suffix(target.suffix + ".part")
+                print(f"Downloading {chosen} -> {target} (attempt {attempt}/3)")
+                with partial.open("wb") as handle:
+                    ftp.retrbinary(f"RETR {chosen}", handle.write, blocksize=1024 * 128)
+                if partial.stat().st_size == 0:
+                    raise RuntimeError(f"FTP returned an empty file for {chosen}")
+                partial.replace(target)
+            break
+        except (OSError, EOFError, TimeoutError) as exc:
+            last_error = exc
+            if attempt == 3:
+                raise RuntimeError(f"H-SAF FTP unavailable after {attempt} attempts: {exc}") from exc
+            delay = attempt * 15
+            print(f"FTP attempt {attempt} failed: {exc}; retrying in {delay}s", flush=True)
+            time.sleep(delay)
+    if target is None or not target.exists():
+        raise RuntimeError(f"H-SAF download did not complete: {last_error}")
     print(f"Saved: {target} ({target.stat().st_size:,} bytes)")
     return 0
 

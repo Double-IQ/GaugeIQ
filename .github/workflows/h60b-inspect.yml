@@ -2,6 +2,10 @@ name: H-SAF H60B inspection
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "tools/h60b-inspect/**"
+      - ".github/workflows/h60b-inspect.yml"
   push:
     branches:
       - main
@@ -29,12 +33,18 @@ jobs:
           python-version: "3.12"
 
       - name: Install inspection dependencies
-        run: python -m pip install --upgrade pip numpy netCDF4 pyproj rasterio
+        run: python -m pip install --upgrade pip numpy netCDF4 pyproj rasterio opencv-python-headless pillow
 
       - name: Verify credentials are configured
         run: |
           test -n "$HSAF_FTP_USER" || { echo "::error::Repository secret HSAF_FTP_USER is missing"; exit 1; }
           test -n "$HSAF_FTP_PASSWORD" || { echo "::error::Repository secret HSAF_FTP_PASSWORD is missing"; exit 1; }
+
+      - name: Compile midpoint processing scripts
+        run: python -m compileall -q tools/h60b-inspect
+
+      - name: Test true temporal midpoint workers
+        run: python tools/h60b-inspect/test_midpoint_interpolation.py
 
       - name: Download latest H60B sample
         run: python tools/h60b-inspect/fetch_h60b_sample.py --out storage/h60b-test

@@ -521,14 +521,20 @@ protocolOptions.fileReaderConfig = {
                 hour: '2-digit',
                 minute: '2-digit'
             });
-            frameTimeLabel.textContent = label + (frame.interpolated ? ' · 50:50' : '');
+            const interpolationLabel = frame.interpolated ? ' · INTERPOLATED 50:50' : ' · OBSERVED';
+            frameTimeLabel.textContent = label + interpolationLabel;
+            const sourceStartLabel = frame.sourceStart ? new Date(frame.sourceStart).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' }) : '';
+            const sourceEndLabel = frame.sourceEnd ? new Date(frame.sourceEnd).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' }) : '';
+            frameTimeLabel.title = frame.interpolated
+                ? 'Synthetic midpoint interpolated between ' + sourceStartLabel + ' and ' + sourceEndLabel
+                : 'Genuine EUMETSAT observation';
             if (frameProgressBar) {
                 const frameCount = Math.max(1, selectedAnimationFrames().length);
                 const indicatorPosition = ((index + 0.5) / frameCount) * 100;
                 frameTimeLabel.style.left = indicatorPosition + '%';
                 frameProgressBar.setAttribute('aria-valuemax', String(frameCount));
                 frameProgressBar.setAttribute('aria-valuenow', String(index + 1));
-                frameProgressBar.setAttribute('aria-valuetext', 'Frame ' + (index + 1) + ' of ' + frameCount + ' · ' + label);
+                frameProgressBar.setAttribute('aria-valuetext', 'Frame ' + (index + 1) + ' of ' + frameCount + ' · ' + label + interpolationLabel + (frame.interpolated ? ' between ' + sourceStartLabel + ' and ' + sourceEndLabel : ''));
                 Array.from(frameProgressBar.children).forEach((step, stepIndex) => {
                     step.classList.toggle('is-complete', stepIndex < index);
                     step.classList.toggle('is-current', stepIndex === index);
@@ -718,7 +724,7 @@ protocolOptions.fileReaderConfig = {
                 updateEumetsatHealth(schedule);
                 if (token !== animationToken) return;
 
-                if (!Array.isArray(schedule.frames) || ![4, 6].includes(schedule.frames.length)) {
+                if (!Array.isArray(schedule.frames) || ![4, 7].includes(schedule.frames.length)) {
                     throw new Error('The server has not supplied a complete prepared weather animation.');
                 }
 
@@ -751,6 +757,10 @@ protocolOptions.fileReaderConfig = {
                     id: item.type + '-' + item.slot,
                     slot: Number(item.slot),
                     type: item.type,
+                    frameKind: String(item.frameKind || 'observed'),
+                    interpolated: item.frameKind === 'interpolated',
+                    sourceStart: String(item.sourceStart || ''),
+                    sourceEnd: String(item.sourceEnd || ''),
                     time: Date.parse(item.time),
                     frameTime: String(item.time),
                     preparedAt: String(item.preparedAt || ''),
@@ -850,27 +860,10 @@ protocolOptions.fileReaderConfig = {
                     layerIds: [],
                     sourceIds: []
                 }));
-                // Add one visual midpoint between each pair of genuine hourly
-                // observations. Midpoints reuse the four downloaded endpoint
-                // rasters and display both neighbours at equal 50% opacity.
-                // No additional satellite tiles are downloaded or invented.
-                animationSequence = [];
-                animationFrames.forEach((frame, index) => {
-                    animationSequence.push(frame);
-                    const next = animationFrames[index + 1];
-                    if (!next) return;
-                    const midpointTime = Math.round((frame.time + next.time) / 2);
-                    animationSequence.push({
-                        id: 'blend-' + frame.slot + '-' + next.slot,
-                        type: 'interpolated',
-                        interpolated: true,
-                        time: midpointTime,
-                        frameTime: new Date(midpointTime).toISOString().replace('.000Z', 'Z'),
-                        blendFrameIds: [frame.id, next.id],
-                        layerIds: [],
-                        sourceIds: []
-                    });
-                });
+                // Only play complete, server-prepared frames. Midpoints must be
+                // generated from numerical H60B values and motion-interpolated cloud
+                // tiles on the server; never fabricate them by opacity blending here.
+                animationSequence = [...animationFrames];
                 const addFrameSources = frame => {
                     if (!frame || frame.sourceIds.length) return;
                     variables.forEach((item, variableIndex) => {
@@ -919,7 +912,7 @@ protocolOptions.fileReaderConfig = {
                 const initialNextFrame = () => selectedAnimationFrames()[(animationCurrentFrame + 1) % selectedAnimationFrames().length];
                 // Load one frame at a time. In Combined mode that means only
                 // two new raster sources are introduced per step. This limits
-                // cold-cache network/decode bursts while all six animation
+                // cold-cache network/decode bursts while all four genuine observation
                 // frames are verified before playback begins.
                 const requiredFrames = animationFrames;
                 const isFrameLoaded = frame => isAnimationFrameLoaded(frame);
@@ -1039,7 +1032,7 @@ protocolOptions.fileReaderConfig = {
             if (!response.ok) throw new Error('Observed EUMETSAT weather frames could not be loaded.');
             const schedule = await response.json();
             const frames = Array.isArray(schedule.frames) ? schedule.frames : [];
-            if (![4, 6].includes(frames.length)) throw new Error('The server has not supplied a complete observed weather animation.');
+            if (![4, 7].includes(frames.length)) throw new Error('The server has not supplied a complete observed weather animation.');
             const currentFrame = frames.slice().sort((a, b) => Date.parse(b.time) - Date.parse(a.time))[0];
             if (!currentFrame || !Number.isFinite(Date.parse(currentFrame.time))) throw new Error('No usable EUMETSAT observation was found.');
             return variables.map(item => {
@@ -1279,17 +1272,17 @@ protocolOptions.fileReaderConfig = {
                 console.warn('GaugeIQ satellite basemap unavailable; retaining the vector basemap.', error);
             }
 
-            // Keep the latest single weather layer visible while the six-frame
-            // animation is prepared sequentially. Once every frame is ready,
+            // Keep the latest single weather layer visible while the four-frame
+            // observed animation is prepared sequentially. Once every frame is ready,
             // prepareAnimation() starts playback automatically. Sequential loading
             // limits cold-cache network/decode bursts on mobile browsers.
             animationToggle.disabled = true;
             prepareAnimation(true);
         });
 
-        // Check the server's published six-frame satellite animation periodically.
+        // Check the server's published four-frame observed satellite animation periodically.
         // The server prepares new observations in the background; the phone only
-        // stages a replacement after all six published frames are ready.
+        // stages a replacement after all four published frames are ready.
         let scheduleCheckInProgress = false;
         const checkForNewObservationFrames = async () => {
             if (scheduleCheckInProgress || animationPreparing ||
@@ -1304,7 +1297,7 @@ protocolOptions.fileReaderConfig = {
                 }
                 const schedule = await response.json();
                 updateEumetsatHealth(schedule);
-                if (!Array.isArray(schedule.frames) || ![4, 6].includes(schedule.frames.length)) return;
+                if (!Array.isArray(schedule.frames) || ![4, 7].includes(schedule.frames.length)) return;
                 // A phone should fetch animation tiles only when the server publishes
                 // a frame timestamp that this phone has not already loaded.
                 // Marker rebuilds or styling metadata changes for the same
