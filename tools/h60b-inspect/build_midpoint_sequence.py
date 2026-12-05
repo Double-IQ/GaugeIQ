@@ -45,7 +45,8 @@ def run(command: list[str]) -> None:
 def build(times: list[str], rainfall_files: list[Path],
           cloud_root: Path, output: Path, bounds: tuple[float, float, float, float],
           min_zoom: int = 2, max_zoom: int = 4, job_id: str = '',
-          location_id: int = 1, region_hash: str = '') -> dict:
+          location_id: int = 1, region_hash: str = '',
+          source_prepared_at: list[str] | None = None) -> dict:
     if len(times) != 4 or len(rainfall_files) != 4:
         raise ValueError("Exactly four genuine endpoint times and H60B files are required")
     parsed = [parse_time(value) for value in times]
@@ -149,6 +150,7 @@ def build(times: list[str], rainfall_files: list[Path],
                 {"time": value.isoformat(timespec="seconds").replace("+00:00", "Z")}
                 for value in parsed
             ],
+            "sourcePreparedAt": list(source_prepared_at or []),
             "interpolatedFrames": frames,
             "note": "Synthetic frames are interpolated products, not additional satellite observations.",
         }
@@ -181,10 +183,12 @@ def main() -> int:
     parser.add_argument("--job-id", default="")
     parser.add_argument("--location-id", type=int, default=1)
     parser.add_argument("--region-hash", default="")
+    parser.add_argument("--source-prepared-at", nargs=4, default=[])
     args = parser.parse_args()
     manifest = build(args.times, args.rainfall_files, args.cloud_root, args.output,
                      tuple(args.bounds), args.min_zoom, args.max_zoom,
-                     args.job_id, args.location_id, args.region_hash)
+                     args.job_id, args.location_id, args.region_hash,
+                     args.source_prepared_at)
     print(f"Published {len(manifest['interpolatedFrames'])} midpoint frames to {args.output}")
     for frame in manifest["interpolatedFrames"]:
         print(f"{frame['time']} · {frame['rainfallTileCount']} rain tiles · {frame['cloudTileCount']} cloud tiles · {frame['sourceStart']} → {frame['sourceEnd']}")
