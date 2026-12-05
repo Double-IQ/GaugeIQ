@@ -191,7 +191,7 @@ try {
     $frames = [];
     $previousSelected = $latestPreparedObservation + 1;
     $maximumOffsetSeconds = 15 * 60;
-    $requiredFrameCount = 4;
+    $requiredFrameCount = 7;
     for ($slot = 0; $slot < $requiredFrameCount; $slot++) {
         $target = $latestPreparedObservation - ($slot * 1800);
         $selected = null;
@@ -206,7 +206,7 @@ try {
         }
         if ($selected === null || $smallestOffset > $maximumOffsetSeconds) {
             throw new RuntimeException(
-                'Four fully prepared EUMETSAT observations spaced approximately 30 minutes apart are not yet available.'
+                'Seven fully prepared EUMETSAT observations spaced approximately 30 minutes apart are not yet available.'
             );
         }
         $time = gmdate('Y-m-d\\TH:i:s\\Z', $selected);
