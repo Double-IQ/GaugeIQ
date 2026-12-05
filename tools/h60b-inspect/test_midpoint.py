@@ -47,7 +47,7 @@ class MidpointTests(unittest.TestCase):
             make_h60b(first, 2.0)
             make_h60b(second, 6.0)
             output = root / "rain.png"
-            report = rain_midpoint_png(first, second, 2, 2, 2, output)
+            report = rain_midpoint_png(first, second, 2, 2, 1, output)
             image = cv2.imread(str(output), cv2.IMREAD_UNCHANGED)
             self.assertTrue(output.is_file())
             self.assertEqual(report["method"], "per-pixel arithmetic mean of decoded H60B rr values")
