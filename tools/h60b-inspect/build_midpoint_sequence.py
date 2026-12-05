@@ -44,7 +44,8 @@ def run(command: list[str]) -> None:
 
 def build(times: list[str], rainfall_files: list[Path],
           cloud_root: Path, output: Path, bounds: tuple[float, float, float, float],
-          min_zoom: int = 2, max_zoom: int = 4) -> dict:
+          min_zoom: int = 2, max_zoom: int = 4, job_id: str = '',
+          location_id: int = 1, region_hash: str = '') -> dict:
     if len(times) != 4 or len(rainfall_files) != 4:
         raise ValueError("Exactly four genuine endpoint times and H60B files are required")
     parsed = [parse_time(value) for value in times]
@@ -138,6 +139,9 @@ def build(times: list[str], rainfall_files: list[Path],
             "schemaVersion": 1,
             "source": "EUMETSAT MSG / H-SAF H60B",
             "frameType": "synthetic_temporal_midpoint",
+            "jobId": job_id,
+            "locationId": location_id,
+            "regionHash": region_hash,
             "regionBounds": list(bounds),
             "minZoom": min_zoom,
             "maxZoom": max_zoom,
@@ -174,9 +178,13 @@ def main() -> int:
                         help="The current server-configured region bounds")
     parser.add_argument("--min-zoom", type=int, default=2)
     parser.add_argument("--max-zoom", type=int, default=4)
+    parser.add_argument("--job-id", default="")
+    parser.add_argument("--location-id", type=int, default=1)
+    parser.add_argument("--region-hash", default="")
     args = parser.parse_args()
     manifest = build(args.times, args.rainfall_files, args.cloud_root, args.output,
-                     tuple(args.bounds), args.min_zoom, args.max_zoom)
+                     tuple(args.bounds), args.min_zoom, args.max_zoom,
+                     args.job_id, args.location_id, args.region_hash)
     print(f"Published {len(manifest['interpolatedFrames'])} midpoint frames to {args.output}")
     for frame in manifest["interpolatedFrames"]:
         print(f"{frame['time']} · {frame['rainfallTileCount']} rain tiles · {frame['cloudTileCount']} cloud tiles · {frame['sourceStart']} → {frame['sourceEnd']}")
