@@ -185,30 +185,57 @@ try {
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
 
-    // Public clients and the 30-minute prefetcher use four genuine observed
-    // frames at approximately 30-minute intervals; no synthetic frames are generated.
+    // Prefer a complete seven-frame 30-minute animation. If that cadence is
+    // incomplete, switch the entire animation to seven genuine hourly frames.
+    // Never mix cadences inside one generation or manufacture missing frames.
     $latestPreparedObservation = max($eligibleTimes);
-    $frames = [];
-    $previousSelected = $latestPreparedObservation + 1;
-    $maximumOffsetSeconds = 15 * 60;
     $requiredFrameCount = 7;
-    for ($slot = 0; $slot < $requiredFrameCount; $slot++) {
-        $target = $latestPreparedObservation - ($slot * 1800);
-        $selected = null;
-        $smallestOffset = PHP_INT_MAX;
-        foreach ($eligibleTimes as $candidate) {
-            if ($candidate >= $previousSelected) continue;
-            $offset = abs($candidate - $target);
-            if ($offset < $smallestOffset) {
-                $smallestOffset = $offset;
-                $selected = $candidate;
+    $maximumOffsetSeconds = 15 * 60;
+    $selectedCadenceSeconds = 1800;
+    $selectedCadenceLabel = 'approximately-30-minute';
+    $selectCadence = static function (int $cadenceSeconds) use (
+        $eligibleTimes,
+        $latestPreparedObservation,
+        $requiredFrameCount,
+        $maximumOffsetSeconds
+    ): ?array {
+        $selectedFrames = [];
+        $previousSelected = $latestPreparedObservation + 1;
+        for ($slot = 0; $slot < $requiredFrameCount; $slot++) {
+            $target = $latestPreparedObservation - ($slot * $cadenceSeconds);
+            $selected = null;
+            $smallestOffset = PHP_INT_MAX;
+            foreach ($eligibleTimes as $candidate) {
+                if ($candidate >= $previousSelected) continue;
+                $offset = abs($candidate - $target);
+                if ($offset < $smallestOffset) {
+                    $smallestOffset = $offset;
+                    $selected = $candidate;
+                }
             }
+            if ($selected === null || $smallestOffset > $maximumOffsetSeconds) {
+                return null;
+            }
+            $selectedFrames[] = $selected;
+            $previousSelected = $selected;
         }
-        if ($selected === null || $smallestOffset > $maximumOffsetSeconds) {
-            throw new RuntimeException(
-                'Seven fully prepared EUMETSAT observations spaced approximately 30 minutes apart are not yet available.'
-            );
-        }
+        return $selectedFrames;
+    };
+
+    $selectedTimestamps = $selectCadence(1800);
+    if ($selectedTimestamps === null) {
+        $selectedCadenceSeconds = 3600;
+        $selectedCadenceLabel = 'approximately-hourly-fallback';
+        $selectedTimestamps = $selectCadence($selectedCadenceSeconds);
+    }
+    if ($selectedTimestamps === null) {
+        throw new RuntimeException(
+            'Neither seven synchronised 30-minute observations nor seven synchronised hourly observations are available.'
+        );
+    }
+
+    $frames = [];
+    foreach ($selectedTimestamps as $slot => $selected) {
         $time = gmdate('Y-m-d\\TH:i:s\\Z', $selected);
         $frame = [
             'slot' => $slot,
@@ -225,7 +252,6 @@ try {
             $frame['cloudStyleVersion'] = (int)($preparedFrameMarkers[$selected]['cloudStyleVersion'] ?? 0);
         }
         $frames[] = $frame;
-        $previousSelected = $selected;
     }
 
     // Replace any earlier failure diagnostic after a successful catalogue and
@@ -250,7 +276,8 @@ try {
 
     echo json_encode([
         'source' => 'EUMETSAT',
-        'cadence' => 'approximately-30-minute',
+        'cadence' => $selectedCadenceLabel,
+        'cadenceIntervalMinutes' => (int)($selectedCadenceSeconds / 60),
         'frames' => $frames,
         'refreshedAt' => gmdate('Y-m-d\TH:i:s\Z'),
         'diagnostics' => [
