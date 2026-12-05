@@ -119,7 +119,6 @@ try {
             <div class="opacity-control">
                 <select id="map-projection" aria-label="Map view" style="width:100%;min-height:40px;padding:0 10px;border:1px solid rgba(148,163,184,.4);border-radius:9px;background:#102b68;color:#fff;font:inherit;font-size:13px">
                     <option value="mercator">Flat</option>
-                    <option value="globe">Globe</option>
                 </select>
             </div>
         </div>
@@ -304,7 +303,7 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
 
     function render() {
         document.getElementById('map-style').value = settings.mapStyle === 'light' ? 'light' : 'dark';
-        document.getElementById('map-projection').value = settings.mapProjection === 'globe' ? 'globe' : 'mercator';
+        document.getElementById('map-projection').value = 'mercator';
         document.getElementById('map-interpolation').value = ['nearest', 'linear', 'cubic', 'monotone'].includes(settings.interpolation) ? settings.interpolation : 'cubic';
         ['precipitation', 'cloud'].forEach(type => {
             const key = type === 'precipitation' ? 'precipitationOpacity' : 'cloudOpacity';
@@ -332,7 +331,7 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
         settings.mapStyle = event.target.value === 'light' ? 'light' : 'dark';
     });
     document.getElementById('map-projection').addEventListener('change', event => {
-        settings.mapProjection = event.target.value === 'globe' ? 'globe' : 'mercator';
+        settings.mapProjection = 'mercator';
     });
     document.getElementById('map-interpolation').addEventListener('change', event => {
         const method = event.target.value;
