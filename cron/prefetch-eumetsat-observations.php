@@ -665,11 +665,28 @@ foreach ($locations as $locationId) {
     // off-server H60B numerical midpoint worker. The GitHub runner pulls the
     // matching cloud tiles over authenticated SFTP and returns only generated
     // midpoint tiles; this request never changes the live published frames.
-    $midpointJobsDir = $prefetchCacheRoot . '/midpoint-jobs';
-    if (!is_dir($midpointJobsDir) && !mkdir($midpointJobsDir, 0750, true) && !is_dir($midpointJobsDir)) {
-        throw new RuntimeException('Could not create the midpoint job request directory.');
-    }
     $chronologicalTimes = array_values(array_reverse($verifiedPreparedFrames));
+    $midpointJobsDir = $prefetchCacheRoot . '/midpoint-jobs';
+    $midpointRequestPath = $midpointJobsDir . '/location-' . (int)$locationId . '.json';
+    $activePointerPath = $prefetchCacheRoot . '/prepared/active-animation-' . $regionHash . '.json';
+    $activePointer = is_file($activePointerPath)
+        ? json_decode((string)file_get_contents($activePointerPath), true)
+        : null;
+    $activeGeneration = (string)($activePointer['generation'] ?? '');
+    $activeManifestPath = preg_match('/^[a-f0-9]{24}$/', $activeGeneration) === 1
+        ? $prefetchCacheRoot . '/prepared/animation-' . $regionHash . '-' . $activeGeneration . '.json'
+        : '';
+    $activeManifest = $activeManifestPath !== '' && is_file($activeManifestPath)
+        ? json_decode((string)file_get_contents($activeManifestPath), true)
+        : null;
+    $alreadyPublished = is_array($activeManifest) &&
+        ($activeManifest['sourceObservations'] ?? null) === $chronologicalTimes;
+    if ($alreadyPublished) {
+        @unlink($midpointRequestPath);
+    } else {
+        if (!is_dir($midpointJobsDir) && !mkdir($midpointJobsDir, 0750, true) && !is_dir($midpointJobsDir)) {
+            throw new RuntimeException('Could not create the midpoint job request directory.');
+        }
     $midpointJobSeed = json_encode([
         'locationId' => (int)$locationId,
         'regionHash' => $regionHash,
@@ -695,6 +712,7 @@ foreach ($locations as $locationId) {
         !rename($midpointRequestTmp, $midpointRequestPath)) {
         @unlink($midpointRequestTmp);
         throw new RuntimeException('Could not publish the H60B midpoint job request.');
+    }
     }
 
     $locationProgress['completed_frames'] = count($verifiedPreparedFrames);
