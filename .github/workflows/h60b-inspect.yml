@@ -29,7 +29,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install inspection dependencies
-        run: python -m pip install --upgrade pip numpy netCDF4 pyproj rasterio
+        run: python -m pip install --upgrade pip numpy netCDF4 pyproj rasterio opencv-python-headless
 
       - name: Verify credentials are configured
         run: |
@@ -58,6 +58,9 @@ jobs:
 
       - name: Run structural, quality and projection checks
         run: python tools/h60b-inspect/test_h60b_sample.py "$H60B_SAMPLE"
+
+      - name: Test true temporal midpoint workers
+        run: python tools/h60b-inspect/test_midpoint_interpolation.py
 
       - name: Upload inspection results
         if: always()
