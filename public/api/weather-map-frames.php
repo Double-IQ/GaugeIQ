@@ -185,30 +185,58 @@ try {
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
 
-    // Public clients and the hourly prefetcher use the same four genuine
-    // observed frames; no synthetic animation frames are generated.
+    // Prefer seven genuine observations at 30-minute spacing. If that
+    // complete cadence is unavailable, use four genuine hourly observations.
+    // Both modes cover the same three-hour window; never mix cadences or
+    // manufacture missing frames.
     $latestPreparedObservation = max($eligibleTimes);
-    $frames = [];
-    $previousSelected = $latestPreparedObservation + 1;
-    $maximumOffsetSeconds = 30 * 60;
-    $requiredFrameCount = 4;
-    for ($slot = 0; $slot < $requiredFrameCount; $slot++) {
-        $target = $latestPreparedObservation - ($slot * 3600);
-        $selected = null;
-        $smallestOffset = PHP_INT_MAX;
-        foreach ($eligibleTimes as $candidate) {
-            if ($candidate >= $previousSelected) continue;
-            $offset = abs($candidate - $target);
-            if ($offset < $smallestOffset) {
-                $smallestOffset = $offset;
-                $selected = $candidate;
+    $maximumOffsetSeconds = 15 * 60;
+    $selectedCadenceSeconds = 1800;
+    $selectedCadenceLabel = 'approximately-30-minute';
+    $selectCadence = static function (int $cadenceSeconds, int $frameCount) use (
+        $eligibleTimes,
+        $latestPreparedObservation,
+        $maximumOffsetSeconds
+    ): ?array {
+        $selectedFrames = [];
+        $previousSelected = $latestPreparedObservation + 1;
+        for ($slot = 0; $slot < $frameCount; $slot++) {
+            $target = $latestPreparedObservation - ($slot * $cadenceSeconds);
+            $selected = null;
+            $smallestOffset = PHP_INT_MAX;
+            foreach ($eligibleTimes as $candidate) {
+                if ($candidate >= $previousSelected) continue;
+                $offset = abs($candidate - $target);
+                if ($offset < $smallestOffset) {
+                    $smallestOffset = $offset;
+                    $selected = $candidate;
+                }
             }
+            if ($selected === null || $smallestOffset > $maximumOffsetSeconds) {
+                return null;
+            }
+            $selectedFrames[] = $selected;
+            $previousSelected = $selected;
         }
-        if ($selected === null || $smallestOffset > $maximumOffsetSeconds) {
-            throw new RuntimeException(
-                'Four fully prepared EUMETSAT observations spaced approximately one hour apart are not yet available.'
-            );
-        }
+        return $selectedFrames;
+    };
+
+    $selectedTimestamps = $selectCadence(1800, 7);
+    if ($selectedTimestamps === null) {
+        // The hourly fallback deliberately uses four frames, matching the
+        // original lighter animation rather than stretching it to seven hours.
+        $selectedCadenceSeconds = 3600;
+        $selectedCadenceLabel = 'approximately-hourly-fallback';
+        $selectedTimestamps = $selectCadence($selectedCadenceSeconds, 4);
+    }
+    if ($selectedTimestamps === null) {
+        throw new RuntimeException(
+            'Neither seven synchronised 30-minute observations nor four synchronised hourly observations are available.'
+        );
+    }
+
+    $frames = [];
+    foreach ($selectedTimestamps as $slot => $selected) {
         $time = gmdate('Y-m-d\\TH:i:s\\Z', $selected);
         $frame = [
             'slot' => $slot,
@@ -225,7 +253,6 @@ try {
             $frame['cloudStyleVersion'] = (int)($preparedFrameMarkers[$selected]['cloudStyleVersion'] ?? 0);
         }
         $frames[] = $frame;
-        $previousSelected = $selected;
     }
 
     // Replace any earlier failure diagnostic after a successful catalogue and
@@ -250,7 +277,8 @@ try {
 
     echo json_encode([
         'source' => 'EUMETSAT',
-        'cadence' => 'approximately-hourly',
+        'cadence' => $selectedCadenceLabel,
+        'cadenceIntervalMinutes' => (int)($selectedCadenceSeconds / 60),
         'frames' => $frames,
         'refreshedAt' => gmdate('Y-m-d\TH:i:s\Z'),
         'diagnostics' => [
