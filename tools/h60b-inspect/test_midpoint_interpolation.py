@@ -17,6 +17,7 @@ from netCDF4 import Dataset
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 from build_midpoint_sequence import build as build_midpoint_sequence
+from render_rainfall_tiles import colourise as colourise_rainfall
 
 
 def make_h60b(path: Path, values: np.ndarray) -> None:
@@ -129,13 +130,26 @@ def test_complete_three_frame_sequence(tmp: Path) -> None:
     saved = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
     assert saved == manifest
 
+
+def test_rainfall_colour_scale() -> None:
+    values = np.array([[0.1, 0.2, 1.5, 3.0, 7.0, 12.0, -9999.0]], dtype=np.float32)
+    rgba = colourise_rainfall(values, -9999.0)
+    assert rgba[0, 0, 3] == 0
+    assert tuple(rgba[0, 1]) == (0, 229, 255, 255)
+    assert tuple(rgba[0, 2]) == (166, 255, 0, 255)
+    assert tuple(rgba[0, 3]) == (255, 140, 0, 255)
+    assert tuple(rgba[0, 4]) == (255, 208, 0, 255)
+    assert tuple(rgba[0, 5]) == (255, 48, 48, 255)
+    assert rgba[0, 6, 3] == 0
+
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="gaugeiq-midpoint-test-") as directory:
         tmp = Path(directory)
         test_numeric_rainfall_midpoint(tmp)
+        test_rainfall_colour_scale()
         test_cloud_motion_midpoint(tmp)
         test_complete_three_frame_sequence(tmp)
-    print("H60B numeric, cloud optical-flow, and complete three-midpoint sequence tests passed.")
+    print("H60B numeric, GaugeIQ rain palette, cloud optical-flow, and complete three-midpoint sequence tests passed.")
 
 
 if __name__ == "__main__":
