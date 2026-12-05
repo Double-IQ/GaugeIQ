@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Hourly server-side preparation of EUMETSAT observation tiles.
+ * 30-minute server-side preparation of EUMETSAT observation tiles.
  * The browser-facing tile API is cache-only; this job is the only code path
  * that downloads observation imagery from EUMETSAT.
  */
