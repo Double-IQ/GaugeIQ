@@ -193,9 +193,9 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
         <div class="admin-prefetch-details">
             <div id="eumetsatPrefetchProgress" class="admin-prefetch-progress" hidden>
                 <progress id="eumetsatPrefetchProgressBar" max="100" value="0"></progress>
-                <p id="eumetsatPrefetchProgressText" class="admin-muted"></p>
+                <div id="eumetsatPrefetchProgressText" class="admin-prefetch-progress-card" aria-live="polite"></div>
             </div>
-            <p id="eumetsatNextExpected" class="admin-prefetch-next">Next expected update: checking…</p>
+            <div id="eumetsatNextExpected" class="admin-prefetch-next" aria-live="polite"><span class="admin-prefetch-next-label">NEXT EXPECTED UPDATE</span><strong>Checking…</strong></div>
             <div id="eumetsatPrefetchDiagnostics" class="admin-prefetch-diagnostics" aria-live="polite" hidden></div>
         </div>
         <div class="admin-prefetch-actions">
@@ -273,7 +273,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 
 <script src="js/admin-interactions.js?v=20261120-admin-action-shine" defer></script>
 <script src="js/admin.js?v=20261204-update-check-fix" defer></script>
-<script src="js/admin-eumetsat-prefetch.js?v=20261201-johannesburg-time" defer></script>
+<script src="js/admin-eumetsat-prefetch.js?v=20261205-prefetch-status-card" defer></script>
 <script src="js/admin-eumetsat-health.js?v=20261204-live-health" defer></script>
 <script src="js/alerts.js?v=20261016-wvi-alerts" defer></script>
 </main>

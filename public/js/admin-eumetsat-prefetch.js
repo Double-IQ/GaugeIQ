@@ -80,17 +80,59 @@
             const progress = data.progress && typeof data.progress === 'object' ? data.progress : null;
             if (progress && progressBar && progressText && progressWrap) {
                 const percent = Math.max(0, Math.min(100, Number(progress.percent) || 0));
+                const completed = Math.max(0, Number(progress.completed_tiles) || 0);
+                const total = Math.max(0, Number(progress.total_tiles) || 0);
                 progressBar.value = percent;
                 progressWrap.hidden = false;
-                const where = [progress.layer, progress.zoom !== null && progress.zoom !== undefined ? 'z' + progress.zoom : '', progress.tile ? 'tile ' + progress.tile : ''].filter(Boolean).join(' · ');
-                progressText.textContent = 'Location ' + (progress.location || '?') + ' · ' + (Number(progress.completed_tiles) || 0).toLocaleString() + ' / ' + (Number(progress.total_tiles) || 0).toLocaleString() + ' tiles (' + percent + '%)' + (progress.frame ? ' · ' + formatTime(progress.frame) : '') + (where ? ' · ' + where : '') + (progress.stage ? ' · ' + progress.stage : '');
+                const make = (tag, className, value) => {
+                    const element = document.createElement(tag);
+                    if (className) element.className = className;
+                    if (value !== undefined) element.textContent = value;
+                    return element;
+                };
+                const heading = make('div', 'admin-prefetch-progress-heading');
+                heading.append(
+                    make('strong', '', 'LOCATION ' + (progress.location || '?')),
+                    make('span', 'admin-prefetch-progress-state' + (percent >= 100 ? ' is-complete' : ''), percent >= 100 ? 'COMPLETE' : 'PREPARING')
+                );
+                const totalLine = make('div', 'admin-prefetch-progress-total');
+                totalLine.append(
+                    make('strong', '', completed.toLocaleString() + ' / ' + total.toLocaleString()),
+                    make('span', '', 'SATELLITE TILES VERIFIED')
+                );
+                const details = make('div', 'admin-prefetch-progress-metrics');
+                const frameStage = String(progress.stage || '');
+                const frameMatch = frameStage.match(/verified\s+(\d+)\s+of\s+(\d+)\s+observed\s+frames(?:\s+\(([^)]+)\))?/i);
+                const frameValue = frameMatch ? frameMatch[1] + ' / ' + frameMatch[2] : 'Preparing';
+                const cadence = frameMatch && frameMatch[3] ? frameMatch[3] : 'Observed frames';
+                const tileDetail = [progress.layer ? String(progress.layer).replaceAll('_', ' ') : '', progress.zoom !== null && progress.zoom !== undefined ? 'Zoom ' + progress.zoom : '', progress.tile ? 'Tile ' + progress.tile : ''].filter(Boolean).join(' · ') || 'Tile preparation';
+                const metric = (label, value, extra) => {
+                    const item = make('div', 'admin-prefetch-progress-metric');
+                    item.append(make('span', '', label), make('strong', '', value));
+                    if (extra) item.append(make('small', '', extra));
+                    details.appendChild(item);
+                };
+                metric('LATEST OBSERVATION', progress.frame ? formatTime(progress.frame) : 'Waiting for observation');
+                metric('FRAME SET', frameValue, cadence);
+                metric('CURRENT TILE', tileDetail);
+                progressText.replaceChildren(heading, totalLine, progressBar, details);
             } else if (progressWrap && data.status !== 'running') {
                 progressWrap.hidden = true;
             }
             if (nextExpected) {
                 const lastRun = data.finished_at ? new Date(data.finished_at) : null;
                 const nextRun = lastRun && !Number.isNaN(lastRun.getTime()) ? new Date(lastRun.getTime() + 3600000) : null;
-                nextExpected.textContent = 'Next expected update: ' + (nextRun ? nextRun.toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg', hourCycle: 'h23' }) + ' SAST' : 'Waiting for first completed prefetch') + ' (current hourly cron schedule)';
+                const make = (tag, className, value) => {
+                    const element = document.createElement(tag);
+                    if (className) element.className = className;
+                    if (value !== undefined) element.textContent = value;
+                    return element;
+                };
+                nextExpected.replaceChildren(
+                    make('span', 'admin-prefetch-next-label', 'NEXT EXPECTED UPDATE'),
+                    make('strong', '', nextRun ? nextRun.toLocaleTimeString('en-ZA', { timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }) + ' SAST' : 'Waiting for first completed prefetch'),
+                    make('small', '', nextRun ? nextRun.toLocaleDateString('en-ZA', { timeZone: 'Africa/Johannesburg', day: '2-digit', month: 'short', year: 'numeric' }) + ' · Hourly cron schedule' : 'Hourly cron schedule')
+                );
             }
             if (data.status === 'running') {
                 const started = formatTime(data.started_at);
