@@ -59,26 +59,24 @@ def geolocate(ds, lat: float, lon: float) -> dict:
         raise ValueError("Expected ny scan coordinates in radians")
 
     # H60B nx/ny are scan angles; PROJ geos expects projected metres.
-    x_m = nx * height
-    y_m = ny * height
+    x_m, y_m = nx * height, ny * height
     geos = CRS.from_proj4(projection + " +units=m +no_defs")
     transformer = Transformer.from_crs(CRS.from_epsg(4326), geos, always_xy=True)
     target_x, target_y = transformer.transform(lon, lat)
+    x_step = float(np.nanmedian(np.abs(np.diff(x_m))))
+    y_step = float(np.nanmedian(np.abs(np.diff(y_m))))
+    if (target_x < np.nanmin(x_m) - x_step / 2 or target_x > np.nanmax(x_m) + x_step / 2
+            or target_y < np.nanmin(y_m) - y_step / 2 or target_y > np.nanmax(y_m) + y_step / 2):
+        raise ValueError(f"Point ({lat}, {lon}) is outside the H60B scan grid")
     col = int(np.nanargmin(np.abs(x_m - target_x)))
     row = int(np.nanargmin(np.abs(y_m - target_y)))
     return {
-        "latitude": lat,
-        "longitude": lon,
-        "row": row,
-        "column": col,
-        "projected_x_m": float(target_x),
-        "projected_y_m": float(target_y),
-        "pixel_center_x_m": float(x_m[col]),
-        "pixel_center_y_m": float(y_m[row]),
-        "pixel_center_longitude_scan_angle_rad": float(nx[col]),
-        "pixel_center_latitude_scan_angle_rad": float(ny[row]),
-        "x_scan_step_m": float(np.nanmedian(np.abs(np.diff(x_m)))),
-        "y_scan_step_m": float(np.nanmedian(np.abs(np.diff(y_m)))),
+        "latitude": lat, "longitude": lon, "row": row, "column": col,
+        "projected_x_m": float(target_x), "projected_y_m": float(target_y),
+        "pixel_center_x_m": float(x_m[col]), "pixel_center_y_m": float(y_m[row]),
+        "x_scan_step_m": x_step, "y_scan_step_m": y_step,
+        "center_offset_x_m": float(x_m[col] - target_x),
+        "center_offset_y_m": float(y_m[row] - target_y),
     }
 
 
@@ -113,24 +111,29 @@ def main() -> int:
 
         quality_report = None
         quality_grid = None
+        quality_csv = None
         if "qind" in ds.variables:
             qvar = ds.variables["qind"]
             qraw = np.asarray(qvar[:], dtype=np.float64)
             qinvalid, qfills = missing_mask(qraw, qvar)
             qvalid = qraw[~qinvalid]
-            quality_grid = qraw
+            quality_grid = qraw.copy()
+            quality_grid[qinvalid] = np.nan
+            if qraw.shape != raw.shape:
+                raise ValueError(f"qind shape {qraw.shape} does not match rr shape {raw.shape}")
+            quality_csv = args.out / "qind_decoded.csv"
+            np.savetxt(quality_csv, quality_grid.reshape((-1, quality_grid.shape[-1])),
+                       delimiter=",", fmt="%.1f")
             quality_report = {
-                "variable": "qind",
-                "long_name": attr(qvar, "long_name"),
-                "units": attr(qvar, "units"),
-                "shape": list(qvar.shape),
-                "raw_missing_values": qfills,
-                "missing_cell_count": int(qinvalid.sum()),
+                "variable": "qind", "long_name": attr(qvar, "long_name"),
+                "units": attr(qvar, "units"), "shape": list(qvar.shape),
+                "raw_missing_values": qfills, "missing_cell_count": int(qinvalid.sum()),
                 "valid_cell_count": int(qvalid.size),
                 "valid_min": float(qvalid.min()) if qvalid.size else None,
                 "valid_max": float(qvalid.max()) if qvalid.size else None,
                 "valid_mean": float(qvalid.mean()) if qvalid.size else None,
                 "out_of_range_count": int(((qvalid < 0) | (qvalid > 100)).sum()),
+                "csv_grid": str(quality_csv),
             }
 
         csv_path = args.out / f"{args.variable}_decoded.csv"
@@ -142,28 +145,20 @@ def main() -> int:
             row, col = point["row"], point["column"]
             point["rainfall_mm_h"] = float(decoded[row, col]) if np.isfinite(decoded[row, col]) else None
             if quality_grid is not None:
-                qvalue = float(quality_grid[row, col])
-                qfills = quality_report["raw_missing_values"]
-                point["quality_index_percent"] = None if qvalue in qfills else qvalue
+                point["quality_index_percent"] = float(quality_grid[row, col]) if np.isfinite(quality_grid[row, col]) else None
             point_results.append(point)
 
         report = {
-            "source": str(args.file),
-            "variable": args.variable,
-            "dimensions": list(var.dimensions),
-            "shape": list(var.shape),
-            "dtype": str(var.dtype),
-            "units": attr(var, "units"),
-            "long_name": attr(var, "long_name"),
-            "scale_factor": scale,
-            "add_offset": offset,
-            "raw_missing_values": fill_values,
-            "missing_cell_count": int(invalid.sum()),
-            "valid_cell_count": int(valid.size),
+            "source": str(args.file), "variable": args.variable,
+            "dimensions": list(var.dimensions), "shape": list(var.shape),
+            "dtype": str(var.dtype), "units": attr(var, "units"),
+            "long_name": attr(var, "long_name"), "scale_factor": scale,
+            "add_offset": offset, "raw_missing_values": fill_values,
+            "missing_cell_count": int(invalid.sum()), "valid_cell_count": int(valid.size),
             "decoded_valid_min": float(valid.min()) if valid.size else None,
             "decoded_valid_max": float(valid.max()) if valid.size else None,
             "decoded_valid_mean": float(valid.mean()) if valid.size else None,
-            "quality": quality_report,
+            "rainfall_csv_grid": str(csv_path), "quality": quality_report,
             "geostationary_projection": attr(ds, "gdal_projection"),
             "scan_coordinate_variables": {
                 name: {"shape": list(ds.variables[name].shape), "units": attr(ds.variables[name], "units")}
@@ -180,7 +175,9 @@ def main() -> int:
         json_path = args.out / f"{args.variable}_metadata.json"
         json_path.write_text(json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8")
         print(json.dumps(report, indent=2, default=str))
-        print(f"CSV grid: {csv_path}")
+        print(f"Rainfall CSV grid: {csv_path}")
+        if quality_csv:
+            print(f"Quality CSV grid: {quality_csv}")
         print(f"Metadata: {json_path}")
     finally:
         ds.close()
