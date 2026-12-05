@@ -651,6 +651,42 @@ foreach ($locations as $locationId) {
     $prefetchDiagnostics[$locationId]['preparedFrameCount'] = count($verifiedPreparedFrames);
     $prefetchDiagnostics[$locationId]['verifiedPreparedFrames'] = $verifiedPreparedFrames;
 
+    // Export the exact, fully prepared four-observation schedule for the
+    // off-server H60B numerical midpoint worker. The GitHub runner pulls the
+    // matching cloud tiles over authenticated SFTP and returns only generated
+    // midpoint tiles; this request never changes the live published frames.
+    $midpointJobsDir = $prefetchCacheRoot . '/midpoint-jobs';
+    if (!is_dir($midpointJobsDir) && !mkdir($midpointJobsDir, 0750, true) && !is_dir($midpointJobsDir)) {
+        throw new RuntimeException('Could not create the midpoint job request directory.');
+    }
+    $chronologicalTimes = array_values(array_reverse($verifiedPreparedFrames));
+    $midpointJobSeed = json_encode([
+        'locationId' => (int)$locationId,
+        'regionHash' => $regionHash,
+        'bounds' => $bounds,
+        'times' => $chronologicalTimes,
+    ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    $midpointJobId = substr(hash('sha256', $midpointJobSeed), 0, 32);
+    $midpointRequest = [
+        'schemaVersion' => 1,
+        'jobId' => $midpointJobId,
+        'locationId' => (int)$locationId,
+        'regionHash' => $regionHash,
+        'bounds' => $bounds,
+        'minZoom' => 2,
+        'maxZoom' => 4,
+        'times' => $chronologicalTimes,
+        'createdAt' => gmdate('c'),
+    ];
+    $midpointRequestPath = $midpointJobsDir . '/location-' . (int)$locationId . '.json';
+    $midpointRequestTmp = $midpointRequestPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+    $midpointRequestJson = json_encode($midpointRequest, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    if (file_put_contents($midpointRequestTmp, $midpointRequestJson, LOCK_EX) !== strlen($midpointRequestJson) ||
+        !rename($midpointRequestTmp, $midpointRequestPath)) {
+        @unlink($midpointRequestTmp);
+        throw new RuntimeException('Could not publish the H60B midpoint job request.');
+    }
+
     $locationProgress['completed_frames'] = count($verifiedPreparedFrames);
     $locationProgress['stage'] = 'verified ' . count($verifiedPreparedFrames) . ' of 4 observed frames';
     $locationProgress['completed_tiles'] = (int)$locationProgress['total_tiles'];
