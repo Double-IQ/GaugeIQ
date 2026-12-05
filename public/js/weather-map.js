@@ -550,11 +550,19 @@ protocolOptions.fileReaderConfig = {
         function showFrame(index) {
             const frame = selectedAnimationFrames()[index];
             if (!frame) return;
-            const blendIds = Array.isArray(frame.blendFrameIds) ? new Set(frame.blendFrameIds) : null;
+            const blendIds = Array.isArray(frame.blendFrameIds) ? frame.blendFrameIds : null;
             animationLayers.forEach(item => {
                 if (!map.getLayer(item.id)) return;
-                const visible = blendIds ? blendIds.has(item.frameId) : item.frameId === frame.id;
-                map.setPaintProperty(item.id, 'raster-opacity', visible ? item.opacity * (blendIds ? 0.5 : 1) : 0);
+                if (!blendIds) {
+                    map.setPaintProperty(item.id, 'raster-opacity', item.frameId === frame.id ? item.opacity : 0);
+                    return;
+                }
+                // Keep the earlier raster fully opaque beneath the later one.
+                // A 50% top layer then creates a true equal visual crossfade;
+                // setting both to 50% lets the basemap bleed through and dims it.
+                const blendIndex = blendIds.indexOf(item.frameId);
+                const opacity = blendIndex === 0 ? item.opacity : blendIndex === 1 ? item.opacity * 0.5 : 0;
+                map.setPaintProperty(item.id, 'raster-opacity', opacity);
             });
             updateFrameLabel(index);
         }
