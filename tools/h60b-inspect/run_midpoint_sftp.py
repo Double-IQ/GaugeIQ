@@ -49,6 +49,20 @@ def mkdirs(sftp: paramiko.SFTPClient, path: str) -> None:
                 raise
 
 
+
+def remove_remote_tree(sftp: paramiko.SFTPClient, remote: str) -> None:
+    try:
+        attributes = sftp.stat(remote)
+    except OSError:
+        return
+    if stat.S_ISDIR(attributes.st_mode):
+        for item in sftp.listdir_attr(remote):
+            if item.filename not in (".", ".."):
+                remove_remote_tree(sftp, posixpath.join(remote, item.filename))
+        sftp.rmdir(remote)
+    else:
+        sftp.remove(remote)
+
 def download_tree(sftp: paramiko.SFTPClient, remote: str, local: Path) -> None:
     attributes = sftp.stat(remote)
     if not stat.S_ISDIR(attributes.st_mode):
@@ -128,8 +142,11 @@ def main() -> int:
                 raise ValueError("The cPanel midpoint request has an invalid job ID")
             if len(region_hash) != 64 or any(ch not in "0123456789abcdef" for ch in region_hash):
                 raise ValueError("The cPanel midpoint request has an invalid region hash")
-            if not isinstance(times, list) or len(times) != 4 or not isinstance(bounds, list) or len(bounds) != 4:
-                raise ValueError("The cPanel midpoint request is missing its four timestamps or region bounds")
+            source_prepared_at = request.get("sourcePreparedAt")
+            if (not isinstance(times, list) or len(times) != 4 or
+                    not isinstance(bounds, list) or len(bounds) != 4 or
+                    not isinstance(source_prepared_at, list) or len(source_prepared_at) != 4):
+                raise ValueError("The cPanel midpoint request is missing its four timestamps, source generations or region bounds")
 
             final_remote = posixpath.join(remote_root, "midpoint-incoming",
                                           str(args.location_id), job_id)
@@ -167,14 +184,14 @@ def main() -> int:
                 "--job-id", job_id,
                 "--location-id", str(args.location_id),
                 "--region-hash", region_hash,
-                "--source-prepared-at", *(str(value) for value in request.get("sourcePreparedAt", [])),
+                "--source-prepared-at", *(str(value) for value in source_prepared_at),
             ], check=True, env=os.environ.copy())
 
             staging_remote = posixpath.join(remote_root, "midpoint-incoming",
                                             str(args.location_id), f".{job_id}.uploading")
             mkdirs(sftp, posixpath.dirname(staging_remote))
-            if remote_exists(sftp, staging_remote):
-                raise RuntimeError("A previous incomplete SFTP upload exists; refusing to overwrite it")
+            # Remove only a hidden incomplete staging directory from a prior retry.
+            remove_remote_tree(sftp, staging_remote)
             upload_tree(sftp, output, staging_remote)
             sftp.rename(staging_remote, final_remote)
             print(f"Uploaded complete three-midpoint package for job {job_id}")
