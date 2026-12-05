@@ -2,6 +2,10 @@ name: H-SAF H60B inspection
 
 on:
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "tools/h60b-inspect/**"
+      - ".github/workflows/h60b-inspect.yml"
   push:
     branches:
       - main
