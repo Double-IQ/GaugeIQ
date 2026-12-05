@@ -302,6 +302,8 @@ foreach ($locations as $locationId) {
     $diagnostics = is_array($schedule['diagnostics'] ?? null) ? $schedule['diagnostics'] : [];
     $latestByLayer = is_array($diagnostics['latestByLayer'] ?? null) ? $diagnostics['latestByLayer'] : [];
     $prefetchDiagnostics[$locationId] = [
+        'cadence' => $scheduleCadence,
+        'expectedFrameCount' => $expectedFrameCount,
         'latestByLayer' => $latestByLayer,
         'latestCommon' => $diagnostics['latestCommon'] ?? null,
         'latestCommonAgeMinutes' => $diagnostics['latestCommonAgeMinutes'] ?? null,
