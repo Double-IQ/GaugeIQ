@@ -2,7 +2,7 @@
 declare(strict_types=1);
 
 /**
- * Import a completed midpoint package from the authenticated SFTP inbox.
+ * Import a completed midpoint package generated locally on the cPanel host.
  * The active animation pointer is replaced only after all seven frames have
  * been copied and verified. Existing generations remain readable meanwhile.
  */
