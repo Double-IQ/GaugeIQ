@@ -159,12 +159,21 @@ function gaugeiqImportEumetsatMidpoints(array $config, PDO $pdo): void
                 $sourceMarker = is_file($sourceMarkerPath)
                     ? json_decode((string)file_get_contents($sourceMarkerPath), true)
                     : null;
+                $markerBounds = is_array($sourceMarker['bounds'] ?? null) ? $sourceMarker['bounds'] : [];
+                $markerBoundsMatch = count($markerBounds) === 4;
+                foreach ($bounds as $boundIndex => $boundValue) {
+                    if (!isset($markerBounds[$boundIndex]) ||
+                        abs((float)$markerBounds[$boundIndex] - (float)$boundValue) > 0.000001) {
+                        $markerBoundsMatch = false;
+                        break;
+                    }
+                }
                 if (!is_array($sourceMarker) ||
                     (string)($sourceMarker['time'] ?? '') !== $sourceTime ||
                     (string)($sourceMarker['preparedAt'] ?? '') !== (string)$manifest['sourcePreparedAt'][$sourceIndex] ||
                     (int)($sourceMarker['minZoom'] ?? 0) !== 2 ||
                     (int)($sourceMarker['maxZoom'] ?? 0) !== 4 ||
-                    ($sourceMarker['bounds'] ?? null) !== $bounds) {
+                    !$markerBoundsMatch) {
                     $valid = false;
                     break;
                 }
