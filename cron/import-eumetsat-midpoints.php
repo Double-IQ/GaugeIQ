@@ -120,6 +120,7 @@ function gaugeiqImportEumetsatMidpoints(array $config, PDO $pdo): void
 
         $times = array_map(static fn(array $item): string => (string)$item['time'], $manifest['sourceObservations']);
         $valid = true;
+        $expectedTilePaths = null;
         for ($index = 0; $index < 3; $index++) {
             $mid = $manifest['interpolatedFrames'][$index];
             $start = new DateTimeImmutable($times[$index]);
@@ -140,9 +141,23 @@ function gaugeiqImportEumetsatMidpoints(array $config, PDO $pdo): void
             $cloudFiles = gaugeiqMidpointPngFiles($cloudDir);
             if ($rainFiles === [] || $rainFiles !== $cloudFiles ||
                 count($rainFiles) !== (int)($mid['rainfallTileCount'] ?? -1) ||
-                count($cloudFiles) !== (int)($mid['cloudTileCount'] ?? -1)) {
+                count($cloudFiles) !== (int)($mid['cloudTileCount'] ?? -1) ||
+                ($expectedTilePaths !== null && $rainFiles !== $expectedTilePaths)) {
                 $valid = false;
                 break;
+            }
+            $expectedTilePaths ??= $rainFiles;
+        }
+        if ($valid && is_array($expectedTilePaths)) {
+            foreach ($times as $sourceTime) {
+                $sourceKey = gmdate('YmdHi', (new DateTimeImmutable($sourceTime))->getTimestamp());
+                $sourceRoot = $eumetsatRoot . '/' . $regionHash . '/' . $sourceKey;
+                $sourceRain = gaugeiqMidpointPngFiles($sourceRoot . '/precipitation');
+                $sourceCloud = gaugeiqMidpointPngFiles($sourceRoot . '/cloud_cover');
+                if ($sourceRain !== $expectedTilePaths || $sourceCloud !== $expectedTilePaths) {
+                    $valid = false;
+                    break;
+                }
             }
         }
         if (!$valid) {
