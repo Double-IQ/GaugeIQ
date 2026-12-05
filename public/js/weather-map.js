@@ -340,6 +340,7 @@ protocolOptions.fileReaderConfig = {
         let animationSources = [];
         let animationLayers = [];
         let animationFrames = [];
+        let animationSequence = [];
         let animationTimer = null;
         let animationPausedForMapInteraction = false;
         let animationToken = 0;
@@ -484,6 +485,7 @@ protocolOptions.fileReaderConfig = {
             animationLayers = [];
             animationSources = [];
             animationFrames = [];
+            animationSequence = [];
             animationPreparing = false;
             animationCurrentFrame = 0;
             if (map.isStyleLoaded()) {
@@ -497,15 +499,18 @@ protocolOptions.fileReaderConfig = {
         }
 
         function isAnimationFrameLoaded(frame) {
-            return Boolean(
-                frame &&
-                frame.sourceIds.length > 0 &&
-                frame.sourceIds.every(id => map.getSource(id) && map.isSourceLoaded(id))
+            if (!frame) return false;
+            const sourceFrames = Array.isArray(frame.blendFrameIds)
+                ? animationFrames.filter(source => frame.blendFrameIds.includes(source.id))
+                : [frame];
+            return sourceFrames.length > 0 && sourceFrames.every(source =>
+                source.sourceIds.length > 0 &&
+                source.sourceIds.every(id => map.getSource(id) && map.isSourceLoaded(id))
             );
         }
 
         function selectedAnimationFrames() {
-            return animationFrames;
+            return animationSequence.length ? animationSequence : animationFrames;
         }
 
         function updateFrameLabel(index) {
@@ -516,7 +521,7 @@ protocolOptions.fileReaderConfig = {
                 hour: '2-digit',
                 minute: '2-digit'
             });
-            frameTimeLabel.textContent = label;
+            frameTimeLabel.textContent = label + (frame.interpolated ? ' · 50:50' : '');
             if (frameProgressBar) {
                 const frameCount = Math.max(1, selectedAnimationFrames().length);
                 const indicatorPosition = ((index + 0.5) / frameCount) * 100;
@@ -545,10 +550,11 @@ protocolOptions.fileReaderConfig = {
         function showFrame(index) {
             const frame = selectedAnimationFrames()[index];
             if (!frame) return;
+            const blendIds = Array.isArray(frame.blendFrameIds) ? new Set(frame.blendFrameIds) : null;
             animationLayers.forEach(item => {
-                if (map.getLayer(item.id)) {
-                    map.setPaintProperty(item.id, 'raster-opacity', item.frameId === frame.id ? item.opacity : 0);
-                }
+                if (!map.getLayer(item.id)) return;
+                const visible = blendIds ? blendIds.has(item.frameId) : item.frameId === frame.id;
+                map.setPaintProperty(item.id, 'raster-opacity', visible ? item.opacity * (blendIds ? 0.5 : 1) : 0);
             });
             updateFrameLabel(index);
         }
@@ -612,6 +618,7 @@ protocolOptions.fileReaderConfig = {
             const previousAnimation = animationFrames.length && animationLayers.length
                 ? {
                     frames: animationFrames,
+                    sequence: animationSequence,
                     layers: animationLayers,
                     sources: animationSources,
                     currentFrame: animationCurrentFrame,
@@ -638,6 +645,7 @@ protocolOptions.fileReaderConfig = {
                 animationPausedForMapInteraction = false;
                 animationToken++;
                 animationFrames = [];
+                animationSequence = [];
                 animationLayers = [];
                 animationSources = [];
                 animationCurrentFrame = 0;
@@ -675,6 +683,7 @@ protocolOptions.fileReaderConfig = {
                 animationLayers = [];
                 animationSources = [];
                 animationFrames = [];
+                animationSequence = [];
                 animationPreparing = false;
                 animationFrameSourceAdder = null;
                 animationToggle.disabled = false;
@@ -684,13 +693,14 @@ protocolOptions.fileReaderConfig = {
 
                 if (previousAnimation) {
                     animationFrames = previousAnimation.frames;
+                    animationSequence = previousAnimation.sequence || previousAnimation.frames;
                     animationLayers = previousAnimation.layers;
                     animationSources = previousAnimation.sources;
                     animationCurrentFrame = previousAnimation.currentFrame;
                     animationFrameSourceAdder = previousAnimation.sourceAdder;
                     animationLoadError = previousAnimation.loadError;
                     showFrame(animationCurrentFrame);
-                    const lastFrame = animationFrames[animationCurrentFrame] || animationFrames[0];
+                    const lastFrame = selectedAnimationFrames()[animationCurrentFrame] || selectedAnimationFrames()[0];
                     const lastTime = lastFrame
                         ? new Date(lastFrame.frameTime || lastFrame.time).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' })
                         : 'unknown time';
@@ -840,6 +850,27 @@ protocolOptions.fileReaderConfig = {
                     layerIds: [],
                     sourceIds: []
                 }));
+                // Add one visual midpoint between each pair of genuine hourly
+                // observations. Midpoints reuse the four downloaded endpoint
+                // rasters and display both neighbours at equal 50% opacity.
+                // No additional satellite tiles are downloaded or invented.
+                animationSequence = [];
+                animationFrames.forEach((frame, index) => {
+                    animationSequence.push(frame);
+                    const next = animationFrames[index + 1];
+                    if (!next) return;
+                    const midpointTime = Math.round((frame.time + next.time) / 2);
+                    animationSequence.push({
+                        id: 'blend-' + frame.slot + '-' + next.slot,
+                        type: 'interpolated',
+                        interpolated: true,
+                        time: midpointTime,
+                        frameTime: new Date(midpointTime).toISOString().replace('.000Z', 'Z'),
+                        blendFrameIds: [frame.id, next.id],
+                        layerIds: [],
+                        sourceIds: []
+                    });
+                });
                 const addFrameSources = frame => {
                     if (!frame || frame.sourceIds.length) return;
                     variables.forEach((item, variableIndex) => {
@@ -890,7 +921,7 @@ protocolOptions.fileReaderConfig = {
                 // two new raster sources are introduced per step. This limits
                 // cold-cache network/decode bursts while all six animation
                 // frames are verified before playback begins.
-                const requiredFrames = selectedAnimationFrames();
+                const requiredFrames = animationFrames;
                 const isFrameLoaded = frame => isAnimationFrameLoaded(frame);
                 const formatBytes = bytes => bytes >= 1024 * 1024
                     ? (bytes / (1024 * 1024)).toFixed(1) + ' MB'
