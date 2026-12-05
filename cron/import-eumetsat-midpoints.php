@@ -152,6 +152,16 @@ function gaugeiqImportEumetsatMidpoints(array $config, PDO $pdo): void
             foreach ($times as $sourceTime) {
                 $sourceKey = gmdate('YmdHi', (new DateTimeImmutable($sourceTime))->getTimestamp());
                 $sourceRoot = $eumetsatRoot . '/' . $regionHash . '/' . $sourceKey;
+                $sourceMarkerPath = $eumetsatRoot . '/prepared/' . hash('sha256', $sourceTime . '|' . $regionHash) . '.json';
+                $sourceMarker = is_file($sourceMarkerPath)
+                    ? json_decode((string)file_get_contents($sourceMarkerPath), true)
+                    : null;
+                if (!is_array($sourceMarker) ||
+                    (string)($sourceMarker['time'] ?? '') !== $sourceTime ||
+                    ($sourceMarker['bounds'] ?? null) !== $bounds) {
+                    $valid = false;
+                    break;
+                }
                 $sourceRain = gaugeiqMidpointPngFiles($sourceRoot . '/precipitation');
                 $sourceCloud = gaugeiqMidpointPngFiles($sourceRoot . '/cloud_cover');
                 if ($sourceRain !== $expectedTilePaths || $sourceCloud !== $expectedTilePaths) {
