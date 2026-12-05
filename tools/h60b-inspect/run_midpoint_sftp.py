@@ -145,19 +145,14 @@ def main() -> int:
 
             rainfall_dir = work / "h60b"
             rainfall_dir.mkdir()
-            rainfall_files = []
-            for index, timestamp in enumerate(times):
-                # Exact timestamp matching: never substitute the latest FTP file.
-                target = rainfall_dir / f"endpoint-{index}"
-                subprocess.run([
-                    sys.executable, str(ROOT / "fetch_h60b_observations.py"),
-                    "--times", str(timestamp), str(timestamp), str(timestamp), str(timestamp),
-                    "--out", str(rainfall_dir / f"download-{index}"),
-                ], check=True, env=os.environ.copy())
-                downloaded = list((rainfall_dir / f"download-{index}").glob("*.nc.gz"))
-                if len(downloaded) != 1:
-                    raise RuntimeError(f"Expected exactly one H60B file for endpoint {timestamp}")
-                rainfall_files.append(downloaded[0])
+            subprocess.run([
+                sys.executable, str(ROOT / "fetch_h60b_observations.py"),
+                "--times", *(str(value) for value in times),
+                "--out", str(rainfall_dir),
+            ], check=True, env=os.environ.copy())
+            rainfall_files = sorted(rainfall_dir.glob("*.nc.gz"))
+            if len(rainfall_files) != 4:
+                raise RuntimeError(f"Expected four exact H60B endpoint files, found {len(rainfall_files)}")
 
             output = work / "midpoint-package"
             subprocess.run([
