@@ -40,6 +40,9 @@ jobs:
           test -n "$HSAF_FTP_USER" || { echo "::error::Repository secret HSAF_FTP_USER is missing"; exit 1; }
           test -n "$HSAF_FTP_PASSWORD" || { echo "::error::Repository secret HSAF_FTP_PASSWORD is missing"; exit 1; }
 
+      - name: Test true temporal midpoint workers
+        run: python tools/h60b-inspect/test_midpoint_interpolation.py
+
       - name: Download latest H60B sample
         run: python tools/h60b-inspect/fetch_h60b_sample.py --out storage/h60b-test
 
@@ -62,9 +65,6 @@ jobs:
 
       - name: Run structural, quality and projection checks
         run: python tools/h60b-inspect/test_h60b_sample.py "$H60B_SAMPLE"
-
-      - name: Test true temporal midpoint workers
-        run: python tools/h60b-inspect/test_midpoint_interpolation.py
 
       - name: Upload inspection results
         if: always()
