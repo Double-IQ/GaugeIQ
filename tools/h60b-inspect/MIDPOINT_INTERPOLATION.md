@@ -20,6 +20,9 @@ tiles and passed through the normal rainfall colour scale.
 the two co-registered cloud overlay tiles. It warps both endpoints toward the
 requested temporal fraction and combines them in premultiplied-alpha space.
 This moves cloud structures instead of simply cross-fading stationary images.
+The final RGBA tile is saved as an optimised, lossless PNG so transparency and
+cloud-edge detail are preserved while reducing phone transfer size. The map
+renders this tile as-is; it does not apply a second cloud colour treatment.
 Run it on tiles with a surrounding overlap where possible; tile-edge motion
 should be checked before publishing a complete regional frame.
 
@@ -42,4 +45,4 @@ Cloud tiles are currently processed individually. The production publisher must 
 
 ## Rainfall tile rendering
 
-`render_rainfall_tiles.py` reprojects each interpolated H60B GeoTIFF into the configured Web Mercator XYZ tile footprint at z2–z4. It colours the numerical mm/h values using GaugeIQ's existing five-step rain palette and makes values below 0.2 mm/h and NoData transparent. The sequence builder requires the current region rectangle as input and records both the source raster and rendered tile directory in the manifest. This keeps numeric interpolation ahead of all display styling.
+`render_rainfall_tiles.py` reprojects each interpolated H60B GeoTIFF into the configured Web Mercator XYZ tile footprint at z2–z4. It colours the numerical mm/h values using GaugeIQ's existing five-step rain palette exactly once and makes values below 0.2 mm/h and NoData transparent. Rainfall midpoint tiles are saved as optimised PNGs; the map displays the finished colours without a second palette pass. The sequence builder requires the current region rectangle as input and records both the source raster and rendered tile directory in the manifest. This keeps numeric interpolation ahead of all display styling.
