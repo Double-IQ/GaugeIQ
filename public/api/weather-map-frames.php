@@ -185,18 +185,17 @@ try {
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
 
-    // Prefer a complete seven-frame 30-minute animation. If that cadence is
-    // incomplete, switch the entire animation to seven genuine hourly frames.
-    // Never mix cadences inside one generation or manufacture missing frames.
+    // Prefer seven genuine observations at 30-minute spacing. If that
+    // complete cadence is unavailable, use four genuine hourly observations.
+    // Both modes cover the same three-hour window; never mix cadences or
+    // manufacture missing frames.
     $latestPreparedObservation = max($eligibleTimes);
-    $requiredFrameCount = 7;
     $maximumOffsetSeconds = 15 * 60;
     $selectedCadenceSeconds = 1800;
     $selectedCadenceLabel = 'approximately-30-minute';
-    $selectCadence = static function (int $cadenceSeconds) use (
+    $selectCadence = static function (int $cadenceSeconds, int $frameCount) use (
         $eligibleTimes,
         $latestPreparedObservation,
-        $requiredFrameCount,
         $maximumOffsetSeconds
     ): ?array {
         $selectedFrames = [];
@@ -226,7 +225,6 @@ try {
     if ($selectedTimestamps === null) {
         // The hourly fallback deliberately uses four frames, matching the
         // original lighter animation rather than stretching it to seven hours.
-        $requiredFrameCount = 4;
         $selectedCadenceSeconds = 3600;
         $selectedCadenceLabel = 'approximately-hourly-fallback';
         $selectedTimestamps = $selectCadence($selectedCadenceSeconds, 4);
