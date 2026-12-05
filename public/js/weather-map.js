@@ -752,6 +752,7 @@ protocolOptions.fileReaderConfig = {
                     slot: Number(item.slot),
                     type: item.type,
                     frameKind: String(item.frameKind || 'observed'),
+                    interpolated: item.frameKind === 'interpolated',
                     sourceStart: String(item.sourceStart || ''),
                     sourceEnd: String(item.sourceEnd || ''),
                     time: Date.parse(item.time),
