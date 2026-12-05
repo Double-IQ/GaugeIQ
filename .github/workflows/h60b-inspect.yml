@@ -53,6 +53,9 @@ jobs:
       - name: Export and verify georeferenced rainfall and quality rasters
         run: python tools/h60b-inspect/export_h60b_geotiff.py "$H60B_SAMPLE" --out storage/h60b-test/decoded
 
+      - name: Probe EUMETSAT H60B numeric WMS query support
+        run: python tools/h60b-inspect/inspect_h60b_wms_featureinfo.py --latitude -32.9870 --longitude 27.9325 --radius-km 25 --out storage/h60b-test/wms-feature-info.json
+
       - name: Run structural, quality and projection checks
         run: python tools/h60b-inspect/test_h60b_sample.py "$H60B_SAMPLE"
 
