@@ -13,6 +13,7 @@ from rasterio.transform import from_origin
 
 
 def read_grid(var):
+    var.set_auto_maskandscale(False)
     raw = np.asarray(var[:], dtype=np.float32)
     invalid = ~np.isfinite(raw)
     for key in ("_FillValue", "missing_value"):
@@ -96,6 +97,15 @@ def main():
                 with rasterio.open(output) as check:
                     if check.width != grid.shape[1] or check.height != grid.shape[0] or check.crs is None:
                         raise RuntimeError("GeoTIFF verification failed for " + str(output))
+                    probe_row, probe_col = 2950, 2654
+                    if grid.shape[0] > probe_row and grid.shape[1] > probe_col:
+                        stored_probe = float(check.read(1)[probe_row, probe_col])
+                        expected_probe = float(grid[probe_row, probe_col])
+                        if not np.isclose(stored_probe, expected_probe, rtol=1e-6, atol=1e-6):
+                            raise RuntimeError(
+                                f"GeoTIFF pixel verification failed for {variable}: "
+                                f"stored={stored_probe}, expected={expected_probe}"
+                            )
                     summary.append({
                         "file": str(output), "shape": [check.height, check.width],
                         "crs": check.crs.to_string(), "bounds": list(check.bounds),
