@@ -81,7 +81,7 @@ def main() -> int:
             else:
                 qvar, qraw, qmissing, qmarkers = raw_values(ds, "qind")
                 qvalid = qraw[~qmissing]
-                if qraw.shape != ds.variables["rr"].shape:
+                if "rr" in ds.variables and qraw.shape != ds.variables["rr"].shape:
                     failures.append(f"qind shape {qraw.shape} does not match rr shape {ds.variables['rr'].shape}.")
                 if not qvalid.size:
                     failures.append("qind has no valid quality-index cells.")
@@ -96,6 +96,11 @@ def main() -> int:
                     failures.append(f"Required scan-coordinate variable {name!r} is absent.")
                 elif ds.variables[name].ndim != 1 or str(getattr(ds.variables[name], "units", "")).lower() != "radian":
                     failures.append(f"{name} must be a one-dimensional radian scan-coordinate array.")
+            if "rr" in ds.variables:
+                if "nx" in ds.variables and len(ds.variables["nx"]) != ds.variables["rr"].shape[1]:
+                    failures.append("nx length does not match rr columns.")
+                if "ny" in ds.variables and len(ds.variables["ny"]) != ds.variables["rr"].shape[0]:
+                    failures.append("ny length does not match rr rows.")
             projection = str(getattr(ds, "gdal_projection", ""))
             if "+proj=geos" not in projection or "+sweep=y" not in projection:
                 failures.append("Expected geostationary gdal_projection with sweep=y is missing.")
