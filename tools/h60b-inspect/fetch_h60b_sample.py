@@ -1,20 +1,89 @@
 #!/usr/bin/env python3
-"""Fetch one recent H-SAF H60B NetCDF gzip sample using registered FTP credentials."""
+"""Discover and fetch the newest H-SAF H60B NetCDF gzip sample using registered FTP credentials."""
 from __future__ import annotations
 import argparse
 import os
-from ftplib import FTP
+from ftplib import FTP, error_perm
 from pathlib import Path
 
 HOST = "ftphsaf.meteoam.it"
-REMOTE_DIR = "/products/h60B/h60_cur_mon_data/"
+REMOTE_DIR_CANDIDATES = (
+    "/products/h60B/h60_cur_mon_data",
+    "/products/h60B/h60B_cur_mon_data",
+    "/products/h60/h60_cur_mon_data",
+    "/h60B/h60_cur_mon_data",
+    "/h60B/h60B_cur_mon_data",
+    "/h60/h60_cur_mon_data",
+)
+
+
+def directory_listing(ftp: FTP, path: str) -> list[str]:
+    try:
+        ftp.cwd(path)
+        return ftp.nlst()
+    except error_perm:
+        return []
+
+
+def locate_product_directory(ftp: FTP, requested: str | None) -> tuple[str, list[str]]:
+    if requested:
+        try:
+            ftp.cwd(requested)
+            return ftp.pwd(), ftp.nlst()
+        except error_perm as exc:
+            raise RuntimeError(f"FTP directory rejected: {requested} ({exc})") from exc
+
+    for candidate in REMOTE_DIR_CANDIDATES:
+        entries = directory_listing(ftp, candidate)
+        if entries:
+            return ftp.pwd(), entries
+
+    # H-SAF accounts may expose the product tree directly at FTP root.
+    try:
+        ftp.cwd("/")
+        root_entries = ftp.nlst()
+    except error_perm as exc:
+        raise RuntimeError(f"Could not list FTP root: {exc}") from exc
+
+    # Inspect likely product parents and discover the actual *_cur_mon_data folder.
+    parents = ["/"]
+    for entry in root_entries:
+        name = entry.rstrip("/").split("/")[-1]
+        if name.lower() in {"products", "h60", "h60b"}:
+            parents.append("/" + name if not entry.startswith("/") else entry.rstrip("/"))
+    for parent in parents:
+        entries = directory_listing(ftp, parent)
+        for entry in entries:
+            name = entry.rstrip("/").split("/")[-1]
+            if name.lower() in {"h60", "h60b"}:
+                child = parent.rstrip("/") + "/" + name
+                child_entries = directory_listing(ftp, child)
+                for subentry in child_entries:
+                    subname = subentry.rstrip("/").split("/")[-1].lower()
+                    if subname in {"h60_cur_mon_data", "h60b_cur_mon_data"}:
+                        path = child.rstrip("/") + "/" + subentry.rstrip("/").split("/")[-1]
+                        found = directory_listing(ftp, path)
+                        if found:
+                            return ftp.pwd(), found
+
+    # Provide actionable server-side visibility without exposing credentials.
+    try:
+        ftp.cwd("/")
+        visible = ftp.nlst()
+    except error_perm:
+        visible = root_entries
+    raise RuntimeError(
+        "Could not locate the H60B current-month data folder. "
+        f"FTP root entries visible to this account: {', '.join(visible[:80]) or '(none)'}"
+    )
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("storage/h60b-test"))
     parser.add_argument("--host", default=HOST)
-    parser.add_argument("--remote-dir", default=REMOTE_DIR)
+    parser.add_argument("--remote-dir", default=None,
+                        help="optional exact FTP directory; otherwise discover the H60B data folder")
     args = parser.parse_args()
 
     user = os.environ.get("HSAF_FTP_USER")
@@ -25,12 +94,12 @@ def main() -> int:
     args.out.mkdir(parents=True, exist_ok=True)
     with FTP(args.host, timeout=45) as ftp:
         ftp.login(user, password)
-        ftp.cwd(args.remote_dir)
-        names = [n for n in ftp.nlst() if n.lower().endswith(".nc.gz")]
-        if not names:
-            raise RuntimeError(f"No .nc.gz samples found in {args.remote_dir}")
-        # H-SAF product filenames normally carry their observation time; lexical sort picks latest.
-        chosen = sorted(names)[-1]
+        remote_path, names = locate_product_directory(ftp, args.remote_dir)
+        print(f"Using H-SAF directory: {remote_path}")
+        samples = [n for n in names if n.lower().endswith(".nc.gz")]
+        if not samples:
+            raise RuntimeError(f"No .nc.gz samples found in {remote_path}; visible entries: {', '.join(names[:40])}")
+        chosen = sorted(samples)[-1]
         target = args.out / Path(chosen).name
         print(f"Downloading {chosen} -> {target}")
         with target.open("wb") as handle:
