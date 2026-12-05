@@ -185,15 +185,15 @@ try {
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
 
-    // Public clients and the hourly prefetcher use the same four genuine
-    // observed frames; no synthetic animation frames are generated.
+    // Public clients and the 30-minute prefetcher use four genuine observed
+    // frames at approximately 30-minute intervals; no synthetic frames are generated.
     $latestPreparedObservation = max($eligibleTimes);
     $frames = [];
     $previousSelected = $latestPreparedObservation + 1;
-    $maximumOffsetSeconds = 30 * 60;
+    $maximumOffsetSeconds = 15 * 60;
     $requiredFrameCount = 4;
     for ($slot = 0; $slot < $requiredFrameCount; $slot++) {
-        $target = $latestPreparedObservation - ($slot * 3600);
+        $target = $latestPreparedObservation - ($slot * 1800);
         $selected = null;
         $smallestOffset = PHP_INT_MAX;
         foreach ($eligibleTimes as $candidate) {
@@ -206,7 +206,7 @@ try {
         }
         if ($selected === null || $smallestOffset > $maximumOffsetSeconds) {
             throw new RuntimeException(
-                'Four fully prepared EUMETSAT observations spaced approximately one hour apart are not yet available.'
+                'Four fully prepared EUMETSAT observations spaced approximately 30 minutes apart are not yet available.'
             );
         }
         $time = gmdate('Y-m-d\\TH:i:s\\Z', $selected);
@@ -250,7 +250,7 @@ try {
 
     echo json_encode([
         'source' => 'EUMETSAT',
-        'cadence' => 'approximately-hourly',
+        'cadence' => 'approximately-30-minute',
         'frames' => $frames,
         'refreshedAt' => gmdate('Y-m-d\TH:i:s\Z'),
         'diagnostics' => [
