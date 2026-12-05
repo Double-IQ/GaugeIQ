@@ -736,6 +736,9 @@ foreach ($locations as $locationId) {
         if ($ftpUser === '' || $ftpPassword === '') {
             $prefetchDiagnostics[$locationId]['midpointStatus'] = 'waiting_for_server_ftp_credentials';
             $prefetchDiagnostics[$locationId]['midpointMessage'] = 'H-SAF FTP credentials are not configured in config/local.php.';
+        } elseif (!function_exists('proc_open')) {
+            $prefetchDiagnostics[$locationId]['midpointStatus'] = 'php_process_execution_unavailable';
+            $prefetchDiagnostics[$locationId]['midpointMessage'] = 'PHP proc_open is disabled on this hosting account.';
         } elseif (!is_file($pythonScript) || !is_executable($python)) {
             $prefetchDiagnostics[$locationId]['midpointStatus'] = 'server_python_unavailable';
             $prefetchDiagnostics[$locationId]['midpointMessage'] = 'The configured Python executable or local midpoint worker is unavailable.';
