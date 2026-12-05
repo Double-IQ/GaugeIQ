@@ -1,63 +1,98 @@
 # GaugeIQ EUMETSAT midpoint deployment
 
-The midpoint pipeline uses the existing hourly cPanel EUMETSAT prefetch as its
-schedule authority. Once four synchronized cloud/H60B observation frames are
-prepared, cPanel writes an atomic request to:
+## Production execution: GaugeIQ cPanel server
 
-`storage/weather-map-cache/eumetsat/midpoint-jobs/location-1.json`
+The hourly `cron/prefetch-eumetsat-observations.php` job is the sole
+production orchestrator. It selects the four authoritative synchronised
+EUMETSAT cloud/H60B observation timestamps, prepares the observed cloud tiles,
+and invokes `tools/h60b-inspect/run_midpoint_local.py` as a local child process
+on the same cPanel host.
 
-The GitHub Actions workflow runs at 20 minutes past each hour. It connects to
-cPanel using pinned-host-key SFTP, reads that request, downloads the four
-matching cloud tile folders, fetches the four exact H-SAF H60B NetCDF products,
-and builds the three numerical/motion-interpolated midpoints. It uploads the
-complete package to:
+The local worker:
 
-`storage/weather-map-cache/eumetsat/midpoint-incoming/1/<job-id>/`
+1. Reads the exact job request written by the PHP cron.
+2. Reads the four already-prepared cloud tile trees directly from the local
+   GaugeIQ EUMETSAT cache. It does not download cloud tiles again.
+3. Fetches only the four matching H-SAF H60B rainfall products directly from
+   `ftphsaf.meteoam.it`.
+4. Numerically interpolates rainfall in mm/h and motion-interpolates cloud
+   tiles using optical flow.
+5. Writes the three synthetic midpoint frames into a temporary local folder.
+6. Renames the complete package into the local `midpoint-incoming` folder.
 
-The next hourly cPanel prefetch run imports the package before rotating the
-ordinary four-frame cache. The importer validates the request identity, current
-region, all four source endpoints, exact midpoint timestamps, and matching
-rainfall/cloud tile footprints. It copies all seven frames into an immutable
-generation and atomically switches the active manifest only after verification.
-If any check fails, the previous published generation remains active.
+The PHP importer validates the request, source cache generations, current
+region bounds, exact midpoint timestamps, and complete matching rainfall/cloud
+tile footprints. It then copies all seven frames into an immutable generation
+and atomically switches the active pointer. If any step fails, the previous
+complete animation remains active.
 
-## Required GitHub Actions secrets
+**There is no GitHub Actions processing, SFTP transfer, remote worker, or
+GitHub-to-cPanel handoff in the production pipeline.** GitHub Actions remains
+limited to code checks and H-SAF sample inspection tests.
 
-The H-SAF credentials already used by the inspection workflow remain:
+## cPanel server configuration
 
-- `HSAF_FTP_USER`
-- `HSAF_FTP_PASSWORD`
+### 1. Python runtime
 
-Add these six repository secrets under **GaugeIQ → Settings → Secrets and
-variables → Actions**:
+Create a Python application in cPanel (or use an existing compatible Python
+virtual environment) and install the packages listed in
+`tools/h60b-inspect/requirements-server.txt` into that environment.
 
-- `CPANEL_SFTP_HOST` — cPanel server hostname
-- `CPANEL_SFTP_PORT` — normally `22`
-- `CPANEL_SFTP_USER` — dedicated SFTP account/user
-- `CPANEL_SFTP_PRIVATE_KEY` — private key belonging to the authorized public key
-- `CPANEL_SFTP_KNOWN_HOSTS` — pinned host-key line for that host/port
-- `CPANEL_SFTP_TARGET` — absolute path to the server's
-  `storage/weather-map-cache/eumetsat` directory
+The required packages are NumPy, netCDF4, Rasterio, OpenCV headless, and Pillow.
+The environment must be able to read/write the GaugeIQ cache and execute local
+Python child processes from PHP.
 
-Use a dedicated key with access limited to the GaugeIQ cache directory. Add the
-public key to the cPanel account's authorized SSH keys. Do not disable host-key
-verification and do not use an unverified `ssh-keyscan` result as the trust
-source. The workflow rejects unknown host keys.
+Set the absolute interpreter path in the existing `weather_map_cache`
+configuration array in the server-only `config/local.php` file:
 
-Never paste a private key or password into a chat or commit it to the repository.
-The live deployment workflow must not be enabled until these secrets are
-configured and a real SFTP transfer has been verified.
+```php
+'python_executable' => '/home/CPANEL_USER/virtualenv/APP_PATH/3.XX/bin/python',
+```
 
-## Activation and verification
+Replace the example path with the actual interpreter path shown by cPanel.
+If omitted, GaugeIQ tries `/usr/bin/python3`.
 
-1. Configure the six SFTP secrets.
-2. Run **Build EUMETSAT temporal midpoint frames** manually for location 1.
-3. Confirm the workflow uploads a package for the current cPanel job ID.
-4. Allow the next hourly cPanel prefetch to import it.
-5. Confirm the public frames API returns seven frames and the tile API serves
-   both layers for every frame.
-6. Confirm playback remains at 700 ms and the three synthetic frames are marked
-   as 50:50 interpolated frames.
+### 2. H-SAF credentials
 
-Until those checks pass, the current complete four-observation animation stays
-available and no incomplete midpoint set is published.
+Add these server-only values to the returned configuration array in
+`config/local.php` (merge them into the existing array; do not replace the
+other settings):
+
+```php
+'hsaf_ftp' => [
+    'user' => 'YOUR_HSAF_FTP_USERNAME',
+    'password' => 'YOUR_HSAF_FTP_PASSWORD',
+],
+```
+
+Keep the file private and outside the public web root where possible. Do not
+commit credentials or send them in chat. These are the H-SAF FTP credentials
+previously used by the inspection workflow; production now reads them locally
+from cPanel.
+
+### 3. Runtime requirements
+
+The PHP hosting environment must permit `proc_open`, and the configured
+Python interpreter must be executable by the PHP cron user. The Python
+environment must include all packages above. The H-SAF FTP host must be
+reachable outbound from the cPanel server.
+
+The worker writes only inside the existing GaugeIQ weather-map cache. It uses
+the hourly PHP cron's lock and does not change the browser polling interval or
+the 700 ms animation playback interval.
+
+## Verification before activation
+
+After deployment, run the existing hourly prefetch from GaugeIQ Admin and
+inspect its server-side diagnostics. A successful production run must show:
+
+- Four genuine, synchronised observation timestamps.
+- A local midpoint worker completion for that exact source generation.
+- Three synthetic frames with exact 50:50 midpoint timestamps.
+- Seven published frames in the active manifest.
+- Both rainfall and cloud tiles present for every frame at every expected z2-z4
+  tile path.
+
+Until all checks pass, the public API continues serving the previous complete
+four-frame or seven-frame generation. Do not treat a CI test as proof that the
+cPanel Python runtime or H-SAF FTP connectivity is configured.
