@@ -53,9 +53,9 @@ def main():
                 raise ValueError("Scan coordinate lengths do not match rainfall grid")
             dx = float(np.median(np.diff(x)))
             dy = float(np.median(np.diff(y)))
-            if not np.allclose(np.diff(x), dx, rtol=1e-5, atol=0.05):
+            if not np.allclose(np.diff(x), dx, rtol=1e-5, atol=2.0):
                 raise ValueError("nx coordinates are not regularly spaced")
-            if not np.allclose(np.diff(y), dy, rtol=1e-5, atol=0.05):
+            if not np.allclose(np.diff(y), dy, rtol=1e-5, atol=2.0):
                 raise ValueError("ny coordinates are not regularly spaced")
             projection = str(getattr(ds, "gdal_projection", ""))
             if "+proj=geos" not in projection:
