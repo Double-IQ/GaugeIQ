@@ -33,7 +33,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install inspection dependencies
-        run: python -m pip install --upgrade pip numpy netCDF4 pyproj rasterio opencv-python-headless
+        run: python -m pip install --upgrade pip numpy netCDF4 pyproj rasterio opencv-python-headless pillow
 
       - name: Verify credentials are configured
         run: |
