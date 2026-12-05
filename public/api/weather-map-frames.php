@@ -201,7 +201,7 @@ try {
     ): ?array {
         $selectedFrames = [];
         $previousSelected = $latestPreparedObservation + 1;
-        for ($slot = 0; $slot < $requiredFrameCount; $slot++) {
+        for ($slot = 0; $slot < $frameCount; $slot++) {
             $target = $latestPreparedObservation - ($slot * $cadenceSeconds);
             $selected = null;
             $smallestOffset = PHP_INT_MAX;
@@ -222,14 +222,14 @@ try {
         return $selectedFrames;
     };
 
-    $selectedTimestamps = $selectCadence(1800);
+    $selectedTimestamps = $selectCadence(1800, 7);
     if ($selectedTimestamps === null) {
         // The hourly fallback deliberately uses four frames, matching the
         // original lighter animation rather than stretching it to seven hours.
         $requiredFrameCount = 4;
         $selectedCadenceSeconds = 3600;
         $selectedCadenceLabel = 'approximately-hourly-fallback';
-        $selectedTimestamps = $selectCadence($selectedCadenceSeconds);
+        $selectedTimestamps = $selectCadence($selectedCadenceSeconds, 4);
     }
     if ($selectedTimestamps === null) {
         throw new RuntimeException(
