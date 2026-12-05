@@ -36,15 +36,19 @@
             const fmt = value => value ? formatTime(value) : 'Unavailable';
             const age = Number.isFinite(Number(item.latestCommonAgeMinutes)) ? Number(item.latestCommonAgeMinutes) + ' min' : 'Unknown';
             const coverage = item.tileCoverage && typeof item.tileCoverage === 'object' ? item.tileCoverage : {};
-            const maxTiles = Number.isFinite(Number(coverage.maximumTilesForTwoSourceFrames))
-                ? Number(coverage.maximumTilesForFourFrames).toLocaleString() : 'Unknown';
+            const maxTiles = Number.isFinite(Number(coverage.maximumTilesForSelectedObservedFrames))
+                ? Number(coverage.maximumTilesForSelectedObservedFrames).toLocaleString() : 'Unknown';
+            const expectedFrames = Number.isFinite(Number(item.expectedFrameCount))
+                ? Number(item.expectedFrameCount) : frames.length;
+            const interpolatedFrames = Number.isFinite(Number(coverage.interpolatedFrames))
+                ? Number(coverage.interpolatedFrames) : 0;
             return '<section class="admin-prefetch-diagnostic-location"><strong>Location ' + id + '</strong>' +
                 '<dl><dt>Cloud feed latest</dt><dd>' + fmt(layers['msg_fes:clm']) + '</dd>' +
                 '<dt>Precipitation feed latest</dt><dd>' + fmt(layers['msg_fes:h60b']) + '</dd>' +
                 '<dt>Latest shared observation</dt><dd>' + fmt(item.latestCommon) + ' · ' + age + ' old</dd>' +
-                '<dt>Maximum tiles for two source observations</dt><dd>' + maxTiles + '</dd>' +
-                '<dt>Observed frames verified</dt><dd>' + (Number.isFinite(Number(item.preparedFrameCount)) ? Number(item.preparedFrameCount) + ' / 4' : 'Not verified yet') + '</dd>' +
-                '<dt>Interpolated frames</dt><dd>4</dd></dl>' +
+                '<dt>Maximum tiles for selected observed frames</dt><dd>' + maxTiles + '</dd>' +
+                '<dt>Observed frames verified</dt><dd>' + (Number.isFinite(Number(item.preparedFrameCount)) ? Number(item.preparedFrameCount) + ' / ' + expectedFrames : 'Not verified yet') + '</dd>' +
+                '<dt>Interpolated frames</dt><dd>' + interpolatedFrames + '</dd></dl>' +
                 (frames.length ? '<p>Frames selected: ' + frames.map(fmt).join(' · ') + '</p>' : '') +
                 (Array.isArray(item.verifiedPreparedFrames) && item.verifiedPreparedFrames.length ? '<p>Verified ready: ' + item.verifiedPreparedFrames.map(fmt).join(' · ') + '</p>' : '') + '</section>';
         });
@@ -86,11 +90,11 @@
             if (nextExpected) {
                 const lastRun = data.finished_at ? new Date(data.finished_at) : null;
                 const nextRun = lastRun && !Number.isNaN(lastRun.getTime()) ? new Date(lastRun.getTime() + 3600000) : null;
-                nextExpected.textContent = 'Next expected update: ' + (nextRun ? nextRun.toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg', hourCycle: 'h23' }) + ' SAST' : 'Waiting for first completed prefetch') + ' (hourly schedule)';
+                nextExpected.textContent = 'Next expected update: ' + (nextRun ? nextRun.toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg', hourCycle: 'h23' }) + ' SAST' : 'Waiting for first completed prefetch') + ' (current hourly cron schedule)';
             }
             if (data.status === 'running') {
                 const started = formatTime(data.started_at);
-                showStatus('Preparing four observed satellite frames…' + (started ? ' Started ' + started + '.' : ''));
+                showStatus('Preparing synchronised observed satellite frames…' + (started ? ' Started ' + started + '.' : ''));
                 button.disabled = true;
                 schedulePoll();
                 return;
@@ -119,7 +123,7 @@
     };
 
     if (flushButton) flushButton.addEventListener('click', async () => {
-        if (!window.confirm('Flush ALL cached satellite data for every configured location? This deletes the four observed frames and their prepared markers. The next prefetch downloads four observed frames again.')) return;
+        if (!window.confirm('Flush ALL cached satellite data for every configured location? This deletes the selected observed frames and their prepared markers. The next prefetch rebuilds the complete available frame set.')) return;
         flushButton.disabled = true;
         try {
             const response = await fetch(endpoint, {
@@ -138,7 +142,7 @@
     });
 
     button.addEventListener('click', async () => {
-        if (!window.confirm('Run the EUMETSAT satellite prefetch now? This downloads four synchronised observed frames.')) return;
+        if (!window.confirm('Run the EUMETSAT satellite prefetch now? It selects seven synchronised 30-minute observations when available, otherwise four synchronised hourly observations.')) return;
         button.disabled = true;
         button.classList.add('gaugeiq-is-loading');
         showStatus('Starting satellite frame preparation…');
@@ -152,7 +156,7 @@
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Could not start the satellite prefetch.');
-            showStatus('Four observed satellite frames are being prepared. This may take a few minutes.');
+            showStatus('Synchronised observed satellite frames are being prepared. This may take a few minutes.');
             schedulePoll();
         } catch (error) {
             button.disabled = false;
