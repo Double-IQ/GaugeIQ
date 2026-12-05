@@ -13,6 +13,7 @@ import cv2
 import numpy as np
 import rasterio
 from netCDF4 import Dataset
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -80,6 +81,9 @@ def test_cloud_motion_midpoint(tmp: Path) -> None:
     ], check=True)
     result = cv2.imread(str(output), cv2.IMREAD_UNCHANGED)
     assert result is not None and result.shape == a.shape
+    with Image.open(output) as saved:
+        assert saved.format == "PNG" and saved.mode == "RGBA"
+        assert saved.size == (64, 64)
     # The moving feature should be represented around the temporal midpoint,
     # rather than remain solely at either endpoint's original position.
     alpha = result[:, :, 3]
