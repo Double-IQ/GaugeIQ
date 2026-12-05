@@ -24,6 +24,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 RAIN_WORKER = ROOT / "interpolate_h60b_midpoint.py"
 CLOUD_WORKER = ROOT / "interpolate_cloud_midpoint.py"
+TILE_RENDERER = ROOT / "render_rainfall_tiles.py"
 
 
 def parse_time(value: str) -> datetime:
@@ -42,7 +43,8 @@ def run(command: list[str]) -> None:
 
 
 def build(times: list[str], rainfall_files: list[Path],
-          cloud_root: Path, output: Path) -> dict:
+          cloud_root: Path, output: Path, bounds: tuple[float, float, float, float],
+          min_zoom: int = 2, max_zoom: int = 4) -> dict:
     if len(times) != 4 or len(rainfall_files) != 4:
         raise ValueError("Exactly four genuine endpoint times and H60B files are required")
     parsed = [parse_time(value) for value in times]
@@ -84,6 +86,14 @@ def build(times: list[str], rainfall_files: list[Path],
                 "--out", str(rainfall_out), "--fraction", "0.5",
             ])
 
+            rainfall_tile_dir = staging / "precipitation" / key
+            run([
+                sys.executable, str(TILE_RENDERER), str(rainfall_out),
+                "--out", str(rainfall_tile_dir),
+                "--bounds", *(str(value) for value in bounds),
+                "--min-zoom", str(min_zoom), "--max-zoom", str(max_zoom),
+            ])
+
             cloud_out_dir = staging / "cloud_cover" / key
             tile_count = 0
             for relative in sorted(tile_sets[0], key=lambda item: item.as_posix()):
@@ -103,7 +113,9 @@ def build(times: list[str], rainfall_files: list[Path],
                 "sourceStart": earlier.isoformat(timespec="seconds").replace("+00:00", "Z"),
                 "sourceEnd": later.isoformat(timespec="seconds").replace("+00:00", "Z"),
                 "fraction": 0.5,
-                "rainfall": f"rainfall/{key}.tif",
+                "rainfallRaster": f"rainfall/{key}.tif",
+                "rainfallTileDirectory": f"precipitation/{key}",
+                "rainfallTileCount": sum(1 for _ in rainfall_tile_dir.rglob("*.png")),
                 "cloudTileDirectory": f"cloud_cover/{key}",
                 "cloudTileCount": tile_count,
             })
@@ -140,11 +152,17 @@ def main() -> int:
                         help="Directory containing one YYYYmmddHHMM subdirectory per endpoint")
     parser.add_argument("--output", type=Path, required=True,
                         help="New output directory; it must not already exist")
+    parser.add_argument("--bounds", nargs=4, type=float, required=True,
+                        metavar=("WEST", "SOUTH", "EAST", "NORTH"),
+                        help="The current server-configured region bounds")
+    parser.add_argument("--min-zoom", type=int, default=2)
+    parser.add_argument("--max-zoom", type=int, default=4)
     args = parser.parse_args()
-    manifest = build(args.times, args.rainfall_files, args.cloud_root, args.output)
+    manifest = build(args.times, args.rainfall_files, args.cloud_root, args.output,
+                     tuple(args.bounds), args.min_zoom, args.max_zoom)
     print(f"Published {len(manifest['interpolatedFrames'])} midpoint frames to {args.output}")
     for frame in manifest["interpolatedFrames"]:
-        print(f"{frame['time']} · {frame['cloudTileCount']} cloud tiles · {frame['sourceStart']} → {frame['sourceEnd']}")
+        print(f"{frame['time']} · {frame['rainfallTileCount']} rain tiles · {frame['cloudTileCount']} cloud tiles · {frame['sourceStart']} → {frame['sourceEnd']}")
     return 0
 
 
