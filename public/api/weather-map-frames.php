@@ -185,8 +185,8 @@ try {
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
 
-    // Public clients and the hourly prefetcher use the same four genuine
-    // observed frames; no synthetic animation frames are generated.
+    // The hourly prefetcher selects four genuine synchronized observations.
+    // A complete seven-frame generation, when available, is substituted below.
     $latestPreparedObservation = max($eligibleTimes);
     $frames = [];
     $previousSelected = $latestPreparedObservation + 1;
