@@ -666,7 +666,7 @@ foreach ($locations as $locationId) {
     // matching cloud tiles over authenticated SFTP and returns only generated
     // midpoint tiles; this request never changes the live published frames.
     $chronologicalTimes = array_values(array_reverse($verifiedPreparedFrames));
-    $sourcePreparedAt = array_values(array_map(static fn(array $item): string => (string)$item['preparedAt'], $verifiedEndpointFrames));
+    $sourcePreparedAt = array_values(array_map(static fn(array $item): string => (string)$item['preparedAt'], array_reverse($verifiedEndpointFrames)));
     $midpointJobsDir = $prefetchCacheRoot . '/midpoint-jobs';
     $midpointRequestPath = $midpointJobsDir . '/location-' . (int)$locationId . '.json';
     $activePointerPath = $prefetchCacheRoot . '/prepared/active-animation-' . $regionHash . '.json';
