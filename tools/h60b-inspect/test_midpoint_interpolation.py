@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import json
 import subprocess
 import sys
 import tempfile
@@ -14,6 +15,8 @@ import rasterio
 from netCDF4 import Dataset
 
 ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+from build_midpoint_sequence import build as build_midpoint_sequence
 
 
 def make_h60b(path: Path, values: np.ndarray) -> None:
@@ -82,12 +85,55 @@ def test_cloud_motion_midpoint(tmp: Path) -> None:
     assert alpha[20:32, 12:28].max() > 0
 
 
+
+def test_complete_three_frame_sequence(tmp: Path) -> None:
+    times = [
+        "2026-12-05T10:00:00Z",
+        "2026-12-05T11:00:00Z",
+        "2026-12-05T12:00:00Z",
+        "2026-12-05T13:00:00Z",
+    ]
+    rainfall_files = []
+    cloud_root = tmp / "cloud-endpoints"
+    for index, value in enumerate(times):
+        rainfall = tmp / f"endpoint-{index}.nc"
+        make_h60b(rainfall, np.full((8, 8), 10 + index * 10, dtype=np.int16))
+        rainfall_files.append(rainfall)
+
+        key = value[0:4] + value[5:7] + value[8:10] + value[11:13] + value[14:16]
+        tile_dir = cloud_root / key / "2" / "1"
+        tile_dir.mkdir(parents=True, exist_ok=True)
+        cloud = np.zeros((64, 64, 4), dtype=np.uint8)
+        cloud[20:32, 10 + index:22 + index, :3] = 180
+        cloud[20:32, 10 + index:22 + index, 3] = 255
+        cv2.imwrite(str(tile_dir / "1.png"), cv2.cvtColor(cloud, cv2.COLOR_RGBA2BGRA))
+
+    output = tmp / "complete-seven-frame-set"
+    manifest = build_midpoint_sequence(times, rainfall_files, cloud_root, output)
+    assert len(manifest["sourceObservations"]) == 4
+    frames = manifest["interpolatedFrames"]
+    assert len(frames) == 3
+    assert [frame["time"] for frame in frames] == [
+        "2026-12-05T10:30:00Z",
+        "2026-12-05T11:30:00Z",
+        "2026-12-05T12:30:00Z",
+    ]
+    assert all(frame["type"] == "interpolated" for frame in frames)
+    assert all(frame["fraction"] == 0.5 for frame in frames)
+    assert all(frame["cloudTileCount"] == 1 for frame in frames)
+    assert all((output / frame["rainfall"]).is_file() for frame in frames)
+    assert all((output / frame["cloudTileDirectory"] / "2" / "1" / "1.png").is_file()
+               for frame in frames)
+    saved = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
+    assert saved == manifest
+
 def main() -> None:
     with tempfile.TemporaryDirectory(prefix="gaugeiq-midpoint-test-") as directory:
         tmp = Path(directory)
         test_numeric_rainfall_midpoint(tmp)
         test_cloud_motion_midpoint(tmp)
-    print("H60B numeric and cloud optical-flow midpoint tests passed.")
+        test_complete_three_frame_sequence(tmp)
+    print("H60B numeric, cloud optical-flow, and complete three-midpoint sequence tests passed.")
 
 
 if __name__ == "__main__":
