@@ -30,9 +30,25 @@
     const renderDiagnostics = data => {
         if (!diagnosticsView) return;
         const locations = data.diagnostics && typeof data.diagnostics === 'object' ? data.diagnostics : {};
-        const blocks = Object.entries(locations).map(([id, item]) => {
+        diagnosticsView.replaceChildren();
+        const make = (tag, className, value) => {
+            const element = document.createElement(tag);
+            if (className) element.className = className;
+            if (value !== undefined) element.textContent = value;
+            return element;
+        };
+        Object.entries(locations).forEach(([id, item]) => {
             const layers = item.latestByLayer || {};
             const frames = Array.isArray(item.selectedFrames) ? item.selectedFrames : [];
+            const readyFrames = Array.isArray(item.verifiedPreparedFrames) ? item.verifiedPreparedFrames : [];
+            const readySet = new Set(readyFrames.map(value => {
+                const time = Date.parse(value);
+                return Number.isNaN(time) ? String(value) : String(time);
+            }));
+            const isReady = value => {
+                const time = Date.parse(value);
+                return readySet.has(Number.isNaN(time) ? String(value) : String(time));
+            };
             const fmt = value => value ? formatTime(value) : 'Unavailable';
             const age = Number.isFinite(Number(item.latestCommonAgeMinutes)) ? Number(item.latestCommonAgeMinutes) + ' min' : 'Unknown';
             const coverage = item.tileCoverage && typeof item.tileCoverage === 'object' ? item.tileCoverage : {};
@@ -40,31 +56,47 @@
                 ? Number(coverage.maximumTilesForSelectedObservedFrames).toLocaleString() : 'Unknown';
             const expectedFrames = Number.isFinite(Number(item.expectedFrameCount))
                 ? Number(item.expectedFrameCount) : frames.length;
+            const preparedCount = Number.isFinite(Number(item.preparedFrameCount)) ? Number(item.preparedFrameCount) : readyFrames.length;
             const interpolatedFrames = Number.isFinite(Number(coverage.interpolatedFrames))
                 ? Number(coverage.interpolatedFrames) : 0;
-            return '<section class="admin-prefetch-diagnostic-location"><strong>Location ' + id + '</strong>' +
-                '<dl><dt>Cloud feed latest</dt><dd>' + fmt(layers['msg_fes:clm']) + '</dd>' +
-                '<dt>Precipitation feed latest</dt><dd>' + fmt(layers['msg_fes:h60b']) + '</dd>' +
-                '<dt>Latest shared observation</dt><dd>' + fmt(item.latestCommon) + ' · ' + age + ' old</dd>' +
-                '<dt>Maximum tiles for selected observed frames</dt><dd>' + maxTiles + '</dd>' +
-                '<dt>Observed frames verified</dt><dd>' + (Number.isFinite(Number(item.preparedFrameCount)) ? Number(item.preparedFrameCount) + ' / ' + expectedFrames : 'Not verified yet') + '</dd>' +
-                '<dt>Interpolated frames</dt><dd>' + interpolatedFrames + '</dd></dl>' +
-                (frames.length ? '<p>Frames selected: ' + frames.map(fmt).join(' · ') + '</p>' : '') +
-                (Array.isArray(item.verifiedPreparedFrames) && item.verifiedPreparedFrames.length ? '<p>Verified ready: ' + item.verifiedPreparedFrames.map(fmt).join(' · ') + '</p>' : '') + '</section>';
+            const section = make('section', 'admin-prefetch-diagnostic-location');
+            section.appendChild(make('strong', '', 'Location ' + id));
+            const dl = make('dl', 'admin-prefetch-diagnostic-facts');
+            const fact = (label, value) => {
+                dl.append(make('dt', '', label), make('dd', '', value));
+            };
+            fact('Cloud feed latest', fmt(layers['msg_fes:clm']));
+            fact('Precipitation feed latest', fmt(layers['msg_fes:h60b']));
+            fact('Latest shared observation', fmt(item.latestCommon) + ' · ' + age + ' old');
+            fact('Maximum tiles for selected frames', maxTiles);
+            fact('Observed frames verified', preparedCount + ' / ' + expectedFrames);
+            fact('Interpolated frames', String(interpolatedFrames));
+            section.appendChild(dl);
+            if (frames.length) {
+                const allReady = frames.length === readyFrames.length && frames.every(isReady);
+                const frameHeader = make('div', 'admin-prefetch-frame-header');
+                frameHeader.append(
+                    make('strong', '', 'OBSERVATION FRAME SET'),
+                    make('span', 'admin-prefetch-frame-summary' + (allReady ? ' is-ready' : ''), preparedCount + ' / ' + expectedFrames + ' READY')
+                );
+                section.appendChild(frameHeader);
+                const list = make('ol', 'admin-prefetch-frame-list');
+                frames.forEach((frame, index) => {
+                    const row = make('li', 'admin-prefetch-frame-row');
+                    const time = make('span', 'admin-prefetch-frame-time', fmt(frame));
+                    const ready = isReady(frame);
+                    row.append(time, make('span', 'admin-prefetch-frame-state' + (ready ? ' is-ready' : ' is-pending'), ready ? 'READY' : 'PENDING'));
+                    list.appendChild(row);
+                });
+                section.appendChild(list);
+            }
+            diagnosticsView.appendChild(section);
         });
-        diagnosticsView.replaceChildren();
-        if (blocks.length) {
-            blocks.forEach(html => { const wrap = document.createElement('div'); wrap.innerHTML = html; diagnosticsView.appendChild(wrap.firstElementChild); });
-        }
         if (data.api_diagnostic && typeof data.api_diagnostic === 'object') {
             const diagnostic = data.api_diagnostic;
-            const section = document.createElement('section');
-            section.className = 'admin-prefetch-diagnostic-location';
-            const heading = document.createElement('strong');
-            heading.textContent = 'Public frames API · Location ' + (diagnostic.locationId || '1');
-            const detail = document.createElement('p');
-            detail.textContent = (diagnostic.checkedAt ? formatTime(diagnostic.checkedAt) + ' · ' : '') + (diagnostic.message || 'No failure detail recorded.');
-            section.append(heading, detail);
+            const section = make('section', 'admin-prefetch-diagnostic-location');
+            section.appendChild(make('strong', '', 'Public frames API · Location ' + (diagnostic.locationId || '1')));
+            section.appendChild(make('p', '', (diagnostic.checkedAt ? formatTime(diagnostic.checkedAt) + ' · ' : '') + (diagnostic.message || 'No failure detail recorded.')));
             diagnosticsView.appendChild(section);
         }
         diagnosticsView.hidden = diagnosticsView.childElementCount === 0;
@@ -114,7 +146,8 @@
                 };
                 metric('LATEST OBSERVATION', progress.frame ? formatTime(progress.frame) : 'Waiting for observation');
                 metric('FRAME SET', frameValue, cadence);
-                metric('CURRENT TILE', tileDetail);
+                if (percent >= 100) metric('PREPARATION', 'All tiles verified');
+                else metric('CURRENT TILE', tileDetail);
                 progressText.replaceChildren(heading, totalLine, progressBar, details);
             } else if (progressWrap && data.status !== 'running') {
                 progressWrap.hidden = true;
