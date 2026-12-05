@@ -657,6 +657,30 @@ foreach ($locations as $locationId) {
     $prefetchDiagnostics[$locationId]['preparedFrameCount'] = count($verifiedPreparedFrames);
     $prefetchDiagnostics[$locationId]['verifiedPreparedFrames'] = $verifiedPreparedFrames;
 
+    // Publish the complete frame set as one atomic pointer only after every
+    // frame marker and tile footprint has been verified. Public clients keep
+    // reading the previous set until this replacement file is renamed in.
+    if (count($verifiedEndpointFrames) !== $expectedFrameCount) {
+        throw new RuntimeException('Cannot publish an incomplete EUMETSAT frame set for Location ' . $locationId . '.');
+    }
+    $publishedSetPath = $preparedDir . '/published-set-' . $regionHash . '.json';
+    $publishedSetData = [
+        'bounds' => $bounds,
+        'minZoom' => 2,
+        'maxZoom' => 4,
+        'cadence' => $scheduleCadence,
+        'expectedFrameCount' => $expectedFrameCount,
+        'frames' => $verifiedEndpointFrames,
+        'publishedAt' => gmdate('c'),
+    ];
+    $publishedSetTmp = $publishedSetPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+    $publishedSetJson = json_encode($publishedSetData, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+    if (file_put_contents($publishedSetTmp, $publishedSetJson, LOCK_EX) !== strlen($publishedSetJson) ||
+        !rename($publishedSetTmp, $publishedSetPath)) {
+        @unlink($publishedSetTmp);
+        throw new RuntimeException('Could not atomically publish the complete EUMETSAT frame set for Location ' . $locationId . '.');
+    }
+
     $locationProgress['completed_frames'] = count($verifiedPreparedFrames);
     $locationProgress['stage'] = 'verified ' . count($verifiedPreparedFrames) . ' of ' . $expectedFrameCount . ' observed frames (' . ($scheduleCadence === 'approximately-30-minute' ? '30-minute mode' : 'hourly mode') . ')';
     $locationProgress['completed_tiles'] = (int)$locationProgress['total_tiles'];
@@ -706,7 +730,8 @@ $preparedDir = $prefetchCacheRoot . '/prepared';
 if (is_dir($preparedDir)) {
     foreach (new DirectoryIterator($preparedDir) as $markerEntry) {
         if ($markerEntry->isDot() || !$markerEntry->isFile() || $markerEntry->getExtension() !== 'json' ||
-            str_starts_with($markerEntry->getFilename(), 'animation-')) continue;
+            str_starts_with($markerEntry->getFilename(), 'animation-') ||
+            str_starts_with($markerEntry->getFilename(), 'published-set-')) continue;
         if (!isset($activePreparedMarkers[$markerEntry->getFilename()])) @unlink($markerEntry->getPathname());
     }
 }

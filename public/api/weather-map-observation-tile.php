@@ -58,7 +58,7 @@ try {
     $regionDirectory = $cacheRoot . '/' . $regionHash;
     $directory = $regionDirectory . '/' . $date->format('YmdHi') . '/' . $variable . '/' . $z . '/' . $x;
 
-    // Six-frame animation URLs carry the published generation. Resolve their
+    // Legacy animation URLs carry the published generation. Resolve their
     // timestamp through that immutable generation manifest so old clients can
     // finish loading the previous complete animation during publication.
     $generation = trim((string)($_GET['v'] ?? ''));
@@ -77,7 +77,7 @@ try {
         }
         $cachePath = is_array($matchedFrame) ? (string)($matchedFrame['cachePath'] ?? '') : '';
         if ($cachePath === '' ||
-            preg_match('~^animations/' . preg_quote($generation, '~') . '/frame-[0-5]$~', $cachePath) !== 1) {
+            preg_match('~^animations/' . preg_quote($generation, '~') . '/frame-[0-6]$~', $cachePath) !== 1) {
             observationTileFail(503, 'The requested animation frame is not part of a published generation.');
         }
         $directory = $regionDirectory . '/' . $cachePath . '/' . $variable . '/' . $z . '/' . $x;
