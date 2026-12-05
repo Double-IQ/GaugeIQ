@@ -27,7 +27,7 @@ if (!is_dir($prefetchCacheRoot) && !mkdir($prefetchCacheRoot, 0750, true) && !is
     throw new RuntimeException('EUMETSAT cache directory is unavailable.');
 }
 
-// Prevent overlapping hourly runs from duplicating upstream requests or racing
+// Prevent overlapping 30-minute runs from duplicating upstream requests or racing
 // prepared-frame publication. Acquire this before touching shared status so a
 // skipped overlapping run cannot overwrite the active run's progress or result.
 $prefetchLock = fopen($prefetchCacheRoot . '/prefetch.lock', 'c');
@@ -291,9 +291,9 @@ foreach ($locations as $locationId) {
         $_GET = $oldGet;
     }
     $schedule = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
-    if (!is_array($schedule['frames'] ?? null) || count($schedule['frames']) !== 4) {
+    if (!is_array($schedule['frames'] ?? null) || count($schedule['frames']) !== 7) {
         $reason = is_array($schedule) ? trim((string)($schedule['error'] ?? '')) : '';
-        throw new RuntimeException('The EUMETSAT API did not return four genuine observed frames for Location ' . $locationId . '.' . ($reason !== '' ? ' ' . $reason : ''));
+        throw new RuntimeException('The EUMETSAT API did not return seven genuine observed frames for Location ' . $locationId . '.' . ($reason !== '' ? ' ' . $reason : ''));
     }
     $diagnostics = is_array($schedule['diagnostics'] ?? null) ? $schedule['diagnostics'] : [];
     $latestByLayer = is_array($diagnostics['latestByLayer'] ?? null) ? $diagnostics['latestByLayer'] : [];
@@ -390,7 +390,7 @@ foreach ($locations as $locationId) {
     $locationProgress = [
         'location' => (string)$locationId, 'frame' => '', 'layer' => '', 'zoom' => null,
         'tile' => '', 'stage' => 'starting', 'completed_tiles' => 0,
-        'total_tiles' => $tilesPerFramePerLayer * 2 * 4, // four genuine observations across two layers
+        'total_tiles' => $tilesPerFramePerLayer * 2 * 7, // seven genuine observations across two layers
     ];
     $publishTileProgress();
 
@@ -652,12 +652,12 @@ foreach ($locations as $locationId) {
     $prefetchDiagnostics[$locationId]['verifiedPreparedFrames'] = $verifiedPreparedFrames;
 
     $locationProgress['completed_frames'] = count($verifiedPreparedFrames);
-    $locationProgress['stage'] = 'verified ' . count($verifiedPreparedFrames) . ' of 4 observed frames';
+    $locationProgress['stage'] = 'verified ' . count($verifiedPreparedFrames) . ' of 7 observed frames';
     $locationProgress['completed_tiles'] = (int)$locationProgress['total_tiles'];
     $publishTileProgress();
 }
 
-// Keep the four genuine observed frames required by the map per
+// Keep the seven genuine observed frames required by the map per
 // configured location. New frames are fully written and their prepared markers
 // published above before any older frame is removed. If preparation fails, this
 // cleanup is never reached and the previous complete animation remains available.
