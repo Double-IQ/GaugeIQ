@@ -40,6 +40,9 @@ jobs:
           test -n "$HSAF_FTP_USER" || { echo "::error::Repository secret HSAF_FTP_USER is missing"; exit 1; }
           test -n "$HSAF_FTP_PASSWORD" || { echo "::error::Repository secret HSAF_FTP_PASSWORD is missing"; exit 1; }
 
+      - name: Compile midpoint and SFTP integration scripts
+        run: python -m compileall -q tools/h60b-inspect
+
       - name: Test true temporal midpoint workers
         run: python tools/h60b-inspect/test_midpoint_interpolation.py
 
