@@ -524,8 +524,8 @@ protocolOptions.fileReaderConfig = {
                 hour: '2-digit',
                 minute: '2-digit'
             });
-            frameTimeLabel.textContent = label + (frame.interpolated ? ' · 50:50' : '');
-            if (frameProgressBar) {
+            if (frameTimeLabel && frameProgressBar) {
+                frameTimeLabel.textContent = label + (frame.interpolated ? ' · 50:50' : '');
                 const frameCount = Math.max(1, selectedAnimationFrames().length);
                 const indicatorPosition = ((index + 0.5) / frameCount) * 100;
                 frameTimeLabel.style.left = indicatorPosition + '%';
@@ -1130,7 +1130,7 @@ protocolOptions.fileReaderConfig = {
                 ? 'Checking saved Combined map against the current frame…'
                 : 'Loading combined weather layers…');
 
-            frameTimeLabel.textContent = 'Weather frames';
+            if (frameTimeLabel) frameTimeLabel.textContent = 'Weather frames';
 
             let snapshotMatchesLatest = false;
             (async () => {

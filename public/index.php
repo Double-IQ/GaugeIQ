@@ -1354,12 +1354,6 @@ if ($current && !empty($current['observed_at'])) {
         </header>
         <div class="gaugeiq-weather-map-timeline">
             <button id="map-animation-toggle" class="gaugeiq-weather-map-action" type="button" aria-pressed="false" disabled>Play</button>
-            <div class="gaugeiq-weather-map-progress-wrap">
-                <span id="map-frame-time" aria-live="polite">Preparing weather frames…</span>
-                <div id="map-frame-progress" class="gaugeiq-weather-map-progress" role="progressbar" aria-label="Weather animation progress" aria-valuemin="1" aria-valuemax="6" aria-valuenow="1" aria-valuetext="Frame 1 of 6">
-                    <span class="is-current"></span><span></span><span></span><span></span><span></span><span></span>
-                </div>
-            </div>
         </div>
         <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchLabel">Prefetch status · checking…</span><span id="weatherMapPrefetchTiles">— / —</span></div>
         <div id="map" class="gaugeiq-weather-map-canvas"
