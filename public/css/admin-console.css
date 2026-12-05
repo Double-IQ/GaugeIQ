@@ -259,3 +259,20 @@ body.gaugeiq-update-running{overflow:hidden}
 :root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-progress-total strong,
 :root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-progress-metric strong,
 :root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-next strong{color:#243449}
+
+/* Compact observation frame verification list. */
+.admin-prefetch-diagnostic-facts{margin-bottom:12px}
+.admin-prefetch-frame-header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:13px;padding-top:11px;border-top:1px solid var(--border)}
+.admin-prefetch-frame-header>strong{font-size:9px;letter-spacing:.12em;color:var(--muted)}
+.admin-prefetch-frame-summary{font-size:9px;font-weight:800;letter-spacing:.06em;color:#83cde9}
+.admin-prefetch-frame-summary.is-ready{color:#65d89a}
+.admin-prefetch-frame-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px 8px;margin:9px 0 0;padding:0;list-style:none}
+.admin-prefetch-frame-row{display:flex;align-items:center;justify-content:space-between;gap:7px;min-width:0;padding:7px 8px;border:1px solid rgba(148,163,184,.14);border-radius:8px;background:rgba(127,127,127,.045)}
+.admin-prefetch-frame-time{min-width:0;overflow-wrap:anywhere;color:var(--text);font-size:10px;font-variant-numeric:tabular-nums}
+.admin-prefetch-frame-state{flex:0 0 auto;font-size:8px;font-weight:800;letter-spacing:.06em}
+.admin-prefetch-frame-state.is-ready{color:#65d89a}
+.admin-prefetch-frame-state.is-pending{color:#e8bd67}
+@media(max-width:520px){.admin-prefetch-frame-list{grid-template-columns:1fr}}
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-frame-time{color:#243449}
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-frame-summary.is-ready,
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-frame-state.is-ready{color:#18794e}

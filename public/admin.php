@@ -273,7 +273,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 
 <script src="js/admin-interactions.js?v=20261120-admin-action-shine" defer></script>
 <script src="js/admin.js?v=20261204-update-check-fix" defer></script>
-<script src="js/admin-eumetsat-prefetch.js?v=20261205-prefetch-status-card" defer></script>
+<script src="js/admin-eumetsat-prefetch.js?v=20261205-frame-diagnostics" defer></script>
 <script src="js/admin-eumetsat-health.js?v=20261204-live-health" defer></script>
 <script src="js/alerts.js?v=20261016-wvi-alerts" defer></script>
 </main>
