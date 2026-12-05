@@ -38,6 +38,16 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
     return;
 }
 
+// Import a fully uploaded midpoint package before the ordinary cache rotates
+// its four source observations. The importer switches the seven-frame pointer
+// only after all source and synthetic tiles have been copied and verified.
+require_once __DIR__ . '/import-eumetsat-midpoints.php';
+try {
+    gaugeiqImportEumetsatMidpoints($config, $pdo);
+} catch (Throwable $midpointImportError) {
+    error_log('GaugeIQ midpoint package import deferred: ' . $midpointImportError->getMessage());
+}
+
 $statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
 $statusDir = dirname($statusPath);
 if (!is_dir($statusDir)) @mkdir($statusDir, 0750, true);
