@@ -23,7 +23,7 @@ jobs:
           python-version: "3.12"
 
       - name: Install inspection dependencies
-        run: python -m pip install --upgrade pip numpy netCDF4
+        run: python -m pip install --upgrade pip numpy netCDF4 pyproj
 
       - name: Verify credentials are configured
         run: |
@@ -40,10 +40,11 @@ jobs:
           echo "H60B_SAMPLE=$sample" >> "$GITHUB_ENV"
           python tools/h60b-inspect/inspect_h60b_gzip.py "$sample"
 
-      - name: Decode rainfall grid
-        run: python tools/h60b-inspect/decode_h60b.py "$H60B_SAMPLE" --out storage/h60b-test/decoded
+      - name: Decode rainfall and geolocate GaugeIQ test point
+        run: |
+          python tools/h60b-inspect/decode_h60b.py "$H60B_SAMPLE" --out storage/h60b-test/decoded --point-lat -32.9870 --point-lon 27.9325
 
-      - name: Run structural and data-quality checks
+      - name: Run structural, quality and projection checks
         run: python tools/h60b-inspect/test_h60b_sample.py "$H60B_SAMPLE"
 
       - name: Upload inspection results
