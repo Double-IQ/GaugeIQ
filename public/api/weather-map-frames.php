@@ -185,6 +185,38 @@ try {
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
 
+    // The scheduled prefetch job selects source observations before their
+    // tiles exist. Public clients must only receive observations whose full
+    // cloud + precipitation tile footprint has been published.
+    $preparedFrameMarkers = [];
+    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
+        $preparedDirectory = $directory . '/prepared';
+        $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
+        $preparedTimes = [];
+        foreach ($eligibleTimes as $candidateTimestamp) {
+            $candidateTime = gmdate('Y-m-d\\TH:i:s\\Z', $candidateTimestamp);
+            $markerPath = $preparedDirectory . '/' .
+                hash('sha256', $candidateTime . '|' . $regionHash) . '.json';
+            if (!is_file($markerPath)) continue;
+            $markerContents = file_get_contents($markerPath);
+            $markerData = is_string($markerContents) ? json_decode($markerContents, true) : null;
+            if (!is_array($markerData) ||
+                ($markerData['time'] ?? null) !== $candidateTime ||
+                ($markerData['bounds'] ?? null) !== $regionBounds ||
+                (int)($markerData['minZoom'] ?? 0) !== 2 ||
+                (int)($markerData['maxZoom'] ?? 0) !== 4 ||
+                trim((string)($markerData['preparedAt'] ?? '')) === '') {
+                continue;
+            }
+            $preparedFrameMarkers[$candidateTimestamp] = $markerData;
+            $preparedTimes[] = $candidateTimestamp;
+        }
+        $eligibleTimes = $preparedTimes;
+        if ($eligibleTimes === []) {
+            throw new RuntimeException('No fully prepared, synchronised EUMETSAT observation tiles are currently published.');
+        }
+    }
+
     // Prefer seven genuine observations at 30-minute spacing. If that
     // complete cadence is unavailable, use four genuine hourly observations.
     // Both modes cover the same three-hour window; never mix cadences or
