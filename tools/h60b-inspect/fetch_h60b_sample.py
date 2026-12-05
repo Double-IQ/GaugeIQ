@@ -4,7 +4,7 @@ from __future__ import annotations
 import argparse
 import os
 import time
-from ftplib import FTP, error_perm, all_errors
+from ftplib import FTP, error_perm
 from pathlib import Path
 
 HOST = "ftphsaf.meteoam.it"
@@ -116,7 +116,7 @@ def main() -> int:
                     raise RuntimeError(f"FTP returned an empty file for {chosen}")
                 partial.replace(target)
             break
-        except (OSError, all_errors, TimeoutError) as exc:
+        except (OSError, EOFError, TimeoutError) as exc:
             last_error = exc
             if attempt == 3:
                 raise RuntimeError(f"H-SAF FTP unavailable after {attempt} attempts: {exc}") from exc
