@@ -521,14 +521,20 @@ protocolOptions.fileReaderConfig = {
                 hour: '2-digit',
                 minute: '2-digit'
             });
-            frameTimeLabel.textContent = label + (frame.interpolated ? ' · 50:50' : '');
+            const interpolationLabel = frame.interpolated ? ' · INTERPOLATED 50:50' : ' · OBSERVED';
+            frameTimeLabel.textContent = label + interpolationLabel;
+            const sourceStartLabel = frame.sourceStart ? new Date(frame.sourceStart).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' }) : '';
+            const sourceEndLabel = frame.sourceEnd ? new Date(frame.sourceEnd).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' }) : '';
+            frameTimeLabel.title = frame.interpolated
+                ? 'Synthetic midpoint interpolated between ' + sourceStartLabel + ' and ' + sourceEndLabel
+                : 'Genuine EUMETSAT observation';
             if (frameProgressBar) {
                 const frameCount = Math.max(1, selectedAnimationFrames().length);
                 const indicatorPosition = ((index + 0.5) / frameCount) * 100;
                 frameTimeLabel.style.left = indicatorPosition + '%';
                 frameProgressBar.setAttribute('aria-valuemax', String(frameCount));
                 frameProgressBar.setAttribute('aria-valuenow', String(index + 1));
-                frameProgressBar.setAttribute('aria-valuetext', 'Frame ' + (index + 1) + ' of ' + frameCount + ' · ' + label);
+                frameProgressBar.setAttribute('aria-valuetext', 'Frame ' + (index + 1) + ' of ' + frameCount + ' · ' + label + interpolationLabel + (frame.interpolated ? ' between ' + sourceStartLabel + ' and ' + sourceEndLabel : ''));
                 Array.from(frameProgressBar.children).forEach((step, stepIndex) => {
                     step.classList.toggle('is-complete', stepIndex < index);
                     step.classList.toggle('is-current', stepIndex === index);
