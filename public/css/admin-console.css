@@ -136,3 +136,102 @@ body.gaugeiq-update-running{overflow:hidden}
     .admin-prefetch-button{width:100%;flex:1 1 auto}
     .admin-prefetch-diagnostics{grid-template-columns:minmax(0,1fr)}
 }
+
+/* Match the live system overview to the EUMETSAT service-health surface. */
+.admin-console .admin-monitor-panel{
+    color:#edf6ff;
+    background:radial-gradient(ellipse at 8% 0%,rgba(38,132,201,.16),transparent 48%),linear-gradient(145deg,#10294a 0%,#07172e 58%,#041126 100%);
+    border-color:rgba(104,163,218,.32);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.07),0 8px 22px rgba(2,8,23,.13);
+}
+.admin-console .admin-monitor-panel .admin-kicker{color:#83cde9}
+.admin-console .admin-monitor-panel .admin-panel-heading h2,
+.admin-console .admin-monitor-panel .admin-location-monitor-heading h3{color:#edf6ff}
+.admin-console .admin-monitor-panel .admin-muted{color:#c1d3e8}
+.admin-console .admin-monitor-panel .admin-status-pill{
+    color:#9bb1ca;background:rgba(4,17,38,.55);
+    border-color:rgba(148,163,184,.24);
+}
+.admin-console .admin-monitor-panel .admin-status-pill.is-good{
+    color:#65d89a;border-color:rgba(101,216,154,.3);background:rgba(12,74,55,.28);
+}
+.admin-console .admin-monitor-panel .admin-status-pill.is-good>span{background:#65d89a;box-shadow:0 0 8px rgba(101,216,154,.65)}
+.admin-console .admin-monitor-panel .admin-status-pill.is-warn{
+    color:#f6bd55;border-color:rgba(246,189,85,.32);background:rgba(92,61,14,.32);
+}
+.admin-console .admin-monitor-panel .admin-status-pill.is-warn>span{background:#f6bd55;box-shadow:0 0 8px rgba(246,189,85,.45)}
+.admin-console .admin-monitor-panel .admin-metric,
+.admin-console .admin-monitor-panel .admin-prefetch-diagnostic-location{
+    background:rgba(4,17,38,.42);border-color:rgba(148,163,184,.2);
+}
+.admin-console .admin-monitor-panel .admin-metric>span,
+.admin-console .admin-monitor-panel .admin-metric small,
+.admin-console .admin-monitor-panel .admin-prefetch-diagnostic-location dt{color:#a9bfd8}
+.admin-console .admin-monitor-panel .admin-metric strong,
+.admin-console .admin-monitor-panel .admin-prefetch-diagnostic-location dd,
+.admin-console .admin-monitor-panel .admin-prefetch-diagnostic-location>strong{color:#edf6ff}
+.admin-console .admin-monitor-panel .admin-location-monitor{border-top-color:rgba(148,163,184,.2)}
+.admin-console .admin-monitor-panel .admin-monitor-warning{
+    color:#f6d28a;background:rgba(92,61,14,.25);border-left-color:#f6bd55;
+}
+.admin-console .admin-monitor-panel .admin-prefetch-controls{
+    background:rgba(4,17,38,.32);border-color:rgba(104,163,218,.24);
+}
+.admin-console .admin-monitor-panel .admin-prefetch-eyebrow{color:#83cde9}
+.admin-console .admin-monitor-panel .admin-prefetch-status,
+.admin-console .admin-monitor-panel .admin-prefetch-next,
+.admin-console .admin-monitor-panel .admin-prefetch-diagnostic-location p{color:#b8c9dd}
+.admin-console .admin-monitor-panel .admin-prefetch-status,
+.admin-console .admin-monitor-panel .admin-prefetch-diagnostic-location{
+    border-color:rgba(148,163,184,.2);background:rgba(4,17,38,.42);
+}
+.admin-console .admin-monitor-panel .admin-prefetch-status.is-success{
+    color:#65d89a;border-color:rgba(101,216,154,.3);background:rgba(12,74,55,.28);
+}
+.admin-console .admin-monitor-panel .admin-prefetch-status.is-error{
+    color:#ff8585;border-color:rgba(255,133,133,.3);background:rgba(92,24,32,.28);
+}
+.admin-console .admin-monitor-panel .admin-prefetch-danger{
+    color:#ffaaaa!important;border:1px solid rgba(255,133,133,.3)!important;background:rgba(92,24,32,.24)!important;
+}
+.admin-console .admin-monitor-panel .admin-prefetch-button:not(.admin-prefetch-danger){
+    border:1px solid rgba(139,220,244,.22)!important;
+    background:linear-gradient(135deg,#17618a,#0c4169)!important;
+    color:#edfaff!important;
+}
+.admin-console .admin-monitor-panel .admin-prefetch-progress progress{
+    accent-color:#65d89a;
+}
+
+/* The same coordinated light palette is retained when the admin theme is light. */
+:root[data-theme="light"] .admin-console .admin-monitor-panel{
+    color:#243449;background:linear-gradient(145deg,#edf5fa,#dce8f1);
+    border-color:#b6c9d8;box-shadow:0 6px 16px rgba(32,43,56,.09);
+}
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-kicker{color:#087da5}
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-panel-heading h2,
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-location-monitor-heading h3,
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-metric strong,
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-diagnostic-location dd,
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-diagnostic-location>strong{color:#243449}
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-muted,
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-metric>span,
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-metric small,
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-status,
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-next,
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-diagnostic-location dt,
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-diagnostic-location p{color:#536b82}
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-metric,
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-diagnostic-location,
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-status,
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-controls{
+    background:rgba(255,255,255,.55);border-color:#c7d6e2;
+}
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-status-pill{color:#536b82;background:rgba(255,255,255,.55);border-color:#c7d6e2}
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-status-pill.is-good{color:#18794e;background:#e2f4e9;border-color:#a9d9bd}
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-status-pill.is-warn{color:#925f0b;background:#fff3d6;border-color:#f0d18a}
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-status.is-success{color:#18794e;background:#e2f4e9;border-color:#a9d9bd}
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-status.is-error{color:#a52d38;background:#fbe8e9;border-color:#edb9bd}
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-monitor-warning{color:#80550b;background:#fff3d6;border-left-color:#d69a25}
+:root[data-theme="light"] .admin-console .admin-monitor-panel .admin-prefetch-danger{color:#a52d38!important;background:#fbe8e9!important;border-color:#edb9bd!important}
+
