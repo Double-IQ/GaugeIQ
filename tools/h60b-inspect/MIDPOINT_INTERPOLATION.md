@@ -31,3 +31,10 @@ rainfall and cloud tile has been generated and verified. The existing genuine
 frame markers must remain untouched until the complete synthetic sequence is
 ready. These scripts are processing primitives; the production FTP acquisition,
 tile publication, and public API wiring are separate integration steps.
+
+
+## Four-observation sequence builder
+
+The `build_midpoint_sequence.py` utility accepts the four already-downloaded H60B endpoint files, their four exact UTC timestamps, and four matching cloud-tile folders. It creates exactly three 50:50 midpoint frames (one between each adjacent pair). The cloud endpoint folders must contain identical XYZ tile paths. The builder writes a manifest containing each synthetic timestamp and both source timestamps, and only renames its staging directory into place after all three rainfall rasters and all cloud tiles have succeeded. It refuses to overwrite an existing output directory. No observation downloads are made by this builder.
+
+Cloud tiles are currently processed individually. The production publisher must validate tile-edge continuity and the complete region footprint before making the sequence available to clients.
