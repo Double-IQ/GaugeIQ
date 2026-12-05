@@ -353,6 +353,20 @@ foreach ($locations as $locationId) {
             'yMin' => $yMin, 'yMax' => $yMax, 'tileCount' => $tileCount,
         ];
     }
+    $activeAnimationPointerPath = $prefetchCacheRoot . '/prepared/active-animation-' . $regionHash . '.json';
+    $activeAnimationPointer = is_file($activeAnimationPointerPath)
+        ? json_decode((string)file_get_contents($activeAnimationPointerPath), true)
+        : null;
+    $activeAnimationGeneration = (string)($activeAnimationPointer['generation'] ?? '');
+    $activeAnimationManifestPath = preg_match('/^[a-f0-9]{24}$/', $activeAnimationGeneration) === 1
+        ? $prefetchCacheRoot . '/prepared/animation-' . $regionHash . '-' . $activeAnimationGeneration . '.json'
+        : '';
+    $activeAnimationManifest = $activeAnimationManifestPath !== '' && is_file($activeAnimationManifestPath)
+        ? json_decode((string)file_get_contents($activeAnimationManifestPath), true)
+        : null;
+    $publishedAnimationFrameCount = is_array($activeAnimationManifest['frames'] ?? null)
+        ? count($activeAnimationManifest['frames'])
+        : 0;
     $prefetchDiagnostics[$locationId]['regionBounds'] = [
         'west' => $west, 'south' => $south, 'east' => $east, 'north' => $north,
     ];
@@ -362,7 +376,8 @@ foreach ($locations as $locationId) {
         'layersPerFrame' => 2,
         'frames' => count($schedule['frames']),
         'sourceObservations' => 4,
-        'interpolatedFrames' => 0,
+        'interpolatedFrames' => $publishedAnimationFrameCount === 7 ? 3 : 0,
+        'publishedAnimationFrames' => $publishedAnimationFrameCount,
         'maximumTilesForFourObservedFrames' => $tilesPerFramePerLayer * 2 * count($schedule['frames']),
     ];
     $writePrefetchStatus([
