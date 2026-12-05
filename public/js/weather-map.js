@@ -1262,8 +1262,8 @@ protocolOptions.fileReaderConfig = {
                 console.warn('GaugeIQ satellite basemap unavailable; retaining the vector basemap.', error);
             }
 
-            // Keep the latest single weather layer visible while the six-frame
-            // animation is prepared sequentially. Once every frame is ready,
+            // Keep the latest single weather layer visible while the four-frame
+            // observed animation is prepared sequentially. Once every frame is ready,
             // prepareAnimation() starts playback automatically. Sequential loading
             // limits cold-cache network/decode bursts on mobile browsers.
             animationToggle.disabled = true;
