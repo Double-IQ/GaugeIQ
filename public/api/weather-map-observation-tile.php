@@ -77,7 +77,7 @@ try {
         }
         $cachePath = is_array($matchedFrame) ? (string)($matchedFrame['cachePath'] ?? '') : '';
         if ($cachePath === '' ||
-            preg_match('~^animations/' . preg_quote($generation, '~') . '/frame-[0-5]$~', $cachePath) !== 1) {
+            preg_match('~^animations/' . preg_quote($generation, '~') . '/frame-[0-6]$~', $cachePath) !== 1) {
             observationTileFail(503, 'The requested animation frame is not part of a published generation.');
         }
         $directory = $regionDirectory . '/' . $cachePath . '/' . $variable . '/' . $z . '/' . $x;
