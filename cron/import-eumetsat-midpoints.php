@@ -94,6 +94,9 @@ function gaugeiqImportEumetsatMidpoints(array $config, PDO $pdo): void
             (string)($manifest['regionHash'] ?? '') !== (string)($request['regionHash'] ?? '') ||
             !is_array($manifest['sourceObservations'] ?? null) ||
             !is_array($manifest['interpolatedFrames'] ?? null) ||
+            !is_array($manifest['sourcePreparedAt'] ?? null) ||
+            array_map('strval', $manifest['sourcePreparedAt']) !== array_map('strval', $request['sourcePreparedAt'] ?? []) ||
+            count($manifest['sourcePreparedAt']) !== 4 ||
             count($manifest['sourceObservations']) !== 4 ||
             count($manifest['interpolatedFrames']) !== 3) {
             error_log('GaugeIQ midpoint import rejected: invalid package manifest for location ' . $locationId);
@@ -149,7 +152,7 @@ function gaugeiqImportEumetsatMidpoints(array $config, PDO $pdo): void
             $expectedTilePaths ??= $rainFiles;
         }
         if ($valid && is_array($expectedTilePaths)) {
-            foreach ($times as $sourceTime) {
+            foreach ($times as $sourceIndex => $sourceTime) {
                 $sourceKey = gmdate('YmdHi', (new DateTimeImmutable($sourceTime))->getTimestamp());
                 $sourceRoot = $eumetsatRoot . '/' . $regionHash . '/' . $sourceKey;
                 $sourceMarkerPath = $eumetsatRoot . '/prepared/' . hash('sha256', $sourceTime . '|' . $regionHash) . '.json';
@@ -158,6 +161,9 @@ function gaugeiqImportEumetsatMidpoints(array $config, PDO $pdo): void
                     : null;
                 if (!is_array($sourceMarker) ||
                     (string)($sourceMarker['time'] ?? '') !== $sourceTime ||
+                    (string)($sourceMarker['preparedAt'] ?? '') !== (string)$manifest['sourcePreparedAt'][$sourceIndex] ||
+                    (int)($sourceMarker['minZoom'] ?? 0) !== 2 ||
+                    (int)($sourceMarker['maxZoom'] ?? 0) !== 4 ||
                     ($sourceMarker['bounds'] ?? null) !== $bounds) {
                     $valid = false;
                     break;
@@ -244,6 +250,7 @@ function gaugeiqImportEumetsatMidpoints(array $config, PDO $pdo): void
             'schemaVersion' => 1, 'generation' => $generation,
             'locationId' => (int)$locationId, 'regionHash' => $regionHash,
             'bounds' => $bounds, 'sourceObservations' => $times,
+            'sourcePreparedAt' => array_values($manifest['sourcePreparedAt']),
             'frames' => $frames, 'publishedAt' => gmdate('c'),
         ];
         $preparedDirectory = $eumetsatRoot . '/prepared';
