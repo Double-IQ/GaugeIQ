@@ -1172,6 +1172,32 @@ if ($current && !empty($current['observed_at'])) {
         $forecastScanHasData = $forecastScanAmounts !== [];
         $forecastScanHasRain = array_filter($forecastScanAmounts, static fn(float $amount): bool => $amount > 0.0) !== [];
         $radarHasUsableReadings = $radarLocalAmount !== null || $radarNearestAmount !== null || $forecastScanHasData;
+        // Minimise the radar only when fresh, usable observations confirm that
+        // neither the current scan nor any available forecast frame contains rain.
+        $radarRainDetectionFrames = $nowcastFrames;
+        if (is_array($rainfallNowcast['current_frame'] ?? null) && $rainfallNowcast['current_frame'] !== []) {
+            $radarRainDetectionFrames[] = $filterRadarFrameByDisplayThreshold($rainfallNowcast['current_frame']);
+        }
+        $radarHasRainDetected = false;
+        foreach ($radarRainDetectionFrames as $rainDetectionFrame) {
+            $localRain = $rainDetectionFrame['local_precipitation_mm_per_hour'] ?? $rainDetectionFrame['local_precipitation_mm'] ?? null;
+            $nearestRain = $rainDetectionFrame['nearest_rain_precipitation_mm_per_hour'] ?? $rainDetectionFrame['nearest_rain_precipitation_mm'] ?? null;
+            if ((is_numeric($localRain) && (float)$localRain >= 0.2) ||
+                (is_numeric($nearestRain) && (float)$nearestRain >= 0.2)) {
+                $radarHasRainDetected = true;
+                break;
+            }
+            foreach (($rainDetectionFrame['rain_cells'] ?? []) as $rainDetectionCell) {
+                $cellRain = is_array($rainDetectionCell)
+                    ? ($rainDetectionCell['precipitation_mm_per_hour'] ?? $rainDetectionCell['precipitation_mm'] ?? null)
+                    : null;
+                if (is_numeric($cellRain) && (float)$cellRain >= 0.2) {
+                    $radarHasRainDetected = true;
+                    break 2;
+                }
+            }
+        }
+        $radarInitiallyCompact = !$nowcastIsStale && $radarHasUsableReadings && !$radarHasRainDetected;
         $radarSystemStatus = $nowcastIsStale ? 'offline' : ($radarHasUsableReadings ? 'online' : 'no-data');
         $radarSystemStatusLabel = match ($radarSystemStatus) {
             'online' => 'ONLINE',
@@ -1229,7 +1255,7 @@ if ($current && !empty($current['observed_at'])) {
         }
         $frameLeadLabels = ['+3h', '+6h'];
         ?>
-        <article class="card wind-hud-card rainfall-nowcast-card rainfall-radar-card" data-status="<?= htmlspecialchars($nowcastStatus, ENT_QUOTES) ?>">
+        <article class="card wind-hud-card rainfall-nowcast-card rainfall-radar-card<?= $radarInitiallyCompact ? ' is-compact' : '' ?>" data-status="<?= htmlspecialchars($nowcastStatus, ENT_QUOTES) ?>">
             <div class="wind-hud-heading rainfall-nowcast-heading">
                 <div class="rainfall-radar-title">
                     <p class="label">Rain Radar</p>
@@ -1238,6 +1264,7 @@ if ($current && !empty($current['observed_at'])) {
                 <span class="rainfall-radar-system-status is-<?= htmlspecialchars($radarSystemStatus, ENT_QUOTES) ?>" role="status" aria-live="polite">
                     <i aria-hidden="true"></i><?= htmlspecialchars($radarSystemStatusLabel, ENT_QUOTES) ?>
                 </span>
+                <button type="button" class="rainfall-radar-expand-button" id="rainfallRadarExpandButton" aria-controls="rainfallRadarContent" aria-expanded="<?= $radarInitiallyCompact ? 'false' : 'true' ?>"><?= $radarInitiallyCompact ? 'SHOW RADAR' : 'MINIMISE' ?></button>
                 <div class="rainfall-radar-compass-controls">
                     <div class="rainfall-radar-status-controls">
                         <button type="button" class="rainfall-radar-selector-button is-active" id="rainfallRadarScanButton" data-scan-mode="forecast" aria-pressed="false">FORECAST SCAN · +3H</button>
@@ -1640,7 +1667,7 @@ $historyWeatherLatest = (string)($historyWeatherLatestStmt->fetchColumn() ?: '')
 <script src="js/local-weather.js?v=20261009-location-refresh"></script>
 <script src="js/openmeteo-history.js?v=20261111-location-history"></script>
 <script src="js/loading-screen.js?v=20261029-loading-screen-restored"></script>
-<script src="js/app.js?v=20261201-johannesburg-time"></script>
+<script src="js/app.js?v=20261207-radar-compact-no-rain"></script>
 <script src="js/admin-interactions.js?v=20261116-hud-feedback"></script>
 <script src="js/moon-tide-hud.js?v=20261120-lunar-disc-realistic-v1"></script>
 <script src="js/data-usage.js?v=20261129-observation-tile-usage-v2"></script>
