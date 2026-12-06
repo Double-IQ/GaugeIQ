@@ -7488,3 +7488,14 @@ body.gaugeiq-menu-open{overflow:hidden}
 .update-notice-actions .update-notice-primary:hover{filter:brightness(1.08);text-decoration:none}
 .update-notice-actions .update-notice-secondary{color:var(--text);font-size:14px;font-weight:800;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:420px){.update-notice-actions{gap:14px}.update-notice-actions .update-notice-primary{flex:1}}
+
+
+/* Restore readable wind-vector detail inside the compact half-width instrument. */
+.wind-hud-compass-column{margin-top:12px}
+.wind-hud-compass-column .wind-hud-vector{margin-top:0}
+.wind-hud-compass-column .wind-hud-vector-labels{font-size:14px;letter-spacing:.8px}
+.wind-hud-compass-column .wind-hud-vector-labels .wind-hud-from,
+.wind-hud-compass-column .wind-hud-vector-labels .wind-hud-to,
+.wind-hud-compass-column .wind-hud-vector-labels .wind-hud-compass-heading{font-size:18px;letter-spacing:.2px}
+.wind-hud-compass-column .wind-hud-vector-arrow path[stroke="url(#windHudVectorLine)"]{stroke-width:5.2}
+.wind-hud-compass-column .wind-hud-vector-arrow path[fill="url(#windHudArrow)"]{transform-box:fill-box;transform-origin:center;transform:scale(1.35)}
