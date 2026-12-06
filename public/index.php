@@ -1077,7 +1077,6 @@ if ($current && !empty($current['observed_at'])) {
                 <div class="wind-hud-speed-history" aria-label="Wind speed gauge">
                 <div class="wind-hud-speed-history-content climate-gauge-card wind-speed-instrument-scope">
                     <div class="climate-bar-row wind-speed-instrument-row">
-                        <div class="climate-bar-label">WIND SPEED</div>
                         <div class="climate-segment-track" role="img" aria-label="<?= htmlspecialchars('Wind speed segmented gauge, ' . number_format($windSpeed, 1) . ' km/h', ENT_QUOTES) ?>"><?php for ($segment = 0; $segment < 60; $segment++): ?><span class="climate-segment<?= $current && $segment < (int)round($windSpeedRatio * 60) ? ' active' : '' ?>"></span><?php endfor; ?></div>
                         <svg class="climate-mobile-gauge" viewBox="0 0 100 68" preserveAspectRatio="xMidYMid meet" role="img" aria-label="<?= $current ? htmlspecialchars('Wind speed ' . number_format($windSpeed, 1) . ' kilometres per hour', ENT_QUOTES) : 'Wind speed unavailable' ?>">
                             <path class="climate-mobile-gauge-track" d="M 6.71 63.74 A 46 46 0 1 1 93.29 63.74"></path>
