@@ -80,28 +80,34 @@ function refreshFields() {
     }
 }
 
-metric.addEventListener('change', refreshFields);
-condition.addEventListener('change', refreshFields);
-refreshFields();
+// This script is also loaded on pages without the alert-creation form.
+// Only initialise the creation-form controls when their fields are present.
+if (metric && condition && valueField && degreesField && speedField && fromField) {
+    metric.addEventListener('change', refreshFields);
+    condition.addEventListener('change', refreshFields);
+    refreshFields();
+}
 
 
 const compassChoices = document.querySelectorAll('.compass-choice');
 const degreesInput = document.getElementById('degrees');
 
 function refreshCompass() {
+    if (!degreesInput) return;
     compassChoices.forEach(button => {
         button.classList.toggle('selected', button.dataset.degrees === degreesInput.value);
     });
 }
 
-compassChoices.forEach(button => {
-    button.addEventListener('click', () => {
-        degreesInput.value = button.dataset.degrees;
-        refreshCompass();
+if (degreesInput) {
+    compassChoices.forEach(button => {
+        button.addEventListener('click', () => {
+            degreesInput.value = button.dataset.degrees;
+            refreshCompass();
+        });
     });
-});
-
-refreshCompass();
+    refreshCompass();
+}
 
 
 function setupAlertEditing() {
