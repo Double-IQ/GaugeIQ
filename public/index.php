@@ -1026,7 +1026,7 @@ if ($current && !empty($current['observed_at'])) {
                     <p class="label">Wind</p>
                     <div class="wind-hud-subtitle">WIND DIRECTION</div>
                 </div>
-                <button type="button" class="wind-hud-compass-switch" id="windCompassButton" aria-pressed="false">Enable Compass</button>
+                <button type="button" class="wind-hud-compass-switch compass-status-toggle top-status-indicator is-off" id="windCompassButton" aria-label="Compass off. Activate to enable compass" title="Toggle compass" aria-pressed="false"><span class="top-status-dash" aria-hidden="true"></span><span class="compass-status-label">COMPASS</span></button>
             </div>
             <div class="wind-hud-top-layout">
                 <div class="wind-hud-compass-column">
