@@ -7838,3 +7838,14 @@ body.gaugeiq-menu-open{overflow:hidden}
   align-self:center;
   text-align:center;
 }
+
+
+/* Highlight the two lower compass readouts in orange and remove the old
+   central FROM label from the wind-vector artwork. */
+.wind-hud-direction-corner{
+  fill:#f59e0b;
+}
+.wind-hud-vector-labels .wind-hud-from,
+.wind-hud-vector .wind-hud-from{
+  display:none!important;
+}
