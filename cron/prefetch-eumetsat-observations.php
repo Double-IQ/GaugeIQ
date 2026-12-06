@@ -151,14 +151,20 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
     imagefill($target, 0, 0, $transparent);
     // Calculate the solar position for each cloud pixel. The gradual twilight
     // transition avoids a hard day/night seam across the satellite image.
-    $frameTimestamp = strtotime($time);
-    if ($frameTimestamp === false) {
+    try {
+        // EUMETSAT observation timestamps are UTC. Parse and normalise explicitly
+        // so PHP's server default timezone (often Africa/Johannesburg, UTC+2)
+        // can never shift the solar terminator or twilight treatment.
+        $utc = (new DateTimeImmutable($time, new DateTimeZone('UTC')))
+            ->setTimezone(new DateTimeZone('UTC'));
+    } catch (Throwable $e) {
         imagedestroy($source); imagedestroy($satellite); imagedestroy($target);
         return null;
     }
-    $utc = getdate($frameTimestamp);
-    $dayOfYear = (int)$utc['yday'] + 1;
-    $utcHour = (int)$utc['hours'] + ((int)$utc['minutes'] / 60.0) + ((int)$utc['seconds'] / 3600.0);
+    $dayOfYear = (int)$utc->format('z') + 1;
+    $utcHour = (int)$utc->format('G')
+        + ((int)$utc->format('i') / 60.0)
+        + ((int)$utc->format('s') / 3600.0);
     $gamma = (2.0 * M_PI / 365.0) * ($dayOfYear - 1 + (($utcHour - 12.0) / 24.0));
     $eqTime = 229.18 * (0.000075 + 0.001868 * cos($gamma) - 0.032077 * sin($gamma)
         - 0.014615 * cos(2.0 * $gamma) - 0.040849 * sin(2.0 * $gamma));
