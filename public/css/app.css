@@ -7793,3 +7793,9 @@ body.gaugeiq-menu-open{overflow:hidden}
   stroke-width:1.5px;
   stroke-linejoin:round;
 }
+
+
+/* Lower only the wind-speed gauge artwork slightly within its square. */
+.wind-hud-speed-history-content .climate-mobile-gauge{
+  transform:translateY(10px);
+}
