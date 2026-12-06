@@ -7703,3 +7703,120 @@ body.gaugeiq-menu-open{overflow:hidden}
   height:auto;
   margin:0 auto;
 }
+
+
+/* Wind compass toggle styled as a compact online/offline status indicator. */
+.wind-hud-compass-switch.compass-status-toggle{
+    appearance:none;
+    -webkit-appearance:none;
+    display:inline-flex;
+    flex-direction:row;
+    align-items:center;
+    justify-content:center;
+    gap:6px;
+    min-height:29px;
+    padding:5px 8px;
+    border:1px solid var(--border);
+    border-radius:7px;
+    background:var(--surface);
+    color:var(--muted);
+    font:inherit;
+    font-size:10px;
+    font-weight:800;
+    letter-spacing:.045em;
+    line-height:1;
+    white-space:nowrap;
+    cursor:pointer;
+}
+.wind-hud-compass-switch.compass-status-toggle .top-status-dash{
+    width:7px;
+    height:7px;
+    border-radius:50%;
+    background:#ef4444;
+    opacity:1;
+    box-shadow:0 0 7px rgba(239,68,68,.55);
+}
+.wind-hud-compass-switch.compass-status-toggle.is-off{
+    color:#ef7777;
+    border-color:rgba(239,68,68,.3);
+    background:rgba(239,68,68,.07);
+}
+.wind-hud-compass-switch.compass-status-toggle.is-on{
+    color:#c5f58a;
+    border-color:rgba(163,230,53,.32);
+    background:rgba(163,230,53,.08);
+}
+.wind-hud-compass-switch.compass-status-toggle.is-on .top-status-dash{
+    background:#a3e635;
+    box-shadow:0 0 7px rgba(163,230,53,.7);
+}
+.wind-hud-compass-switch.compass-status-toggle:disabled{
+    opacity:.55;
+    cursor:not-allowed;
+}
+:root[data-theme="light"] .wind-hud-compass-switch.compass-status-toggle.is-off{
+    color:#b91c1c;
+    background:#fff5f5;
+    border-color:#d6a3a3;
+}
+:root[data-theme="light"] .wind-hud-compass-switch.compass-status-toggle.is-on{
+    color:#3f6212;
+    background:#f4f8eb;
+    border-color:#a3b985;
+}
+
+
+/* Give the wind compass its own full-width row beneath the speed instrument.
+   This removes the narrow three-column squeeze and restores room for FROM /
+   TOWARDS labels while keeping the existing speed gauge and history intact. */
+.wind-hud-top-layout{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:10px;
+}
+.wind-hud-speed-history{
+  grid-column:1;
+  grid-row:1;
+  width:100%;
+  min-width:0;
+  margin-top:10px;
+}
+.wind-hud-compass-column{
+  grid-column:1;
+  grid-row:2;
+  width:100%;
+  min-width:0;
+  margin-top:0;
+}
+.wind-hud-compass-column .wind-hud-vector{
+  width:100%;
+  height:auto;
+  min-height:0;
+  aspect-ratio:340 / 180;
+  box-sizing:border-box;
+  padding:0!important;
+  overflow:hidden;
+}
+.wind-hud-compass-column .wind-hud-vector svg{
+  display:block;
+  width:100%;
+  height:auto;
+  max-width:100%;
+  max-height:none;
+  object-fit:contain;
+}
+
+
+/* First-run compass permission guidance; the status indicator remains the
+   single control so iOS permission is requested from a genuine user tap. */
+.wind-compass-onboarding{
+  margin:8px 0 2px;
+  padding:9px 12px;
+  border:1px solid rgba(82,170,220,.28);
+  border-radius:10px;
+  background:rgba(22,75,112,.18);
+  color:var(--text-secondary, #b9cddd);
+  font-size:.78rem;
+  line-height:1.45;
+}
+.wind-compass-onboarding[hidden]{display:none!important;}
