@@ -343,12 +343,21 @@ function handleWindDeviceOrientation(event) {
 
 function updateWindCompassButton() {
     const radarButton = document.getElementById('rainfallRadarCompassButton');
-    [windCompassButton, radarButton].filter(Boolean).forEach(button => {
-        button.textContent = windCompassEnabled ? 'Disable Compass' : 'Enable Compass';
-        button.setAttribute('aria-pressed', windCompassEnabled ? 'true' : 'false');
-        button.classList.toggle('is-enabled', windCompassEnabled);
-        button.disabled = !('DeviceOrientationEvent' in window);
-    });
+    if (windCompassButton) {
+        windCompassButton.setAttribute('aria-pressed', windCompassEnabled ? 'true' : 'false');
+        windCompassButton.classList.toggle('is-on', windCompassEnabled);
+        windCompassButton.classList.toggle('is-off', !windCompassEnabled);
+        windCompassButton.setAttribute('aria-label', windCompassEnabled
+            ? 'Compass on. Activate to disable compass'
+            : 'Compass off. Activate to enable compass');
+        windCompassButton.disabled = !('DeviceOrientationEvent' in window);
+    }
+    if (radarButton) {
+        radarButton.textContent = windCompassEnabled ? 'Disable Compass' : 'Enable Compass';
+        radarButton.setAttribute('aria-pressed', windCompassEnabled ? 'true' : 'false');
+        radarButton.classList.toggle('is-enabled', windCompassEnabled);
+        radarButton.disabled = !('DeviceOrientationEvent' in window);
+    }
     if (windCompassStatus && !windCompassEnabled) windCompassStatus.hidden = true;
 }
 
