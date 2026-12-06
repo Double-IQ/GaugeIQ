@@ -7872,3 +7872,8 @@ body.gaugeiq-menu-open{overflow:hidden}
 .wind-hud-compass-column .wind-hud-vector-arrow path[fill="url(#windHudArrow)"]{
   transform:scale(.8);
 }
+
+
+/* Wind speed gauge: show SPEED above CHANGE, matching the requested label order. */
+.wind-hud-speed-history-content .wind-speed-instrument-row .climate-bar-value{order:1}
+.wind-hud-speed-history-content .wind-speed-instrument-row .climate-bar-change{order:2}
