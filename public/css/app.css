@@ -7764,3 +7764,44 @@ body.gaugeiq-menu-open{overflow:hidden}
     background:#f4f8eb;
     border-color:#a3b985;
 }
+
+
+/* Give the wind compass its own full-width row beneath the speed instrument.
+   This removes the narrow three-column squeeze and restores room for FROM /
+   TOWARDS labels while keeping the existing speed gauge and history intact. */
+.wind-hud-top-layout{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:10px;
+}
+.wind-hud-speed-history{
+  grid-column:1;
+  grid-row:1;
+  width:100%;
+  min-width:0;
+  margin-top:10px;
+}
+.wind-hud-compass-column{
+  grid-column:1;
+  grid-row:2;
+  width:100%;
+  min-width:0;
+  margin-top:0;
+}
+.wind-hud-compass-column .wind-hud-vector{
+  width:100%;
+  height:auto;
+  min-height:0;
+  aspect-ratio:340 / 180;
+  box-sizing:border-box;
+  padding:0!important;
+  overflow:hidden;
+}
+.wind-hud-compass-column .wind-hud-vector svg{
+  display:block;
+  width:100%;
+  height:auto;
+  max-width:100%;
+  max-height:none;
+  object-fit:contain;
+}
