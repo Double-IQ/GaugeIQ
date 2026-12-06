@@ -1280,7 +1280,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 .wind-hud-vector svg{display:block;width:100%;height:auto;max-height:210px}
 .wind-hud-vector-grid{fill:none;stroke:#53769b;stroke-width:.8;opacity:.34}
 .wind-hud-vector-arrow{transition:transform .16s ease-out}
-.wind-hud-direction-pulse{transform-box:view-box;transform-origin:170px 120px;animation:wind-hud-pulse-travel var(--wind-pulse-duration,2.1s) ease-in-out infinite;}
+.wind-hud-direction-pulse{transform-box:view-box;transform-origin:170px 126px;animation:wind-hud-pulse-travel var(--wind-pulse-duration,2.1s) ease-in-out infinite;}
 @keyframes wind-hud-pulse-travel{0%{transform:translate(0,0);opacity:.15}82%{transform:translate(0,-59px);opacity:1}100%{transform:translate(0,-59px);opacity:0}}
 .wind-hud-vector-labels{fill:#819fc2;font-size:9px;font-weight:800;letter-spacing:1.2px}
 .wind-hud-vector-labels .wind-hud-from{fill:#ffc184;font-size:13px;letter-spacing:.2px}
@@ -7902,4 +7902,13 @@ body.gaugeiq-menu-open{overflow:hidden}
 @media(max-width:560px){
   .rainfall-radar-card.is-compact:not(.is-expanded){padding-bottom:12px}
   .rainfall-radar-card .rainfall-radar-expand-button{min-height:27px;padding:0 8px;font-size:8px}
+}
+
+
+/* Slightly separate the orange wind origin from the blue travel arrow,
+   and lift the dotted compass grid for clearer instrument detail. */
+.wind-hud-compass-column .wind-hud-vector-grid{
+  stroke:#6f9bc5;
+  stroke-width:1;
+  opacity:.48;
 }
