@@ -7479,3 +7479,12 @@ body.gaugeiq-menu-open{overflow:hidden}
 :root[data-theme="light"] .weather-map-prefetch-strip.is-success span:first-child{color:#198754}
 :root[data-theme="light"] .weather-map-prefetch-strip.is-error span:first-child{color:#c0392b}
 @media(max-width:480px){.weather-map-prefetch-strip{gap:6px;font-size:8px}.weather-map-prefetch-strip span:last-child{font-size:8px}}
+
+
+/* Clear primary update action with a separate release-notes link. */
+.update-notice-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:8px}
+.update-notice-actions a{margin:0}
+.update-notice-actions .update-notice-primary{display:inline-flex;align-items:center;justify-content:center;padding:9px 16px;border:1px solid var(--accent);border-radius:10px;background:var(--accent);color:#fff;font-size:14px;font-weight:800;text-decoration:none}
+.update-notice-actions .update-notice-primary:hover{filter:brightness(1.08);text-decoration:none}
+.update-notice-actions .update-notice-secondary{color:var(--text);font-size:14px;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:420px){.update-notice-actions{gap:14px}.update-notice-actions .update-notice-primary{flex:1}}
