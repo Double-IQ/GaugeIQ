@@ -31,8 +31,7 @@
             if (!response.ok) throw new Error(data.error || 'Could not read prefetch status.');
 
             if (data.status === 'running') {
-                const started = formatTime(data.started_at);
-                showStatus('Preparing synchronised observed satellite frames…' + (started ? ' Started ' + started + '.' : ''));
+                // Keep the status area quiet while preparation runs.
                 button.disabled = true;
                 schedulePoll();
                 return;
@@ -57,7 +56,7 @@
 
     const schedulePoll = () => {
         if (pollTimer) window.clearTimeout(pollTimer);
-        pollTimer = window.setTimeout(poll, 4000);
+        pollTimer = window.setTimeout(poll, 10000);
     };
 
     if (flushButton) flushButton.addEventListener('click', async () => {
@@ -83,7 +82,7 @@
         if (!window.confirm('Run the EUMETSAT satellite prefetch now? It selects seven synchronised 30-minute observations when available, otherwise four synchronised hourly observations.')) return;
         button.disabled = true;
         button.classList.add('gaugeiq-is-loading');
-        showStatus('Starting satellite frame preparation…');
+        showStatus('');
         try {
             const response = await fetch(endpoint, {
                 method: 'POST',
@@ -94,7 +93,6 @@
             });
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Could not start the satellite prefetch.');
-            showStatus('Synchronised observed satellite frames are being prepared. This may take a few minutes.');
             schedulePoll();
         } catch (error) {
             button.disabled = false;
