@@ -968,7 +968,7 @@ if ($current && !empty($current['observed_at'])) {
         $windSpeedChangeClass = $windSpeedChange1h === null
             ? 'unavailable'
             : ($windSpeedChange1h > 0 ? 'rise' : ($windSpeedChange1h < 0 ? 'fall' : 'steady'));
-        $windSpeedDisplay = $current ? number_format($windSpeed, 1) . ' km/h' : '—';
+        $windSpeedDisplay = $current ? number_format($windSpeed, 1) : '—';
         $windDegrees = $current ? fmod((float)$current['wind_direction_degrees'] + 360.0, 360.0) : 0.0;
         $windDirection = $current ? PressureService::directionLabel($windDegrees) : '—';
         $windToDegrees = fmod($windDegrees + 180.0, 360.0);
