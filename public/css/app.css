@@ -7799,3 +7799,16 @@ body.gaugeiq-menu-open{overflow:hidden}
 .wind-hud-speed-history-content .climate-mobile-gauge{
   transform:translateY(10px);
 }
+
+
+/* Small wind-from bearing and numeric angle in the lower compass corners. */
+.wind-hud-direction-corner{
+  fill:#9cb6d5;
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.35px;
+  paint-order:stroke;
+  stroke:#07172e;
+  stroke-width:1.25px;
+  stroke-linejoin:round;
+}
