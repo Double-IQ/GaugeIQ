@@ -2,7 +2,6 @@
     const button = document.getElementById('runEumetsatPrefetch');
     const status = document.getElementById('eumetsatPrefetchStatus');
     const flushButton = document.getElementById('flushEumetsatFrames');
-    const nextExpected = document.getElementById('eumetsatNextExpected');
     if (!button || !status) return;
 
     const endpoint = 'api/admin-eumetsat-prefetch.php';
