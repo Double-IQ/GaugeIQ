@@ -7843,7 +7843,11 @@ body.gaugeiq-menu-open{overflow:hidden}
 /* Highlight the two lower compass readouts in orange and remove the old
    central FROM label from the wind-vector artwork. */
 .wind-hud-direction-corner{
-  fill:#f59e0b;
+  fill:#ffad55;
+}
+.wind-hud-direction-towards,
+.wind-hud-direction-towards-degrees{
+  fill:#68d2ff;
 }
 .wind-hud-vector-labels .wind-hud-from,
 .wind-hud-vector .wind-hud-from{
@@ -7851,14 +7855,6 @@ body.gaugeiq-menu-open{overflow:hidden}
 }
 
 
-/* Show the wind-from bearing above the arrow in blue, matching the lower
-   readout treatment, and reduce the enlarged blue arrowhead. */
-.wind-hud-direction-from-heading{
-  fill:#68d2ff;
-  font-size:13px;
-  font-weight:800;
-  letter-spacing:.35px;
-}
 .wind-hud-compass-column .wind-hud-vector-arrow path[fill="url(#windHudArrow)"]{
   transform:scale(1);
 }
