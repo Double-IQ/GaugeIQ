@@ -1067,10 +1067,10 @@ if ($current && !empty($current['observed_at'])) {
                         <path d="M162 67L170 47L178 67L170 62Z" fill="url(#windHudArrow)" stroke="#8bdcff" stroke-width="1"></path>
                     </g>
                     <g class="wind-hud-vector-labels">
-                        <text x="18" y="22">FROM</text>
-                        <text x="18" y="38" class="wind-hud-from"><?= htmlspecialchars($windDirection, ENT_QUOTES) ?></text>
-                        <text x="322" y="22" text-anchor="end">TOWARDS</text>
-                        <text x="322" y="38" text-anchor="end" class="wind-hud-to"><?= htmlspecialchars(PressureService::directionLabel($windToDegrees), ENT_QUOTES) ?></text>
+                        <text x="90" y="22">FROM</text>
+                        <text x="90" y="38" class="wind-hud-from"><?= htmlspecialchars($windDirection, ENT_QUOTES) ?></text>
+                        <text x="250" y="22" text-anchor="end">TOWARDS</text>
+                        <text x="250" y="38" text-anchor="end" class="wind-hud-to"><?= htmlspecialchars(PressureService::directionLabel($windToDegrees), ENT_QUOTES) ?></text>
                     </g>
                 </svg>
             </div>
