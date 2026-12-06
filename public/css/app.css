@@ -7849,3 +7849,16 @@ body.gaugeiq-menu-open{overflow:hidden}
 .wind-hud-vector .wind-hud-from{
   display:none!important;
 }
+
+
+/* Show the wind-from bearing above the arrow in blue, matching the lower
+   readout treatment, and reduce the enlarged blue arrowhead. */
+.wind-hud-direction-from-heading{
+  fill:#68d2ff;
+  font-size:13px;
+  font-weight:800;
+  letter-spacing:.35px;
+}
+.wind-hud-compass-column .wind-hud-vector-arrow path[fill="url(#windHudArrow)"]{
+  transform:scale(1);
+}
