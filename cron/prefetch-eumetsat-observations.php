@@ -13,6 +13,7 @@ if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) define('GAUGEIQ_EUMETSAT_PREFETCH', t
 $config = require __DIR__ . '/../config/local.php';
 require_once __DIR__ . '/../app/Database.php';
 require_once __DIR__ . '/../app/WeatherMapRegionSettings.php';
+require_once __DIR__ . '/../app/PrecipitationIntensityRaster.php';
 
 $pdo = (new Database($config))->pdo();
 $locations = ['1'];
@@ -444,7 +445,17 @@ foreach ($locations as $locationId) {
                         $path = $directory . '/' . $y . '.png';
                         $cloudColourMarker = $path . '.cloud-colour-v11';
                         $precipitationColourMarker = $path . '.precip-colour-v1';
-                        if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n") {
+                        // Keep a numerical sidecar for each H60B tile. Existing
+                        // colour-only cache entries must be fetched once more from
+                        // EUMETSAT because their original source palette is no
+                        // longer available after recolouring.
+                        $precipitationIntensityPath = $directory . '/' . $y . '.f32';
+                        $precipitationIntensityMarker = $path . '.precip-intensity-v1';
+                        $hasPrecipitationIntensity = is_file($precipitationIntensityMarker) &&
+                            is_file($precipitationIntensityPath) &&
+                            (int)filesize($precipitationIntensityPath) === 256 * 256 * 4;
+                        $needsPrecipitationIntensity = $variable === 'precipitation' && !$hasPrecipitationIntensity;
+                        if (!$needsPrecipitationIntensity && is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n") {
                             if (($variable !== 'cloud_cover' || is_file($cloudColourMarker)) &&
                                 ($variable !== 'precipitation' || is_file($precipitationColourMarker))) {
                                 $locationProgress['completed_tiles']++;
@@ -539,6 +550,19 @@ foreach ($locations as $locationId) {
                             );
                         }
                         if ($variable === 'precipitation') {
+                            // Decode the H60B WMS palette before recolouring it.
+                            // Values are palette-derived estimates in mm/h, not
+                            // native NetCDF samples. -1 marks transparent/no-data.
+                            $intensityRaster = PrecipitationIntensityRaster::decodePng($png);
+                            if (strlen($intensityRaster) !== 256 * 256 * 4) {
+                                throw new RuntimeException('H60B intensity extraction returned an invalid raster for ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
+                            }
+                            $intensityTmp = $precipitationIntensityPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+                            if (file_put_contents($intensityTmp, $intensityRaster, LOCK_EX) !== strlen($intensityRaster) ||
+                                !rename($intensityTmp, $precipitationIntensityPath)) {
+                                @unlink($intensityTmp);
+                                throw new RuntimeException('Could not atomically store H60B numerical intensity sidecar.');
+                            }
                             $recoloured = $recolourPrecipitation($png);
                             if ($recoloured === null) throw new RuntimeException('H60B precipitation recolouring failed for downloaded tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
                             $png = $recoloured;
@@ -565,6 +589,7 @@ foreach ($locations as $locationId) {
                         $frameContentChanged = true;
                         if ($variable === 'precipitation') {
                             file_put_contents($precipitationColourMarker, 'v1', LOCK_EX);
+                            file_put_contents($precipitationIntensityMarker, 'palette-decoded-mm-h-v1', LOCK_EX);
                         } elseif ($variable === 'cloud_cover' && function_exists('imagecreatefromstring') &&
                             $recoloured !== null && $satellitePng !== null) {
                             file_put_contents($cloudColourMarker, 'v11', LOCK_EX);
@@ -591,6 +616,16 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Cannot publish observed frame ' . $time .
                                 ': missing or invalid ' . $verifyVariable . ' tile ' .
                                 $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.');
+                        }
+                        if ($verifyVariable === 'precipitation') {
+                            $intensityPath = dirname($verifyPath) . '/' . $verifyY . '.f32';
+                            $intensityMarker = $verifyPath . '.precip-intensity-v1';
+                            if (!is_file($intensityMarker) || !is_file($intensityPath) ||
+                                (int)filesize($intensityPath) !== 256 * 256 * 4) {
+                                throw new RuntimeException('Cannot publish observed frame ' . $time .
+                                    ': missing numerical H60B intensity raster ' .
+                                    $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.');
+                            }
                         }
                     }
                 }
