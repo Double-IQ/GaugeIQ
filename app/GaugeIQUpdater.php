@@ -62,9 +62,9 @@ final class GaugeIQUpdater
                     'method' => 'GET',
                     'timeout' => 20,
                     'ignore_errors' => true,
-                    'header' => "Accept: application/vnd.github+json\\r\\n" .
-                        "X-GitHub-Api-Version: 2022-11-28\\r\\n" .
-                        "User-Agent: GaugeIQ-Updater\\r\\n",
+                    'header' => "Accept: application/vnd.github+json\r\n" .
+                        "X-GitHub-Api-Version: 2022-11-28\r\n" .
+                        "User-Agent: GaugeIQ-Updater\r\n",
                 ],
                 'ssl' => [
                     'verify_peer' => true,
