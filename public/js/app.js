@@ -298,9 +298,10 @@ function applyWindCompassHeading(heading) {
                 }
             }
 
-            const headingText = Math.round(windCompassHeading) + '° · ' + compassDirectionLabel(windCompassHeading);
+            const headingDegreesText = Math.round(windCompassHeading) + '°';
+            const headingText = headingDegreesText + ' · ' + compassDirectionLabel(windCompassHeading);
             if (windCompassHeadingDisplay) {
-                windCompassHeadingDisplay.textContent = headingText;
+                windCompassHeadingDisplay.textContent = headingDegreesText;
                 windCompassHeadingDisplay.setAttribute('visibility', 'visible');
             }
 
