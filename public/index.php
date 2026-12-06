@@ -1028,6 +1028,7 @@ if ($current && !empty($current['observed_at'])) {
                 </div>
                 <button type="button" class="wind-hud-compass-switch compass-status-toggle top-status-indicator is-off" id="windCompassButton" aria-label="Compass off. Activate to enable compass" title="Toggle compass" aria-pressed="false"><span class="top-status-dash" aria-hidden="true"></span><span class="compass-status-label">COMPASS</span></button>
             </div>
+            <div class="wind-compass-onboarding" id="windCompassOnboarding" hidden role="status" aria-live="polite">Tap <strong>COMPASS</strong> to enable wind direction and rain radar orientation.</div>
             <div class="wind-hud-top-layout">
                 <div class="wind-hud-compass-column">
             <div class="wind-hud-vector" role="img" aria-label="<?= $current ? htmlspecialchars('Wind from ' . $windDirection . ' at ' . number_format($windDegrees, 0) . ' degrees, travelling towards ' . PressureService::directionLabel($windToDegrees) . ' at ' . number_format($windToDegrees, 0) . ' degrees', ENT_QUOTES) : 'Wind direction unavailable' ?>">
