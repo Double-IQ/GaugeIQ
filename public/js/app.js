@@ -359,9 +359,15 @@ function updateWindCompassButton() {
     }
     if (windCompassStatus && !windCompassEnabled) windCompassStatus.hidden = true;
     if (windCompassOnboarding) {
+        let currentStoredCompassState = null;
+        try {
+            currentStoredCompassState = localStorage.getItem(WIND_COMPASS_STORAGE_KEY);
+        } catch {
+            // Keep the first-run prompt available if storage is restricted.
+        }
         const shouldPrompt = !windCompassEnabled && (
-            storedWindCompassState === null ||
-            (windCompassCanRequestPermission && storedWindCompassState === 'true')
+            currentStoredCompassState === null ||
+            (windCompassCanRequestPermission && currentStoredCompassState === 'true')
         );
         windCompassOnboarding.hidden = !shouldPrompt;
         if (shouldPrompt) {
