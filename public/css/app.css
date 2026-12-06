@@ -7862,3 +7862,13 @@ body.gaugeiq-menu-open{overflow:hidden}
 .wind-hud-compass-column .wind-hud-vector-arrow path[fill="url(#windHudArrow)"]{
   transform:scale(1);
 }
+
+
+/* Match the lower FROM bearing to the orange compass pivot and shrink the
+   blue direction arrowhead a little further without changing its position. */
+.wind-hud-direction-from{
+  fill:#ffad55;
+}
+.wind-hud-compass-column .wind-hud-vector-arrow path[fill="url(#windHudArrow)"]{
+  transform:scale(.8);
+}
