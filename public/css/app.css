@@ -7556,3 +7556,53 @@ body.gaugeiq-menu-open{overflow:hidden}
   .wind-hud-compass-column .wind-hud-vector svg{max-height:100px}
   .wind-hud-graph-panel{margin-top:14px}
 }
+
+
+/* Let the wind instruments size to their complete artwork; never crop gauge details. */
+.wind-hud-compass-column .wind-hud-vector,
+.wind-hud-speed-history-content{
+  flex:1 1 auto;
+  height:auto;
+  min-height:150px;
+  overflow:visible;
+}
+.wind-hud-compass-column .wind-hud-vector{
+  padding:6px!important;
+}
+.wind-hud-compass-column .wind-hud-vector svg{
+  display:block;
+  width:100%;
+  max-width:100%;
+  height:auto;
+  max-height:none;
+  overflow:visible;
+}
+.wind-hud-speed-history-content{
+  padding:6px!important;
+}
+.wind-hud-speed-history-content .wind-speed-instrument-row{
+  min-height:138px;
+  align-items:center;
+}
+.wind-hud-speed-history-content .climate-mobile-gauge{
+  width:min(100%,132px);
+  max-width:132px;
+  height:auto;
+}
+.wind-hud-compass-column,
+.wind-hud-speed-history{
+  overflow:visible;
+}
+@media(max-width:420px){
+  .wind-hud-compass-column .wind-hud-vector,
+  .wind-hud-speed-history-content{
+    min-height:140px;
+  }
+  .wind-hud-speed-history-content .wind-speed-instrument-row{
+    min-height:128px;
+  }
+  .wind-hud-speed-history-content .climate-mobile-gauge{
+    width:min(100%,120px);
+    max-width:120px;
+  }
+}
