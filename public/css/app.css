@@ -7805,3 +7805,18 @@ body.gaugeiq-menu-open{overflow:hidden}
   max-height:none;
   object-fit:contain;
 }
+
+
+/* First-run compass permission guidance; the status indicator remains the
+   single control so iOS permission is requested from a genuine user tap. */
+.wind-compass-onboarding{
+  margin:8px 0 2px;
+  padding:9px 12px;
+  border:1px solid rgba(82,170,220,.28);
+  border-radius:10px;
+  background:rgba(22,75,112,.18);
+  color:var(--text-secondary, #b9cddd);
+  font-size:.78rem;
+  line-height:1.45;
+}
+.wind-compass-onboarding[hidden]{display:none!important;}
