@@ -7780,3 +7780,16 @@ body.gaugeiq-menu-open{overflow:hidden}
   line-height:1.45;
 }
 .wind-compass-onboarding[hidden]{display:none!important;}
+
+
+/* Compact wind direction heading beneath the compass arrow. */
+.wind-hud-direction-heading{
+  fill:#68d2ff;
+  font-size:16px;
+  font-weight:800;
+  letter-spacing:.5px;
+  paint-order:stroke;
+  stroke:#07172e;
+  stroke-width:1.5px;
+  stroke-linejoin:round;
+}
