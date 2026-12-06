@@ -1,7 +1,6 @@
 (() => {
     const button = document.getElementById('runEumetsatPrefetch');
     const status = document.getElementById('eumetsatPrefetchStatus');
-    const diagnosticsView = document.getElementById('eumetsatPrefetchDiagnostics');
     const flushButton = document.getElementById('flushEumetsatFrames');
     const nextExpected = document.getElementById('eumetsatNextExpected');
     const progressWrap = document.getElementById('eumetsatPrefetchProgress');
@@ -27,90 +26,6 @@
         }) + ' SAST';
     };
 
-    const renderDiagnostics = data => {
-        if (!diagnosticsView) return;
-        const locations = data.diagnostics && typeof data.diagnostics === 'object' ? data.diagnostics : {};
-        diagnosticsView.replaceChildren();
-        const latestObservation = document.getElementById('eumetsatLatestObservation');
-        const make = (tag, className, value) => {
-            const element = document.createElement(tag);
-            if (className) element.className = className;
-            if (value !== undefined) element.textContent = value;
-            return element;
-        };
-        const sharedObservations = Object.entries(locations)
-            .filter(([, item]) => item && item.latestCommon)
-            .map(([id, item]) => {
-                const age = Number.isFinite(Number(item.latestCommonAgeMinutes)) ? ' · ' + Number(item.latestCommonAgeMinutes) + ' min old' : '';
-                return 'Location ' + id + ': ' + formatTime(item.latestCommon) + age;
-            });
-        if (latestObservation) latestObservation.textContent = sharedObservations.length
-            ? 'LATEST OBSERVATION · ' + sharedObservations.join('  |  ')
-            : 'LATEST OBSERVATION · Waiting for a shared cloud and precipitation observation';
-        Object.entries(locations).forEach(([id, item]) => {
-            const layers = item.latestByLayer || {};
-            const frames = Array.isArray(item.selectedFrames) ? item.selectedFrames : [];
-            const readyFrames = Array.isArray(item.verifiedPreparedFrames) ? item.verifiedPreparedFrames : [];
-            const readySet = new Set(readyFrames.map(value => {
-                const time = Date.parse(value);
-                return Number.isNaN(time) ? String(value) : String(time);
-            }));
-            const isReady = value => {
-                const time = Date.parse(value);
-                return readySet.has(Number.isNaN(time) ? String(value) : String(time));
-            };
-            const fmt = value => value ? formatTime(value) : 'Unavailable';
-            const age = Number.isFinite(Number(item.latestCommonAgeMinutes)) ? Number(item.latestCommonAgeMinutes) + ' min' : 'Unknown';
-            const coverage = item.tileCoverage && typeof item.tileCoverage === 'object' ? item.tileCoverage : {};
-            const maxTiles = Number.isFinite(Number(coverage.maximumTilesForSelectedObservedFrames))
-                ? Number(coverage.maximumTilesForSelectedObservedFrames).toLocaleString() : 'Unknown';
-            const expectedFrames = Number.isFinite(Number(item.expectedFrameCount))
-                ? Number(item.expectedFrameCount) : frames.length;
-            const preparedCount = Number.isFinite(Number(item.preparedFrameCount)) ? Number(item.preparedFrameCount) : readyFrames.length;
-            const interpolatedFrames = Number.isFinite(Number(coverage.interpolatedFrames))
-                ? Number(coverage.interpolatedFrames) : 0;
-            const section = make('section', 'admin-prefetch-diagnostic-location');
-            section.appendChild(make('strong', '', 'Location ' + id));
-            const dl = make('dl', 'admin-prefetch-diagnostic-facts');
-            const fact = (label, value) => {
-                dl.append(make('dt', '', label), make('dd', '', value));
-            };
-            fact('Cloud feed latest', fmt(layers['msg_fes:clm']));
-            fact('Precipitation feed latest', fmt(layers['msg_fes:h60b']));
-            fact('Latest shared observation', fmt(item.latestCommon) + ' · ' + age + ' old');
-            fact('Maximum tiles for selected frames', maxTiles);
-            fact('Observed frames verified', preparedCount + ' / ' + expectedFrames);
-            fact('Interpolated frames', String(interpolatedFrames));
-            section.appendChild(dl);
-            if (frames.length) {
-                const allReady = frames.length === readyFrames.length && frames.every(isReady);
-                const frameHeader = make('div', 'admin-prefetch-frame-header');
-                frameHeader.append(
-                    make('strong', '', 'OBSERVATION FRAME SET'),
-                    make('span', 'admin-prefetch-frame-summary' + (allReady ? ' is-ready' : ''), preparedCount + ' / ' + expectedFrames + ' READY')
-                );
-                section.appendChild(frameHeader);
-                const list = make('ol', 'admin-prefetch-frame-list');
-                frames.forEach((frame, index) => {
-                    const row = make('li', 'admin-prefetch-frame-row');
-                    const time = make('span', 'admin-prefetch-frame-time', fmt(frame));
-                    const ready = isReady(frame);
-                    row.append(time, make('span', 'admin-prefetch-frame-state' + (ready ? ' is-ready' : ' is-pending'), ready ? 'READY' : 'PENDING'));
-                    list.appendChild(row);
-                });
-                section.appendChild(list);
-            }
-            diagnosticsView.appendChild(section);
-        });
-        if (data.api_diagnostic && typeof data.api_diagnostic === 'object') {
-            const diagnostic = data.api_diagnostic;
-            const section = make('section', 'admin-prefetch-diagnostic-location');
-            section.appendChild(make('strong', '', 'Public frames API · Location ' + (diagnostic.locationId || '1')));
-            section.appendChild(make('p', '', (diagnostic.checkedAt ? formatTime(diagnostic.checkedAt) + ' · ' : '') + (diagnostic.message || 'No failure detail recorded.')));
-            diagnosticsView.appendChild(section);
-        }
-        diagnosticsView.hidden = diagnosticsView.childElementCount === 0;
-    };
 
     let poll = async () => {
         try {
@@ -118,7 +33,6 @@
             const data = await response.json();
             if (!response.ok) throw new Error(data.error || 'Could not read prefetch status.');
 
-            renderDiagnostics(data);
             const progress = data.progress && typeof data.progress === 'object' ? data.progress : null;
             if (progress && progressBar && progressText && progressWrap) {
                 const percent = Math.max(0, Math.min(100, Number(progress.percent) || 0));
