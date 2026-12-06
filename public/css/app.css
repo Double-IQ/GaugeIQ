@@ -7812,3 +7812,20 @@ body.gaugeiq-menu-open{overflow:hidden}
   stroke-width:1.25px;
   stroke-linejoin:round;
 }
+
+
+/* Match the Wind card compass toggle to the Rain Radar online-status badge. */
+.wind-hud-card .wind-hud-compass-switch.compass-status-toggle{
+  min-height:0;
+  padding:4px 8px;
+  border-radius:999px;
+  gap:6px;
+  font-size:9px;
+  line-height:1.2;
+  animation:none!important;
+}
+.wind-hud-card .wind-hud-compass-switch.compass-status-toggle .top-status-dash{
+  flex:0 0 6px;
+  width:6px;
+  height:6px;
+}
