@@ -19,32 +19,77 @@ final class GaugeIQUpdater
      */
     public function latestReleaseInfo(): array
     {
-        if (!extension_loaded('curl')) {
-            throw new RuntimeException('The PHP cURL extension is required to check GaugeIQ releases.');
+        $url = 'https://api.github.com/repos/Double-IQ/GaugeIQ/releases/latest';
+        $body = false;
+        $status = 0;
+        $errors = [];
+
+        // Prefer cURL, but do not make it a hard requirement: some shared
+        // hosting plans disable the extension while allowing HTTPS streams.
+        if (extension_loaded('curl')) {
+            $ch = curl_init($url);
+            if ($ch !== false) {
+                curl_setopt_array($ch, [
+                    CURLOPT_RETURNTRANSFER => true,
+                    CURLOPT_FOLLOWLOCATION => false,
+                    CURLOPT_CONNECTTIMEOUT => 8,
+                    CURLOPT_TIMEOUT => 20,
+                    CURLOPT_USERAGENT => 'GaugeIQ-Updater',
+                    CURLOPT_HTTPHEADER => [
+                        'Accept: application/vnd.github+json',
+                        'X-GitHub-Api-Version: 2022-11-28',
+                    ],
+                ]);
+                $curlBody = curl_exec($ch);
+                $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                $curlError = curl_error($ch);
+                curl_close($ch);
+                if ($curlBody !== false && $status === 200) {
+                    $body = $curlBody;
+                } else {
+                    $errors[] = $curlError !== '' ? $curlError : 'GitHub returned HTTP ' . $status . ' through cURL.';
+                }
+            }
+        } else {
+            $errors[] = 'PHP cURL is unavailable.';
         }
 
-        $url = 'https://api.github.com/repos/Double-IQ/GaugeIQ/releases/latest';
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_CONNECTTIMEOUT => 8,
-            CURLOPT_TIMEOUT => 20,
-            CURLOPT_USERAGENT => 'GaugeIQ-Updater',
-            CURLOPT_HTTPHEADER => [
-                'Accept: application/vnd.github+json',
-                'X-GitHub-Api-Version: 2022-11-28',
-            ],
-        ]);
-        $body = curl_exec($ch);
-        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $error = curl_error($ch);
-        curl_close($ch);
+        // Fall back to PHP's HTTPS stream transport if cURL is missing or
+        // cannot reach GitHub. TLS certificate verification remains enabled.
+        if ($body === false && filter_var(ini_get('allow_url_fopen'), FILTER_VALIDATE_BOOLEAN)) {
+            $context = stream_context_create([
+                'http' => [
+                    'method' => 'GET',
+                    'timeout' => 20,
+                    'ignore_errors' => true,
+                    'header' => "Accept: application/vnd.github+json\\r\\n" .
+                        "X-GitHub-Api-Version: 2022-11-28\\r\\n" .
+                        "User-Agent: GaugeIQ-Updater\\r\\n",
+                ],
+                'ssl' => [
+                    'verify_peer' => true,
+                    'verify_peer_name' => true,
+                ],
+            ]);
+            $streamBody = @file_get_contents($url, false, $context);
+            $responseHeaders = $http_response_header ?? [];
+            foreach ($responseHeaders as $header) {
+                if (preg_match('/^HTTP\\/\\S+\\s+(\\d{3})/', $header, $match)) {
+                    $status = (int)$match[1];
+                }
+            }
+            if ($streamBody !== false && $status === 200) {
+                $body = $streamBody;
+            } else {
+                $errors[] = $streamBody === false
+                    ? 'The HTTPS stream request to GitHub failed.'
+                    : 'GitHub returned HTTP ' . $status . ' through the HTTPS stream.';
+            }
+        }
 
-        if ($body === false || $status !== 200) {
+        if ($body === false) {
             throw new RuntimeException(
-                'Unable to check the latest GaugeIQ release.' .
-                ($error !== '' ? ' ' . $error : ' GitHub returned HTTP ' . $status . '.')
+                'Unable to check the latest GaugeIQ release. ' . implode(' ', array_unique($errors))
             );
         }
 
@@ -54,7 +99,7 @@ final class GaugeIQUpdater
         }
 
         $tag = (string)($release['tag_name'] ?? '');
-        if (!preg_match('/^v([0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?)$/', $tag, $match)) {
+        if (!preg_match('/^v([0-9]+\\.[0-9]+\\.[0-9]+(?:-[A-Za-z0-9.-]+)?)$/', $tag, $match)) {
             throw new RuntimeException('The latest GaugeIQ release has an invalid version tag.');
         }
         if (!empty($release['draft']) || !empty($release['prerelease'])) {
