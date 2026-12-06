@@ -7829,3 +7829,12 @@ body.gaugeiq-menu-open{overflow:hidden}
   width:6px;
   height:6px;
 }
+
+
+/* Centre the wind-speed number beneath its gauge dial. */
+.wind-hud-speed-history-content .climate-bar-value{
+  display:block;
+  width:100%;
+  align-self:center;
+  text-align:center;
+}
