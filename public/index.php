@@ -1066,8 +1066,8 @@ if ($current && !empty($current['observed_at'])) {
                         <circle cx="170" cy="120" r="4.5" fill="#ffad55" stroke="#ffe1ba" stroke-width="1"></circle>
                         <path d="M162 67L170 47L178 67L170 62Z" fill="url(#windHudArrow)" stroke="#8bdcff" stroke-width="1"></path>
                     </g>
-                    <text class="wind-hud-direction-from-heading" x="170" y="20" text-anchor="middle"><?= htmlspecialchars($windDirection, ENT_QUOTES) ?></text>
-                    <text class="wind-hud-direction-heading" x="170" y="160" text-anchor="middle"><?= htmlspecialchars(PressureService::directionLabel($windToDegrees), ENT_QUOTES) ?></text>
+                    <text class="wind-hud-direction-corner wind-hud-direction-towards" x="86" y="20" text-anchor="start"><?= htmlspecialchars(PressureService::directionLabel($windToDegrees), ENT_QUOTES) ?></text>
+                    <text class="wind-hud-direction-corner wind-hud-direction-towards-degrees" x="254" y="20" text-anchor="end"><?= $current ? number_format($windToDegrees, 0) . '°' : '—' ?></text>
                     <text class="wind-hud-direction-corner wind-hud-direction-from" x="86" y="173" text-anchor="start"><?= htmlspecialchars($windDirection, ENT_QUOTES) ?></text>
                     <text class="wind-hud-direction-corner wind-hud-direction-degrees" x="254" y="173" text-anchor="end"><?= $current ? number_format($windDegrees, 0) . '°' : '—' ?></text>
                 </svg>
