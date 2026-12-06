@@ -191,10 +191,6 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
             <p id="eumetsatPrefetchStatus" class="admin-prefetch-status" role="status" aria-live="polite">Checking prefetch status…</p>
         </div>
         <div class="admin-prefetch-details">
-            <div id="eumetsatPrefetchProgress" class="admin-prefetch-progress" hidden>
-                <progress id="eumetsatPrefetchProgressBar" max="100" value="0"></progress>
-                <div id="eumetsatPrefetchProgressText" class="admin-prefetch-progress-card" aria-live="polite"></div>
-            </div>
             <div id="eumetsatNextExpected" class="admin-prefetch-next" aria-live="polite"><span class="admin-prefetch-next-label">NEXT EXPECTED UPDATE</span><strong>Checking…</strong></div>
         </div>
         <div class="admin-prefetch-actions">
