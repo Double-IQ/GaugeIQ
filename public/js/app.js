@@ -218,12 +218,11 @@ const WIND_COMPASS_NORTH_BUFFER = 6;
 const storedWindCompassState = localStorage.getItem(WIND_COMPASS_STORAGE_KEY);
 const windCompassCanRequestPermission = typeof DeviceOrientationEvent !== 'undefined'
     && typeof DeviceOrientationEvent.requestPermission === 'function';
-// iOS requires requestPermission() to be called from a user gesture before
-// orientation events are delivered. Keep it off on startup there; the saved
-// permission grant is retained by iOS and the next Enable tap reuses it.
-let windCompassEnabled = windCompassCanRequestPermission
-    ? false
-    : storedWindCompassState === 'true';
+// iOS requires requestPermission() to be called from a user gesture.
+// A saved preference therefore restores as a launch prompt; the user taps the
+// compass indicator to resume sensor delivery without seeing a new OS prompt.
+let windCompassEnabled = !windCompassCanRequestPermission && storedWindCompassState === 'true';
+const windCompassOnboarding = document.getElementById('windCompassOnboarding');
 let windCompassListening = false;
 // Once the browser supplies iOS's native compass heading, ignore fallback alpha
 // readings from the parallel absolute-orientation event stream.
@@ -359,6 +358,18 @@ function updateWindCompassButton() {
         radarButton.disabled = !('DeviceOrientationEvent' in window);
     }
     if (windCompassStatus && !windCompassEnabled) windCompassStatus.hidden = true;
+    if (windCompassOnboarding) {
+        const shouldPrompt = !windCompassEnabled && (
+            storedWindCompassState === null ||
+            (windCompassCanRequestPermission && storedWindCompassState === 'true')
+        );
+        windCompassOnboarding.hidden = !shouldPrompt;
+        if (shouldPrompt) {
+            windCompassOnboarding.textContent = windCompassPermissionPreviouslyGranted
+                ? 'Tap COMPASS to resume wind direction and rain radar orientation.'
+                : 'Tap COMPASS to allow wind direction and rain radar orientation.';
+        }
+    }
 }
 
 async function enableWindCompass() {
@@ -395,6 +406,7 @@ async function enableWindCompass() {
         }
 
         updateWindCompassButton();
+        if (windCompassOnboarding) windCompassOnboarding.hidden = true;
         if (windCompassHeadingDisplay) {
             windCompassHeadingDisplay.textContent = '—';
             windCompassHeadingDisplay.setAttribute('visibility', 'visible');
@@ -408,6 +420,10 @@ async function enableWindCompass() {
         if (windCompassStatus) {
             windCompassStatus.hidden = false;
             windCompassStatus.textContent = error instanceof Error ? error.message : 'Compass unavailable';
+        }
+        if (windCompassOnboarding) {
+            windCompassOnboarding.hidden = false;
+            windCompassOnboarding.textContent = 'Compass access was not granted. Tap COMPASS to try again.';
         }
         updateWindCompassButton();
         return false;
