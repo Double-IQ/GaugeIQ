@@ -2215,6 +2215,15 @@ updateNetworkDiagnostics();
     const ranges = [25, 50, 100];
     let rangeIndex = 2;
     let scanMode = 'forecast';
+    const radarCard = document.querySelector('.rainfall-radar-card');
+    const radarExpandButton = byId('rainfallRadarExpandButton');
+    if (radarCard && radarExpandButton) {
+        radarExpandButton.addEventListener('click', () => {
+            const expanded = radarCard.classList.toggle('is-expanded');
+            radarExpandButton.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+            radarExpandButton.textContent = expanded ? 'MINIMISE' : 'SHOW RADAR';
+        });
+    }
     const svgNs = 'http://www.w3.org/2000/svg';
     const byId = id => document.getElementById(id);
     const getSweepElapsedSeconds = () => {
