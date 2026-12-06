@@ -968,7 +968,7 @@ if ($current && !empty($current['observed_at'])) {
         $windSpeedChangeClass = $windSpeedChange1h === null
             ? 'unavailable'
             : ($windSpeedChange1h > 0 ? 'rise' : ($windSpeedChange1h < 0 ? 'fall' : 'steady'));
-        $windSpeedDisplay = $current ? number_format($windSpeed, 1) . ' km/h' : '—';
+        $windSpeedDisplay = $current ? number_format($windSpeed, 1) : '—';
         $windDegrees = $current ? fmod((float)$current['wind_direction_degrees'] + 360.0, 360.0) : 0.0;
         $windDirection = $current ? PressureService::directionLabel($windDegrees) : '—';
         $windToDegrees = fmod($windDegrees + 180.0, 360.0);
@@ -1067,6 +1067,8 @@ if ($current && !empty($current['observed_at'])) {
                         <path d="M162 67L170 47L178 67L170 62Z" fill="url(#windHudArrow)" stroke="#8bdcff" stroke-width="1"></path>
                     </g>
                     <text class="wind-hud-direction-heading" x="170" y="160" text-anchor="middle"><?= htmlspecialchars(PressureService::directionLabel($windToDegrees), ENT_QUOTES) ?></text>
+                    <text class="wind-hud-direction-corner wind-hud-direction-from" x="86" y="173" text-anchor="start"><?= htmlspecialchars($windDirection, ENT_QUOTES) ?></text>
+                    <text class="wind-hud-direction-corner wind-hud-direction-degrees" x="254" y="173" text-anchor="end"><?= $current ? number_format($windDegrees, 0) . '°' : '—' ?></text>
                 </svg>
             </div>
                 </div>
