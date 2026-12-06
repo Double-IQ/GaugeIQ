@@ -190,9 +190,6 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
             </div>
             <p id="eumetsatPrefetchStatus" class="admin-prefetch-status" role="status" aria-live="polite">Checking prefetch status…</p>
         </div>
-        <div class="admin-prefetch-details">
-            <div id="eumetsatNextExpected" class="admin-prefetch-next" aria-live="polite"><span class="admin-prefetch-next-label">NEXT EXPECTED UPDATE</span><strong>Checking…</strong></div>
-        </div>
         <div class="admin-prefetch-actions">
             <button id="runEumetsatPrefetch" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Prepare observed frames <span aria-hidden="true">→</span></button>
             <button id="flushEumetsatFrames" class="admin-console-button admin-prefetch-button admin-prefetch-danger" type="button" data-csrf="<?= h($csrf) ?>">Flush all satellite frames</button>
@@ -268,7 +265,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 
 <script src="js/admin-interactions.js?v=20261120-admin-action-shine" defer></script>
 <script src="js/admin.js?v=20261204-update-check-fix" defer></script>
-<script src="js/admin-eumetsat-prefetch.js?v=20261205-frame-diagnostics" defer></script>
+<script src="js/admin-eumetsat-prefetch.js?v=20261206-result-only" defer></script>
 <script src="js/admin-eumetsat-health.js?v=20261204-live-health" defer></script>
 <script src="js/alerts.js?v=20261016-wvi-alerts" defer></script>
 </main>
