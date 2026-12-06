@@ -1889,7 +1889,7 @@ async function checkForGaugeIQUpdate() {
         const data = await response.json();
         if (!data.update_available) return;
 
-        title.textContent = 'GaugeIQ update available';
+        title.textContent = 'GaugeIQ Update Available';
         message.textContent = 'Version ' + data.latest_version + ' is available.';
         link.href = data.release_url || '#';
         notice.hidden = false;
