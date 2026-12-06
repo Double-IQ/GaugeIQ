@@ -2216,7 +2216,7 @@ updateNetworkDiagnostics();
     let rangeIndex = 2;
     let scanMode = 'forecast';
     const radarCard = document.querySelector('.rainfall-radar-card');
-    const radarExpandButton = byId('rainfallRadarExpandButton');
+    const radarExpandButton = document.getElementById('rainfallRadarExpandButton');
     if (radarCard && radarExpandButton) {
         radarExpandButton.addEventListener('click', () => {
             const expanded = radarCard.classList.toggle('is-expanded');
