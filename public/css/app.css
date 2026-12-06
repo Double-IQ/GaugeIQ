@@ -7854,7 +7854,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 /* Show the wind-from bearing above the arrow in blue, matching the lower
    readout treatment, and reduce the enlarged blue arrowhead. */
 .wind-hud-direction-from-heading{
-  fill:#68d2ff;
+  fill:#ffad55;
   font-size:13px;
   font-weight:800;
   letter-spacing:.35px;
