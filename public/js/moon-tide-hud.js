@@ -579,8 +579,8 @@
                     vec3 fallback=vec3(0.012,0.075,0.16);
                     vec3 surface=texture2D(u_earthTexture,v_uv).rgb;
                     color=mix(fallback,surface,u_earthTextureReady);
-                    float dayLight=0.035+0.965*diffuse;
-                    color*=dayLight*limb;
+                    float dayLight=0.12+0.98*diffuse;
+                    color*=dayLight*limb*1.12;
                 } else if(u_kind<1.5) {
                     vec3 lunarFallback=vec3(0.48,0.48,0.46);
                     vec3 lunarSurface=texture2D(u_moonTexture,v_uv).rgb;
@@ -669,10 +669,10 @@
         gl.uniform1i(trackerUniforms.earthTexture,0);
         gl.uniform1f(trackerUniforms.earthTextureReady,trackerEarthTextureReady?1:0);
         gl.disable(gl.BLEND);
-        drawTrackerSphere([0,0,0],1,0,sunDir,right,up,forward,aspect);
+        drawTrackerSphere([0,0,0],1.18,0,sunDir,right,up,forward,aspect);
         // The gold marker is the observer's location on the near-side surface.
         gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
-        drawTrackerSphere(forward.map(v=>v*1.012),0.025,3,sunDir,right,up,forward,aspect);
+        drawTrackerSphere(forward.map(v=>v*1.192),0.025,3,sunDir,right,up,forward,aspect);
         // Plot Sun and Moon on the observer's local sky dome. Their positions
         // use true altitude/azimuth for this latitude, longitude and timestamp.
         // This avoids placing the midday Sun behind the Earth when viewed from
@@ -693,7 +693,7 @@
         // out of view. The small vertical term keeps the orbit from looking
         // mechanically flat while remaining substantially more horizontal.
         const moonAzimuth=moonSky.azimuth;
-        const orbitRadius=1.72;
+        const orbitRadius=1.95;
         const moonSide=Math.sin(moonAzimuth)*orbitRadius;
         const moonDepth=Math.cos(moonAzimuth)*orbitRadius;
         const moonElevation=Math.sin(moonSky.altitude*Math.PI/180)*0.16;
