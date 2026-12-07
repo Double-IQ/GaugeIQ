@@ -6547,7 +6547,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 .moon-tide-hud-card .mth-orbit-ring{border-color:rgba(125,185,255,.3)}
 .moon-tide-hud-card .mth-tidal-bulge{border-color:rgba(56,189,248,.4);background:rgba(56,189,248,.09);box-shadow:0 0 15px rgba(56,189,248,.12)}
 .moon-tide-hud-card .mth-tidal-axis{border-top-color:rgba(255,193,132,.55)}
-.moon-tide-hud-card .mth-note{font-size:12px;line-height:1.5}
+.moon-tide-hud-card .mth-note{font-size:8px;line-height:1.35}
 @media(max-width:480px){
   .moon-tide-hud-card{padding:16px}
   .moon-tide-hud-card .mth-header>div{flex:1;min-width:0}
