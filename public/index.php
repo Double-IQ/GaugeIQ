@@ -1436,7 +1436,7 @@ if ($current && !empty($current['observed_at'])) {
             <div class="mth-solar-readouts"><div><small>SUNRISE</small><strong id="mthSunrise">—</strong></div><div><small>SOLAR NOON</small><strong id="mthSolarNoon">—</strong></div><div><small>SUNSET</small><strong id="mthSunset">—</strong></div><div><small>DAYLIGHT</small><strong id="mthDaylight">—</strong></div></div>
         </div>
         <div class="mth-section mth-orbit">
-            <div class="mth-section-head"><span class="mth-index">04</span><div><strong>EARTH–MOON TRACKER</strong><small>3D EARTH-CENTRED / CALCULATED SUN & MOON POSITIONS</small></div><span class="mth-section-state" id="mthOrbitState">LIVE MODEL</span></div>
+            <div class="mth-section-head"><span class="mth-index">04</span><div><strong>EARTH–MOON TRACKER</strong><small>EARTH-CENTRED POSITIONS</small></div><span class="mth-section-state" id="mthOrbitState">LIVE MODEL</span></div>
             <div class="mth-tracker-readouts">
                 <div><small>MOON RANGE</small><strong id="mthOrbitDistance">—</strong></div>
                 <div><small>ORBIT POSITION</small><strong id="mthOrbitPosition">—</strong></div>
@@ -1669,7 +1669,7 @@ $historyWeatherLatest = (string)($historyWeatherLatestStmt->fetchColumn() ?: '')
 <script src="js/loading-screen.js?v=20261029-loading-screen-restored"></script>
 <script src="js/app.js?v=20261207-radar-compact-no-rain"></script>
 <script src="js/admin-interactions.js?v=20261116-hud-feedback"></script>
-<script src="js/moon-tide-hud.js?v=20261120-lunar-disc-realistic-v1"></script>
+<script src="js/moon-tide-hud.js?v=20261207-tracker-calculated-label"></script>
 <script src="js/data-usage.js?v=20261129-observation-tile-usage-v2"></script>
 <script src="js/surf-report.js?v=20261201-johannesburg-time"></script>
 </body>
