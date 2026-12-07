@@ -232,7 +232,7 @@ if ($current && !empty($current['observed_at'])) {
 <link rel="modulepreload" href="https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-gl.mjs" crossorigin>
 <link rel="modulepreload" href="https://unpkg.com/@openmeteo/weather-map-layer@0.3.1/dist/index.mjs" crossorigin>
 <link rel="modulepreload" href="js/weather-map.js?v=<?= htmlspecialchars($weatherMapJsVersion, ENT_QUOTES, 'UTF-8') ?>" crossorigin>
-<link rel="stylesheet" href="css/app.css?v=20261207-lunar-moon-two-thirds">
+<link rel="stylesheet" href="css/app.css?v=20261207-lunar-orbit-guide">
 <link rel="stylesheet" href="css/admin-interactions.css?v=20261116-hud-feedback">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-gl.css">
 <script type="module" src="js/weather-map.js?v=<?= htmlspecialchars($weatherMapJsVersion, ENT_QUOTES, 'UTF-8') ?>"></script>
@@ -1443,6 +1443,7 @@ if ($current && !empty($current['observed_at'])) {
                 <div><small>YOUR LOCATION</small><strong id="mthOrbitLocation">—</strong></div>
             </div>
             <div class="mth-orbit-display mth-tracker-display">
+                <svg class="mth-lunar-orbit-guide" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><ellipse cx="50" cy="50" rx="34" ry="34"/></svg>
                 <canvas id="mthTracker3D" class="mth-tracker-3d" role="img" aria-label="Three-dimensional Earth-centred view showing the Sun, Moon and selected location at the chosen time"></canvas>
                 <div class="mth-orbit-legend" aria-label="Tracker legend"><span><i class="mth-legend-sun"></i> SUN</span><span><i class="mth-legend-earth"></i> EARTH</span><span><i class="mth-legend-moon"></i> MOON</span><span><i class="mth-legend-location"></i> YOUR LOCATION</span></div>
             </div>
