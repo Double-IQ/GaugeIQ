@@ -7912,3 +7912,39 @@ body.gaugeiq-menu-open{overflow:hidden}
   stroke-width:1;
   opacity:.48;
 }
+
+
+/* Lunar tracking: give the Moon instrument two-thirds of the available row. */
+.moon-tide-hud-card .mth-lunar-grid{
+  grid-template-columns:minmax(0,2fr) minmax(0,1fr);
+  gap:12px;
+}
+.moon-tide-hud-card .mth-moon-reticle{
+  width:min(100%,220px);
+}
+.moon-tide-hud-card .mth-lunar-readouts{
+  grid-template-columns:minmax(0,1fr);
+}
+@media(max-width:480px){
+  .moon-tide-hud-card .mth-lunar-grid{
+    grid-template-columns:minmax(0,2fr) minmax(0,1fr);
+    gap:8px;
+  }
+  .moon-tide-hud-card .mth-moon-reticle{
+    width:100%;
+  }
+  .moon-tide-hud-card .mth-lunar-readouts{
+    grid-template-columns:minmax(0,1fr);
+    gap:6px;
+  }
+  .moon-tide-hud-card .mth-lunar-readouts>div{
+    padding:7px 6px;
+  }
+  .moon-tide-hud-card .mth-lunar-readouts small{
+    font-size:7px;
+    margin-bottom:4px;
+  }
+  .moon-tide-hud-card .mth-lunar-readouts strong{
+    font-size:12px;
+  }
+}
