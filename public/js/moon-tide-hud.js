@@ -774,7 +774,7 @@
         $('mthOrbitPosition').textContent = norm360(moonPosition.eclipticLongitude).toFixed(1) + '° ECL.';
         const hourOffset = (date.getTime()-now.getTime())/3600000;
         $('mthOrbitTime').textContent = Math.abs(hourOffset)<0.01 ? 'NOW · ' + timeLabel(date) : (hourOffset>0?'+':'') + hourOffset.toFixed(2) + ' H · ' + timeLabel(date);
-        $('mthOrbitState').textContent = 'HOURLY SERVER SNAPSHOT';
+        $('mthOrbitState').textContent = 'CALCULATED';
         if (globe) {
             // Earth is fixed in the selected observer's local frame.
             globe.style.setProperty('--mth-earth-turn','0deg');
