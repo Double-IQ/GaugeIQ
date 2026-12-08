@@ -1361,7 +1361,6 @@ protocolOptions.fileReaderConfig = {
         });
         animationToggle.addEventListener('click', toggleAnimation);
         map.on('zoomend', () => {
-            updateZoomLevelLabel();
             try {
                 localStorage.setItem('gaugeiqWeatherMapZoom', String(map.getZoom()));
             } catch (error) {
