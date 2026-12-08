@@ -426,8 +426,6 @@
     let trackerUniforms = null;
     let trackerEarthTexture = null;
     let trackerEarthTextureReady = false;
-    let trackerSunTexture = null;
-    let trackerSunTextureReady = false;
     let trackerMoonTexture = null;
     let trackerMoonTextureReady = false;
     let trackerRenderDate = now;
@@ -459,29 +457,6 @@
         };
         image.onerror=()=>console.warn('GaugeIQ NASA Blue Marble texture could not be loaded');
         image.src='/earth-texture.php?v=1';
-    }
-    function loadTrackerSunTexture(gl,texture) {
-        const image=new Image();
-        image.onload=()=>{
-            if(trackerGL!==gl||!texture) return;
-            try {
-                const canvas=document.createElement('canvas'); canvas.width=1024; canvas.height=1024;
-                const ctx=canvas.getContext('2d',{alpha:false}); ctx.drawImage(image,0,0,1024,1024);
-                gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,texture);
-                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-                gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
-                gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
-                gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);
-                gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-                gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
-                gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-                gl.generateMipmap(gl.TEXTURE_2D); trackerSunTextureReady=true;
-                gl.activeTexture(gl.TEXTURE0);
-                updateEarthMoonTracker(trackerRenderDate);
-            } catch(error) { console.warn('GaugeIQ NASA SDO Sun texture could not be applied',error); }
-        };
-        image.onerror=()=>console.warn('GaugeIQ NASA SDO Sun image could not be loaded');
-        image.src='/sun-texture.php?v=1';
     }
     function loadTrackerMoonTexture(gl,texture) {
         const image=new Image();
@@ -540,8 +515,6 @@
             uniform vec3 u_viewForward;
             uniform sampler2D u_earthTexture;
             uniform float u_earthTextureReady;
-            uniform sampler2D u_sunTexture;
-            uniform float u_sunTextureReady;
             uniform sampler2D u_moonTexture;
             uniform float u_moonTextureReady;
             float hash21(vec2 p) {
@@ -585,11 +558,6 @@
                     vec3 lunarFallback=vec3(0.48,0.48,0.46);
                     vec3 lunarSurface=texture2D(u_moonTexture,v_uv).rgb;
                     color=mix(lunarFallback,lunarSurface,u_moonTextureReady)*(0.025+0.975*diffuse)*limb;
-                } else if(u_kind<2.5) {
-                    vec3 solarFallback=vec3(1.0,0.48,0.12)*(1.0+0.08*sin(n.x*31.0+n.y*19.0)*sin(n.z*27.0-n.x*11.0));
-                    vec3 solarImage=texture2D(u_sunTexture,v_uv).rgb;
-                    color=mix(solarFallback,solarImage,u_sunTextureReady);
-                    color*=1.45;
                 } else {
                     color=vec3(1.0,0.72,0.28)*1.35;
                 }
@@ -621,17 +589,12 @@
         gl.uniform1i(gl.getUniformLocation(program,'u_earthTexture'),0);
         gl.uniform1f(gl.getUniformLocation(program,'u_earthTextureReady'),0);
         loadTrackerEarthTexture(gl,trackerEarthTexture);
-        trackerSunTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,trackerSunTexture);
-        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([255,112,28,255]));
-        gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-        gl.uniform1i(gl.getUniformLocation(program,'u_sunTexture'),1);gl.uniform1f(gl.getUniformLocation(program,'u_sunTextureReady'),0);
-        loadTrackerSunTexture(gl,trackerSunTexture);
         trackerMoonTexture=gl.createTexture();gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,trackerMoonTexture);
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array([120,120,116,255]));
         gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
         gl.uniform1i(gl.getUniformLocation(program,'u_moonTexture'),2);gl.uniform1f(gl.getUniformLocation(program,'u_moonTextureReady'),0);
         loadTrackerMoonTexture(gl,trackerMoonTexture);
-        trackerUniforms={position:gl.getAttribLocation(program,'a_position'),earthTexture:gl.getUniformLocation(program,'u_earthTexture'),earthTextureReady:gl.getUniformLocation(program,'u_earthTextureReady'),sunTexture:gl.getUniformLocation(program,'u_sunTexture'),sunTextureReady:gl.getUniformLocation(program,'u_sunTextureReady'),moonTexture:gl.getUniformLocation(program,'u_moonTexture'),moonTextureReady:gl.getUniformLocation(program,'u_moonTextureReady'),viewForward:gl.getUniformLocation(program,'u_viewForward'),center:gl.getUniformLocation(program,'u_center'),radius:gl.getUniformLocation(program,'u_radius'),right:gl.getUniformLocation(program,'u_right'),up:gl.getUniformLocation(program,'u_up'),forward:gl.getUniformLocation(program,'u_forward'),aspect:gl.getUniformLocation(program,'u_aspect'),light:gl.getUniformLocation(program,'u_light'),kind:gl.getUniformLocation(program,'u_kind')};
+        trackerUniforms={position:gl.getAttribLocation(program,'a_position'),earthTexture:gl.getUniformLocation(program,'u_earthTexture'),earthTextureReady:gl.getUniformLocation(program,'u_earthTextureReady'),moonTexture:gl.getUniformLocation(program,'u_moonTexture'),moonTextureReady:gl.getUniformLocation(program,'u_moonTextureReady'),viewForward:gl.getUniformLocation(program,'u_viewForward'),center:gl.getUniformLocation(program,'u_center'),radius:gl.getUniformLocation(program,'u_radius'),right:gl.getUniformLocation(program,'u_right'),up:gl.getUniformLocation(program,'u_up'),forward:gl.getUniformLocation(program,'u_forward'),aspect:gl.getUniformLocation(program,'u_aspect'),light:gl.getUniformLocation(program,'u_light'),kind:gl.getUniformLocation(program,'u_kind')};
         return true;
     }
     function drawTrackerSphere(center,radius,kind,light,right,up,forward,aspect) {
