@@ -1458,7 +1458,6 @@ if ($current && !empty($current['observed_at'])) {
             <div class="mth-section-head"><span class="mth-index">02</span><div><strong>LOCAL TIDE MONITOR</strong><small>COASTAL STATION / PREDICTED HEIGHT</small></div><span class="mth-section-state mth-state-pending">DATA LINK PENDING</span></div>
             <div class="mth-tide-events"><div><small>NEXT HIGH WATER</small><strong id="mthNextHigh">—</strong><span id="mthNextHighTime">—</span></div><div><small>NEXT LOW WATER</small><strong id="mthNextLow">—</strong><span id="mthNextLowTime">—</span></div></div>
             <div class="mth-tide-baseline"><span id="mthTideStation">LOCAL COASTAL PREDICTION</span><strong id="mthTideDistance">CHECKING STATION COVERAGE</strong></div>
-            <p class="mth-note" id="mthTideAttribution">Tide predictions are harmonic estimates and do not account for weather-driven surge. Not for navigation.</p>
         </div>
         <div class="mth-section mth-tide-graph-section">
             <div class="mth-section-head"><span class="mth-index">05</span><div><strong>LOCAL TIDE PROFILE</strong><small>24-HOUR HARMONIC WATER-LEVEL PREDICTION</small></div><span class="mth-section-state mth-state-pending" id="mthGraphState">DATA LINK PENDING</span></div>
@@ -1473,6 +1472,7 @@ if ($current && !empty($current['observed_at'])) {
             <div class="mth-graph-legend"><span><i class="mth-legend-curve"></i> PREDICTED WATER LEVEL</span><span><i class="mth-legend-now"></i> CURRENT TIME</span><span><i class="mth-legend-extreme"></i> HIGH / LOW WATER</span></div>
             <div class="mth-graph-source"><span id="mthGraphStation">NO VERIFIED STATION DATA</span><strong id="mthGraphDistance">PREDICTION OFFLINE</strong></div>
             <p class="mth-note">Harmonic station prediction in metres relative to the station’s chart datum. Actual water levels can differ due to wind, atmospheric pressure, waves and storm surge. Not for navigation.</p>
+            <p class="mth-note" id="mthTideAttribution" hidden></p>
         </div>
   </details>
         <div class="mth-footer"><span>GQ // MTH-01</span><span>ASTRONOMICAL VALUES ARE CALCULATED LOCALLY</span><span>NO TIDE DATA FABRICATED</span></div>

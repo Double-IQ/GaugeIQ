@@ -1006,7 +1006,12 @@
             if (message) message.textContent = 'Upcoming high and low water from the nearest supported prediction station. Heights use that station’s chart datum.';
             $('mthTideStation').textContent = station.name.toUpperCase();
             $('mthTideDistance').textContent = Number.isFinite(distance) ? distance.toFixed(1) + ' KM FROM LOCATION' : 'NEAREST STATION';
-            $('mthTideAttribution').textContent = (station.attribution ? String(station.attribution) : 'Source: Open Waters / Slackwater harmonic tide predictions') + ' · Predictions do not account for weather-driven surge. Not for navigation.';
+            const attribution = $('mthTideAttribution');
+            if (attribution) {
+                const source = station.attribution ? String(station.attribution).trim() : 'Source: Open Waters';
+                attribution.textContent = source;
+                attribution.hidden = !source;
+            }
             root.querySelector('.mth-tides .mth-state-pending')?.classList.remove('mth-state-pending');
             const tideState = root.querySelector('.mth-tides .mth-section-state');
             if (tideState && tideState.textContent.includes('DATA LINK')) tideState.textContent = 'STATION LINKED';
