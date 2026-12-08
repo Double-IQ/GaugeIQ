@@ -1457,15 +1457,15 @@ if ($current && !empty($current['observed_at'])) {
         <div class="mth-section mth-tides">
             <div class="mth-section-head"><span class="mth-index">02</span><div><strong>LOCAL TIDE MONITOR</strong><small>COASTAL STATION / PREDICTED HEIGHT</small></div><span class="mth-section-state mth-state-pending">DATA LINK PENDING</span></div>
             <div class="mth-tide-events"><div><small>NEXT HIGH WATER</small><strong id="mthNextHigh">—</strong><span id="mthNextHighTime">—</span></div><div><small>NEXT LOW WATER</small><strong id="mthNextLow">—</strong><span id="mthNextLowTime">—</span></div></div>
+            <div class="mth-graph-readout">
+                <div class="mth-graph-current"><small>CURRENT PREDICTED HEIGHT</small><strong id="mthGraphCurrent">—</strong><span id="mthGraphTrend">WAITING FOR STATION DATA</span></div>
+                <div class="mth-graph-window"><small>FORECAST WINDOW</small><strong id="mthGraphWindow">NEXT 24 HOURS</strong><span id="mthGraphDatum">STATION DATUM</span></div>
+            </div>
             <div class="mth-tide-baseline"><span id="mthTideStation">LOCAL COASTAL PREDICTION</span><strong id="mthTideDistance">CHECKING STATION COVERAGE</strong></div>
             <p class="mth-note" id="mthTideAttribution">Tide predictions are harmonic estimates and do not account for weather-driven surge. Not for navigation.</p>
         </div>
         <div class="mth-section mth-tide-graph-section">
             <div class="mth-section-head"><span class="mth-index">05</span><div><strong>LOCAL TIDE PROFILE</strong><small>24-HOUR HARMONIC WATER-LEVEL PREDICTION</small></div><span class="mth-section-state mth-state-pending" id="mthGraphState">DATA LINK PENDING</span></div>
-            <div class="mth-graph-readout">
-                <div class="mth-graph-current"><small>CURRENT PREDICTED HEIGHT</small><strong id="mthGraphCurrent">—</strong><span id="mthGraphTrend">WAITING FOR STATION DATA</span></div>
-                <div class="mth-graph-window"><small>FORECAST WINDOW</small><strong id="mthGraphWindow">NEXT 24 HOURS</strong><span id="mthGraphDatum">STATION DATUM</span></div>
-            </div>
             <div class="mth-tide-graph-wrap" id="mthTideGraphWrap">
                 <div class="mth-graph-loading" id="mthGraphMessage" role="status">Waiting for verified local tide-station predictions…</div>
                 <svg class="mth-tide-graph" id="mthTideGraph" viewBox="0 0 720 246" role="img" aria-label="24-hour local tide-height prediction graph" hidden></svg>
