@@ -601,6 +601,7 @@
         gl.attachShader(program,compile(gl.FRAGMENT_SHADER,fragment));
         gl.linkProgram(program);
         if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+        gl.useProgram(program);
         const positions=[],uvs=[],indices=[],latitudes=56,longitudes=80;
         for(let y=0;y<=latitudes;y++){const theta=y*Math.PI/latitudes;for(let x=0;x<=longitudes;x++){const phi=x*2*Math.PI/longitudes;positions.push(Math.sin(theta)*Math.cos(phi),Math.sin(theta)*Math.sin(phi),Math.cos(theta));uvs.push(0.5+x/longitudes,1-y/latitudes);}}
         // Counter-clockwise outward-facing triangles. The old winding

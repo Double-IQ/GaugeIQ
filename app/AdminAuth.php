@@ -8,6 +8,7 @@ final class AdminAuth
         if (session_status() === PHP_SESSION_NONE) {
             session_name('gaugeiq_admin');
             session_set_cookie_params([
+                'path' => '/',
                 'httponly' => true,
                 'secure' => true,
                 'samesite' => 'Strict',
