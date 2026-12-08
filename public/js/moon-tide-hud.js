@@ -461,7 +461,7 @@
         image.src='/earth-texture.php?v=1';
     }
     function loadTrackerSunTexture(gl,texture) {
-        const image=new Image(); image.crossOrigin='anonymous';
+        const image=new Image();
         image.onload=()=>{
             if(trackerGL!==gl||!texture) return;
             try {
@@ -481,7 +481,7 @@
             } catch(error) { console.warn('GaugeIQ NASA SDO Sun texture could not be applied',error); }
         };
         image.onerror=()=>console.warn('GaugeIQ NASA SDO Sun image could not be loaded');
-        image.src='https://sdo.gsfc.nasa.gov/assets/img/latest/latest_1024_0193.jpg';
+        image.src='/sun-texture.php?v=1';
     }
     function loadTrackerMoonTexture(gl,texture) {
         const image=new Image();
