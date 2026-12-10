@@ -135,7 +135,6 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     });
     canvas.addEventListener('pointermove', event => {
         if (!activePointers.has(event.pointerId)) return;
-        const previous = activePointers.get(event.pointerId);
         activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
         if (activePointers.size === 1 && lastPointer) {
             yaw -= (event.clientX - lastPointer.x) * 0.006;
