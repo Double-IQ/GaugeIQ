@@ -1079,57 +1079,51 @@ if ($current && !empty($current['observed_at'])) {
                 <div class="wind-hud-speed-history" aria-label="Wind speed gauge">
                 <div class="wind-hud-speed-history-content climate-gauge-card wind-speed-instrument-scope">
                     <div class="climate-bar-row wind-speed-instrument-row">
-                        <?php $anemometerSpinDuration = $windSpeed <= 0.2 ? '0s' : number_format(max(0.5, min(7.0, 15.0 / ($windSpeed + 1.0))), 2, '.', '') . 's'; ?>
-                        <div class="wind-anemometer" role="img"
-                             aria-label="<?= $current ? htmlspecialchars('Three-cup wind anemometer rotating in response to wind speed, ' . number_format($windSpeed, 1) . ' kilometres per hour', ENT_QUOTES) : 'Wind speed unavailable' ?>">
-                            <svg class="wind-anemometer-svg" viewBox="0 0 180 164" aria-hidden="true">
+                        <?php $anemometerSpinDuration = $windSpeed <= 0.2 ? '0s' : number_format(max(0.45, min(6.5, 13.0 / ($windSpeed + 0.8))), 2, '.', '') . 's'; ?>
+                        <div class="wind-anemometer-hud" role="img"
+                             aria-label="<?= $current ? htmlspecialchars('Top-down wireframe three-cup anemometer rotating in response to wind speed, ' . number_format($windSpeed, 1) . ' kilometres per hour', ENT_QUOTES) : 'Wind speed unavailable' ?>">
+                            <svg class="wind-anemometer-hud-svg" viewBox="0 0 180 150" aria-hidden="true">
                                 <defs>
-                                    <linearGradient id="anemometerMetal" x1="0" y1="0" x2="1" y2="0">
-                                        <stop offset="0" stop-color="#31516c"/><stop offset=".28" stop-color="#d7f1ff"/>
-                                        <stop offset=".48" stop-color="#789db7"/><stop offset=".72" stop-color="#f4fbff"/><stop offset="1" stop-color="#29465f"/>
+                                    <linearGradient id="anemHudLine" x1="0" y1="0" x2="1" y2="1">
+                                        <stop offset="0" stop-color="#55e6bd"/><stop offset="1" stop-color="#54b9f5"/>
                                     </linearGradient>
-                                    <linearGradient id="anemometerCup" x1="0" y1="0" x2="1" y2="1">
-                                        <stop offset="0" stop-color="#f4fcff"/><stop offset=".2" stop-color="#9fd8f2"/>
-                                        <stop offset=".58" stop-color="#347fa9"/><stop offset="1" stop-color="#102d48"/>
-                                    </linearGradient>
-                                    <radialGradient id="anemometerBearing">
-                                        <stop offset="0" stop-color="#ffffff"/><stop offset=".28" stop-color="#9edcf5"/>
-                                        <stop offset=".62" stop-color="#3d789b"/><stop offset="1" stop-color="#102b43"/>
-                                    </radialGradient>
-                                    <filter id="anemometerShadow" x="-40%" y="-40%" width="180%" height="180%">
-                                        <feGaussianBlur stdDeviation="3"/>
-                                    </filter>
                                 </defs>
-                                <ellipse cx="90" cy="148" rx="34" ry="6" fill="#061b2d" opacity=".7"/>
-                                <path d="M86 69 L86 143 Q90 148 94 143 L94 69Z" fill="url(#anemometerMetal)" stroke="#9bc7df" stroke-width=".8"/>
-                                <path d="M89 74 L89 141" stroke="#f0fbff" stroke-opacity=".55" stroke-width="1.2"/>
-                                <path d="M70 145 Q90 137 110 145 L119 151 Q90 160 61 151Z" fill="url(#anemometerMetal)" stroke="#8bbbd5" stroke-width="1"/>
-                                <ellipse cx="90" cy="148" rx="29" ry="5" fill="#183d59" opacity=".8"/>
-                                <g class="wind-anemometer-rotor<?= $windSpeed <= 0.2 ? ' is-calm' : '' ?>" style="--anemometer-spin-duration:<?= $anemometerSpinDuration ?>">
-                                    <circle cx="90" cy="57" r="52" fill="#39bdf0" opacity=".08" filter="url(#anemometerShadow)"/>
-                                    <g fill="none" stroke="url(#anemometerMetal)" stroke-width="5" stroke-linecap="round">
-                                        <path d="M90 57 L90 9"/><path d="M90 57 L131.6 81"/><path d="M90 57 L48.4 81"/>
-                                    </g>
-                                    <g stroke="#d9f5ff" stroke-opacity=".72" stroke-width="1.1" fill="none">
-                                        <path d="M90 13 L90 49"/><path d="M127 80 L96 62"/><path d="M53 80 L84 62"/>
-                                    </g>
-                                    <g>
-                                        <path d="M77 5 Q90 -1 103 5 L101 27 Q90 35 79 27Z" fill="url(#anemometerCup)" stroke="#d9f3ff" stroke-width="1.5"/>
-                                        <path d="M80 7 Q90 2 100 7 Q98 19 90 22 Q82 19 80 7Z" fill="#0b2941" stroke="#a9d9ef" stroke-width="1"/>
-                                        <path d="M83 7 Q90 4 97 7" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.4"/>
-                                        <path d="M118 72 Q124 60 137 59 L153 77 Q153 91 140 96 L121 84Z" fill="url(#anemometerCup)" stroke="#d9f3ff" stroke-width="1.5"/>
-                                        <path d="M124 73 Q131 64 140 64 L149 77 Q140 87 131 85Z" fill="#0b2941" stroke="#a9d9ef" stroke-width="1"/>
-                                        <path d="M127 72 Q134 66 141 67" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.4"/>
-                                        <path d="M42 77 L57 59 Q70 60 76 72 L59 96 Q46 91 42 77Z" fill="url(#anemometerCup)" stroke="#d9f3ff" stroke-width="1.5"/>
-                                        <path d="M46 77 L55 64 Q65 64 70 73 L59 85 Q50 87 46 77Z" fill="#0b2941" stroke="#a9d9ef" stroke-width="1"/>
-                                        <path d="M49 74 Q56 66 64 67" fill="none" stroke="#fff" stroke-opacity=".85" stroke-width="1.4"/>
-                                    </g>
-                                    <circle cx="90" cy="57" r="10" fill="url(#anemometerBearing)" stroke="#e5f8ff" stroke-width="1.5"/>
-                                    <circle cx="90" cy="57" r="3" fill="#163b57" stroke="#c8edff" stroke-width="1"/>
+                                <g class="anem-hud-dial">
+                                    <circle cx="90" cy="70" r="53" class="anem-hud-ring"/>
+                                    <circle cx="90" cy="70" r="43" class="anem-hud-ring anem-hud-ring-inner"/>
+                                    <circle cx="90" cy="70" r="31" class="anem-hud-ring anem-hud-ring-inner"/>
+                                    <path d="M90 10V22 M90 118V130 M30 70H42 M138 70H150 M47.6 27.6L56 36 M124 104L132.4 112.4 M132.4 27.6L124 36 M56 104L47.6 112.4" class="anem-hud-ticks"/>
+                                    <path d="M90 23V31 M90 109V117 M43 70H51 M129 70H137" class="anem-hud-cardinal"/>
+                                    <path d="M90 34V106 M54 70H126" class="anem-hud-crosshair"/>
                                 </g>
-                                <ellipse cx="90" cy="69" rx="10" ry="3.5" fill="#173c58" stroke="#9bcde6" stroke-width="1"/>
+                                <g class="wind-anemometer-hud-rotor<?= $windSpeed <= 0.2 ? ' is-calm' : '' ?>" style="--anemometer-spin-duration:<?= $anemometerSpinDuration ?>">
+                                    <g class="anem-hud-arms">
+                                        <path d="M90 70V27 M90 70L127.2 91.5 M90 70L52.8 91.5" class="anem-hud-arm"/>
+                                        <path d="M90 65V31 M94.3 72.5L123 89 M85.7 72.5L57 89" class="anem-hud-arm-highlight"/>
+                                    </g>
+                                    <g class="anem-hud-cups">
+                                        <g transform="translate(90 23)">
+                                            <path d="M-10 -2 C-10 -12 -5 -17 0 -17 C5 -17 10 -12 10 -2 C10 5 5 10 0 10 C-5 10 -10 5 -10 -2Z" class="anem-hud-cup"/>
+                                            <path d="M-7 -4 C-7 -10 -3 -13 0 -13 C3 -13 7 -10 7 -4" class="anem-hud-cup-inner"/>
+                                            <path d="M-9 1 Q0 8 9 1" class="anem-hud-cup-lip"/>
+                                        </g>
+                                        <g transform="translate(127.2 91.5) rotate(120)">
+                                            <path d="M-10 -2 C-10 -12 -5 -17 0 -17 C5 -17 10 -12 10 -2 C10 5 5 10 0 10 C-5 10 -10 5 -10 -2Z" class="anem-hud-cup"/>
+                                            <path d="M-7 -4 C-7 -10 -3 -13 0 -13 C3 -13 7 -10 7 -4" class="anem-hud-cup-inner"/>
+                                            <path d="M-9 1 Q0 8 9 1" class="anem-hud-cup-lip"/>
+                                        </g>
+                                        <g transform="translate(52.8 91.5) rotate(240)">
+                                            <path d="M-10 -2 C-10 -12 -5 -17 0 -17 C5 -17 10 -12 10 -2 C10 5 5 10 0 10 C-5 10 -10 5 -10 -2Z" class="anem-hud-cup"/>
+                                            <path d="M-7 -4 C-7 -10 -3 -13 0 -13 C3 -13 7 -10 7 -4" class="anem-hud-cup-inner"/>
+                                            <path d="M-9 1 Q0 8 9 1" class="anem-hud-cup-lip"/>
+                                        </g>
+                                    </g>
+                                    <circle cx="90" cy="70" r="8" class="anem-hud-hub"/>
+                                    <circle cx="90" cy="70" r="2.5" class="anem-hud-hub-core"/>
+                                </g>
+                                <path d="M18 139H162" class="anem-hud-baseline"/>
+                                <text x="90" y="147" text-anchor="middle" class="anem-hud-label">3-CUP ROTOR · LIVE RESPONSE</text>
                             </svg>
-                            <span class="wind-anemometer-caption">WIND SPEED · ROTOR RESPONSE</span>
                         </div>
                         <strong class="climate-bar-change <?= $windSpeedChangeClass ?>"><?= htmlspecialchars($windSpeedChangeDisplay, ENT_QUOTES) ?></strong>
                         <strong class="climate-bar-value"><?= htmlspecialchars($windSpeedDisplay, ENT_QUOTES) ?></strong>
