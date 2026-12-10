@@ -22,7 +22,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x06182b);
-    scene.fog = new THREE.Fog(0x06182b, 24, 76);
+    scene.fog = new THREE.Fog(0x06182b, 52, 125);
 
     const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 120);
     const target = new THREE.Vector3(0, 0.85, 0);
@@ -40,12 +40,12 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
 
     const oceanGeometry = new THREE.PlaneGeometry(76, 76, 144, 144);
     oceanGeometry.rotateX(-Math.PI / 2);
-    const oceanMaterial = new THREE.MeshPhysicalMaterial({
-        color: 0x07506a,
-        roughness: 0.27,
-        metalness: 0.2,
-        clearcoat: 0.8,
-        clearcoatRoughness: 0.22,
+    const oceanMaterial = new THREE.MeshStandardMaterial({
+        color: 0x087f9e,
+        roughness: 0.34,
+        metalness: 0.12,
+        emissive: 0x023044,
+        emissiveIntensity: 0.42,
         side: THREE.DoubleSide
     });
     const ocean = new THREE.Mesh(oceanGeometry, oceanMaterial);
@@ -93,9 +93,9 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     const basePositions = positions.array.slice();
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const waveHeight = (x, z, time) =>
-        0.25 * Math.sin(x * 0.22 + time * 0.82) +
-        0.15 * Math.sin(z * 0.31 - time * 0.64) +
-        0.1 * Math.sin((x + z) * 0.17 + time * 0.48);
+        0.38 * Math.sin(x * 0.22 + time * 0.82) +
+        0.24 * Math.sin(z * 0.31 - time * 0.64) +
+        0.16 * Math.sin((x + z) * 0.17 + time * 0.48);
 
     function updateCamera() {
         const horizontal = Math.cos(pitch) * distance;
