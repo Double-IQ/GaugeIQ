@@ -219,7 +219,6 @@ final class WeatherMapRainfallNowcastService
                 'maximum_precipitation_mm_per_hour' => round($maximum, 2),
                 'wet_cells_within_15km' => $wet15,
                 'wet_cells_within_50km' => $wetCount,
-                'wet_cells_within_50km' => $wetCount,
                 'wet_cells_within_100km' => $wet100,
                 'nearest_rain_km' => $nearestWetDistance === null ? null : round($nearestWetDistance, 1),
                 'nearest_rain_precipitation_mm_per_hour' => $nearestWetAmount === null ? null : round($nearestWetAmount, 2),
@@ -250,7 +249,7 @@ final class WeatherMapRainfallNowcastService
             }
         }
         $status = 'clear';
-        $summary = 'No ECMWF precipitation signal is forecast within 25 km across the available forecast steps.';
+        $summary = 'No ECMWF precipitation signal is forecast within 50 km across the available forecast steps.';
         $firstRain = null;
         $statusPriority = ['clear' => 0, 'rain_in_area' => 1, 'rain_nearby' => 2, 'rain_near_location' => 3];
         foreach ($frameResults as $result) {
@@ -260,8 +259,6 @@ final class WeatherMapRainfallNowcastService
                 $frameStatus = 'rain_near_location';
             } elseif ($result['wet_cells_within_50km'] > 0) {
                 $frameStatus = 'rain_nearby';
-            } elseif ($result['wet_cells_within_25km'] > 0) {
-                $frameStatus = 'rain_in_area';
             }
             if ($statusPriority[$frameStatus] > $statusPriority[$status]) {
                 $status = $frameStatus;
@@ -288,7 +285,7 @@ final class WeatherMapRainfallNowcastService
                 );
             } else {
                 $summary = sprintf(
-                    'ECMWF forecasts precipitation within 25 km around %s, but not close to your location.',
+                    'ECMWF forecasts precipitation within 50 km around %s, but not close to your location.',
                     $localTime
                 );
             }
