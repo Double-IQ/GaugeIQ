@@ -2350,8 +2350,7 @@ updateNetworkDiagnostics();
         scanMode = scanMode === 'forecast' ? 'current' : 'forecast';
         updateScan();
     });
-    // The radar feed is intentionally limited to 25 km; do not offer larger
-    // display ranges that cannot contain additional source cells.
+    // The radar feed and display are intentionally limited to a 50 km radius.
     updateRange();
     updateScan();
 
