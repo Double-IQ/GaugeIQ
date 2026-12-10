@@ -1460,7 +1460,6 @@ if ($current && !empty($current['observed_at'])) {
             <p class="mth-note">Harmonic station prediction in metres relative to the station’s chart datum. Actual water levels can differ due to wind, atmospheric pressure, waves and storm surge. Not for navigation.</p>
             <p class="mth-note" id="mthTideAttribution" hidden></p>
         </div>
-  </details>
         <section class="wave-buoy-card wave-buoy-embedded" id="waveBuoyScene" aria-labelledby="waveBuoyTitle">
         <div class="wave-buoy-heading">
         <div>
