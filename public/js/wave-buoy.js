@@ -170,6 +170,14 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     const orangeLight = new THREE.MeshStandardMaterial({ color: 0xffa34f, emissive: 0x6a2100, emissiveIntensity: 0.28 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x142c3b, roughness: 0.48, metalness: 0.55 });
     const yellow = new THREE.MeshStandardMaterial({ color: 0xffd15c, emissive: 0x5a3000, emissiveIntensity: 0.2 });
+    const beaconLensMaterial = new THREE.MeshStandardMaterial({
+        color: 0xffc45e, emissive: 0xff8a24, emissiveIntensity: 2.8,
+        roughness: 0.2, metalness: 0.05
+    });
+    const beaconGlowMaterial = new THREE.MeshBasicMaterial({
+        color: 0xffa52e, transparent: true, opacity: 0.28,
+        blending: THREE.AdditiveBlending, depthWrite: false
+    });
     const white = new THREE.MeshStandardMaterial({ color: 0xe8f2ef, roughness: 0.36 });
 
     const keel = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.5, 24), dark);
@@ -187,14 +195,20 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.055, 0.95, 12), dark);
     mast.position.y = 1.96;
     buoy.add(mast);
-    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 16), yellow);
-    beacon.position.y = 2.47;
-    buoy.add(beacon);
-    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.52, 8), white);
-    antenna.position.y = 2.82;
+    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.48, 8), white);
+    antenna.position.y = 2.72;
     buoy.add(antenna);
-    const topTip = new THREE.Mesh(new THREE.SphereGeometry(0.045, 12, 10), orangeLight);
-    topTip.position.y = 3.09;
+    const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.145, 24, 20), beaconLensMaterial);
+    beacon.position.y = 3.02;
+    buoy.add(beacon);
+    const beaconGlow = new THREE.Mesh(new THREE.SphereGeometry(0.31, 20, 16), beaconGlowMaterial);
+    beaconGlow.position.copy(beacon.position);
+    buoy.add(beaconGlow);
+    const beaconLight = new THREE.PointLight(0xffa52e, 0, 8, 2);
+    beaconLight.position.copy(beacon.position);
+    buoy.add(beaconLight);
+    const topTip = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), orangeLight);
+    topTip.position.y = 3.27;
     buoy.add(topTip);
     const band = new THREE.Mesh(new THREE.TorusGeometry(0.63, 0.035, 8, 40), yellow);
     band.rotation.x = Math.PI / 2;
@@ -317,9 +331,21 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         wireAttribute.needsUpdate = true;
 
         const buoyHeight = waveHeight(0, 0, time);
-        buoy.position.y = buoyHeight;
-        buoy.rotation.z = 0.045 * Math.sin(time * 0.8);
-        buoy.rotation.x = 0.035 * Math.cos(time * 0.65);
+        // The float body is deliberately lowered through the waterline:
+        // the wave surface crosses its lower section instead of leaving the
+        // entire buoy perched above the ocean.
+        buoy.position.y = buoyHeight + ocean.position.y - 0.52;
+        buoy.rotation.z = 0.055 * Math.sin(time * 0.8);
+        buoy.rotation.x = 0.045 * Math.cos(time * 0.65);
+
+        // Distinct navigation-light pulse: bright flash, then a clear dark interval.
+        const flashPhase = (time % 2.4);
+        const beaconOn = flashPhase < 0.42;
+        const beaconPulse = beaconOn ? (0.72 + 0.28 * Math.sin((flashPhase / 0.42) * Math.PI)) : 0;
+        beaconLensMaterial.emissiveIntensity = beaconOn ? 2.8 + beaconPulse * 1.8 : 0.08;
+        beaconGlowMaterial.opacity = 0.025 + beaconPulse * 0.42;
+        beaconGlow.scale.setScalar(0.78 + beaconPulse * 0.48);
+        beaconLight.intensity = beaconPulse * 4.5;
         renderer.render(scene, camera);
     }
     animate();
@@ -333,5 +359,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         oceanMaterial.dispose();
         wireGeometry.dispose();
         wireMaterial.dispose();
+        beaconLensMaterial.dispose();
+        beaconGlowMaterial.dispose();
     }, { once: true });
 })();
