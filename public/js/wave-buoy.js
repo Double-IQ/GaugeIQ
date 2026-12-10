@@ -52,6 +52,38 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     ocean.position.y = -0.06;
     scene.add(ocean);
 
+    // A separate, decimated grid follows the same wave surface. This keeps
+    // the reference-style wireframe clearly visible without drawing every
+    // triangle edge in the dense ocean mesh.
+    const gridStride = 4;
+    const gridSide = 145;
+    const gridIndices = [];
+    for (let row = 0; row < gridSide; row += gridStride) {
+        for (let col = 0; col < gridSide - gridStride; col += gridStride) {
+            const a = row * gridSide + col;
+            gridIndices.push(a, a + gridStride);
+        }
+    }
+    for (let col = 0; col < gridSide; col += gridStride) {
+        for (let row = 0; row < gridSide - gridStride; row += gridStride) {
+            const a = row * gridSide + col;
+            gridIndices.push(a, a + gridSide * gridStride);
+        }
+    }
+    const wirePositions = new Float32Array(gridIndices.length * 3);
+    const wireGeometry = new THREE.BufferGeometry();
+    wireGeometry.setAttribute('position', new THREE.BufferAttribute(wirePositions, 3));
+    const wireMaterial = new THREE.LineBasicMaterial({
+        color: 0x8deaff,
+        transparent: true,
+        opacity: 0.68,
+        depthWrite: false
+    });
+    const oceanWireframe = new THREE.LineSegments(wireGeometry, wireMaterial);
+    oceanWireframe.position.y = ocean.position.y + 0.008;
+    oceanWireframe.renderOrder = 2;
+    scene.add(oceanWireframe);
+
     const buoy = new THREE.Group();
     scene.add(buoy);
     const orange = new THREE.MeshStandardMaterial({ color: 0xff702d, roughness: 0.38, metalness: 0.12 });
@@ -186,6 +218,18 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         positions.needsUpdate = true;
         oceanGeometry.computeVertexNormals();
 
+        const wireAttribute = wireGeometry.attributes.position;
+        for (let i = 0; i < gridIndices.length; i++) {
+            const vertex = gridIndices[i];
+            const x = basePositions[vertex * 3];
+            const z = basePositions[vertex * 3 + 2];
+            const offset = i * 3;
+            wirePositions[offset] = x;
+            wirePositions[offset + 1] = waveHeight(x, z, time);
+            wirePositions[offset + 2] = z;
+        }
+        wireAttribute.needsUpdate = true;
+
         const buoyHeight = waveHeight(0, 0, time);
         buoy.position.y = buoyHeight;
         buoy.rotation.z = 0.045 * Math.sin(time * 0.8);
@@ -200,5 +244,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         renderer.dispose();
         oceanGeometry.dispose();
         oceanMaterial.dispose();
+        wireGeometry.dispose();
+        wireMaterial.dispose();
     }, { once: true });
 })();
