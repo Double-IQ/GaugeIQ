@@ -18,7 +18,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         endpoint: 'marine',
         latitude: '-32.9895',
         longitude: '27.9505',
-        hourly: 'wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period',
+        hourly: 'wave_height,wave_direction,wave_period,wind_wave_height,wind_wave_direction,wind_wave_period,swell_wave_height,swell_wave_direction,swell_wave_period',
         forecast_days: '2',
         timezone: 'Africa/Johannesburg'
     });
@@ -65,32 +65,45 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
                 }
             }
             const finite = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
-            const height = finite(hourly.wave_height[index]);
-            const period = finite(hourly.wave_period[index]);
-            const direction = finite(hourly.wave_direction[index]);
-            if (height === null || period === null || direction === null) throw new Error('Current wave values unavailable');
+            const totalHeight = finite(hourly.wave_height[index]);
+            const totalPeriod = finite(hourly.wave_period[index]);
+            const totalDirection = finite(hourly.wave_direction[index]);
+            if (totalHeight === null || totalPeriod === null || totalDirection === null) throw new Error('Current wave values unavailable');
 
+            // Render the two physical components separately. `wave_height` is
+            // the combined sea state; using it as the wind-wave component and
+            // then adding swell would count swell twice. Prefer the dedicated
+            // wind-wave fields, with the combined fields as a compatibility
+            // fallback for providers that omit component data.
+            const windHeight = finite(hourly.wind_wave_height?.[index]) ?? totalHeight;
+            const windPeriod = finite(hourly.wind_wave_period?.[index]) ?? totalPeriod;
+            const windDirection = finite(hourly.wind_wave_direction?.[index]) ?? totalDirection;
             const swellHeight = finite(hourly.swell_wave_height?.[index]);
             const swellPeriod = finite(hourly.swell_wave_period?.[index]);
             const swellDirection = finite(hourly.swell_wave_direction?.[index]);
-            liveMarine = { height, period, direction, swellHeight, swellPeriod, swellDirection, time: hourly.time[index] };
+            liveMarine = { height: totalHeight, windHeight, windPeriod, windDirection, swellHeight, swellPeriod, swellDirection, time: hourly.time[index] };
 
-            // Significant wave height is converted to a readable visual amplitude.
-            // The propagation heading is the reported "coming from" direction + 180°.
-            waveAmplitude = THREE.MathUtils.clamp(height * 0.43, 0.12, 1.25);
-            wavePeriodSeconds = THREE.MathUtils.clamp(period, 4, 20);
-            waveDirectionRadians = THREE.MathUtils.degToRad((direction + 180) % 360);
+            // Each component has its own height, wavelength, period and travel
+            // direction. Keep the established visual scale while letting the
+            // shorter wind sea ride over the longer underlying swell.
+            // Marine directions are reported as "coming from"; the surface
+            // travels in the opposite direction.
+            waveAmplitude = THREE.MathUtils.clamp(windHeight * 0.43, 0.12, 1.25);
+            wavePeriodSeconds = THREE.MathUtils.clamp(windPeriod, 4, 20);
+            waveDirectionRadians = THREE.MathUtils.degToRad((windDirection + 180) % 360);
             swellAmplitude = swellHeight === null ? waveAmplitude * 0.28 :
-                THREE.MathUtils.clamp(swellHeight * 0.18, 0.04, 0.48);
+                THREE.MathUtils.clamp(swellHeight * 0.43, 0.04, 0.48);
             swellPeriodSeconds = swellPeriod === null ? wavePeriodSeconds * 1.2 :
                 THREE.MathUtils.clamp(swellPeriod, 5, 22);
-            swellDirectionRadians = THREE.MathUtils.degToRad(((swellDirection ?? direction) + 180) % 360);
+            swellDirectionRadians = THREE.MathUtils.degToRad(((swellDirection ?? windDirection) + 180) % 360);
 
             const stamp = new Date(liveMarine.time).toLocaleTimeString('en-ZA', {
                 hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg'
             });
             setMarineStatus('MODEL DATA · ONLINE',
-                'NAHOON MARINE MODEL · ' + height.toFixed(1) + ' M · ' + Math.round(period) + ' S · ' + Math.round(direction) + '° · ' + stamp);
+                'NAHOON · WIND ' + windHeight.toFixed(1) + ' M / ' + Math.round(windPeriod) + ' S · SWELL ' +
+                (swellHeight === null ? 'N/A' : swellHeight.toFixed(1) + ' M') + ' / ' +
+                (swellPeriod === null ? 'N/A' : Math.round(swellPeriod) + ' S') + ' · ' + stamp);
         } catch (error) {
             // Keep the last valid marine state if a refresh fails; only show simulation
             // when no valid model response has ever been received.
@@ -391,7 +404,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         }
         wireAttribute.needsUpdate = true;
 
-        // Integrate water height across the four buoyancy stations. Their
+        // Integrate water height across the eight buoyancy stations. Their
         // average drives heave; the opposing pairs generate roll and pitch
         // moments. A damped spring represents hull displacement and mooring
         // restraint, so the buoy lags the crest and settles through troughs.
