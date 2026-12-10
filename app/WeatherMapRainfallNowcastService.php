@@ -10,7 +10,7 @@ require_once __DIR__ . '/WeatherMapOmReader.php';
 final class WeatherMapRainfallNowcastService
 {
     private const USER_AGENT = 'GaugeIQ-WeatherMap/1.0';
-    private const SEARCH_RADIUS_KM = 25.0;
+    private const SEARCH_RADIUS_KM = 50.0;
     private const WET_THRESHOLD_MM_PER_HOUR = 0.2;
 
     public function __construct(
@@ -165,7 +165,7 @@ final class WeatherMapRainfallNowcastService
                 ? self::precipitationRate($localValue, $stepDurationHours)
                 : 0.0;
             // Apply the same 0.2 mm/h display/detection threshold to the
-            // location readout and surrounding 25 km grid cells.
+            // location readout and surrounding 50 km grid cells.
             if ($localAmount < self::WET_THRESHOLD_MM_PER_HOUR) {
                 $localAmount = 0.0;
             }
@@ -218,8 +218,8 @@ final class WeatherMapRainfallNowcastService
                 'local_precipitation_mm_per_hour' => round($localAmount, 2),
                 'maximum_precipitation_mm_per_hour' => round($maximum, 2),
                 'wet_cells_within_15km' => $wet15,
-                'wet_cells_within_25km' => $wetCount,
-                'wet_cells_within_50km' => $wet50,
+                'wet_cells_within_50km' => $wetCount,
+                'wet_cells_within_50km' => $wetCount,
                 'wet_cells_within_100km' => $wet100,
                 'nearest_rain_km' => $nearestWetDistance === null ? null : round($nearestWetDistance, 1),
                 'nearest_rain_precipitation_mm_per_hour' => $nearestWetAmount === null ? null : round($nearestWetAmount, 2),
