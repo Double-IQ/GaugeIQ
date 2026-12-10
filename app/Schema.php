@@ -417,6 +417,12 @@ SQL);
         $version = 12;
     }
 
+    if ($version === 12) {
+        gaugeIqEnsureColumn($db, 'gaugeiq_pressure_readings', 'wind_gusts_kmh', $driver === 'mysql' ? 'DOUBLE NULL' : 'REAL NULL');
+        $db->exec("UPDATE gaugeiq_schema SET version = 13");
+        $version = 13;
+    }
+
     // The old display called this a change-score threshold, while the card now
     // shows the inverse Weather Stability score. Convert the saved threshold
     // once so it continues to represent the same alert point after inversion.

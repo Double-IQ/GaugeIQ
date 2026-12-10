@@ -7,6 +7,9 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     const canvas = root.querySelector('canvas');
     if (!canvas) return;
     const speed = Math.max(0, Number(root.dataset.windSpeed) || 0);
+    const gustValue = root.dataset.windGust === '' ? null : Number(root.dataset.windGust);
+    const gust = Number.isFinite(gustValue) ? Math.max(speed, gustValue) : null;
+    const gustDelta = gust === null ? 0 : Math.max(0, gust - speed);
     let renderer;
     try {
       renderer = new THREE.WebGLRenderer({canvas, antialias:true, alpha:true, powerPreference:'low-power'});
@@ -104,13 +107,19 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     };
     const observer=new ResizeObserver(resize); observer.observe(root); resize();
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const rpm= speed<=.2?0:Math.min(7,Math.max(.35,speed*.16));
+    const baseRate = speed<=.2?0:Math.min(28,Math.max(1.4,speed*.52));
+    const gustRate = Math.min(8, gustDelta*.34);
+    if (gustDelta >= 5) root.classList.add('has-wind-gust');
     const clock=new THREE.Clock();
     let frame=0;
     const draw=()=>{
       frame=requestAnimationFrame(draw);
       const dt=Math.min(clock.getDelta(),.05);
-      if(!reduced && rpm>0) rotor.rotation.y += dt*rpm;
+      if(!reduced && baseRate>0) {
+        const pulse = gustRate > 0 ? Math.max(0, Math.sin(clock.elapsedTime * 1.7)) ** 5 : 0;
+        rotor.rotation.y += dt * (baseRate + gustRate * pulse);
+        if (gustRate > 0) core.material.emissiveIntensity = .45 + pulse * .55;
+      }
       renderer.render(scene,camera);
     };
     draw();

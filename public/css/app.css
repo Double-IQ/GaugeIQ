@@ -8018,3 +8018,10 @@ body.gaugeiq-menu-open{overflow:hidden}
 .wind-anemometer-3d-canvas{display:block;width:100%;height:100%;outline:0}
 .anem-3d-readout{position:absolute;left:5px;right:5px;bottom:2px;display:flex;justify-content:space-between;gap:5px;pointer-events:none;color:#77b8c9;font-size:6px;font-weight:800;letter-spacing:1px;text-shadow:0 1px 4px #06182b}
 @media(max-width:420px){.wind-anemometer-3d{height:150px;min-height:150px}.anem-3d-readout{font-size:5.5px}}
+
+
+/* Gust telemetry stays inside the anemometer's compact technical HUD. */
+.anem-3d-readout .anem-gust-readout{color:#ffbd72;text-align:right}
+.anem-3d-readout .anem-gust-readout b{color:#ffe0b6;font-weight:900}
+.wind-anemometer-3d.has-wind-gust .anem-3d-readout .anem-gust-readout{text-shadow:0 0 8px rgba(255,177,99,.65)}
+:root[data-theme="light"] .anem-3d-readout{text-shadow:0 1px 4px rgba(255,255,255,.9)}

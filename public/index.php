@@ -936,6 +936,7 @@ if ($current && !empty($current['observed_at'])) {
 
         <?php
         $windSpeed = $current ? max(0.0, (float)$current['wind_speed_kmh']) : 0.0;
+        $windGust = $current && is_numeric($current['wind_gusts_kmh'] ?? null) ? max(0.0, (float)$current['wind_gusts_kmh']) : null;
 $windSpeedChange1h = null;
 if ($current && !empty($current['observed_at'])) {
     try {
@@ -1083,9 +1084,9 @@ if ($current && !empty($current['observed_at'])) {
                         <?php $anemometerSpinDuration = $windSpeed <= 0.2 ? '0s' : number_format(max(0.45, min(6.5, 13.0 / ($windSpeed + 0.8))), 2, '.', '') . 's'; ?>
                         <div class="wind-anemometer-hud wind-anemometer-3d" role="img"
                              aria-label="<?= $current ? htmlspecialchars('Three-dimensional perspective wireframe anemometer rotating in response to wind speed, ' . number_format($windSpeed, 1) . ' kilometres per hour', ENT_QUOTES) : 'Wind speed unavailable' ?>"
-                             data-wind-speed="<?= number_format($windSpeed, 2, '.', '') ?>">
+                             data-wind-speed="<?= number_format($windSpeed, 2, '.', '') ?>" data-wind-gust="<?= $windGust === null ? '' : number_format($windGust, 2, '.', '') ?>">
                             <canvas class="wind-anemometer-3d-canvas" aria-hidden="true"></canvas>
-                            <div class="anem-3d-readout" aria-hidden="true"><span>3D ROTOR</span><span>LIVE WIND RESPONSE</span></div>
+                            <div class="anem-3d-readout" aria-hidden="true"><span>3D ROTOR</span><span class="anem-gust-readout">GUST <b><?= $windGust === null ? '—' : number_format($windGust, 0) . ' km/h' ?></b></span></div>
                         </div>
                         <strong class="climate-bar-change <?= $windSpeedChangeClass ?>"><?= htmlspecialchars($windSpeedChangeDisplay, ENT_QUOTES) ?></strong>
                         <strong class="climate-bar-value"><?= htmlspecialchars($windSpeedDisplay, ENT_QUOTES) ?></strong>

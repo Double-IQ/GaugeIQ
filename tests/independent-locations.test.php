@@ -47,6 +47,7 @@ CREATE TABLE gaugeiq_pressure_readings (
     pressure_hpa REAL NULL,
     humidity_percent REAL NULL,
     wind_speed_kmh REAL NULL,
+    wind_gusts_kmh REAL NULL,
     wind_direction_degrees REAL NULL,
     rainfall_mm REAL NULL,
     cloud_cover_percent REAL NULL,
