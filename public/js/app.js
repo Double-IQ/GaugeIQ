@@ -2212,7 +2212,7 @@ updateNetworkDiagnostics();
 
     let scans;
     try { scans = JSON.parse(dataNode.textContent || '{}'); } catch { return; }
-    const ranges = [25];
+    const ranges = [50];
     let rangeIndex = 0;
     let scanMode = 'forecast';
     const radarCard = document.querySelector('.rainfall-radar-card');
@@ -2301,7 +2301,7 @@ updateNetworkDiagnostics();
             const kilometres = Number(label.dataset.ringKm);
             label.textContent = kilometres.toLocaleString(undefined, {maximumFractionDigits:1}) + ' km';
         });
-        rangeButton.textContent = '25 KM';
+        rangeButton.textContent = '50 KM';
         rangeButton.disabled = true;
     }
 
