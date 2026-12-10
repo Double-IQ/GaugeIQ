@@ -157,8 +157,9 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     ocean.position.y = -0.06;
     scene.add(ocean);
 
-    // Slanted parallelogram mesh: shear the grid along the wave plane rather
-    // than drawing square cells or diagonal triangulation.
+    // Triangular surface mesh: each slanted grid cell is split into two
+    // faces and its shared diagonal is drawn, making the triangle topology
+    // clearly visible while retaining the same wave sampling and depth test.
     const gridStride = 4;
     const gridSide = 145;
     const gridIndices = [];
@@ -166,9 +167,10 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         for (let col = 0; col < gridSide - gridStride; col += gridStride) {
             const a = row * gridSide + col;
             const b = a + gridStride;
-            const d = a + gridSide * gridStride + gridStride;
-            const cc = a + gridSide * gridStride;
-            gridIndices.push(a, b, b, d, d, cc, cc, a);
+            const c = a + gridSide * gridStride;
+            const d = c + gridStride;
+            // Two triangles: (a,b,d) and (a,d,c), including diagonal a-d.
+            gridIndices.push(a, b, b, d, d, a, a, d, d, c, c, a);
         }
     }
     const wirePositions = new Float32Array(gridIndices.length * 3);
