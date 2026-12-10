@@ -1221,39 +1221,8 @@ if ($current && !empty($current['observed_at'])) {
             'fading' => 'Fading',
             default => 'No consistent rain signal',
         };
+        // Radar echo cells are rendered once by the client from the embedded scan data.
         $radarCellMarkup = '';
-        foreach ($radarCells as $radarCell) {
-            if (!is_array($radarCell) || !is_numeric($radarCell['distance_km'] ?? null) || !is_numeric($radarCell['bearing_degrees'] ?? null)) continue;
-            $amount = is_numeric($radarCell['precipitation_mm_per_hour'] ?? $radarCell['precipitation_mm'] ?? null)
-                ? (float)($radarCell['precipitation_mm_per_hour'] ?? $radarCell['precipitation_mm'])
-                : 0.1;
-            $cellColour = $amount >= 5.0 ? '#E7C84B' : ($amount >= 1.0 ? '#45D69D' : '#36B9D6');
-            $cellTitle = number_format($amount, 2) . ' ' . $rainfallDisplayUnit . ' at ' . number_format((float)$radarCell['distance_km'], 1) . ' km';
-
-            // Keep the true ECMWF grid-cell centre, but render it as a
-            // rounded radar spot rather than a hard square footprint.
-            if (is_numeric($radarCell['latitude'] ?? null) && is_numeric($radarCell['longitude'] ?? null)) {
-                $distanceRatio = max(0.0, min(1.0, (float)$radarCell['distance_km'] / 100.0));
-                $bearingRadians = deg2rad((float)$radarCell['bearing_degrees']);
-                $cellX = 160.0 + sin($bearingRadians) * 136.0 * $distanceRatio;
-                $cellY = 160.0 - cos($bearingRadians) * 136.0 * $distanceRatio;
-                $cellRadius = max(4.0, min(7.0, 4.0 + log10(1.0 + max(0.0, $amount)) * 2.0));
-                $cellBearing = fmod((float)$radarCell['bearing_degrees'] + 360.0, 360.0);
-                $cellSweepPhase = (fmod($cellBearing - 59.0 + 360.0, 360.0) / 360.0 * 7.0);
-                $radarCellMarkup .= '<circle class="rainfall-radar-cell rainfall-radar-grid-cell" data-bearing="' . number_format($cellBearing, 2, '.', '') . '" data-distance="' . number_format((float)$radarCell['distance_km'], 1, '.', '') . '" style="--rainfall-radar-phase:' . number_format($cellSweepPhase, 3, '.', '') . 's" cx="' . number_format($cellX, 2, '.', '') . '" cy="' . number_format($cellY, 2, '.', '') . '" r="' . number_format($cellRadius, 2, '.', '') . '" fill="' . $cellColour . '" fill-opacity="0.82" filter="url(#rainfallRadarGlow)" data-rainfall="' . number_format($amount, 2, '.', '') . '"><title>' . htmlspecialchars($cellTitle, ENT_QUOTES, 'UTF-8') . '</title></circle>';
-            } else {
-                // Legacy payloads lack grid coordinates; retain their original
-                // point marker until the next scheduled refresh writes schema v2.
-                $distanceRatio = max(0.0, min(1.0, (float)$radarCell['distance_km'] / 100.0));
-                $bearingRadians = deg2rad((float)$radarCell['bearing_degrees']);
-                $cellX = 160.0 + sin($bearingRadians) * 136.0 * $distanceRatio;
-                $cellY = 160.0 - cos($bearingRadians) * 136.0 * $distanceRatio;
-                $cellRadius = max(2.5, min(4.0, 2.5 + log10(1.0 + max(0.0, $amount))));
-                $cellBearing = fmod((float)$radarCell['bearing_degrees'] + 360.0, 360.0);
-                $cellSweepPhase = (fmod($cellBearing - 59.0 + 360.0, 360.0) / 360.0 * 7.0);
-                $radarCellMarkup .= '<circle class="rainfall-radar-cell" data-bearing="' . number_format($cellBearing, 2, '.', '') . '" style="--rainfall-radar-phase:' . number_format($cellSweepPhase, 3, '.', '') . 's" cx="' . number_format($cellX, 2, '.', '') . '" cy="' . number_format($cellY, 2, '.', '') . '" r="' . number_format($cellRadius, 2, '.', '') . '" fill="' . $cellColour . '"><title>' . htmlspecialchars($cellTitle, ENT_QUOTES, 'UTF-8') . '</title></circle>';
-            }
-        }
         $frameLeadLabels = ['+3h', '+6h'];
         ?>
         <article class="card wind-hud-card rainfall-nowcast-card rainfall-radar-card<?= $radarInitiallyCompact ? ' is-compact' : '' ?>" data-status="<?= htmlspecialchars($nowcastStatus, ENT_QUOTES) ?>">
@@ -1273,7 +1242,7 @@ if ($current && !empty($current['observed_at'])) {
                         <span id="rainfallRadarCompassStatus" role="status" aria-live="polite">North-up</span>
                     </div>
                     <div class="rainfall-radar-scan-controls">
-                        <button type="button" class="rainfall-radar-selector-button" id="rainfallRadarRangeButton" data-range-km="100" aria-label="Change radar range">100 KM</button>
+                        <button type="button" class="rainfall-radar-selector-button" id="rainfallRadarRangeButton" data-range-km="50" aria-label="Radar display range">50 KM</button>
                     </div>
                 </div>
             </div>
@@ -1294,8 +1263,8 @@ if ($current && !empty($current['observed_at'])) {
                         <g clip-path="url(#rainfallRadarClip)">
                             <circle cx="160" cy="160" r="140" fill="url(#rainfallRadarBackground)"/>
                             <circle class="rainfall-radar-range-ring" data-ring-km="15" cx="160" cy="160" r="21" fill="none" stroke="#376071" stroke-dasharray="3 4"/>
-                            <circle class="rainfall-radar-range-ring" data-ring-km="50" cx="160" cy="160" r="70" fill="none" stroke="#376071" stroke-dasharray="3 4"/>
-                            <circle class="rainfall-radar-range-ring" data-ring-km="100" cx="160" cy="160" r="140" fill="none" stroke="#376071" stroke-dasharray="3 4"/>
+                            <circle class="rainfall-radar-range-ring" data-ring-km="25" cx="160" cy="160" r="70" fill="none" stroke="#376071" stroke-dasharray="3 4"/>
+                            <circle class="rainfall-radar-range-ring" data-ring-km="50" cx="160" cy="160" r="140" fill="none" stroke="#376071" stroke-dasharray="3 4"/>
                             <path d="M20 160H300 M160 20V300 M61 61L259 259 M259 61L61 259" stroke="#376071" stroke-opacity=".42" stroke-width="1"/>
                             <g id="rainfallRadarCompassLayer" transform="rotate(0 160 160)">
                                 <g id="rainfallRadarEchoes" class="rainfall-radar-cells"><?= $radarCellMarkup ?></g>
@@ -1308,7 +1277,7 @@ if ($current && !empty($current['observed_at'])) {
                         </g>
                         <g class="rainfall-radar-labels" fill="#8CB3C4" font-size="9" font-family="sans-serif">
                             <text x="160" y="12" text-anchor="middle">N</text><text x="309" y="163" text-anchor="end">E</text><text x="160" y="316" text-anchor="middle">S</text><text x="11" y="163">W</text>
-                            <text class="rainfall-radar-range-label" data-ring-km="15" x="168" y="140">15 km</text><text class="rainfall-radar-range-label" data-ring-km="50" x="168" y="94">50 km</text><text class="rainfall-radar-range-label" data-ring-km="100" x="168" y="29">100 km</text>
+                            <text class="rainfall-radar-range-label" data-ring-km="15" x="168" y="140">15 km</text><text class="rainfall-radar-range-label" data-ring-km="25" x="168" y="94">25 km</text><text class="rainfall-radar-range-label" data-ring-km="50" x="168" y="29">50 km</text>
                         </g>
                     </svg>
                     </div>
