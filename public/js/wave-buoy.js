@@ -305,9 +305,12 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
 
     let frame = 0;
     const clock = new THREE.Clock();
+    let previousFrameTime = 0;
     function animate() {
         frame = requestAnimationFrame(animate);
         const time = reducedMotion ? 0 : clock.getElapsedTime();
+        const deltaTime = reducedMotion ? 0 : Math.min(0.05, Math.max(0, time - previousFrameTime));
+        previousFrameTime = time;
         for (let i = 0; i < positions.count; i++) {
             // PlaneGeometry is rotated onto the XZ ocean plane, so its
             // local Y vertex component is the world-space vertical axis.
@@ -335,8 +338,21 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         // the wave surface crosses its lower section instead of leaving the
         // entire buoy perched above the ocean.
         buoy.position.y = buoyHeight + ocean.position.y - 0.52;
-        buoy.rotation.z = 0.055 * Math.sin(time * 0.8);
-        buoy.rotation.x = 0.045 * Math.cos(time * 0.65);
+
+        // Let the buoy pitch and roll with the local wave face. Sampling the
+        // surface on either side gives its instantaneous slope; a small
+        // response lag and low-frequency drift make the motion feel buoyant
+        // rather than like a rigid object mechanically tracking each ripple.
+        const sampleSpan = 0.9;
+        const slopeX = (waveHeight(sampleSpan, 0, time) - waveHeight(-sampleSpan, 0, time)) / (sampleSpan * 2);
+        const slopeZ = (waveHeight(0, sampleSpan, time) - waveHeight(0, -sampleSpan, time)) / (sampleSpan * 2);
+        const swellRoll = Math.sin(time * 0.42 + 0.8) * 0.035;
+        const swellPitch = Math.sin(time * 0.34 + 2.1) * 0.025;
+        const targetRoll = THREE.MathUtils.clamp(-Math.atan(slopeX) * 1.05 + swellRoll, -0.34, 0.34);
+        const targetPitch = THREE.MathUtils.clamp(Math.atan(slopeZ) * 0.9 + swellPitch, -0.28, 0.28);
+        const swayEase = 1 - Math.exp(-deltaTime * 2.8);
+        buoy.rotation.z += (targetRoll - buoy.rotation.z) * swayEase;
+        buoy.rotation.x += (targetPitch - buoy.rotation.x) * swayEase;
 
         // Distinct navigation-light pulse: bright flash, then a clear dark interval.
         const flashPhase = (time % 2.4);
