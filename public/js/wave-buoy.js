@@ -50,8 +50,20 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
                 throw new Error('Marine model returned incomplete wave data');
             }
             const now = Date.now();
-            let index = hourly.time.findIndex(value => new Date(value).getTime() >= now - 30 * 60 * 1000);
-            if (index < 0) index = hourly.time.length - 1;
+            // Use the closest model-valid hour, not the first future hour.
+            // This avoids applying a forecast hour early when the request
+            // happens near the half-hour boundary.
+            let index = 0;
+            let closestDelta = Infinity;
+            for (let i = 0; i < hourly.time.length; i++) {
+                const stamp = new Date(hourly.time[i]).getTime();
+                if (!Number.isFinite(stamp)) continue;
+                const delta = Math.abs(stamp - now);
+                if (delta < closestDelta) {
+                    closestDelta = delta;
+                    index = i;
+                }
+            }
             const finite = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
             const height = finite(hourly.wave_height[index]);
             const period = finite(hourly.wave_period[index]);
@@ -230,6 +242,23 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         const crossChop = waveAmplitude * 0.13 * Math.sin((x - z) * 0.19 + time * 0.55);
         return primary + secondary + crossChop;
     };
+    // Horizontal orbital motion uses the same two travelling wave components
+    // as the rendered surface. This keeps the buoy's surge coupled to the
+    // wave field instead of adding an unrelated sway oscillator.
+    const waveOrbitalDisplacement = (x, z, time) => {
+        const primaryAlong = x * Math.cos(waveDirectionRadians) + z * Math.sin(waveDirectionRadians);
+        const swellAlong = x * Math.cos(swellDirectionRadians) + z * Math.sin(swellDirectionRadians);
+        const primaryK = 2 * Math.PI / THREE.MathUtils.clamp(wavePeriodSeconds * 1.8, 10, 34);
+        const swellK = 2 * Math.PI / THREE.MathUtils.clamp(swellPeriodSeconds * 1.8, 10, 38);
+        const primaryPhase = primaryAlong * primaryK - time * (2 * Math.PI / wavePeriodSeconds);
+        const swellPhase = swellAlong * swellK - time * (2 * Math.PI / swellPeriodSeconds) + 0.7;
+        return {
+            x: -waveAmplitude * Math.cos(primaryPhase) * Math.cos(waveDirectionRadians) -
+                swellAmplitude * Math.cos(swellPhase) * Math.cos(swellDirectionRadians),
+            z: -waveAmplitude * Math.cos(primaryPhase) * Math.sin(waveDirectionRadians) -
+                swellAmplitude * Math.cos(swellPhase) * Math.sin(swellDirectionRadians)
+        };
+    };
 
     function updateCamera() {
         const horizontal = Math.cos(pitch) * distance;
@@ -315,6 +344,10 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     let buoyPitch = 0;
     let buoyPitchVelocity = 0;
     let buoyYaw = 0;
+    let buoySurgeX = 0;
+    let buoySurgeZ = 0;
+    let buoySurgeVelocityX = 0;
+    let buoySurgeVelocityZ = 0;
     // Four buoyancy stations around the float provide a restoring force and
     // restoring moment. This makes the hull respond to the wave field across
     // its footprint instead of merely copying the water height at its centre.
@@ -326,9 +359,12 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     ];
     function animate() {
         frame = requestAnimationFrame(animate);
-        const time = clock.getElapsedTime();
-        const deltaTime = Math.min(0.04, Math.max(0, time - previousFrameTime));
-        previousFrameTime = time;
+        // Absolute simulation time gives every device the same synthetic
+        // wave phase at the same instant; opening/reopening the card cannot
+        // restart the wave field at an unrelated point in its cycle.
+        const time = Date.now() / 1000;
+        const deltaTime = Math.min(0.04, Math.max(0, clock.getElapsedTime() - previousFrameTime));
+        previousFrameTime = clock.getElapsedTime();
         for (let i = 0; i < positions.count; i++) {
             // PlaneGeometry is rotated onto the XZ ocean plane, so its
             // local Y vertex component is the world-space vertical axis.
@@ -374,6 +410,20 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         buoyVerticalOffset += buoyVerticalVelocity * deltaTime;
         buoy.position.y = buoyVerticalOffset + ocean.position.y - 0.52;
 
+        // A moored float moves with near-surface orbital water motion, but
+        // its tether and mass resist following every crest perfectly.
+        const orbital = waveOrbitalDisplacement(0, 0, time);
+        const surgeTargetX = THREE.MathUtils.clamp(orbital.x * 0.34, -0.42, 0.42);
+        const surgeTargetZ = THREE.MathUtils.clamp(orbital.z * 0.34, -0.42, 0.42);
+        const surgeAccelerationX = (surgeTargetX - buoySurgeX) * 2.6 - buoySurgeVelocityX * 1.9;
+        const surgeAccelerationZ = (surgeTargetZ - buoySurgeZ) * 2.6 - buoySurgeVelocityZ * 1.9;
+        buoySurgeVelocityX += surgeAccelerationX * deltaTime;
+        buoySurgeVelocityZ += surgeAccelerationZ * deltaTime;
+        buoySurgeX += buoySurgeVelocityX * deltaTime;
+        buoySurgeZ += buoySurgeVelocityZ * deltaTime;
+        buoy.position.x = buoySurgeX;
+        buoy.position.z = buoySurgeZ;
+
         // Wave-face torque is derived from differential buoyancy on opposite
         // sides of the hull. Angular inertia and damping prevent instant
         // alignment with the surface and create natural roll/pitch lag.
@@ -391,8 +441,12 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         buoyPitch += buoyPitchVelocity * deltaTime;
         buoy.rotation.z = buoyRoll;
         buoy.rotation.x = buoyPitch;
-        // Small mooring-line twist: the buoy can yaw slightly without spinning.
-        buoyYaw = Math.sin(time * 0.22 + 0.6) * 0.045 + Math.sin(time * 0.51) * 0.018;
+        // Yaw follows the changing wave direction across the float rather
+        // than an unrelated decorative oscillator.
+        const headingError = Math.atan2(rightWater - leftWater, farWater - nearWater);
+        const targetYaw = THREE.MathUtils.clamp(headingError * 0.12, -0.10, 0.10);
+        const yawError = targetYaw - buoyYaw;
+        buoyYaw += yawError * Math.min(1, deltaTime * 1.8);
         buoy.rotation.y = buoyYaw;
 
         // Distinct navigation-light pulse: bright flash, then a clear dark interval.
