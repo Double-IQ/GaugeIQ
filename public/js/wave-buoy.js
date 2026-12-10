@@ -157,9 +157,8 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     ocean.position.y = -0.06;
     scene.add(ocean);
 
-    // A decimated triangular navigation mesh follows the same wave surface.
-    // Each cell is split on alternating diagonals, avoiding the box-like look
-    // while keeping the line count low enough for mobile rendering.
+    // Slanted parallelogram mesh: shear the grid along the wave plane rather
+    // than drawing square cells or diagonal triangulation.
     const gridStride = 4;
     const gridSide = 145;
     const gridIndices = [];
@@ -167,16 +166,9 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         for (let col = 0; col < gridSide - gridStride; col += gridStride) {
             const a = row * gridSide + col;
             const b = a + gridStride;
-            const c = a + gridSide * gridStride;
-            const d = c + gridStride;
-            // Cell perimeter.
-            gridIndices.push(a, b, b, d, d, c, c, a);
-            // Alternating diagonals create a continuous triangular mesh.
-            if (((row / gridStride) + (col / gridStride)) % 2 === 0) {
-                gridIndices.push(a, d);
-            } else {
-                gridIndices.push(b, c);
-            }
+            const d = a + gridSide * gridStride + gridStride;
+            const cc = a + gridSide * gridStride;
+            gridIndices.push(a, b, b, d, d, cc, cc, a);
         }
     }
     const wirePositions = new Float32Array(gridIndices.length * 3);
@@ -186,7 +178,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         color: 0x9beaff,
         transparent: true,
         opacity: 0.82,
-        depthTest: false,
+        depthTest: true,
         depthWrite: false
     });
     const oceanWireframe = new THREE.LineSegments(wireGeometry, wireMaterial);
@@ -402,8 +394,9 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
             const x = basePositions[vertex * 3];
             const z = basePositions[vertex * 3 + 2];
             const offset = i * 3;
-            wirePositions[offset] = x;
-            wirePositions[offset + 1] = waveHeight(x, z, time);
+            const slantedX = x + z * 0.32;
+            wirePositions[offset] = slantedX;
+            wirePositions[offset + 1] = waveHeight(slantedX, z, time);
             wirePositions[offset + 2] = z;
         }
         wireAttribute.needsUpdate = true;
@@ -439,7 +432,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         const heaveAcceleration = heaveError * 5.8 - buoyVerticalVelocity * 2.9;
         buoyVerticalVelocity += heaveAcceleration * deltaTime;
         buoyVerticalOffset += buoyVerticalVelocity * deltaTime;
-        buoy.position.y = buoyVerticalOffset + ocean.position.y - 0.52;
+        buoy.position.y = buoyVerticalOffset + ocean.position.y - 0.40;
 
         // A moored float moves with near-surface orbital water motion, but
         // its tether and mass resist following every crest perfectly.
