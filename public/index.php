@@ -1406,7 +1406,7 @@ if ($current && !empty($current['observed_at'])) {
         data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
         data-location-id="<?= (int)$locationId ?>">
         <div class="mth-header">
-            <div><p class="mth-kicker">LUNAR &amp; OCEANIC TELEMETRY</p><h2 id="moonTideTitle">MOON &amp; TIDE</h2><p class="mth-subtitle">LUNAR TRACKING SYSTEM <span>·</span> <span data-mth-location><?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></span></p></div>
+            <div><p class="mth-kicker">LUNAR TELEMETRY</p><h2 id="moonTideTitle">MOON</h2><p class="mth-subtitle">LUNAR TELEMETRY <span>·</span> <span data-mth-location><?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></span></p></div>
             <span class="mth-live"><i></i> SYSTEM ONLINE</span>
         </div>
         <div class="mth-section mth-lunar">
@@ -1444,6 +1444,19 @@ if ($current && !empty($current['observed_at'])) {
             </div>
             <p class="mth-note">Earth stays centred while the camera follows your location. Sun and Moon directions use calculated celestial coordinates; orbital distances are visually compressed and are not to scale.</p>
         </div>
+        <div class="mth-footer"><span>GQ // MTH-01</span><span>ASTRONOMICAL VALUES ARE CALCULATED LOCALLY</span><span>MOON DATA</span></div>
+    </section>
+
+    <section class="moon-tide-hud-card card" id="tideHud" aria-labelledby="tideHudTitle"
+        data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES, 'UTF-8') ?>"
+        data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
+        data-timezone="<?= htmlspecialchars($dashboardTimezone, ENT_QUOTES, 'UTF-8') ?>"
+        data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
+        data-location-id="<?= (int)$locationId ?>">
+        <div class="mth-header">
+            <div><p class="mth-kicker">COASTAL TELEMETRY</p><h2 id="tideHudTitle">TIDE</h2><p class="mth-subtitle">LOCAL TIDE MONITOR <span>·</span> <span data-mth-location><?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></span></p></div>
+            <span class="mth-live"><i></i> SYSTEM ONLINE</span>
+        </div>
         <div class="mth-section mth-tides">
             <div class="mth-section-head"><span class="mth-index">02</span><div><strong>LOCAL TIDE MONITOR</strong><small>COASTAL STATION HARMONICS</small></div><span class="mth-section-state mth-state-pending">DATA LINK PENDING</span></div>
             <div class="mth-tide-events"><div><small>NEXT HIGH WATER</small><strong id="mthNextHigh">—</strong><span id="mthNextHighTime">—</span></div><div><small>NEXT LOW WATER</small><strong id="mthNextLow">—</strong><span id="mthNextLowTime">—</span></div></div>
@@ -1465,7 +1478,7 @@ if ($current && !empty($current['observed_at'])) {
             <p class="mth-note" id="mthTideAttribution" hidden></p>
         </div>
   </details>
-        <div class="mth-footer"><span>GQ // MTH-01</span><span>ASTRONOMICAL VALUES ARE CALCULATED LOCALLY</span><span>NO TIDE DATA FABRICATED</span></div>
+        <div class="mth-footer"><span>GQ // TIDE-01</span><span>LOCAL COASTAL PREDICTION</span><span>NO TIDE DATA FABRICATED</span></div>
         <div class="mth-footer data-usage-footer" data-usage-section="moon-tide"><span>DATA USAGE</span><span id="moonTideDataUsage">Measuring tide data…</span><span>THIS VISIT</span></div>
     </section>
 
