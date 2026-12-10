@@ -1417,17 +1417,17 @@ if ($current && !empty($current['observed_at'])) {
                 <h2 id="waveBuoyTitle">WAVE BUOY</h2>
                 <p class="wave-buoy-subtitle">NAHOON BEACH <span>·</span> EAST LONDON</p>
             </div>
-            <span class="wave-buoy-status" data-wave-status>3D SIMULATION</span>
+            <span class="wave-buoy-status" data-wave-status>MODEL CONNECTING</span>
         </div>
-        <div class="wave-buoy-viewport" aria-label="Interactive simulated 3D ocean with a floating wave buoy. Drag to rotate the view and pinch to zoom.">
+        <div class="wave-buoy-viewport" aria-label="Interactive 3D ocean driven by Nahoon Beach marine model wave conditions. Drag to rotate the view and pinch to zoom.">
             <canvas aria-hidden="true"></canvas>
-            <span class="wave-buoy-overlay">INTERACTIVE OCEAN MODEL</span>
+            <span class="wave-buoy-overlay">CONNECTING TO NAHOON MARINE MODEL</span>
         </div>
         <div class="wave-buoy-controls">
             <p class="wave-buoy-hint">Drag to rotate · Pinch or scroll to zoom</p>
             <button class="wave-buoy-reset" type="button" data-wave-reset>Reset view</button>
         </div>
-        <p class="wave-buoy-footnote">SIMULATED WAVES · NOT LIVE BUOY MEASUREMENTS</p>
+        <p class="wave-buoy-footnote">WAVE MOTION DRIVEN BY OPEN-METEO MARINE MODEL DATA · NOT LIVE PHYSICAL BUOY MEASUREMENTS</p>
     </section>
 
     <section class="moon-tide-hud-card card" id="moonTideHud" aria-labelledby="moonTideTitle"
@@ -1694,6 +1694,6 @@ $historyWeatherLatest = (string)($historyWeatherLatestStmt->fetchColumn() ?: '')
 <script src="js/moon-tide-hud.js?v=20261208-moon-only"></script>
 <script src="js/data-usage.js?v=20261129-observation-tile-usage-v2"></script>
 <script src="js/surf-report.js?v=20261201-johannesburg-time"></script>
-<script type="module" src="js/wave-buoy.js?v=20261210-interactive"></script>
+<script type="module" src="js/wave-buoy.js?v=20261210-live-marine"></script>
 </body>
 </html>
