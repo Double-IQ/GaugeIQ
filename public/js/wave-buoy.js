@@ -306,6 +306,13 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     let frame = 0;
     const clock = new THREE.Clock();
     let previousFrameTime = 0;
+    let buoyVerticalOffset = 0;
+    let buoyVerticalVelocity = 0;
+    let buoyRoll = 0;
+    let buoyRollVelocity = 0;
+    let buoyPitch = 0;
+    let buoyPitchVelocity = 0;
+    let buoyYaw = 0;
     function animate() {
         frame = requestAnimationFrame(animate);
         const time = reducedMotion ? 0 : clock.getElapsedTime();
@@ -334,25 +341,37 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         wireAttribute.needsUpdate = true;
 
         const buoyHeight = waveHeight(0, 0, time);
-        // The float body is deliberately lowered through the waterline:
-        // the wave surface crosses its lower section instead of leaving the
-        // entire buoy perched above the ocean.
-        buoy.position.y = buoyHeight + ocean.position.y - 0.52;
+        // A floating moored buoy is not locked to the surface. Its mass and
+        // displaced volume create a damped heave response, so it follows the
+        // swell with a little lag instead of being translated in lockstep.
+        const heaveError = buoyHeight - buoyVerticalOffset;
+        const heaveAcceleration = heaveError * 7.0 - buoyVerticalVelocity * 3.8;
+        buoyVerticalVelocity += heaveAcceleration * deltaTime;
+        buoyVerticalOffset += buoyVerticalVelocity * deltaTime;
+        buoy.position.y = buoyVerticalOffset + ocean.position.y - 0.52;
 
-        // Let the buoy pitch and roll with the local wave face. Sampling the
-        // surface on either side gives its instantaneous slope; a small
-        // response lag and low-frequency drift make the motion feel buoyant
-        // rather than like a rigid object mechanically tracking each ripple.
-        const sampleSpan = 0.9;
+        // Estimate the local wave face across the width of the float. The
+        // resulting target attitude is fed through angular inertia and
+        // damping, allowing the buoy to roll and pitch as each swell passes.
+        const sampleSpan = 1.35;
         const slopeX = (waveHeight(sampleSpan, 0, time) - waveHeight(-sampleSpan, 0, time)) / (sampleSpan * 2);
         const slopeZ = (waveHeight(0, sampleSpan, time) - waveHeight(0, -sampleSpan, time)) / (sampleSpan * 2);
-        const swellRoll = Math.sin(time * 0.42 + 0.8) * 0.035;
-        const swellPitch = Math.sin(time * 0.34 + 2.1) * 0.025;
-        const targetRoll = THREE.MathUtils.clamp(-Math.atan(slopeX) * 1.05 + swellRoll, -0.34, 0.34);
-        const targetPitch = THREE.MathUtils.clamp(Math.atan(slopeZ) * 0.9 + swellPitch, -0.28, 0.28);
-        const swayEase = 1 - Math.exp(-deltaTime * 2.8);
-        buoy.rotation.z += (targetRoll - buoy.rotation.z) * swayEase;
-        buoy.rotation.x += (targetPitch - buoy.rotation.x) * swayEase;
+        const orbitalRoll = Math.sin(time * (2 * Math.PI / swellPeriodSeconds) + 0.8) * 0.075;
+        const orbitalPitch = Math.sin(time * (2 * Math.PI / wavePeriodSeconds) + 1.7) * 0.055;
+        const targetRoll = THREE.MathUtils.clamp(-Math.atan(slopeX) * 1.65 + orbitalRoll, -0.42, 0.42);
+        const targetPitch = THREE.MathUtils.clamp(Math.atan(slopeZ) * 1.5 + orbitalPitch, -0.36, 0.36);
+
+        const rollAcceleration = (targetRoll - buoyRoll) * 10.5 - buoyRollVelocity * 3.4;
+        const pitchAcceleration = (targetPitch - buoyPitch) * 9.0 - buoyPitchVelocity * 3.0;
+        buoyRollVelocity += rollAcceleration * deltaTime;
+        buoyPitchVelocity += pitchAcceleration * deltaTime;
+        buoyRoll += buoyRollVelocity * deltaTime;
+        buoyPitch += buoyPitchVelocity * deltaTime;
+        buoy.rotation.z = buoyRoll;
+        buoy.rotation.x = buoyPitch;
+        // Small mooring-line twist: the buoy can yaw slightly without spinning.
+        buoyYaw = Math.sin(time * 0.22 + 0.6) * 0.045 + Math.sin(time * 0.51) * 0.018;
+        buoy.rotation.y = buoyYaw;
 
         // Distinct navigation-light pulse: bright flash, then a clear dark interval.
         const flashPhase = (time % 2.4);
