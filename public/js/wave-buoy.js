@@ -50,8 +50,20 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
                 throw new Error('Marine model returned incomplete wave data');
             }
             const now = Date.now();
-            let index = hourly.time.findIndex(value => new Date(value).getTime() >= now - 30 * 60 * 1000);
-            if (index < 0) index = hourly.time.length - 1;
+            // Use the closest model-valid hour, not the first future hour.
+            // This avoids applying a forecast hour early when the request
+            // happens near the half-hour boundary.
+            let index = 0;
+            let closestDelta = Infinity;
+            for (let i = 0; i < hourly.time.length; i++) {
+                const stamp = new Date(hourly.time[i]).getTime();
+                if (!Number.isFinite(stamp)) continue;
+                const delta = Math.abs(stamp - now);
+                if (delta < closestDelta) {
+                    closestDelta = delta;
+                    index = i;
+                }
+            }
             const finite = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
             const height = finite(hourly.wave_height[index]);
             const period = finite(hourly.wave_period[index]);
@@ -326,9 +338,12 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     ];
     function animate() {
         frame = requestAnimationFrame(animate);
-        const time = clock.getElapsedTime();
-        const deltaTime = Math.min(0.04, Math.max(0, time - previousFrameTime));
-        previousFrameTime = time;
+        // Absolute simulation time gives every device the same synthetic
+        // wave phase at the same instant; opening/reopening the card cannot
+        // restart the wave field at an unrelated point in its cycle.
+        const time = Date.now() / 1000;
+        const deltaTime = Math.min(0.04, Math.max(0, clock.getElapsedTime() - previousFrameTime));
+        previousFrameTime = clock.getElapsedTime();
         for (let i = 0; i < positions.count; i++) {
             // PlaneGeometry is rotated onto the XZ ocean plane, so its
             // local Y vertex component is the world-space vertical axis.
@@ -391,8 +406,12 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         buoyPitch += buoyPitchVelocity * deltaTime;
         buoy.rotation.z = buoyRoll;
         buoy.rotation.x = buoyPitch;
-        // Small mooring-line twist: the buoy can yaw slightly without spinning.
-        buoyYaw = Math.sin(time * 0.22 + 0.6) * 0.045 + Math.sin(time * 0.51) * 0.018;
+        // Yaw follows the changing wave direction across the float rather
+        // than an unrelated decorative oscillator.
+        const headingError = Math.atan2(rightWater - leftWater, farWater - nearWater);
+        const targetYaw = THREE.MathUtils.clamp(headingError * 0.12, -0.10, 0.10);
+        const yawError = targetYaw - buoyYaw;
+        buoyYaw += yawError * Math.min(1, deltaTime * 1.8);
         buoy.rotation.y = buoyYaw;
 
         // Distinct navigation-light pulse: bright flash, then a clear dark interval.
