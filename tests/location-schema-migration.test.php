@@ -60,7 +60,9 @@ SQL);
 migrateDatabase($pdo);
 
 $version = (int)$pdo->query('SELECT version FROM gaugeiq_schema LIMIT 1')->fetchColumn();
-assertSchemaMigration($version === 12, 'Schema version was not advanced to 12.');
+assertSchemaMigration($version === 13, 'Schema version was not advanced to 13.');
+$gustColumn = $pdo->query("PRAGMA table_info('gaugeiq_pressure_readings')")->fetchAll(PDO::FETCH_COLUMN, 1);
+assertSchemaMigration(in_array('wind_gusts_kmh', $gustColumn, true), 'Wind gust column was not added.');
 
 $readingLocation = (int)$pdo->query('SELECT location_id FROM gaugeiq_pressure_readings LIMIT 1')->fetchColumn();
 $ruleLocation = (int)$pdo->query('SELECT location_id FROM gaugeiq_alert_rules LIMIT 1')->fetchColumn();
@@ -81,6 +83,6 @@ assertSchemaMigration($count === 2, 'The same forecast hour cannot be stored for
 
 migrateDatabase($pdo);
 $repeatVersion = (int)$pdo->query('SELECT version FROM gaugeiq_schema LIMIT 1')->fetchColumn();
-assertSchemaMigration($repeatVersion === 12, 'A repeated schema migration changed the schema version or failed.');
+assertSchemaMigration($repeatVersion === 13, 'A repeated schema migration changed the schema version or failed.');
 
 echo "Location schema migration tests passed.\n";
