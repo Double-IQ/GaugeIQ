@@ -242,6 +242,23 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         const crossChop = waveAmplitude * 0.13 * Math.sin((x - z) * 0.19 + time * 0.55);
         return primary + secondary + crossChop;
     };
+    // Horizontal orbital motion uses the same two travelling wave components
+    // as the rendered surface. This keeps the buoy's surge coupled to the
+    // wave field instead of adding an unrelated sway oscillator.
+    const waveOrbitalDisplacement = (x, z, time) => {
+        const primaryAlong = x * Math.cos(waveDirectionRadians) + z * Math.sin(waveDirectionRadians);
+        const swellAlong = x * Math.cos(swellDirectionRadians) + z * Math.sin(swellDirectionRadians);
+        const primaryK = 2 * Math.PI / THREE.MathUtils.clamp(wavePeriodSeconds * 1.8, 10, 34);
+        const swellK = 2 * Math.PI / THREE.MathUtils.clamp(swellPeriodSeconds * 1.8, 10, 38);
+        const primaryPhase = primaryAlong * primaryK - time * (2 * Math.PI / wavePeriodSeconds);
+        const swellPhase = swellAlong * swellK - time * (2 * Math.PI / swellPeriodSeconds) + 0.7;
+        return {
+            x: -waveAmplitude * Math.cos(primaryPhase) * Math.cos(waveDirectionRadians) -
+                swellAmplitude * Math.cos(swellPhase) * Math.cos(swellDirectionRadians),
+            z: -waveAmplitude * Math.cos(primaryPhase) * Math.sin(waveDirectionRadians) -
+                swellAmplitude * Math.cos(swellPhase) * Math.sin(swellDirectionRadians)
+        };
+    };
 
     function updateCamera() {
         const horizontal = Math.cos(pitch) * distance;
@@ -327,6 +344,10 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     let buoyPitch = 0;
     let buoyPitchVelocity = 0;
     let buoyYaw = 0;
+    let buoySurgeX = 0;
+    let buoySurgeZ = 0;
+    let buoySurgeVelocityX = 0;
+    let buoySurgeVelocityZ = 0;
     // Four buoyancy stations around the float provide a restoring force and
     // restoring moment. This makes the hull respond to the wave field across
     // its footprint instead of merely copying the water height at its centre.
@@ -388,6 +409,20 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         buoyVerticalVelocity += heaveAcceleration * deltaTime;
         buoyVerticalOffset += buoyVerticalVelocity * deltaTime;
         buoy.position.y = buoyVerticalOffset + ocean.position.y - 0.52;
+
+        // A moored float moves with near-surface orbital water motion, but
+        // its tether and mass resist following every crest perfectly.
+        const orbital = waveOrbitalDisplacement(0, 0, time);
+        const surgeTargetX = THREE.MathUtils.clamp(orbital.x * 0.34, -0.42, 0.42);
+        const surgeTargetZ = THREE.MathUtils.clamp(orbital.z * 0.34, -0.42, 0.42);
+        const surgeAccelerationX = (surgeTargetX - buoySurgeX) * 2.6 - buoySurgeVelocityX * 1.9;
+        const surgeAccelerationZ = (surgeTargetZ - buoySurgeZ) * 2.6 - buoySurgeVelocityZ * 1.9;
+        buoySurgeVelocityX += surgeAccelerationX * deltaTime;
+        buoySurgeVelocityZ += surgeAccelerationZ * deltaTime;
+        buoySurgeX += buoySurgeVelocityX * deltaTime;
+        buoySurgeZ += buoySurgeVelocityZ * deltaTime;
+        buoy.position.x = buoySurgeX;
+        buoy.position.z = buoySurgeZ;
 
         // Wave-face torque is derived from differential buoyancy on opposite
         // sides of the hull. Angular inertia and damping prevent instant
