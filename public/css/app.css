@@ -7976,3 +7976,74 @@ body.gaugeiq-menu-open{overflow:hidden}
 /* Pause the radar sweep while its card is collapsed; the glow styling remains unchanged. */
 .rainfall-radar-card.is-compact .rainfall-radar-sweep,
 .rainfall-radar-card.is-compact .rainfall-radar-cell{animation-play-state:paused!important}
+
+
+/* Three-dimensional cup anemometer for the wind-speed instrument. */
+.wind-anemometer{
+  width:100%;height:100%;min-height:138px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:2px;position:relative;overflow:visible;
+  color:#dff8ff;
+}
+.wind-anemometer-scene{
+  width:112px;height:112px;position:relative;perspective:420px;
+  transform-style:preserve-3d;isolation:isolate;
+}
+.wind-anemometer-rotor{
+  position:absolute;left:50%;top:35px;width:0;height:0;
+  transform-style:preserve-3d;animation:wind-anemometer-spin var(--anemometer-spin-duration,3s) linear infinite;
+  filter:drop-shadow(0 0 5px rgba(56,189,248,.22));
+}
+.wind-anemometer-rotor.is-calm{animation:none}
+.wind-anemometer-arm{
+  position:absolute;left:-1.5px;top:0;width:3px;height:37px;
+  transform-origin:50% 0;
+  background:linear-gradient(90deg,#547b9b,#e1f8ff 48%,#4b7699);
+  border-radius:3px;box-shadow:0 0 5px rgba(56,189,248,.25);
+}
+.wind-anemometer-arm.arm-one{transform:rotateZ(0deg)}
+.wind-anemometer-arm.arm-two{transform:rotateZ(120deg)}
+.wind-anemometer-arm.arm-three{transform:rotateZ(240deg)}
+.wind-anemometer-cup{
+  position:absolute;left:-8px;top:27px;width:19px;height:16px;
+  display:block;border-radius:3px 3px 12px 12px;
+  background:linear-gradient(135deg,#f5fbff 0%,#91c9e8 20%,#2879ad 58%,#0b3559 100%);
+  border:1px solid rgba(190,235,255,.9);
+  box-shadow:inset -3px -3px 5px rgba(1,18,38,.62),inset 2px 2px 4px rgba(255,255,255,.58),0 2px 6px rgba(0,0,0,.32);
+  transform:rotateX(-12deg);
+}
+.wind-anemometer-cup:after{
+  content:"";position:absolute;inset:2px 3px 3px 3px;border-radius:2px 2px 9px 9px;
+  background:linear-gradient(145deg,rgba(4,28,52,.85),rgba(83,176,222,.48));
+  border:1px solid rgba(205,242,255,.28);
+}
+.wind-anemometer-hub{
+  position:absolute;left:-7px;top:-7px;width:14px;height:14px;border-radius:50%;
+  background:radial-gradient(circle at 32% 25%,#fff 0,#9ceaff 18%,#287fae 48%,#092d4b 78%);
+  border:1px solid #b8edff;box-shadow:0 0 10px rgba(56,189,248,.65),0 0 2px 2px rgba(4,25,47,.8);
+}
+.wind-anemometer-spindle{
+  position:absolute;left:53px;top:39px;width:6px;height:44px;border-radius:4px;
+  background:linear-gradient(90deg,#183c59,#b8eaff 42%,#315d7e 70%,#0b2740);
+  box-shadow:0 0 8px rgba(56,189,248,.2);
+}
+.wind-anemometer-support{
+  position:absolute;left:51px;top:78px;width:10px;height:20px;border-radius:3px 3px 1px 1px;
+  background:linear-gradient(90deg,#173b5a,#8ac7e7 45%,#173b5a);
+  transform:perspective(80px) rotateX(8deg);
+}
+.wind-anemometer-base{
+  position:absolute;left:36px;top:94px;width:40px;height:9px;border-radius:50%;
+  background:linear-gradient(180deg,#b6e8ff,#427da4 45%,#102e49 100%);
+  border:1px solid rgba(190,235,255,.65);box-shadow:0 4px 8px rgba(0,0,0,.35),0 0 12px rgba(14,165,233,.18);
+}
+.wind-anemometer-glow{
+  position:absolute;left:13px;top:10px;width:86px;height:76px;z-index:-1;border-radius:50%;
+  background:radial-gradient(ellipse,rgba(14,165,233,.18),rgba(14,165,233,.045) 48%,transparent 72%);
+  filter:blur(5px);pointer-events:none;
+}
+.wind-anemometer-caption{
+  color:#8eb4d3;font-size:7px;font-weight:850;letter-spacing:.12em;text-align:center;
+  line-height:1.2;white-space:nowrap;
+}
+@keyframes wind-anemometer-spin{from{transform:rotateZ(0deg)}to{transform:rotateZ(360deg)}}
+@media(prefers-reduced-motion:reduce){.wind-anemometer-rotor{animation:none!important}}
