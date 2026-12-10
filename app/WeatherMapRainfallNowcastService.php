@@ -10,7 +10,7 @@ require_once __DIR__ . '/WeatherMapOmReader.php';
 final class WeatherMapRainfallNowcastService
 {
     private const USER_AGENT = 'GaugeIQ-WeatherMap/1.0';
-    private const SEARCH_RADIUS_KM = 100.0;
+    private const SEARCH_RADIUS_KM = 25.0;
     private const WET_THRESHOLD_MM_PER_HOUR = 0.2;
 
     public function __construct(
@@ -218,6 +218,7 @@ final class WeatherMapRainfallNowcastService
                 'local_precipitation_mm_per_hour' => round($localAmount, 2),
                 'maximum_precipitation_mm_per_hour' => round($maximum, 2),
                 'wet_cells_within_15km' => $wet15,
+                'wet_cells_within_25km' => $wetCount,
                 'wet_cells_within_50km' => $wet50,
                 'wet_cells_within_100km' => $wet100,
                 'nearest_rain_km' => $nearestWetDistance === null ? null : round($nearestWetDistance, 1),
@@ -249,7 +250,7 @@ final class WeatherMapRainfallNowcastService
             }
         }
         $status = 'clear';
-        $summary = 'No ECMWF precipitation signal is forecast within 100 km across the available forecast steps.';
+        $summary = 'No ECMWF precipitation signal is forecast within 25 km across the available forecast steps.';
         $firstRain = null;
         $statusPriority = ['clear' => 0, 'rain_in_area' => 1, 'rain_nearby' => 2, 'rain_near_location' => 3];
         foreach ($frameResults as $result) {
@@ -259,7 +260,7 @@ final class WeatherMapRainfallNowcastService
                 $frameStatus = 'rain_near_location';
             } elseif ($result['wet_cells_within_50km'] > 0) {
                 $frameStatus = 'rain_nearby';
-            } elseif ($result['wet_cells_within_100km'] > 0) {
+            } elseif ($result['wet_cells_within_25km'] > 0) {
                 $frameStatus = 'rain_in_area';
             }
             if ($statusPriority[$frameStatus] > $statusPriority[$status]) {
@@ -287,7 +288,7 @@ final class WeatherMapRainfallNowcastService
                 );
             } else {
                 $summary = sprintf(
-                    'ECMWF forecasts precipitation in the surrounding area around %s, but not close to your location.',
+                    'ECMWF forecasts precipitation within 25 km around %s, but not close to your location.',
                     $localTime
                 );
             }
