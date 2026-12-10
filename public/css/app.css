@@ -7978,28 +7978,36 @@ body.gaugeiq-menu-open{overflow:hidden}
 .rainfall-radar-card.is-compact .rainfall-radar-cell{animation-play-state:paused!important}
 
 
-/* Precision three-cup anemometer instrument. */
-.wind-anemometer{
-  width:100%;min-height:138px;display:flex;flex-direction:column;
-  align-items:center;justify-content:center;gap:0;position:relative;
-  overflow:visible;color:#dff8ff;
+/* Minimal technical HUD / wireframe anemometer. */
+.wind-anemometer-hud{
+  width:100%;min-height:138px;display:flex;align-items:center;justify-content:center;
+  position:relative;overflow:visible;color:#69dfc0;
 }
-.wind-anemometer-svg{
-  display:block;width:min(100%,172px);height:122px;overflow:visible;
-  filter:drop-shadow(0 5px 8px rgba(0,12,25,.38));
+.wind-anemometer-hud-svg{
+  display:block;width:min(100%,178px);height:138px;overflow:visible;
 }
-.wind-anemometer-rotor{
-  transform-box:view-box;transform-origin:90px 57px;
+.anem-hud-ring{fill:none;stroke:#4c91a9;stroke-opacity:.38;stroke-width:.8}
+.anem-hud-ring-inner{stroke-opacity:.22;stroke-dasharray:2 4}
+.anem-hud-ticks{fill:none;stroke:#72a8bc;stroke-opacity:.55;stroke-width:1.2}
+.anem-hud-cardinal{fill:none;stroke:#6ce2c0;stroke-opacity:.65;stroke-width:1.4}
+.anem-hud-crosshair{fill:none;stroke:#5b9bb2;stroke-opacity:.18;stroke-width:.7;stroke-dasharray:2 4}
+.wind-anemometer-hud-rotor{
+  transform-box:view-box;transform-origin:90px 70px;
   animation:wind-anemometer-spin var(--anemometer-spin-duration,3s) linear infinite;
 }
-.wind-anemometer-rotor.is-calm{animation:none}
-.wind-anemometer-caption{
-  color:#8eb4d3;font-size:7px;font-weight:850;letter-spacing:.13em;
-  text-align:center;line-height:1.2;white-space:nowrap;margin-top:-1px;
-}
+.wind-anemometer-hud-rotor.is-calm{animation:none}
+.anem-hud-arm{fill:none;stroke:url(#anemHudLine);stroke-width:2.1;stroke-linecap:round}
+.anem-hud-arm-highlight{fill:none;stroke:#b6fff0;stroke-opacity:.55;stroke-width:.65;stroke-linecap:round}
+.anem-hud-cup{fill:rgba(53,202,170,.055);stroke:#70e6c8;stroke-width:1.5;stroke-linejoin:round}
+.anem-hud-cup-inner{fill:none;stroke:#65b9c9;stroke-opacity:.8;stroke-width:.9}
+.anem-hud-cup-lip{fill:none;stroke:#c0fff1;stroke-opacity:.8;stroke-width:1}
+.anem-hud-hub{fill:#0a2636;stroke:#8af0d3;stroke-width:1.5}
+.anem-hud-hub-core{fill:#b8ffed}
+.anem-hud-baseline{stroke:#4c91a9;stroke-opacity:.3;stroke-width:.7}
+.anem-hud-label{fill:#82b7c8;font-size:5.5px;font-weight:700;letter-spacing:1.05px}
 @keyframes wind-anemometer-spin{
   from{transform:rotate(0deg)}to{transform:rotate(360deg)}
 }
 @media(prefers-reduced-motion:reduce){
-  .wind-anemometer-rotor{animation:none!important}
+  .wind-anemometer-hud-rotor{animation:none!important}
 }
