@@ -157,9 +157,10 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     ocean.position.y = -0.06;
     scene.add(ocean);
 
-    // Triangular surface mesh: each slanted grid cell is split into two
-    // faces and its shared diagonal is drawn, making the triangle topology
-    // clearly visible while retaining the same wave sampling and depth test.
+    // Triangular wire mesh. The ocean and wire vertices use the same
+    // shear transform, so the grid sits exactly on the blue water surface.
+    // Each parallelogram uses its shorter diagonal (b-c), joining the two
+    // closest corners at the short ends rather than the long a-d diagonal.
     const gridStride = 4;
     const gridSide = 145;
     const gridIndices = [];
@@ -169,8 +170,8 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
             const b = a + gridStride;
             const c = a + gridSide * gridStride;
             const d = c + gridStride;
-            // Two triangles: (a,b,d) and (a,d,c), including diagonal a-d.
-            gridIndices.push(a, b, b, d, d, a, a, d, d, c, c, a);
+            // Cell perimeter plus the shorter b-c diagonal: triangles a-b-c and b-d-c.
+            gridIndices.push(a, b, b, d, d, c, c, a, b, c);
         }
     }
     const wirePositions = new Float32Array(gridIndices.length * 3);
@@ -381,11 +382,13 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         const deltaTime = Math.min(0.04, Math.max(0, clock.getElapsedTime() - previousFrameTime));
         previousFrameTime = clock.getElapsedTime();
         for (let i = 0; i < positions.count; i++) {
-            // PlaneGeometry is rotated onto the XZ ocean plane, so its
-            // local Y vertex component is the world-space vertical axis.
+            // Apply the identical slant to the blue ocean surface and wire
+            // mesh, then sample the wave at that transformed world position.
             const x = basePositions[i * 3];
             const z = basePositions[i * 3 + 2];
-            positions.array[i * 3 + 1] = waveHeight(x, z, time);
+            const slantedX = x + z * 0.85;
+            positions.array[i * 3] = slantedX;
+            positions.array[i * 3 + 1] = waveHeight(slantedX, z, time);
         }
         positions.needsUpdate = true;
         oceanGeometry.computeVertexNormals();
