@@ -177,9 +177,11 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         frame = requestAnimationFrame(animate);
         const time = reducedMotion ? 0 : clock.getElapsedTime();
         for (let i = 0; i < positions.count; i++) {
+            // PlaneGeometry is rotated onto the XZ ocean plane, so its
+            // local Y vertex component is the world-space vertical axis.
             const x = basePositions[i * 3];
-            const z = -basePositions[i * 3 + 1];
-            positions.array[i * 3 + 2] = waveHeight(x, z, time);
+            const z = basePositions[i * 3 + 2];
+            positions.array[i * 3 + 1] = waveHeight(x, z, time);
         }
         positions.needsUpdate = true;
         oceanGeometry.computeVertexNormals();
