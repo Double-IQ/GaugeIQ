@@ -1399,12 +1399,13 @@ if ($current && !empty($current['observed_at'])) {
         <p class="wave-buoy-footnote">WAVE MOTION DRIVEN BY OPEN-METEO MARINE MODEL DATA · NOT LIVE PHYSICAL BUOY MEASUREMENTS</p>
     </section>
 
-    <section class="moon-tide-hud-card card" id="moonTideHud" aria-labelledby="moonTideTitle"
+    <div id="moonTideHud" class="moon-tide-cards-wrap"
         data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES, 'UTF-8') ?>"
         data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
         data-timezone="<?= htmlspecialchars($dashboardTimezone, ENT_QUOTES, 'UTF-8') ?>"
         data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
         data-location-id="<?= (int)$locationId ?>">
+        <section class="moon-tide-hud-card card" id="moonHudCard" aria-labelledby="moonTideTitle">
         <div class="mth-header">
             <div><p class="mth-kicker">LUNAR TELEMETRY</p><h2 id="moonTideTitle">MOON</h2><p class="mth-subtitle">LUNAR TELEMETRY <span>·</span> <span data-mth-location><?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></span></p></div>
             <span class="mth-live"><i></i> SYSTEM ONLINE</span>
@@ -1480,7 +1481,7 @@ if ($current && !empty($current['observed_at'])) {
   </details>
         <div class="mth-footer"><span>GQ // TIDE-01</span><span>LOCAL COASTAL PREDICTION</span><span>NO TIDE DATA FABRICATED</span></div>
         <div class="mth-footer data-usage-footer" data-usage-section="moon-tide"><span>DATA USAGE</span><span id="moonTideDataUsage">Measuring tide data…</span><span>THIS VISIT</span></div>
-    </section>
+    </sectio    </div>n>
 
     <section class="card surf-report-card wind-hud-card" id="surfReportCard" aria-labelledby="surfReportTitle">
         <div class="wind-hud-heading">
