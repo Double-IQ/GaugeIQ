@@ -348,14 +348,18 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     let buoySurgeZ = 0;
     let buoySurgeVelocityX = 0;
     let buoySurgeVelocityZ = 0;
-    // Four buoyancy stations around the float provide a restoring force and
-    // restoring moment. This makes the hull respond to the wave field across
-    // its footprint instead of merely copying the water height at its centre.
+    // Eight stations distributed around the float's actual footprint.
+    // Sampling the moving hull footprint (rather than four fixed world points)
+    // gives the restoring forces and moments a consistent local reference.
     const buoyancyStations = [
-        { x: -0.48, z: -0.48, weight: 0.25 },
-        { x:  0.48, z: -0.48, weight: 0.25 },
-        { x: -0.48, z:  0.48, weight: 0.25 },
-        { x:  0.48, z:  0.48, weight: 0.25 }
+        { x: -0.52, z: -0.30, weight: 0.125 },
+        { x: -0.52, z:  0.30, weight: 0.125 },
+        { x:  0.52, z: -0.30, weight: 0.125 },
+        { x:  0.52, z:  0.30, weight: 0.125 },
+        { x: -0.34, z: -0.52, weight: 0.125 },
+        { x:  0.34, z: -0.52, weight: 0.125 },
+        { x: -0.34, z:  0.52, weight: 0.125 },
+        { x:  0.34, z:  0.52, weight: 0.125 }
     ];
     function animate() {
         frame = requestAnimationFrame(animate);
@@ -397,13 +401,23 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         let nearWater = 0;
         let farWater = 0;
         for (const station of buoyancyStations) {
-            const h = waveHeight(station.x, station.z, time);
+            // Rotate each sampling point with the hull and translate it with
+            // the moored buoy before querying the exact rendered wave surface.
+            const localX = station.x * Math.cos(buoyYaw) + station.z * Math.sin(buoyYaw);
+            const localZ = -station.x * Math.sin(buoyYaw) + station.z * Math.cos(buoyYaw);
+            const sampleX = buoySurgeX + localX;
+            const sampleZ = buoySurgeZ + localZ;
+            const h = waveHeight(sampleX, sampleZ, time);
             meanWater += h * station.weight;
-            if (station.x < 0) leftWater += h * station.weight * 2;
-            else rightWater += h * station.weight * 2;
-            if (station.z < 0) nearWater += h * station.weight * 2;
-            else farWater += h * station.weight * 2;
+            if (station.x < 0) leftWater += h * station.weight * 4;
+            else rightWater += h * station.weight * 4;
+            if (station.z < 0) nearWater += h * station.weight * 4;
+            else farWater += h * station.weight * 4;
         }
+        // Hydrostatic restoring force: displaced-water error acts like
+        // buoyancy, while velocity damping represents water resistance.
+        // The hull is deliberately slower than the passing surface, rather
+        // than being locked to each crest.
         const heaveError = meanWater - buoyVerticalOffset;
         const heaveAcceleration = heaveError * 5.8 - buoyVerticalVelocity * 2.9;
         buoyVerticalVelocity += heaveAcceleration * deltaTime;
@@ -428,10 +442,10 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         // sides of the hull. Angular inertia and damping prevent instant
         // alignment with the surface and create natural roll/pitch lag.
         const targetRoll = THREE.MathUtils.clamp(
-            -Math.atan((rightWater - leftWater) / 0.96) * 1.15, -0.34, 0.34
+            Math.atan((rightWater - leftWater) / 0.96) * 1.15, -0.34, 0.34
         );
         const targetPitch = THREE.MathUtils.clamp(
-            Math.atan((farWater - nearWater) / 0.96) * 1.10, -0.30, 0.30
+            -Math.atan((farWater - nearWater) / 0.96) * 1.10, -0.30, 0.30
         );
         const rollAcceleration = (targetRoll - buoyRoll) * 6.2 - buoyRollVelocity * 2.6;
         const pitchAcceleration = (targetPitch - buoyPitch) * 5.8 - buoyPitchVelocity * 2.4;
