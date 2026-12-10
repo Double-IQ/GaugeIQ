@@ -157,36 +157,40 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     ocean.position.y = -0.06;
     scene.add(ocean);
 
-    // A separate, decimated grid follows the same wave surface. This keeps
-    // the reference-style wireframe clearly visible without drawing every
-    // triangle edge in the dense ocean mesh.
+    // A decimated triangular navigation mesh follows the same wave surface.
+    // Each cell is split on alternating diagonals, avoiding the box-like look
+    // while keeping the line count low enough for mobile rendering.
     const gridStride = 4;
     const gridSide = 145;
     const gridIndices = [];
-    for (let row = 0; row < gridSide; row += gridStride) {
+    for (let row = 0; row < gridSide - gridStride; row += gridStride) {
         for (let col = 0; col < gridSide - gridStride; col += gridStride) {
             const a = row * gridSide + col;
-            gridIndices.push(a, a + gridStride);
-        }
-    }
-    for (let col = 0; col < gridSide; col += gridStride) {
-        for (let row = 0; row < gridSide - gridStride; row += gridStride) {
-            const a = row * gridSide + col;
-            gridIndices.push(a, a + gridSide * gridStride);
+            const b = a + gridStride;
+            const c = a + gridSide * gridStride;
+            const d = c + gridStride;
+            // Cell perimeter.
+            gridIndices.push(a, b, b, d, d, c, c, a);
+            // Alternating diagonals create a continuous triangular mesh.
+            if (((row / gridStride) + (col / gridStride)) % 2 === 0) {
+                gridIndices.push(a, d);
+            } else {
+                gridIndices.push(b, c);
+            }
         }
     }
     const wirePositions = new Float32Array(gridIndices.length * 3);
     const wireGeometry = new THREE.BufferGeometry();
     wireGeometry.setAttribute('position', new THREE.BufferAttribute(wirePositions, 3));
     const wireMaterial = new THREE.LineBasicMaterial({
-        color: 0x8deaff,
+        color: 0x9beaff,
         transparent: true,
-        opacity: 0.68,
+        opacity: 0.82,
+        depthTest: false,
         depthWrite: false
     });
     const oceanWireframe = new THREE.LineSegments(wireGeometry, wireMaterial);
-    oceanWireframe.position.y = ocean.position.y + 0.008;
-    oceanWireframe.renderOrder = 2;
+    oceanWireframe.renderOrder = 3;
     scene.add(oceanWireframe);
 
     const buoy = new THREE.Group();
