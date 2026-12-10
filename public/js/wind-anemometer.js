@@ -25,7 +25,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(37, 1, 0.1, 50);
-    camera.position.set(4.6, 5.2, 7.2);
+    camera.position.set(3.95, 4.47, 6.19);
     camera.lookAt(0, 0.72, 0);
     scene.add(new THREE.HemisphereLight(0x9fe8f2, 0x071b2c, 2.0));
     const key = new THREE.DirectionalLight(0x8effdf, 3.0);
