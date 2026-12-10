@@ -1,0 +1,25 @@
+.wave-buoy-card{
+    margin-top:16px;
+    padding:18px;
+    overflow:hidden;
+    color:#e8f4f7;
+    background:linear-gradient(145deg,#071b2d 0%,#0a2940 58%,#0b3548 100%);
+    border:1px solid rgba(66,160,190,.28);
+    box-shadow:0 12px 34px rgba(2,12,24,.24);
+}
+.wave-buoy-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:13px}
+.wave-buoy-kicker{margin:0 0 4px;color:#65c5d8;font-size:10px;font-weight:900;letter-spacing:.18em}
+.wave-buoy-heading h2{margin:0;color:#f1f8fa;font-size:21px;letter-spacing:.035em}
+.wave-buoy-subtitle{margin:5px 0 0;color:#9bbbc9;font-size:11px;font-weight:800;letter-spacing:.1em}
+.wave-buoy-status{flex:0 0 auto;padding:7px 9px;border:1px solid rgba(91,205,173,.3);border-radius:999px;color:#8ce1c2;background:rgba(20,92,81,.2);font-size:9px;font-weight:900;letter-spacing:.08em}
+.wave-buoy-viewport{position:relative;width:100%;height:clamp(250px,55vw,390px);overflow:hidden;border:1px solid rgba(105,185,207,.22);border-radius:14px;background:#06182b;touch-action:none}
+.wave-buoy-viewport canvas{display:block;width:100%;height:100%;cursor:grab;touch-action:none;outline:none}
+.wave-buoy-viewport canvas:active{cursor:grabbing}
+.wave-buoy-overlay{position:absolute;left:12px;top:11px;z-index:1;pointer-events:none;color:#b7d5df;font-size:9px;font-weight:900;letter-spacing:.13em;text-shadow:0 1px 5px #00101b}
+.wave-buoy-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px}
+.wave-buoy-hint{margin:0;color:#9bbbc9;font-size:11px;line-height:1.45}
+.wave-buoy-reset{flex:0 0 auto;padding:9px 13px;border:1px solid rgba(106,195,213,.36);border-radius:10px;background:rgba(24,83,105,.48);color:#e8f4f7;font-size:12px;font-weight:800}
+.wave-buoy-reset:hover{background:rgba(34,112,135,.62)}
+.wave-buoy-footnote{margin:10px 0 0;color:#789ba9;font-size:10px;letter-spacing:.045em}
+.wave-buoy-unavailable .wave-buoy-viewport:after{content:"3D OCEAN VIEW IS NOT AVAILABLE";position:absolute;inset:0;display:grid;place-items:center;color:#b7d5df;font-size:11px;font-weight:800;letter-spacing:.1em}
+@media(max-width:560px){.wave-buoy-card{padding:15px}.wave-buoy-heading{gap:8px}.wave-buoy-heading h2{font-size:19px}.wave-buoy-status{font-size:8px;padding:6px 7px}.wave-buoy-viewport{height:270px}.wave-buoy-controls{align-items:flex-start}.wave-buoy-hint{max-width:70%}}
