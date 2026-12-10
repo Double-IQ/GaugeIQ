@@ -8003,3 +8003,30 @@ body.gaugeiq-menu-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){
   .wind-anemometer-rotor{animation:none!important}
 }
+
+
+/* Wireframe HUD wind rotor: replace the physical-looking cup assembly with a
+   clean technical instrument, luminous geometry and restrained motion. */
+.wind-hud-rotor{
+  min-height:138px;
+  color:#bceeff;
+  background:radial-gradient(ellipse at 50% 47%,rgba(33,153,190,.10),transparent 62%);
+}
+.wind-hud-rotor .wind-anemometer-svg{
+  width:min(100%,172px);
+  height:132px;
+  filter:drop-shadow(0 0 7px rgba(56,189,248,.22));
+}
+.wind-hud-rotor .wind-anemometer-rotor{
+  transform-box:view-box;
+  transform-origin:90px 76px;
+  animation:wind-anemometer-spin var(--anemometer-spin-duration,3s) linear infinite;
+}
+.wind-hud-rotor .wind-anemometer-rotor.is-calm{animation:none}
+.wind-hud-rotor .wind-anemometer-caption{
+  margin-top:-2px;
+  color:#73cfe9;
+  font-size:7px;
+  letter-spacing:.16em;
+}
+:root[data-theme="light"] .wind-hud-rotor .wind-anemometer-caption{color:#167a9d}
