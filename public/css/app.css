@@ -7871,11 +7871,11 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 
 /* Keep the Rain Radar compact when fresh current and forecast data show no rain. */
-.rainfall-radar-card.is-compact:not(.is-expanded) .rainfall-radar-compass-controls,
-.rainfall-radar-card.is-compact:not(.is-expanded) .rainfall-radar-layout,
-.rainfall-radar-card.is-compact:not(.is-expanded) .rainfall-radar-consistency,
-.rainfall-radar-card.is-compact:not(.is-expanded) .rainfall-nowcast-footnote,
-.rainfall-radar-card.is-compact:not(.is-expanded) .data-usage-footer{
+.rainfall-radar-card.is-compact .rainfall-radar-compass-controls,
+.rainfall-radar-card.is-compact .rainfall-radar-layout,
+.rainfall-radar-card.is-compact .rainfall-radar-consistency,
+.rainfall-radar-card.is-compact .rainfall-nowcast-footnote,
+.rainfall-radar-card.is-compact .data-usage-footer{
   display:none!important;
 }
 .rainfall-radar-card .rainfall-radar-expand-button{
@@ -7900,7 +7900,7 @@ body.gaugeiq-menu-open{overflow:hidden}
   outline-offset:2px;
 }
 @media(max-width:560px){
-  .rainfall-radar-card.is-compact:not(.is-expanded){padding-bottom:12px}
+  .rainfall-radar-card.is-compact{padding-bottom:12px}
   .rainfall-radar-card .rainfall-radar-expand-button{min-height:27px;padding:0 8px;font-size:8px}
 }
 
@@ -7972,3 +7972,7 @@ body.gaugeiq-menu-open{overflow:hidden}
   position:relative;
   z-index:1;
 }
+
+/* Pause the radar sweep while its card is collapsed; the glow styling remains unchanged. */
+.rainfall-radar-card.is-compact .rainfall-radar-sweep,
+.rainfall-radar-card.is-compact .rainfall-radar-cell{animation-play-state:paused!important}

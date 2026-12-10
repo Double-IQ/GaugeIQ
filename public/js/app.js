@@ -2212,16 +2212,17 @@ updateNetworkDiagnostics();
 
     let scans;
     try { scans = JSON.parse(dataNode.textContent || '{}'); } catch { return; }
-    const ranges = [25, 50, 100];
-    let rangeIndex = 2;
+    const ranges = [50];
+    let rangeIndex = 0;
     let scanMode = 'forecast';
     const radarCard = document.querySelector('.rainfall-radar-card');
     const radarExpandButton = document.getElementById('rainfallRadarExpandButton');
     if (radarCard && radarExpandButton) {
         radarExpandButton.addEventListener('click', () => {
-            const expanded = radarCard.classList.toggle('is-expanded');
-            radarExpandButton.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-            radarExpandButton.textContent = expanded ? 'MINIMISE' : 'SHOW RADAR';
+            const compact = radarCard.classList.toggle('is-compact');
+            radarExpandButton.setAttribute('aria-expanded', compact ? 'false' : 'true');
+            radarExpandButton.textContent = compact ? 'SHOW RADAR' : 'MINIMISE';
+            syncRadarMotion();
         });
     }
     const svgNs = 'http://www.w3.org/2000/svg';
@@ -2297,10 +2298,11 @@ updateNetworkDiagnostics();
         rangeButton.textContent = range + ' KM';
         rangeButton.dataset.rangeKm = String(range);
         document.querySelectorAll('.rainfall-radar-range-label').forEach(label => {
-            const fraction = Number(label.dataset.ringKm);
-            label.textContent = (range * fraction / 100).toLocaleString(undefined, {maximumFractionDigits:1}) + ' km';
+            const kilometres = Number(label.dataset.ringKm);
+            label.textContent = kilometres.toLocaleString(undefined, {maximumFractionDigits:1}) + ' km';
         });
-        renderCells(scans[scanMode]);
+        rangeButton.textContent = '50 KM';
+        rangeButton.disabled = true;
     }
 
     function updateScan() {
@@ -2348,12 +2350,24 @@ updateNetworkDiagnostics();
         scanMode = scanMode === 'forecast' ? 'current' : 'forecast';
         updateScan();
     });
-    rangeButton.addEventListener('click', () => {
-        rangeIndex = (rangeIndex + 1) % ranges.length;
-        updateRange();
-    });
+    // The radar feed and display are intentionally limited to a 50 km radius.
     updateRange();
     updateScan();
+
+    function syncRadarMotion() {
+        const paused = document.visibilityState !== 'visible' || radarCard?.classList.contains('is-compact');
+        document.querySelectorAll('.rainfall-radar-sweep, .rainfall-radar-cell').forEach(element => {
+            element.getAnimations().forEach(animation => {
+                if (paused) animation.pause();
+                else animation.play();
+            });
+        });
+    }
+    document.addEventListener('visibilitychange', syncRadarMotion);
+    if (radarCard && typeof MutationObserver !== 'undefined') {
+        new MutationObserver(syncRadarMotion).observe(radarCard, {attributes:true, attributeFilter:['class']});
+    }
+    syncRadarMotion();
 })();
 
 
