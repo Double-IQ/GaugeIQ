@@ -23,3 +23,17 @@
 .wave-buoy-footnote{margin:10px 0 0;color:#789ba9;font-size:10px;letter-spacing:.045em}
 .wave-buoy-unavailable .wave-buoy-viewport:after{content:"3D OCEAN VIEW IS NOT AVAILABLE";position:absolute;inset:0;display:grid;place-items:center;color:#b7d5df;font-size:11px;font-weight:800;letter-spacing:.1em}
 @media(max-width:560px){.wave-buoy-card{padding:15px}.wave-buoy-heading{gap:8px}.wave-buoy-heading h2{font-size:19px}.wave-buoy-status{font-size:8px;padding:6px 7px}.wave-buoy-viewport{height:270px}.wave-buoy-controls{align-items:flex-start}.wave-buoy-hint{max-width:70%}}
+
+/* Embedded in the Tide telemetry card: retain the ocean palette without a second card shell. */
+.wave-buoy-card.wave-buoy-embedded{
+    margin:18px 0 0;
+    padding:16px 0 0;
+    border:0;
+    border-top:1px solid rgba(105,185,207,.22);
+    border-radius:0;
+    background:transparent;
+    box-shadow:none;
+}
+@media(max-width:560px){
+    .wave-buoy-card.wave-buoy-embedded{padding:14px 0 0}
+}
