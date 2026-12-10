@@ -217,21 +217,17 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
 
     const positions = oceanGeometry.attributes.position;
     const basePositions = positions.array.slice();
-    // Use deep-water dispersion (L = gT² / 2π), rather than an
-    // arbitrary period-to-wavelength multiplier. Model motion continuously
-    // even when the OS requests reduced motion; that preference should reduce
-    // decorative effects, not freeze a live ocean instrument.
+    // Preserve the established GaugeIQ wave shape and scale. Buoy dynamics
+    // are modelled separately and must not alter the ocean surface.
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const gravity = 9.81;
-    const waveNumber = period => (2 * Math.PI) / Math.max(1, gravity * period * period / (2 * Math.PI));
     const waveHeight = (x, z, time) => {
         const primaryAlong = x * Math.cos(waveDirectionRadians) + z * Math.sin(waveDirectionRadians);
         const swellAlong = x * Math.cos(swellDirectionRadians) + z * Math.sin(swellDirectionRadians);
-        const primaryK = waveNumber(wavePeriodSeconds);
-        const swellK = waveNumber(swellPeriodSeconds);
+        const primaryK = 2 * Math.PI / THREE.MathUtils.clamp(wavePeriodSeconds * 1.8, 10, 34);
+        const swellK = 2 * Math.PI / THREE.MathUtils.clamp(swellPeriodSeconds * 1.8, 10, 38);
         const primary = waveAmplitude * Math.sin(primaryAlong * primaryK - time * (2 * Math.PI / wavePeriodSeconds));
         const secondary = swellAmplitude * Math.sin(swellAlong * swellK - time * (2 * Math.PI / swellPeriodSeconds) + 0.7);
-        const crossChop = waveAmplitude * 0.07 * Math.sin((x - z) * 0.12 + time * 0.55);
+        const crossChop = waveAmplitude * 0.13 * Math.sin((x - z) * 0.19 + time * 0.55);
         return primary + secondary + crossChop;
     };
 
