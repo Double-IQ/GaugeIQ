@@ -92,10 +92,10 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
             wavePeriodSeconds = THREE.MathUtils.clamp(windPeriod, 4, 20);
             waveDirectionRadians = THREE.MathUtils.degToRad((windDirection + 180) % 360);
             swellAmplitude = swellHeight === null ? waveAmplitude * 0.28 :
-                THREE.MathUtils.clamp(swellHeight * 0.18, 0.04, 0.48);
+                THREE.MathUtils.clamp(swellHeight * 0.43, 0.04, 0.48);
             swellPeriodSeconds = swellPeriod === null ? wavePeriodSeconds * 1.2 :
                 THREE.MathUtils.clamp(swellPeriod, 5, 22);
-            swellDirectionRadians = THREE.MathUtils.degToRad(((swellDirection ?? direction) + 180) % 360);
+            swellDirectionRadians = THREE.MathUtils.degToRad(((swellDirection ?? windDirection) + 180) % 360);
 
             const stamp = new Date(liveMarine.time).toLocaleTimeString('en-ZA', {
                 hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg'
@@ -404,7 +404,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         }
         wireAttribute.needsUpdate = true;
 
-        // Integrate water height across the four buoyancy stations. Their
+        // Integrate water height across the eight buoyancy stations. Their
         // average drives heave; the opposing pairs generate roll and pitch
         // moments. A damped spring represents hull displacement and mooring
         // restraint, so the buoy lags the crest and settles through troughs.
