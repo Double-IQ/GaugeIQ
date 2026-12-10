@@ -107,7 +107,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     };
     const observer=new ResizeObserver(resize); observer.observe(root); resize();
     const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const baseRate = speed<=.2?0:Math.min(28,Math.max(1.4,speed*.52));
+    const baseRate = speed<=.2?0:Math.min(28,Math.max(1.4,speed*.47));
     const gustRate = Math.min(8, gustDelta*.34);
     if (gustDelta >= 5) root.classList.add('has-wind-gust');
     const clock=new THREE.Clock();
