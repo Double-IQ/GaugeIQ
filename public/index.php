@@ -1399,7 +1399,7 @@ if ($current && !empty($current['observed_at'])) {
         <p class="wave-buoy-footnote">WAVE MOTION DRIVEN BY OPEN-METEO MARINE MODEL DATA · NOT LIVE PHYSICAL BUOY MEASUREMENTS</p>
     </section>
 
-    <div id="moonTideHud" class="moon-tide-cards-wrap"
+    <div id="moonTideHud" class="moon-tide-cards-wrap" style="display: contents;"
         data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES, 'UTF-8') ?>"
         data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
         data-timezone="<?= htmlspecialchars($dashboardTimezone, ENT_QUOTES, 'UTF-8') ?>"
