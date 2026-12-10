@@ -394,7 +394,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
             const x = basePositions[vertex * 3];
             const z = basePositions[vertex * 3 + 2];
             const offset = i * 3;
-            const slantedX = x + z * 0.32;
+            const slantedX = x + z * 0.85;
             wirePositions[offset] = slantedX;
             wirePositions[offset + 1] = waveHeight(slantedX, z, time);
             wirePositions[offset + 2] = z;
