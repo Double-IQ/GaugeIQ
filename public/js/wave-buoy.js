@@ -23,7 +23,6 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         timezone: 'Africa/Johannesburg'
     });
     let liveMarine = null;
-    let lastMarineUpdate = 0;
     let marineRefreshTimer = 0;
     let marineRequestInFlight = false;
     let waveAmplitude = 0.38;
@@ -53,7 +52,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
             const now = Date.now();
             let index = hourly.time.findIndex(value => new Date(value).getTime() >= now - 30 * 60 * 1000);
             if (index < 0) index = hourly.time.length - 1;
-            const finite = value => Number.isFinite(Number(value)) ? Number(value) : null;
+            const finite = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
             const height = finite(hourly.wave_height[index]);
             const period = finite(hourly.wave_period[index]);
             const direction = finite(hourly.wave_direction[index]);
@@ -63,7 +62,6 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
             const swellPeriod = finite(hourly.swell_wave_period?.[index]);
             const swellDirection = finite(hourly.swell_wave_direction?.[index]);
             liveMarine = { height, period, direction, swellHeight, swellPeriod, swellDirection, time: hourly.time[index] };
-            lastMarineUpdate = now;
 
             // Significant wave height is converted to a readable visual amplitude.
             // The propagation heading is the reported "coming from" direction + 180°.
