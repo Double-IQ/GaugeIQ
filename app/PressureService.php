@@ -72,7 +72,7 @@ final class PressureService
         $lon = rawurlencode($longitude);
 
         $url = "https://api.open-meteo.com/v1/forecast?latitude={$lat}&longitude={$lon}"
-            . "&current=temperature_2m,apparent_temperature,dew_point_2m,surface_pressure,relative_humidity_2m,rain,cloud_cover,weather_code,wind_speed_10m,wind_direction_10m&hourly=temperature_2m,apparent_temperature,dew_point_2m,relative_humidity_2m,precipitation_probability,precipitation,rain,showers,snowfall,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility,surface_pressure,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,rain_sum,wind_speed_10m_max,wind_gusts_10m_max,sunrise,sunset,uv_index_max,precipitation_hours&forecast_days=7"
+            . "&current=temperature_2m,apparent_temperature,dew_point_2m,surface_pressure,relative_humidity_2m,rain,cloud_cover,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m&hourly=temperature_2m,apparent_temperature,dew_point_2m,relative_humidity_2m,precipitation_probability,precipitation,rain,showers,snowfall,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,visibility,surface_pressure,weather_code,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,rain_sum,wind_speed_10m_max,wind_gusts_10m_max,sunrise,sunset,uv_index_max,precipitation_hours&forecast_days=7"
             . "&wind_speed_unit=kmh&timezone=auto";
 
         if (!function_exists('curl_init')) {
@@ -206,6 +206,7 @@ final class PressureService
             'cloud_cover_percent' => (float)$current['cloud_cover'],
             'weather_code' => (int)$current['weather_code'],
             'wind_speed_kmh' => (float)$current['wind_speed_10m'],
+            'wind_gusts_kmh' => isset($current['wind_gusts_10m']) && is_numeric($current['wind_gusts_10m']) ? (float)$current['wind_gusts_10m'] : null,
             'wind_direction_degrees' => (float)$current['wind_direction_10m'],
             'timezone' => (string)($data['timezone'] ?? 'UTC'),
             'observed_at' => (string)($current['time'] ?? gmdate('c')),
@@ -308,7 +309,7 @@ final class PressureService
             'latitude' => $latitude,
             'longitude' => $longitude,
             'current' => 'temperature_2m',
-            'hourly' => 'temperature_2m,apparent_temperature,dew_point_2m,surface_pressure,relative_humidity_2m,wind_speed_10m,wind_direction_10m,rain,cloud_cover,weather_code',
+            'hourly' => 'temperature_2m,apparent_temperature,dew_point_2m,surface_pressure,relative_humidity_2m,wind_speed_10m,wind_gusts_10m,wind_direction_10m,rain,cloud_cover,weather_code',
             'past_hours' => $pastHours,
             'forecast_days' => 1,
             'temperature_unit' => 'celsius',
@@ -399,9 +400,9 @@ final class PressureService
             $insert = $this->db->prepare(
                 'INSERT INTO gaugeiq_pressure_readings
                  (location_id, temperature_c, feels_like_c, dew_point_c, pressure_hpa, humidity_percent,
-                  wind_speed_kmh, wind_direction_degrees, rainfall_mm, cloud_cover_percent,
+                  wind_speed_kmh, wind_gusts_kmh, wind_direction_degrees, rainfall_mm, cloud_cover_percent,
                   weather_code, forecast_json, observed_at, created_at, source)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)'
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?)'
             );
 
             $written = 0;
@@ -440,6 +441,7 @@ final class PressureService
                     $dewPoint = $number($hourly['dew_point_2m'][$index] ?? null);
                     $humidity = $number($hourly['relative_humidity_2m'][$index] ?? null);
                     $windSpeed = $number($hourly['wind_speed_10m'][$index] ?? null);
+                    $windGusts = $number($hourly['wind_gusts_10m'][$index] ?? null);
                     $windDirection = $number($hourly['wind_direction_10m'][$index] ?? null);
                     $rain = $number($hourly['rain'][$index] ?? null);
                     $cloudCover = $number($hourly['cloud_cover'][$index] ?? null);
@@ -453,6 +455,7 @@ final class PressureService
                         $pressure,
                         $humidity,
                         $windSpeed,
+                        $windGusts,
                         $windDirection,
                         $rain,
                         $cloudCover,
@@ -556,8 +559,8 @@ final class PressureService
 
         $stmt = $this->db->prepare(
             'INSERT INTO gaugeiq_pressure_readings
-             (location_id, temperature_c, feels_like_c, dew_point_c, pressure_hpa, humidity_percent, wind_speed_kmh, wind_direction_degrees, rainfall_mm, cloud_cover_percent, weather_code, forecast_json, observed_at, created_at, source)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+             (location_id, temperature_c, feels_like_c, dew_point_c, pressure_hpa, humidity_percent, wind_speed_kmh, wind_gusts_kmh, wind_direction_degrees, rainfall_mm, cloud_cover_percent, weather_code, forecast_json, observed_at, created_at, source)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
         );
         $stmt->execute([
             $this->locationId,
@@ -567,6 +570,7 @@ final class PressureService
             $current['pressure_hpa'],
             $current['humidity_percent'],
             $current['wind_speed_kmh'],
+            $current['wind_gusts_kmh'] ?? null,
             $current['wind_direction_degrees'],
             $current['rainfall_mm'],
             $current['cloud_cover_percent'],
