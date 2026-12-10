@@ -1079,30 +1079,23 @@ if ($current && !empty($current['observed_at'])) {
                 <div class="wind-hud-speed-history" aria-label="Wind speed gauge">
                 <div class="wind-hud-speed-history-content climate-gauge-card wind-speed-instrument-scope">
                     <div class="climate-bar-row wind-speed-instrument-row">
-                        <div class="climate-segment-track" role="img" aria-label="<?= htmlspecialchars('Wind speed segmented gauge, ' . number_format($windSpeed, 1) . ' km/h', ENT_QUOTES) ?>"><?php for ($segment = 0; $segment < 60; $segment++): ?><span class="climate-segment<?= $current && $segment < (int)round($windSpeedRatio * 60) ? ' active' : '' ?>"></span><?php endfor; ?></div>
-                        <svg class="climate-mobile-gauge" viewBox="0 0 100 68" preserveAspectRatio="xMidYMid meet" role="img" aria-label="<?= $current ? htmlspecialchars('Wind speed ' . number_format($windSpeed, 1) . ' kilometres per hour', ENT_QUOTES) : 'Wind speed unavailable' ?>">
-                            <path class="climate-mobile-gauge-track" d="M 6.71 63.74 A 46 46 0 1 1 93.29 63.74"></path>
-                            <path class="climate-mobile-gauge-value" d="<?= htmlspecialchars($windSpeedGaugePath, ENT_QUOTES) ?>"></path>
-                            <g class="climate-mobile-gauge-ticks" aria-hidden="true">
-                                <?php for ($tickIndex = 0; $tickIndex <= 12; $tickIndex++):
-                                    $tickAngle = $windGaugeStartAngle - (($tickIndex / 12) * $windGaugeSweepAngle);
-                                    $tickIsMajor = $tickIndex % 3 === 0;
-                                    $tickInnerRadius = $tickIsMajor ? 36.8 : 39.8;
-                                    $tickOuterRadius = 43.2;
-                                    $tickX1 = 50 + ($tickInnerRadius * cos($tickAngle));
-                                    $tickY1 = 48 - ($tickInnerRadius * sin($tickAngle));
-                                    $tickX2 = 50 + ($tickOuterRadius * cos($tickAngle));
-                                    $tickY2 = 48 - ($tickOuterRadius * sin($tickAngle));
-                                ?>
-                                    <line class="<?= $tickIsMajor ? 'major' : 'minor' ?>"
-                                          x1="<?= number_format($tickX1, 2, '.', '') ?>" y1="<?= number_format($tickY1, 2, '.', '') ?>"
-                                          x2="<?= number_format($tickX2, 2, '.', '') ?>" y2="<?= number_format($tickY2, 2, '.', '') ?>"></line>
-                                <?php endfor; ?>
-                            </g>
-                            <path class="climate-mobile-gauge-needle" d="<?= htmlspecialchars($windSpeedNeedlePath, ENT_QUOTES) ?>"></path>
-                            <circle class="climate-mobile-gauge-endpoint" cx="<?= number_format($windSpeedGaugeEndX, 2, '.', '') ?>" cy="<?= number_format($windSpeedGaugeEndY, 2, '.', '') ?>" r="2"></circle>
-                            <circle class="climate-mobile-gauge-pivot" cx="50" cy="48" r="6.2"></circle>
-                        </svg>
+                        <?php $anemometerSpinDuration = $windSpeed <= 0.2 ? '0s' : number_format(max(0.45, min(8.0, 18.0 / ($windSpeed + 1.0))), 2, '.', '') . 's'; ?>
+                        <div class="wind-anemometer" role="img"
+                             aria-label="<?= $current ? htmlspecialchars('Three-cup 3D wind anemometer spinning at a rate proportional to wind speed, ' . number_format($windSpeed, 1) . ' kilometres per hour', ENT_QUOTES) : 'Wind speed unavailable' ?>">
+                            <div class="wind-anemometer-scene">
+                                <div class="wind-anemometer-rotor<?= $windSpeed <= 0.2 ? ' is-calm' : '' ?>" style="--anemometer-spin-duration:<?= $anemometerSpinDuration ?>">
+                                    <span class="wind-anemometer-arm arm-one"><i class="wind-anemometer-cup"></i></span>
+                                    <span class="wind-anemometer-arm arm-two"><i class="wind-anemometer-cup"></i></span>
+                                    <span class="wind-anemometer-arm arm-three"><i class="wind-anemometer-cup"></i></span>
+                                    <span class="wind-anemometer-hub"></span>
+                                </div>
+                                <span class="wind-anemometer-spindle"></span>
+                                <span class="wind-anemometer-support"></span>
+                                <span class="wind-anemometer-base"></span>
+                                <span class="wind-anemometer-glow"></span>
+                            </div>
+                            <span class="wind-anemometer-caption">3-CUP ROTOR · LIVE WIND RESPONSE</span>
+                        </div>
                         <strong class="climate-bar-change <?= $windSpeedChangeClass ?>"><?= htmlspecialchars($windSpeedChangeDisplay, ENT_QUOTES) ?></strong>
                         <strong class="climate-bar-value"><?= htmlspecialchars($windSpeedDisplay, ENT_QUOTES) ?></strong>
 
