@@ -1262,7 +1262,7 @@ if ($current && !empty($current['observed_at'])) {
                         <circle cx="160" cy="160" r="143" fill="#0A202B" stroke="#315263" stroke-width="1.5"/>
                         <g clip-path="url(#rainfallRadarClip)">
                             <circle cx="160" cy="160" r="140" fill="url(#rainfallRadarBackground)"/>
-                            <circle class="rainfall-radar-range-ring" data-ring-km="15" cx="160" cy="160" r="21" fill="none" stroke="#376071" stroke-dasharray="3 4"/>
+                            <circle class="rainfall-radar-range-ring" data-ring-km="15" cx="160" cy="160" r="42" fill="none" stroke="#376071" stroke-dasharray="3 4"/>
                             <circle class="rainfall-radar-range-ring" data-ring-km="25" cx="160" cy="160" r="70" fill="none" stroke="#376071" stroke-dasharray="3 4"/>
                             <circle class="rainfall-radar-range-ring" data-ring-km="50" cx="160" cy="160" r="140" fill="none" stroke="#376071" stroke-dasharray="3 4"/>
                             <path d="M20 160H300 M160 20V300 M61 61L259 259 M259 61L61 259" stroke="#376071" stroke-opacity=".42" stroke-width="1"/>
