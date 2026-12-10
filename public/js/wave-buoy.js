@@ -442,10 +442,10 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         // sides of the hull. Angular inertia and damping prevent instant
         // alignment with the surface and create natural roll/pitch lag.
         const targetRoll = THREE.MathUtils.clamp(
-            -Math.atan((rightWater - leftWater) / 0.96) * 1.15, -0.34, 0.34
+            Math.atan((rightWater - leftWater) / 0.96) * 1.15, -0.34, 0.34
         );
         const targetPitch = THREE.MathUtils.clamp(
-            Math.atan((farWater - nearWater) / 0.96) * 1.10, -0.30, 0.30
+            -Math.atan((farWater - nearWater) / 0.96) * 1.10, -0.30, 0.30
         );
         const rollAcceleration = (targetRoll - buoyRoll) * 6.2 - buoyRollVelocity * 2.6;
         const pitchAcceleration = (targetPitch - buoyPitch) * 5.8 - buoyPitchVelocity * 2.4;
