@@ -217,15 +217,21 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
 
     const positions = oceanGeometry.attributes.position;
     const basePositions = positions.array.slice();
+    // Use deep-water dispersion (L = gT² / 2π), rather than an
+    // arbitrary period-to-wavelength multiplier. Model motion continuously
+    // even when the OS requests reduced motion; that preference should reduce
+    // decorative effects, not freeze a live ocean instrument.
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const gravity = 9.81;
+    const waveNumber = period => (2 * Math.PI) / Math.max(1, gravity * period * period / (2 * Math.PI));
     const waveHeight = (x, z, time) => {
         const primaryAlong = x * Math.cos(waveDirectionRadians) + z * Math.sin(waveDirectionRadians);
         const swellAlong = x * Math.cos(swellDirectionRadians) + z * Math.sin(swellDirectionRadians);
-        const primaryK = 2 * Math.PI / THREE.MathUtils.clamp(wavePeriodSeconds * 1.8, 10, 34);
-        const swellK = 2 * Math.PI / THREE.MathUtils.clamp(swellPeriodSeconds * 1.8, 10, 38);
+        const primaryK = waveNumber(wavePeriodSeconds);
+        const swellK = waveNumber(swellPeriodSeconds);
         const primary = waveAmplitude * Math.sin(primaryAlong * primaryK - time * (2 * Math.PI / wavePeriodSeconds));
         const secondary = swellAmplitude * Math.sin(swellAlong * swellK - time * (2 * Math.PI / swellPeriodSeconds) + 0.7);
-        const crossChop = waveAmplitude * 0.13 * Math.sin((x - z) * 0.19 + time * 0.55);
+        const crossChop = waveAmplitude * 0.07 * Math.sin((x - z) * 0.12 + time * 0.55);
         return primary + secondary + crossChop;
     };
 
@@ -313,10 +319,19 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     let buoyPitch = 0;
     let buoyPitchVelocity = 0;
     let buoyYaw = 0;
+    // Four buoyancy stations around the float provide a restoring force and
+    // restoring moment. This makes the hull respond to the wave field across
+    // its footprint instead of merely copying the water height at its centre.
+    const buoyancyStations = [
+        { x: -0.48, z: -0.48, weight: 0.25 },
+        { x:  0.48, z: -0.48, weight: 0.25 },
+        { x: -0.48, z:  0.48, weight: 0.25 },
+        { x:  0.48, z:  0.48, weight: 0.25 }
+    ];
     function animate() {
         frame = requestAnimationFrame(animate);
-        const time = reducedMotion ? 0 : clock.getElapsedTime();
-        const deltaTime = reducedMotion ? 0 : Math.min(0.05, Math.max(0, time - previousFrameTime));
+        const time = clock.getElapsedTime();
+        const deltaTime = Math.min(0.04, Math.max(0, time - previousFrameTime));
         previousFrameTime = time;
         for (let i = 0; i < positions.count; i++) {
             // PlaneGeometry is rotated onto the XZ ocean plane, so its
@@ -340,29 +355,40 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         }
         wireAttribute.needsUpdate = true;
 
-        const buoyHeight = waveHeight(0, 0, time);
-        // A floating moored buoy is not locked to the surface. Its mass and
-        // displaced volume create a damped heave response, so it follows the
-        // swell with a little lag instead of being translated in lockstep.
-        const heaveError = buoyHeight - buoyVerticalOffset;
-        const heaveAcceleration = heaveError * 7.0 - buoyVerticalVelocity * 3.8;
+        // Integrate water height across the four buoyancy stations. Their
+        // average drives heave; the opposing pairs generate roll and pitch
+        // moments. A damped spring represents hull displacement and mooring
+        // restraint, so the buoy lags the crest and settles through troughs.
+        let meanWater = 0;
+        let leftWater = 0;
+        let rightWater = 0;
+        let nearWater = 0;
+        let farWater = 0;
+        for (const station of buoyancyStations) {
+            const h = waveHeight(station.x, station.z, time);
+            meanWater += h * station.weight;
+            if (station.x < 0) leftWater += h * station.weight * 2;
+            else rightWater += h * station.weight * 2;
+            if (station.z < 0) nearWater += h * station.weight * 2;
+            else farWater += h * station.weight * 2;
+        }
+        const heaveError = meanWater - buoyVerticalOffset;
+        const heaveAcceleration = heaveError * 5.8 - buoyVerticalVelocity * 2.9;
         buoyVerticalVelocity += heaveAcceleration * deltaTime;
         buoyVerticalOffset += buoyVerticalVelocity * deltaTime;
         buoy.position.y = buoyVerticalOffset + ocean.position.y - 0.52;
 
-        // Estimate the local wave face across the width of the float. The
-        // resulting target attitude is fed through angular inertia and
-        // damping, allowing the buoy to roll and pitch as each swell passes.
-        const sampleSpan = 1.35;
-        const slopeX = (waveHeight(sampleSpan, 0, time) - waveHeight(-sampleSpan, 0, time)) / (sampleSpan * 2);
-        const slopeZ = (waveHeight(0, sampleSpan, time) - waveHeight(0, -sampleSpan, time)) / (sampleSpan * 2);
-        const orbitalRoll = Math.sin(time * (2 * Math.PI / swellPeriodSeconds) + 0.8) * 0.075;
-        const orbitalPitch = Math.sin(time * (2 * Math.PI / wavePeriodSeconds) + 1.7) * 0.055;
-        const targetRoll = THREE.MathUtils.clamp(-Math.atan(slopeX) * 1.65 + orbitalRoll, -0.42, 0.42);
-        const targetPitch = THREE.MathUtils.clamp(Math.atan(slopeZ) * 1.5 + orbitalPitch, -0.36, 0.36);
-
-        const rollAcceleration = (targetRoll - buoyRoll) * 10.5 - buoyRollVelocity * 3.4;
-        const pitchAcceleration = (targetPitch - buoyPitch) * 9.0 - buoyPitchVelocity * 3.0;
+        // Wave-face torque is derived from differential buoyancy on opposite
+        // sides of the hull. Angular inertia and damping prevent instant
+        // alignment with the surface and create natural roll/pitch lag.
+        const targetRoll = THREE.MathUtils.clamp(
+            -Math.atan((rightWater - leftWater) / 0.96) * 1.15, -0.34, 0.34
+        );
+        const targetPitch = THREE.MathUtils.clamp(
+            Math.atan((farWater - nearWater) / 0.96) * 1.10, -0.30, 0.30
+        );
+        const rollAcceleration = (targetRoll - buoyRoll) * 6.2 - buoyRollVelocity * 2.6;
+        const pitchAcceleration = (targetPitch - buoyPitch) * 5.8 - buoyPitchVelocity * 2.4;
         buoyRollVelocity += rollAcceleration * deltaTime;
         buoyPitchVelocity += pitchAcceleration * deltaTime;
         buoyRoll += buoyRollVelocity * deltaTime;
