@@ -237,6 +237,7 @@ if ($current && !empty($current['observed_at'])) {
 <link rel="stylesheet" href="css/wave-buoy.css?v=20261210-interactive">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-gl.css">
 <script type="module" src="js/weather-map.js?v=<?= htmlspecialchars($weatherMapJsVersion, ENT_QUOTES, 'UTF-8') ?>"></script>
+<script type="module" src="js/wind-anemometer.js?v=20261210-perspective"></script>
 <script src="js/weather-map-prefetch-summary.js?v=20261204-prefetch-strip" defer></script>
 <title>GaugeIQ</title>
 </head>
@@ -1080,50 +1081,11 @@ if ($current && !empty($current['observed_at'])) {
                 <div class="wind-hud-speed-history-content climate-gauge-card wind-speed-instrument-scope">
                     <div class="climate-bar-row wind-speed-instrument-row">
                         <?php $anemometerSpinDuration = $windSpeed <= 0.2 ? '0s' : number_format(max(0.45, min(6.5, 13.0 / ($windSpeed + 0.8))), 2, '.', '') . 's'; ?>
-                        <div class="wind-anemometer-hud" role="img"
-                             aria-label="<?= $current ? htmlspecialchars('Top-down wireframe three-cup anemometer rotating in response to wind speed, ' . number_format($windSpeed, 1) . ' kilometres per hour', ENT_QUOTES) : 'Wind speed unavailable' ?>">
-                            <svg class="wind-anemometer-hud-svg" viewBox="0 0 180 150" aria-hidden="true">
-                                <defs>
-                                    <linearGradient id="anemHudLine" x1="0" y1="0" x2="1" y2="1">
-                                        <stop offset="0" stop-color="#55e6bd"/><stop offset="1" stop-color="#54b9f5"/>
-                                    </linearGradient>
-                                </defs>
-                                <g class="anem-hud-dial">
-                                    <circle cx="90" cy="70" r="53" class="anem-hud-ring"/>
-                                    <circle cx="90" cy="70" r="43" class="anem-hud-ring anem-hud-ring-inner"/>
-                                    <circle cx="90" cy="70" r="31" class="anem-hud-ring anem-hud-ring-inner"/>
-                                    <path d="M90 10V22 M90 118V130 M30 70H42 M138 70H150 M47.6 27.6L56 36 M124 104L132.4 112.4 M132.4 27.6L124 36 M56 104L47.6 112.4" class="anem-hud-ticks"/>
-                                    <path d="M90 23V31 M90 109V117 M43 70H51 M129 70H137" class="anem-hud-cardinal"/>
-                                    <path d="M90 34V106 M54 70H126" class="anem-hud-crosshair"/>
-                                </g>
-                                <g class="wind-anemometer-hud-rotor<?= $windSpeed <= 0.2 ? ' is-calm' : '' ?>" style="--anemometer-spin-duration:<?= $anemometerSpinDuration ?>">
-                                    <g class="anem-hud-arms">
-                                        <path d="M90 70V27 M90 70L127.2 91.5 M90 70L52.8 91.5" class="anem-hud-arm"/>
-                                        <path d="M90 65V31 M94.3 72.5L123 89 M85.7 72.5L57 89" class="anem-hud-arm-highlight"/>
-                                    </g>
-                                    <g class="anem-hud-cups">
-                                        <g transform="translate(90 23)">
-                                            <path d="M-10 -2 C-10 -12 -5 -17 0 -17 C5 -17 10 -12 10 -2 C10 5 5 10 0 10 C-5 10 -10 5 -10 -2Z" class="anem-hud-cup"/>
-                                            <path d="M-7 -4 C-7 -10 -3 -13 0 -13 C3 -13 7 -10 7 -4" class="anem-hud-cup-inner"/>
-                                            <path d="M-9 1 Q0 8 9 1" class="anem-hud-cup-lip"/>
-                                        </g>
-                                        <g transform="translate(127.2 91.5) rotate(120)">
-                                            <path d="M-10 -2 C-10 -12 -5 -17 0 -17 C5 -17 10 -12 10 -2 C10 5 5 10 0 10 C-5 10 -10 5 -10 -2Z" class="anem-hud-cup"/>
-                                            <path d="M-7 -4 C-7 -10 -3 -13 0 -13 C3 -13 7 -10 7 -4" class="anem-hud-cup-inner"/>
-                                            <path d="M-9 1 Q0 8 9 1" class="anem-hud-cup-lip"/>
-                                        </g>
-                                        <g transform="translate(52.8 91.5) rotate(240)">
-                                            <path d="M-10 -2 C-10 -12 -5 -17 0 -17 C5 -17 10 -12 10 -2 C10 5 5 10 0 10 C-5 10 -10 5 -10 -2Z" class="anem-hud-cup"/>
-                                            <path d="M-7 -4 C-7 -10 -3 -13 0 -13 C3 -13 7 -10 7 -4" class="anem-hud-cup-inner"/>
-                                            <path d="M-9 1 Q0 8 9 1" class="anem-hud-cup-lip"/>
-                                        </g>
-                                    </g>
-                                    <circle cx="90" cy="70" r="8" class="anem-hud-hub"/>
-                                    <circle cx="90" cy="70" r="2.5" class="anem-hud-hub-core"/>
-                                </g>
-                                <path d="M18 139H162" class="anem-hud-baseline"/>
-                                <text x="90" y="147" text-anchor="middle" class="anem-hud-label">3-CUP ROTOR · LIVE RESPONSE</text>
-                            </svg>
+                        <div class="wind-anemometer-hud wind-anemometer-3d" role="img"
+                             aria-label="<?= $current ? htmlspecialchars('Three-dimensional perspective wireframe anemometer rotating in response to wind speed, ' . number_format($windSpeed, 1) . ' kilometres per hour', ENT_QUOTES) : 'Wind speed unavailable' ?>"
+                             data-wind-speed="<?= number_format($windSpeed, 2, '.', '') ?>">
+                            <canvas class="wind-anemometer-3d-canvas" aria-hidden="true"></canvas>
+                            <div class="anem-3d-readout" aria-hidden="true"><span>3D ROTOR</span><span>LIVE WIND RESPONSE</span></div>
                         </div>
                         <strong class="climate-bar-change <?= $windSpeedChangeClass ?>"><?= htmlspecialchars($windSpeedChangeDisplay, ENT_QUOTES) ?></strong>
                         <strong class="climate-bar-value"><?= htmlspecialchars($windSpeedDisplay, ENT_QUOTES) ?></strong>
