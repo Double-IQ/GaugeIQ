@@ -1379,25 +1379,7 @@ if ($current && !empty($current['observed_at'])) {
 
     
 
-    <section class="wave-buoy-card card" id="waveBuoyScene" aria-labelledby="waveBuoyTitle">
-        <div class="wave-buoy-heading">
-            <div>
-                <p class="wave-buoy-kicker">COASTAL OCEAN VISUALISATION</p>
-                <h2 id="waveBuoyTitle">WAVE BUOY</h2>
-                <p class="wave-buoy-subtitle">NAHOON BEACH <span>·</span> EAST LONDON</p>
-            </div>
-            <span class="wave-buoy-status" data-wave-status>MODEL CONNECTING</span>
-        </div>
-        <div class="wave-buoy-viewport" aria-label="Interactive 3D ocean driven by Nahoon Beach marine model wave conditions. Drag to rotate the view and pinch to zoom.">
-            <canvas aria-hidden="true"></canvas>
-            <span class="wave-buoy-overlay">CONNECTING TO NAHOON MARINE MODEL</span>
-        </div>
-        <div class="wave-buoy-controls">
-            <p class="wave-buoy-hint">Drag to rotate · Pinch or scroll to zoom</p>
-            <button class="wave-buoy-reset" type="button" data-wave-reset>Reset view</button>
-        </div>
-        <p class="wave-buoy-footnote">WAVE MOTION DRIVEN BY OPEN-METEO MARINE MODEL DATA · NOT LIVE PHYSICAL BUOY MEASUREMENTS</p>
-    </section>
+
 
     <div id="moonTideHud" class="moon-tide-cards-wrap" style="display: contents;"
         data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES, 'UTF-8') ?>"
@@ -1479,9 +1461,29 @@ if ($current && !empty($current['observed_at'])) {
             <p class="mth-note" id="mthTideAttribution" hidden></p>
         </div>
   </details>
+        <section class="wave-buoy-card wave-buoy-embedded" id="waveBuoyScene" aria-labelledby="waveBuoyTitle">
+        <div class="wave-buoy-heading">
+        <div>
+        <p class="wave-buoy-kicker">COASTAL OCEAN VISUALISATION</p>
+        <h2 id="waveBuoyTitle">WAVE BUOY</h2>
+        <p class="wave-buoy-subtitle">NAHOON BEACH <span>·</span> EAST LONDON</p>
+        </div>
+        <span class="wave-buoy-status" data-wave-status>MODEL CONNECTING</span>
+        </div>
+        <div class="wave-buoy-viewport" aria-label="Interactive 3D ocean driven by Nahoon Beach marine model wave conditions. Drag to rotate the view and pinch to zoom.">
+        <canvas aria-hidden="true"></canvas>
+        <span class="wave-buoy-overlay">CONNECTING TO NAHOON MARINE MODEL</span>
+        </div>
+        <div class="wave-buoy-controls">
+        <p class="wave-buoy-hint">Drag to rotate · Pinch or scroll to zoom</p>
+        <button class="wave-buoy-reset" type="button" data-wave-reset>Reset view</button>
+        </div>
+        <p class="wave-buoy-footnote">WAVE MOTION DRIVEN BY OPEN-METEO MARINE MODEL DATA · NOT LIVE PHYSICAL BUOY MEASUREMENTS</p>
+        </section>
         <div class="mth-footer"><span>GQ // TIDE-01</span><span>LOCAL COASTAL PREDICTION</span><span>NO TIDE DATA FABRICATED</span></div>
         <div class="mth-footer data-usage-footer" data-usage-section="moon-tide"><span>DATA USAGE</span><span id="moonTideDataUsage">Measuring tide data…</span><span>THIS VISIT</span></div>
-    </sectio    </div>n>
+    </section>
+    </div>
 
     <section class="card surf-report-card wind-hud-card" id="surfReportCard" aria-labelledby="surfReportTitle">
         <div class="wind-hud-heading">
