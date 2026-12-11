@@ -18,7 +18,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         endpoint: 'marine',
         latitude: '-32.9895',
         longitude: '27.9505',
-        hourly: 'wave_height,wave_direction,wave_period,wind_wave_height,wind_wave_direction,wind_wave_period,swell_wave_height,swell_wave_direction,swell_wave_period',
+        hourly: 'sea_surface_temperature,wave_height,wave_direction,wave_period,wind_wave_height,wind_wave_direction,wind_wave_period,swell_wave_height,swell_wave_direction,swell_wave_period',
         forecast_days: '2',
         timezone: 'Africa/Johannesburg'
     });
@@ -65,6 +65,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
                 }
             }
             const finite = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
+            const seaTemperature = finite(hourly.sea_surface_temperature?.[index]);
             const totalHeight = finite(hourly.wave_height[index]);
             const totalPeriod = finite(hourly.wave_period[index]);
             const totalDirection = finite(hourly.wave_direction[index]);
@@ -81,7 +82,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
             const swellHeight = finite(hourly.swell_wave_height?.[index]);
             const swellPeriod = finite(hourly.swell_wave_period?.[index]);
             const swellDirection = finite(hourly.swell_wave_direction?.[index]);
-            liveMarine = { height: totalHeight, windHeight, windPeriod, windDirection, swellHeight, swellPeriod, swellDirection, time: hourly.time[index] };
+            liveMarine = { seaTemperature, height: totalHeight, windHeight, windPeriod, windDirection, swellHeight, swellPeriod, swellDirection, time: hourly.time[index] };
 
             // Each component has its own height, wavelength, period and travel
             // direction. Keep the established visual scale while letting the
@@ -101,7 +102,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
                 hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg'
             });
             setMarineStatus('MODEL DATA · ONLINE',
-                'NAHOON · WIND ' + windHeight.toFixed(1) + ' M / ' + Math.round(windPeriod) + ' S · SWELL ' +
+                'SEA TEMP ' + (seaTemperature === null ? 'N/A' : seaTemperature.toFixed(1) + ' °C') + ' · WAVE HEIGHT ' + totalHeight.toFixed(1) + ' M · WIND ' + windHeight.toFixed(1) + ' M / ' + Math.round(windPeriod) + ' S · SWELL ' +
                 (swellHeight === null ? 'N/A' : swellHeight.toFixed(1) + ' M') + ' / ' +
                 (swellPeriod === null ? 'N/A' : Math.round(swellPeriod) + ' S') + ' · ' + stamp);
         } catch (error) {
