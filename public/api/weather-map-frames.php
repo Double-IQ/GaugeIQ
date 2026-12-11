@@ -197,8 +197,7 @@ try {
         $publishedSet = is_string($publishedSetContents) ? json_decode($publishedSetContents, true) : null;
         $publishedFrames = is_array($publishedSet['frames'] ?? null) ? $publishedSet['frames'] : [];
         $publishedCadence = (string)($publishedSet['cadence'] ?? '');
-        $expectedPublishedCount = $publishedCadence === 'approximately-30-minute' ? 7
-            : ($publishedCadence === 'approximately-hourly-fallback' ? 4 : 0);
+        $expectedPublishedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly-fallback'], true) ? 4 : 0;
         if (!is_array($publishedSet) ||
             ($publishedSet['bounds'] ?? null) !== $regionBounds ||
             (int)($publishedSet['minZoom'] ?? 0) !== 2 ||
@@ -238,10 +237,9 @@ try {
         $eligibleTimes = $preparedTimes;
     }
 
-    // Prefer seven genuine observations at 30-minute spacing. If that
-    // complete cadence is unavailable, use four genuine hourly observations.
-    // Both modes cover the same three-hour window; never mix cadences or
-    // manufacture missing frames.
+    // Always publish exactly four genuine observations. Prefer 30-minute
+    // spacing; fall back to hourly spacing when four recent half-hourly
+    // observations are unavailable. Never mix cadences or manufacture frames.
     $latestPreparedObservation = max($eligibleTimes);
     $maximumOffsetSeconds = 15 * 60;
     $selectedCadenceSeconds = 1800;
@@ -274,17 +272,17 @@ try {
         return $selectedFrames;
     };
 
-    $selectedTimestamps = $selectCadence(1800, 7);
+    $selectedTimestamps = $selectCadence(1800, 4);
     if ($selectedTimestamps === null) {
-        // The hourly fallback deliberately uses four frames, matching the
-        // original lighter animation rather than stretching it to seven hours.
+        // Keep the same four-frame animation when half-hourly observations
+        // are unavailable; hourly spacing simply widens its time window.
         $selectedCadenceSeconds = 3600;
         $selectedCadenceLabel = 'approximately-hourly-fallback';
         $selectedTimestamps = $selectCadence($selectedCadenceSeconds, 4);
     }
     if ($selectedTimestamps === null) {
         throw new RuntimeException(
-            'Neither seven synchronised 30-minute observations nor four synchronised hourly observations are available.'
+            'Four synchronised 30-minute or hourly observations are not available.'
         );
     }
 
