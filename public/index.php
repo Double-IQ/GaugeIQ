@@ -938,10 +938,11 @@ if ($current && !empty($current['observed_at'])) {
         $windSpeed = $current ? max(0.0, (float)$current['wind_speed_kmh']) : 0.0;
         $windGust = $current && is_numeric($current['wind_gusts_kmh'] ?? null) ? max(0.0, (float)$current['wind_gusts_kmh']) : null;
 $windSpeedChange1h = null;
+$windGustChange1h = null;
 if ($current && !empty($current['observed_at'])) {
     try {
         $windObservedAt = new DateTimeImmutable((string)$current['observed_at']);
-        $windPreviousSql = "SELECT wind_speed_kmh FROM gaugeiq_pressure_readings
+        $windPreviousSql = "SELECT wind_speed_kmh, wind_gusts_kmh FROM gaugeiq_pressure_readings
                             WHERE location_id = ? AND observed_at <= ? AND observed_at >= ?
                               AND (source IS NULL OR source = 'Open-Meteo')
                               AND wind_speed_kmh IS NOT NULL";
@@ -957,12 +958,16 @@ if ($current && !empty($current['observed_at'])) {
         ];
         if ($activeLocationChangedAt !== '') $windPreviousParams[] = $activeLocationChangedAt;
         $windPreviousStmt->execute($windPreviousParams);
-        $windPreviousSpeed = $windPreviousStmt->fetchColumn();
-        if ($windPreviousSpeed !== false) {
-            $windSpeedChange1h = $windSpeed - (float)$windPreviousSpeed;
+        $windPrevious = $windPreviousStmt->fetch();
+        if ($windPrevious) {
+            $windSpeedChange1h = $windSpeed - (float)$windPrevious['wind_speed_kmh'];
+            if ($windGust !== null && is_numeric($windPrevious['wind_gusts_kmh'] ?? null)) {
+                $windGustChange1h = $windGust - (float)$windPrevious['wind_gusts_kmh'];
+            }
         }
     } catch (Throwable $e) {
         $windSpeedChange1h = null;
+        $windGustChange1h = null;
     }
 }
         $windSpeedChangeDisplay = $windSpeedChange1h === null
@@ -1082,14 +1087,25 @@ if ($current && !empty($current['observed_at'])) {
                 <div class="wind-hud-speed-history-content climate-gauge-card wind-speed-instrument-scope">
                     <div class="climate-bar-row wind-speed-instrument-row">
                         <?php $anemometerSpinDuration = $windSpeed <= 0.2 ? '0s' : number_format(max(0.45, min(6.5, 13.0 / ($windSpeed + 0.8))), 2, '.', '') . 's'; ?>
-                        <div class="wind-anemometer-hud wind-anemometer-3d" role="img"
-                             aria-label="<?= $current ? htmlspecialchars('Three-dimensional perspective wireframe anemometer rotating in response to wind speed, ' . number_format($windSpeed, 1) . ' kilometres per hour', ENT_QUOTES) : 'Wind speed unavailable' ?>"
-                             data-wind-speed="<?= number_format($windSpeed, 2, '.', '') ?>" data-wind-gust="<?= $windGust === null ? '' : number_format($windGust, 2, '.', '') ?>">
-                            <canvas class="wind-anemometer-3d-canvas" aria-hidden="true"></canvas>
-                            <div class="anem-3d-readout" aria-hidden="true"><span>3D ROTOR</span><span class="anem-gust-readout">GUST <b><?= $windGust === null ? '—' : number_format($windGust, 0) . ' km/h' ?></b></span></div>
+                        <div class="wind-anemometer-stack">
+                            <div class="wind-anemometer-hud wind-anemometer-3d" role="img"
+                                 aria-label="<?= $current ? htmlspecialchars('Three-dimensional perspective wireframe anemometer rotating in response to wind speed, ' . number_format($windSpeed, 1) . ' kilometres per hour', ENT_QUOTES) : 'Wind speed unavailable' ?>"
+                                 data-wind-speed="<?= number_format($windSpeed, 2, '.', '') ?>" data-wind-gust="<?= $windGust === null ? '' : number_format($windGust, 2, '.', '') ?>">
+                                <canvas class="wind-anemometer-3d-canvas" aria-hidden="true"></canvas>
+                            </div>
                         </div>
-                        <strong class="climate-bar-change <?= $windSpeedChangeClass ?>"><?= htmlspecialchars($windSpeedChangeDisplay, ENT_QUOTES) ?></strong>
-                        <strong class="climate-bar-value"><?= htmlspecialchars($windSpeedDisplay, ENT_QUOTES) ?></strong>
+                        <div class="wind-telemetry" aria-label="Wind speed and gust readings">
+                            <div class="wind-telemetry-row">
+                                <span class="wind-telemetry-label">CONSTANT</span>
+                                <strong class="wind-telemetry-change <?= $windSpeedChangeClass ?>"><?= htmlspecialchars($windSpeedChangeDisplay, ENT_QUOTES) ?></strong>
+                                <strong class="wind-telemetry-value"><?= htmlspecialchars($windSpeedDisplay, ENT_QUOTES) ?> <small>km/h</small></strong>
+                            </div>
+                            <div class="wind-telemetry-row">
+                                <span class="wind-telemetry-label">GUST</span>
+                                <strong class="wind-telemetry-change <?= $windGustChange1h === null ? 'unavailable' : ($windGustChange1h > 0 ? 'rise' : ($windGustChange1h < 0 ? 'fall' : 'steady')) ?>"><?= $windGustChange1h === null ? '—' : (round($windGustChange1h, 1) == 0.0 ? '-' : (($windGustChange1h > 0 ? '+' : '') . number_format($windGustChange1h, 1))) ?></strong>
+                                <strong class="wind-telemetry-value"><?= $windGust === null ? '—' : number_format($windGust, 1) ?> <small>km/h</small></strong>
+                            </div>
+                        </div>
 
                     </div>
                     </div>
