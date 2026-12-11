@@ -255,7 +255,7 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
     $maxX = $minX + $span;
     $maxY = $world - $y * $span;
     $minY = $maxY - $span;
-    $requestSize = $z === 4 ? 512 : 256;
+    $requestSize = 256;
     $params = [
         'service' => 'WMS', 'version' => '1.3.0', 'request' => 'GetMap',
         'layers' => 'msg_fes:rgb_naturalenhncd', 'styles' => '', 'format' => 'image/png',
@@ -299,8 +299,7 @@ foreach ($locations as $locationId) {
     }
     $schedule = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
     $scheduleCadence = (string)($schedule['cadence'] ?? '');
-    $expectedFrameCount = $scheduleCadence === 'approximately-30-minute' ? 7
-        : ($scheduleCadence === 'approximately-hourly-fallback' ? 4 : 0);
+    $expectedFrameCount = in_array($scheduleCadence, ['approximately-30-minute', 'approximately-hourly-fallback'], true) ? 4 : 0;
     if (!is_array($schedule['frames'] ?? null) || $expectedFrameCount === 0 ||
         count($schedule['frames']) !== $expectedFrameCount) {
         $reason = is_array($schedule) ? trim((string)($schedule['error'] ?? '')) : '';
@@ -451,7 +450,7 @@ foreach ($locations as $locationId) {
                         $path = $directory . '/' . $y . '.png';
                         $cloudColourMarker = $path . '.cloud-colour-v11';
                         $precipitationColourMarker = $path . '.precip-colour-v1';
-                        $expectedTilePixels = $z === 4 ? 512 : 256;
+                        $expectedTilePixels = 256;
                         $cachedImageSize = is_file($path) ? @getimagesize($path) : false;
                         if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
                             is_array($cachedImageSize) && (int)$cachedImageSize[0] === $expectedTilePixels &&
@@ -616,8 +615,9 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        // Version 11 records the zoom-4 512px source imagery so existing 256px
-        // prepared-frame markers cannot be mistaken for the new tile generation.
+        // Keep the existing cloud-colour generation. Tile dimensions are checked
+        // independently, so legacy 512px zoom-4 PNGs are replaced without
+        // forcing unchanged 256px tiles at other zooms to be downloaded again.
         $cloudStyleVersion = $cloudSatelliteComplete ? 11 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
         $previousMarkerMatches = is_array($previousMarker) &&
