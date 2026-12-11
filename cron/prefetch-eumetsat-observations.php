@@ -255,10 +255,11 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
     $maxX = $minX + $span;
     $maxY = $world - $y * $span;
     $minY = $maxY - $span;
+    $requestSize = $z === 4 ? 512 : 256;
     $params = [
         'service' => 'WMS', 'version' => '1.3.0', 'request' => 'GetMap',
         'layers' => 'msg_fes:rgb_naturalenhncd', 'styles' => '', 'format' => 'image/png',
-        'transparent' => 'true', 'width' => '256', 'height' => '256',
+        'transparent' => 'true', 'width' => (string)$requestSize, 'height' => (string)$requestSize,
         'crs' => 'EPSG:3857',
         'bbox' => implode(',', array_map(static fn(float $v): string => sprintf('%.3f', $v), [$minX, $minY, $maxX, $maxY])),
         'time' => $time,
@@ -450,7 +451,11 @@ foreach ($locations as $locationId) {
                         $path = $directory . '/' . $y . '.png';
                         $cloudColourMarker = $path . '.cloud-colour-v11';
                         $precipitationColourMarker = $path . '.precip-colour-v1';
-                        if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n") {
+                        $expectedTilePixels = $z === 4 ? 512 : 256;
+                        $cachedImageSize = is_file($path) ? @getimagesize($path) : false;
+                        if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
+                            is_array($cachedImageSize) && (int)$cachedImageSize[0] === $expectedTilePixels &&
+                            (int)$cachedImageSize[1] === $expectedTilePixels) {
                             if (($variable !== 'cloud_cover' || is_file($cloudColourMarker)) &&
                                 ($variable !== 'precipitation' || is_file($precipitationColourMarker))) {
                                 $locationProgress['completed_tiles']++;
@@ -508,7 +513,7 @@ foreach ($locations as $locationId) {
                         $params = [
                             'service' => 'WMS', 'version' => '1.3.0', 'request' => 'GetMap',
                             'layers' => $layer, 'styles' => '', 'format' => 'image/png',
-                            'transparent' => 'true', 'width' => '256', 'height' => '256',
+                            'transparent' => 'true', 'width' => (string)$expectedTilePixels, 'height' => (string)$expectedTilePixels,
                             'crs' => 'EPSG:3857',
                             'bbox' => implode(',', array_map(static fn(float $v): string => sprintf('%.3f', $v), [$minX, $minY, $maxX, $maxY])),
                             'time' => $time,
@@ -611,7 +616,9 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        $cloudStyleVersion = $cloudSatelliteComplete ? 10 : 0;
+        // Version 11 records the zoom-4 512px source imagery so existing 256px
+        // prepared-frame markers cannot be mistaken for the new tile generation.
+        $cloudStyleVersion = $cloudSatelliteComplete ? 11 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
         $previousMarkerMatches = is_array($previousMarker) &&
             ($previousMarker['time'] ?? '') === $time &&
