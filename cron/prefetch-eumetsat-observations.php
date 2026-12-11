@@ -615,9 +615,10 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        // Version 12 records the restored uniform 256px tile generation so old
-        // 512px zoom-4 PNGs are detected and replaced during this prefetch.
-        $cloudStyleVersion = $cloudSatelliteComplete ? 12 : 0;
+        // Keep the existing cloud-colour generation. Tile dimensions are checked
+        // independently, so legacy 512px zoom-4 PNGs are replaced without
+        // forcing unchanged 256px tiles at other zooms to be downloaded again.
+        $cloudStyleVersion = $cloudSatelliteComplete ? 11 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
         $previousMarkerMatches = is_array($previousMarker) &&
             ($previousMarker['time'] ?? '') === $time &&
