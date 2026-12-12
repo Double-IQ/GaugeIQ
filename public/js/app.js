@@ -1601,8 +1601,6 @@ async function loadWeatherChange() {
                 wviTrendSymbol.dataset.trend = trend.label.toLowerCase();
                 wviTrendSymbol.setAttribute('aria-label', trend.label);
             }
-            if (trendIcon) {
-            }
             if (trendLabel) {
                 trendLabel.textContent = trend.label;
                 trendLabel.dataset.trend = trend.label.toLowerCase();
