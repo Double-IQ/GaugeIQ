@@ -1504,7 +1504,7 @@ if ($current && !empty($current['observed_at'])) {
         <div class="mth-section">
             <div class="mth-section-head"><span class="mth-index">01</span><div><strong>VOLATILITY INDEX</strong><small>CUMULATIVE WEATHER MOVEMENT / 6H</small></div><span class="mth-section-state">LIVE CALC</span></div>
             <div class="weather-change-metrics">
-                <div class="weather-change-score" id="weatherChangeScore" aria-label="Weather Volatility Index score">—</div>
+                <div class="weather-change-score" id="weatherChangeScore" role="img" aria-label="Weather Volatility Index score unavailable"><span class="weather-change-fill" aria-hidden="true"></span></div>
                 <div class="weather-change-level" id="weatherChangeLevel" role="img" aria-label="WVI level">
                     <span></span><span></span><span></span><span></span><span></span>
                     <span></span><span></span><span></span><span></span><span></span>
@@ -1545,7 +1545,7 @@ if ($current && !empty($current['observed_at'])) {
             <div class="mth-section-head"><span class="mth-index">01</span><div><strong>CONDITION ASSESSMENT</strong><small>CURRENT DIRECTION / SIX-HOUR WINDOW</small></div><span class="mth-section-state">LIVE DATA</span></div>
             <div class="conditions-trend-result mth-trend-result">
                 <div class="conditions-trend-score" id="conditionsTrendIcon" aria-hidden="true">→</div>
-                <strong class="conditions-trend-label" id="conditionsTrendLabel"></strong>
+                
             </div>
         </div>
         <div class="mth-section">
