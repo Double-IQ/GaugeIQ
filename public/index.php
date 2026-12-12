@@ -1505,11 +1505,7 @@ if ($current && !empty($current['observed_at'])) {
         <div class="mth-section">
             <div class="mth-section-head"><span class="mth-index">01</span><div><strong>VOLATILITY INDEX</strong><small>CUMULATIVE WEATHER MOVEMENT / 6H</small></div><span class="mth-section-state">LIVE CALC</span></div>
             <div class="weather-change-metrics">
-                <div class="weather-change-score" id="weatherChangeScore" aria-label="Weather Volatility Index score">—</div>
-                <div class="weather-change-level" id="weatherChangeLevel" role="img" aria-label="WVI level">
-                    <span></span><span></span><span></span><span></span><span></span>
-                    <span></span><span></span><span></span><span></span><span></span>
-                </div>
+                <div class="weather-change-score-box" aria-label="Weather Volatility Index score and trend"><div class="weather-change-score" id="weatherChangeScore" aria-label="Weather Volatility Index score">—</div><span class="weather-change-score-trend" id="wviTrendSymbol" aria-label="Conditions trend">→</span></div>
             </div>
         </div>
         <div class="mth-section">
