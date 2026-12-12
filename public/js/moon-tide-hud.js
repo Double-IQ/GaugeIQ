@@ -691,7 +691,7 @@
         // Scale by actual view depth: near-side Moon is larger, far-side
         // Moon is smaller and is correctly depth-occluded by Earth's globe.
         const perspectiveRadius=0.135*(2.8/Math.max(1.9,3.4-moonDepth));
-        drawTrackerSphere(moonCenter,perspectiveRadius,1,moonLight,right,up,forward,aspect);
+        drawTrackerSphere(moonSky.center,perspectiveRadius,1,moonLight,right,up,forward,aspect);
         // The Sun remains the directional light source for Earth and Moon,
         // but its separate visible sphere is intentionally omitted.
         gl.activeTexture(gl.TEXTURE0);
