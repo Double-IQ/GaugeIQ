@@ -501,7 +501,7 @@ if ($current && !empty($current['observed_at'])) {
                 </div>
 
                 <div class="temperature-stability-row temperature-comfort-alerts-row temperature-comfort-below" data-weather-stability-alert-threshold="<?= $weatherStabilityAlertThreshold !== null ? htmlspecialchars((string)$weatherStabilityAlertThreshold, ENT_QUOTES) : '' ?>">
-                    <div class="temperature-stability-label temperature-stability-inline" id="temperatureStabilityLabel"><span class="temperature-stability-prefix">WVI: </span><span id="temperatureStabilitySummary" class="temperature-stability-summary">—</span></div>
+                    <div class="temperature-stability-label temperature-stability-inline" id="temperatureStabilityLabel"><span class="temperature-stability-prefix">WVI</span><span class="top-wvi-circle" id="topWviCircle" role="img" aria-label="Weather Volatility Index score unavailable"><span class="top-wvi-circle-fill" aria-hidden="true"></span></span><span id="temperatureStabilitySummary" class="temperature-stability-summary">—</span></div>
                     <div class="top-status-indicators" aria-label="Notification, weather alert and scheduled data update status">
                         <button id="topNotificationStatus" class="top-status-indicator top-notification-button is-off" type="button" aria-label="Notifications not enabled on this device" title="Notifications not enabled on this device" aria-haspopup="dialog">
                             <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="top-status-dash"></span>
@@ -1501,7 +1501,6 @@ if ($current && !empty($current['observed_at'])) {
             </div>
             <span class="mth-live"><i></i> SYSTEM ONLINE</span>
         </div>
-        <div id="wviCardContent" class="wvi-card-content">
         <div class="mth-section">
             <div class="mth-section-head"><span class="mth-index">01</span><div><strong>VOLATILITY INDEX</strong><small>CUMULATIVE WEATHER MOVEMENT / 6H</small></div><span class="mth-section-state">LIVE CALC</span></div>
             <div class="weather-change-metrics">
@@ -1530,8 +1529,7 @@ if ($current && !empty($current['observed_at'])) {
                 <p>GaugeIQ measures cumulative movement in nine weather signals across the latest six-hour observation window. Each signal is converted to a severity using its configured trigger and full-severity level, then combined using the configured weights to produce a score from 0 to 10. Reversals and repeated changes count towards the result. The local baseline is a separate comparison against previous comparable six-hour windows; it does not form part of the WVI score.</p>
             </details>
         </div>
-        </div>
-        <div class="mth-footer"><span>GQ // WVI-01</span><button type="button" class="mth-compact-toggle" id="wviCompactToggle" aria-expanded="true" aria-controls="wviCardContent">MINIMIZE</button><span>ATMOSPHERIC MONITORING</span></div>
+        <div class="mth-footer"><span>GQ // WVI-01</span><span>ATMOSPHERIC MONITORING</span><span>NO DATA FABRICATED</span></div>
     </section>
 
     <section class="card conditions-trend-card mth-hud-card" aria-labelledby="conditionsTrendTitle">
