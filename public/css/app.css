@@ -8230,3 +8230,10 @@ body.gaugeiq-menu-open{overflow:hidden}
 .temperature-stability-inline .top-wvi-circle[data-wvi-band="orange"] .top-wvi-circle-fill{background:#ffc184;box-shadow:0 0 7px rgba(255,193,132,.35)}
 .temperature-stability-inline .top-wvi-circle[data-wvi-band="unavailable"]{border-color:rgba(117,164,211,.38)}
 @media(prefers-reduced-motion:reduce){.temperature-stability-inline .top-wvi-circle-fill{transition:none}}
+
+/* WVI score: centered boxed value with the existing Conditions Trend arrow. */
+.mth-hud-card .weather-change-metrics{display:flex;justify-content:center;align-items:center;gap:10px}
+.mth-hud-card .weather-change-score-box{display:flex;align-items:center;justify-content:center;gap:9px;min-width:104px;min-height:58px;padding:7px 12px;box-sizing:border-box;border:1px solid rgba(114,229,224,.2);border-radius:3px;background:linear-gradient(135deg,rgba(30,63,60,.25),rgba(12,24,27,.45))}
+.mth-hud-card .weather-change-score{display:flex;align-items:center;justify-content:center;min-height:0;padding:0;background:none;border:0;border-radius:0;color:var(--mth-cyan);font:700 clamp(25px,7vw,36px) ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.mth-hud-card .weather-change-score-trend{font:700 22px ui-monospace,monospace;color:var(--mth-cyan);line-height:1}
+.mth-hud-card .weather-change-score-trend[data-trend="worsening"],.mth-hud-card .weather-change-score-trend[data-trend="deteriorating"]{color:var(--mth-amber)}
