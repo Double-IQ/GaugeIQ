@@ -8215,15 +8215,18 @@ body.gaugeiq-menu-open{overflow:hidden}
 .conditions-trend-card .conditions-trend-score[data-trend="unavailable"]{color:#b8cce4;border-color:rgba(117,164,211,.38)!important}
 
 
-/* WVI footer minimise control; the card header and footer remain visible. */
-.weather-change-card .wvi-card-content[hidden]{display:none!important}
-.weather-change-card .mth-footer .mth-compact-toggle{
-  appearance:none;border:1px solid rgba(104,210,255,.38);border-radius:3px;
-  padding:5px 9px;background:rgba(30,63,60,.16);color:var(--mth-cyan);
-  font:700 8px ui-monospace,monospace;letter-spacing:.1em;cursor:pointer;
+/* Compact circular WVI score indicator in the top weather summary card. */
+.temperature-stability-inline .top-wvi-circle{
+  position:relative;display:inline-block;flex:0 0 20px;width:20px;height:20px;box-sizing:border-box;
+  overflow:hidden;border:1.5px solid rgba(104,210,255,.72);border-radius:50%;
+  background:rgba(4,17,38,.72);vertical-align:middle;
 }
-.weather-change-card .mth-footer .mth-compact-toggle:hover,
-.weather-change-card .mth-footer .mth-compact-toggle:focus-visible{
-  border-color:rgba(104,210,255,.8);color:#fff;outline:none;
+.temperature-stability-inline .top-wvi-circle-fill{
+  position:absolute;left:50%;top:50%;width:0;height:0;max-width:100%;max-height:100%;
+  transform:translate(-50%,-50%);border-radius:50%;background:#68d2ff;
+  box-shadow:0 0 7px rgba(104,210,255,.3);transition:width .35s ease,height .35s ease;
 }
-.weather-change-card .mth-footer .mth-compact-toggle:focus-visible{box-shadow:0 0 0 2px rgba(104,210,255,.2)}
+.temperature-stability-inline .top-wvi-circle[data-wvi-band="orange"]{border-color:rgba(255,193,132,.8)}
+.temperature-stability-inline .top-wvi-circle[data-wvi-band="orange"] .top-wvi-circle-fill{background:#ffc184;box-shadow:0 0 7px rgba(255,193,132,.35)}
+.temperature-stability-inline .top-wvi-circle[data-wvi-band="unavailable"]{border-color:rgba(117,164,211,.38)}
+@media(prefers-reduced-motion:reduce){.temperature-stability-inline .top-wvi-circle-fill{transition:none}}
