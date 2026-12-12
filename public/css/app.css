@@ -7964,7 +7964,7 @@ body.gaugeiq-menu-open{overflow:hidden}
   pointer-events:none;
   overflow:visible;
 }
-.mth-tracker-display .mth-lunar-orbit-guide ellipse{
+.mth-tracker-display .mth-lunar-orbit-guide path{
   fill:none;
   stroke:rgba(114,229,224,.62);
   stroke-width:.42;

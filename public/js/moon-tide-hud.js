@@ -603,6 +603,33 @@
         gl.uniform3fv(u.light,light);gl.uniform3fv(u.viewForward,forward);gl.uniform3fv(u.right,right);gl.uniform3fv(u.up,up);gl.uniform3fv(u.forward,forward);gl.uniform1f(u.aspect,aspect);
         gl.drawElements(gl.TRIANGLES,trackerSphere.count,gl.UNSIGNED_SHORT,0);
     }
+    function projectLunarOrbit(date,gmst,right,up,forward,aspect) {
+        const d=(date.getTime()-Date.UTC(2000,0,0,0,0,0))/86400000;
+        const node=norm360(125.1228-0.0529538083*d)*rad;
+        const inclination=5.1454*rad;
+        const periapsis=norm360(318.0634+0.1643573223*d)*rad;
+        const obliquity=(23.4393-3.563e-7*d)*rad;
+        const gmstRad=gmst*rad, focal=1.72, points=[];
+        for(let i=0;i<=180;i++){
+            const E=i/180*Math.PI*2;
+            const xo=60.2666*(Math.cos(E)-0.0549);
+            const yo=60.2666*Math.sqrt(1-0.0549*0.0549)*Math.sin(E);
+            const v=Math.atan2(yo,xo), r=Math.hypot(xo,yo), arg=v+periapsis;
+            const xe=r*(Math.cos(node)*Math.cos(arg)-Math.sin(node)*Math.sin(arg)*Math.cos(inclination));
+            const ye=r*(Math.sin(node)*Math.cos(arg)+Math.cos(node)*Math.sin(arg)*Math.cos(inclination));
+            const ze=r*Math.sin(arg)*Math.sin(inclination);
+            const xq=xe, yq=ye*Math.cos(obliquity)-ze*Math.sin(obliquity), zq=ye*Math.sin(obliquity)+ze*Math.cos(obliquity);
+            const scale=1.95/60.2666;
+            const world=[(xq*Math.cos(gmstRad)+yq*Math.sin(gmstRad))*scale,(-xq*Math.sin(gmstRad)+yq*Math.cos(gmstRad))*scale,zq*scale];
+            const vx=world[0]*right[0]+world[1]*right[1]+world[2]*right[2];
+            const vy=world[0]*up[0]+world[1]*up[1]+world[2]*up[2];
+            const vz=world[0]*forward[0]+world[1]*forward[1]+world[2]*forward[2];
+            const depth=Math.max(0.25,4.8-vz);
+            points.push((i?'L':'M')+(50+vx*focal/(aspect*depth)*50).toFixed(2)+' '+(50-vy*focal/depth*50).toFixed(2));
+        }
+        return points.join(' ');
+    }
+
     function renderTracker3D(date,moonPosition,sunPosition,gmst) {
         if(!trackerCanvas) return;
         if(!initTracker3D()) {
@@ -649,23 +676,13 @@
             const azimuth=Math.atan2(east,north);
             return {azimuth,altitude:altitude*180/Math.PI};
         };
-        const moonSky=skyPosition(moonDir);
-        // Put the Moon on a much flatter, true 3D orbit around Earth.
-        // The orbit runs left-to-right in the observer view and swings in
-        // depth: the near side grows, while the far side passes behind Earth.
-        // At the limbs it naturally peeks around the globe instead of popping
-        // out of view. The small vertical term keeps the orbit from looking
-        // mechanically flat while remaining substantially more horizontal.
-        const moonAzimuth=moonSky.azimuth;
-        const orbitRadius=1.95;
-        const moonSide=Math.sin(moonAzimuth)*orbitRadius;
-        const moonDepth=Math.cos(moonAzimuth)*orbitRadius;
-        const moonElevation=Math.sin(moonSky.altitude*Math.PI/180)*0.16;
-        moonSky.center=[
-            right[0]*moonSide+up[0]*moonElevation+forward[0]*moonDepth,
-            right[1]*moonSide+up[1]*moonElevation+forward[1]*moonDepth,
-            right[2]*moonSide+up[2]*moonElevation+forward[2]*moonDepth
-        ];
+        // Use the Moon's actual geocentric position and the matching
+        // inclined orbital curve; never reshape the Moon to fit a guide.
+        const moonDistanceScale=1.95*(Number(moonPosition.distanceKm)||385001)/385001;
+        const moonCenter=moonDir.map(value=>value*moonDistanceScale);
+        const moonDepth=moonCenter[0]*forward[0]+moonCenter[1]*forward[1]+moonCenter[2]*forward[2];
+        const orbitGuide=root.querySelector('.mth-lunar-orbit-guide path');
+        if(orbitGuide) orbitGuide.setAttribute('d',projectLunarOrbit(date,gmst,right,up,forward,aspect));
         // Keep both bodies rendered at their calculated azimuth/elevation angles,
         // including when they are below the local horizon. The sky-dome projection
         // is independent of whether the observer can currently see them outdoors.
@@ -677,7 +694,7 @@
         // Scale by actual view depth: near-side Moon is larger, far-side
         // Moon is smaller and is correctly depth-occluded by Earth's globe.
         const perspectiveRadius=0.135*(2.8/Math.max(1.9,3.4-moonDepth));
-        drawTrackerSphere(moonSky.center,perspectiveRadius,1,moonLight,right,up,forward,aspect);
+        drawTrackerSphere(moonCenter,perspectiveRadius,1,moonLight,right,up,forward,aspect);
         // The Sun remains the directional light source for Earth and Moon,
         // but its separate visible sphere is intentionally omitted.
         gl.activeTexture(gl.TEXTURE0);
@@ -697,18 +714,6 @@
         const moonX = Math.sin(moonHourAngle) * Math.cos(moonPosition.dec*rad);
         const moonY = -Math.sin(moonPosition.dec*rad);
         const moonZ = Math.cos(moonHourAngle) * Math.cos(moonPosition.dec*rad);
-        // Keep the calculated Moon on the visible dotted orbit. The orbit
-        // ring is a 248px circle centred in the 260px tracker system.
-        const orbitRadius = 124;
-        // Use the calculated sky direction but normalise its 2-D projection
-        // so the Moon remains on the circumference of the displayed orbit.
-        const moonScreenAngle = Math.atan2(moonY,moonX);
-        if (orbitMoon) {
-            orbitMoon.style.left = (130 + Math.cos(moonScreenAngle) * orbitRadius - 15) + 'px';
-            orbitMoon.style.top = (130 + Math.sin(moonScreenAngle) * orbitRadius - 15) + 'px';
-            orbitMoon.style.transform = 'none';
-            orbitMoon.style.opacity = moonZ < -0.1 ? '.62' : '1';
-        }
         const phaseAngle = Math.acos(Math.max(-1,Math.min(1,
             Math.sin(moonPosition.dec*rad)*Math.sin(sunPosition.dec*rad) +
             Math.cos(moonPosition.dec*rad)*Math.cos(sunPosition.dec*rad)*Math.cos((moonPosition.ra-sunPosition.ra)*rad)

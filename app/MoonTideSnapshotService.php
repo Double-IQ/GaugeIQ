@@ -106,7 +106,7 @@ final class MoonTideSnapshotService
     {
         if (!function_exists('curl_init')) throw new RuntimeException('cURL is unavailable for hourly tide refresh.');
         $ch=curl_init($url);
-        curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>25,CURLOPT_HTTPHEADER=>['Accept: application/json'],CURLOPT_USERAGENT=>'GaugeIQ/1.0']);
+        curl_setopt_array($ch,[CURLOPT_RETURNTRANSFER=>true,CURLOPT_FOLLOWLOCATION=>false,CURLOPT_CONNECTTIMEOUT=>8,CURLOPT_TIMEOUT=>25,CURLOPT_HTTPHEADER=>['Accept: application/json'],CURLOPT_USERAGENT=>'GaugeIQ/1.0 (https://github.com/Double-IQ/GaugeIQ)']);
         $body=curl_exec($ch); $status=(int)curl_getinfo($ch,CURLINFO_RESPONSE_CODE); $error=curl_error($ch); curl_close($ch);
         if ($body===false || $status<200 || $status>=300) throw new RuntimeException('Tide provider HTTP '.$status.($error!==''?': '.$error:''));
         $data=json_decode((string)$body,true);
@@ -126,7 +126,22 @@ final class MoonTideSnapshotService
             return ['extremes'=>$ext,'timeline'=>null,'error'=>'No verified nearby tide station was returned.'];
         }
         $timelineParams=['start'=>$start->format('Y-m-d\TH:i:s\Z'),'end'=>$end->format('Y-m-d\TH:i:s\Z'),'units'=>'meters'];
-        $timeline=$this->tideRequest($base.'stations/'.rawurlencode($m[1]).'/'.rawurlencode($m[2]).'/timeline?'.http_build_query($timelineParams));
+        // Resolve the timeline through the documented coordinate endpoint first.
+        // It includes station identity; only accept it when it matches extremes.
+        $timeline=null;
+        try {
+            $coordinateParams=$timelineParams+['latitude'=>$lat,'longitude'=>$lon];
+            $candidate=$this->tideRequest($base.'timeline?'.http_build_query($coordinateParams));
+            if ((string)($candidate['station']['id']??'')===$id && is_array($candidate['timeline']??null)) $timeline=$candidate;
+        } catch (Throwable $timelineError) {
+            error_log('GaugeIQ coordinate tide timeline failed: '.$timelineError->getMessage());
+        }
+        if ($timeline===null) {
+            $timeline=$this->tideRequest($base.'stations/'.rawurlencode($m[1]).'/'.rawurlencode($m[2]).'/timeline?'.http_build_query($timelineParams));
+        }
+        if ((string)($timeline['station']['id']??'')!==$id || !is_array($timeline['timeline']??null)) {
+            return ['extremes'=>$ext,'timeline'=>null,'error'=>'The tide provider did not return a verified timeline for the selected station.'];
+        }
         return ['extremes'=>$ext,'timeline'=>$timeline,'error'=>null];
     }
 
@@ -164,7 +179,12 @@ final class MoonTideSnapshotService
         try{$zone=new DateTimeZone($zoneName);}catch(Throwable){$zone=new DateTimeZone('UTC');}
         $now=new DateTimeImmutable('now',new DateTimeZone('UTC'));
         $payload=['locationId'=>$locationId,'locationName'=>$this->setting($locationId===1?'active_location_name':'second_location_name',$this->setting($locationId===1?'location_name':'second_location_name',$locationId===1?(string)($this->config['pressure']['location_name']??'Location 1'):'Location 2')),'generatedAt'=>$now->format(DATE_ATOM),'timezone'=>$zone->getName(),'latitude'=>$lat,'longitude'=>$lon,'astronomy'=>$this->astronomy($now,$lat,$lon,$zone)];
-        $payload['tides']=$this->tides($lat,$lon,$now);
+        try {
+            $payload['tides']=$this->tides($lat,$lon,$now);
+        } catch (Throwable $tideError) {
+            error_log('GaugeIQ hourly tide refresh failed: '.$tideError->getMessage());
+            $payload['tides']=['extremes'=>null,'timeline'=>null,'error'=>$tideError->getMessage()];
+        }
         $this->save('moon_tide_snapshot_location_'.$locationId,json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR));
         $this->save('moon_tide_snapshot_location_'.$locationId.'_updated_at',$now->format(DATE_ATOM));
         return $payload;
