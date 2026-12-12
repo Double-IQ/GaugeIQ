@@ -1235,7 +1235,7 @@ if ($current && !empty($current['observed_at'])) {
                 <span class="rainfall-radar-system-status is-<?= htmlspecialchars($radarSystemStatus, ENT_QUOTES) ?>" role="status" aria-live="polite">
                     <i aria-hidden="true"></i><?= htmlspecialchars($radarSystemStatusLabel, ENT_QUOTES) ?>
                 </span>
-                <button type="button" class="rainfall-radar-expand-button" id="rainfallRadarExpandButton" aria-controls="rainfallRadarContent" aria-expanded="<?= $radarInitiallyCompact ? 'false' : 'true' ?>"><?= $radarInitiallyCompact ? 'SHOW RADAR' : 'MINIMISE' ?></button>
+                <button type="button" class="rainfall-radar-expand-button" id="rainfallRadarExpandButton" aria-controls="rainfallRadarContent" aria-expanded="<?= $radarInitiallyCompact ? 'false' : 'true' ?>" aria-label="<?= $radarInitiallyCompact ? 'Maximise radar' : 'Minimise radar' ?>" title="<?= $radarInitiallyCompact ? 'Maximise radar' : 'Minimise radar' ?>"><?= $radarInitiallyCompact ? '+' : '−' ?></button>
                 <div class="rainfall-radar-compass-controls">
                     <div class="rainfall-radar-status-controls">
                         <button type="button" class="rainfall-radar-selector-button is-active" id="rainfallRadarScanButton" data-scan-mode="forecast" aria-pressed="false">FORECAST SCAN · +3H</button>
