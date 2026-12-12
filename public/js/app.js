@@ -2221,7 +2221,9 @@ updateNetworkDiagnostics();
         radarExpandButton.addEventListener('click', () => {
             const compact = radarCard.classList.toggle('is-compact');
             radarExpandButton.setAttribute('aria-expanded', compact ? 'false' : 'true');
-            radarExpandButton.textContent = compact ? 'SHOW RADAR' : 'MINIMISE';
+            radarExpandButton.textContent = compact ? '+' : '−';
+            radarExpandButton.setAttribute('aria-label', compact ? 'Maximise radar' : 'Minimise radar');
+            radarExpandButton.title = compact ? 'Maximise radar' : 'Minimise radar';
             syncRadarMotion();
         });
     }

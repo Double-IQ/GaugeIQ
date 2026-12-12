@@ -7881,19 +7881,22 @@ body.gaugeiq-menu-open{overflow:hidden}
 .rainfall-radar-card .rainfall-radar-expand-button{
   appearance:none;
   -webkit-appearance:none;
-  flex:0 0 auto;
-  min-height:28px;
-  padding:0 9px;
+  display:inline-flex;
+  flex:0 0 28px;
+  align-items:center;
+  justify-content:center;
+  width:28px;
+  height:28px;
+  padding:0;
   border:1px solid rgba(104,210,255,.35);
   border-radius:7px;
   background:rgba(53,196,235,.10);
   color:#a9dcf5;
   font:inherit;
-  font-size:9px;
-  font-weight:800;
-  letter-spacing:.06em;
+  font-size:19px;
+  font-weight:700;
+  line-height:1;
   cursor:pointer;
-  white-space:nowrap;
 }
 .rainfall-radar-card .rainfall-radar-expand-button:focus-visible{
   outline:2px solid #68d2ff;
