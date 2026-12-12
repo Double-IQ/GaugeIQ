@@ -1271,12 +1271,14 @@ protocolOptions.fileReaderConfig = {
                     source: 'gaugeiq-satellite-basemap-2016',
                     paint: { 'raster-opacity': 1, 'raster-fade-duration': 250 }
                 });
-                // Keep place names and labels above the satellite imagery.
-                const symbolLayers = styleLayers.filter(layer => layer.type === 'symbol');
-                for (const layer of symbolLayers.reverse()) {
-                    if (map.getLayer(layer.id)) map.moveLayer(layer.id);
+                // Remove all vector symbol layers (city/place names, road labels
+                // and POI icons) so the observed satellite imagery stays uncluttered.
+                for (const layer of styleLayers) {
+                    if (layer.type === 'symbol' && map.getLayer(layer.id)) {
+                        map.removeLayer(layer.id);
+                    }
                 }
-                console.info('GaugeIQ EOxCloudless 2016 satellite basemap enabled.');
+                console.info('GaugeIQ EOxCloudless 2016 satellite basemap enabled without vector labels.');
             } catch (error) {
                 console.warn('GaugeIQ satellite basemap unavailable; retaining the vector basemap.', error);
             }
