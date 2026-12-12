@@ -8230,3 +8230,26 @@ body.gaugeiq-menu-open{overflow:hidden}
 .temperature-stability-inline .top-wvi-circle[data-wvi-band="orange"] .top-wvi-circle-fill{background:#ffc184;box-shadow:0 0 7px rgba(255,193,132,.35)}
 .temperature-stability-inline .top-wvi-circle[data-wvi-band="unavailable"]{border-color:rgba(117,164,211,.38)}
 @media(prefers-reduced-motion:reduce){.temperature-stability-inline .top-wvi-circle-fill{transition:none}}
+
+
+/* Top summary: show only the numeric WVI score and its existing trend arrow. */
+.temperature-stability-inline .temperature-stability-summary{
+  display:inline-block;
+  color:var(--text);
+  font-size:12px;
+  font-weight:900;
+  font-variant-numeric:tabular-nums;
+}
+.temperature-stability-inline .top-wvi-trend-symbol{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:15px;
+  margin-left:4px;
+  color:#9db8d0;
+  font-size:15px;
+  font-weight:900;
+  line-height:1;
+}
+.temperature-stability-inline .top-wvi-trend-symbol[data-trend="improving"]{color:#68d2ff}
+.temperature-stability-inline .top-wvi-trend-symbol[data-trend="worsening"]{color:#ffc184}
