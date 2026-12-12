@@ -1587,7 +1587,7 @@ async function loadWeatherChange() {
             if (trendIcon) trendIcon.textContent = '→';
             const topTrendSymbol = document.getElementById('topWviTrendSymbol');
             if (topTrendSymbol) { topTrendSymbol.textContent = '→'; topTrendSymbol.setAttribute('aria-label', 'Conditions trend unavailable'); }
-            if (conditionsElement) conditionsElement.innerHTML = 'Trend: <b class="conditions-status gathering">→</b>';
+            if (conditionsElement) conditionsElement.innerHTML = '<b class="conditions-status gathering" aria-label="Conditions trend unavailable">→</b>';
         } else {
             if (trendIcon) {
                 trendIcon.textContent = trend.arrow;
@@ -1614,7 +1614,7 @@ async function loadWeatherChange() {
                     }).join('')
                     : '<div class="weather-change-reason">No pressure, rain, wind, cloud or weather-code signal crossed the current trend thresholds.</div>';
             }
-            if (conditionsElement) conditionsElement.innerHTML = 'Trend: <b class="conditions-status ' + trend.label.toLowerCase() + '">' + trend.arrow + '</b>';
+            if (conditionsElement) conditionsElement.innerHTML = '<b class="conditions-status ' + trend.label.toLowerCase() + '" aria-label="Conditions trend ' + trend.label + '">' + trend.arrow + '</b>';
         }
 
         if (result.score === null) {
@@ -1765,7 +1765,7 @@ async function loadWeatherChange() {
         }
         if (trendReasons) trendReasons.innerHTML = '';
         const conditionsElement = document.getElementById('weatherConditions');
-        if (conditionsElement) conditionsElement.innerHTML = 'Trend: <b class="conditions-status unavailable">→</b>';
+        if (conditionsElement) conditionsElement.innerHTML = '<b class="conditions-status unavailable" aria-label="Conditions trend unavailable">→</b>';
     }
 }
 
