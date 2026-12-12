@@ -517,7 +517,6 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         cancelAnimationFrame(frame);
         document.removeEventListener('visibilitychange', syncAnimation);
         if (visibilityObserver) visibilityObserver.disconnect();
-        cancelAnimationFrame(frame);
         window.clearInterval(marineRefreshTimer);
         resizeObserver.disconnect();
         renderer.dispose();
