@@ -1350,8 +1350,6 @@ function graphSvgOrCreateDefs(graphLine, svgNamespace) {
 }
 
 function updateAtmosphericWvi(result, readings, referenceTime) {
-    const topWviCircle = document.getElementById('topWviCircle');
-    updateTopWviCircleIndicator(topWviCircle, result?.score);
     const valueElement = document.getElementById('climateWviValue');
     const changeElement = document.getElementById('climateWviChange');
     const gaugeValue = document.getElementById('climateWviGaugeValue');
@@ -1587,6 +1585,8 @@ async function loadWeatherChange() {
             }
             if (trendReasons) trendReasons.innerHTML = '<div class="weather-change-reason">A directional trend needs at least three observations spanning one hour.</div>';
             if (trendIcon) trendIcon.textContent = '→';
+            const topTrendSymbol = document.getElementById('topWviTrendSymbol');
+            if (topTrendSymbol) { topTrendSymbol.textContent = '→'; topTrendSymbol.setAttribute('aria-label', 'Conditions trend unavailable'); }
             if (conditionsElement) conditionsElement.innerHTML = 'Trend: <b class="conditions-status gathering">→</b>';
         } else {
             if (trendIcon) {
@@ -1594,6 +1594,8 @@ async function loadWeatherChange() {
                 trendIcon.dataset.trend = trend.label.toLowerCase();
                 trendIcon.setAttribute('aria-label', trend.label);
             }
+            const topTrendSymbol = document.getElementById('topWviTrendSymbol');
+            if (topTrendSymbol) { topTrendSymbol.textContent = trend.arrow; topTrendSymbol.setAttribute('aria-label', 'Conditions trend ' + trend.label); topTrendSymbol.dataset.trend = trend.label.toLowerCase(); }
             if (trendLabel) {
                 trendLabel.textContent = trend.label;
                 trendLabel.dataset.trend = trend.label.toLowerCase();
