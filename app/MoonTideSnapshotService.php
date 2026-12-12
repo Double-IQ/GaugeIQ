@@ -126,22 +126,7 @@ final class MoonTideSnapshotService
             return ['extremes'=>$ext,'timeline'=>null,'error'=>'No verified nearby tide station was returned.'];
         }
         $timelineParams=['start'=>$start->format('Y-m-d\TH:i:s\Z'),'end'=>$end->format('Y-m-d\TH:i:s\Z'),'units'=>'meters'];
-        // Resolve the timeline through the documented coordinate endpoint first.
-        // It includes station identity; only accept it when it matches extremes.
-        $timeline=null;
-        try {
-            $coordinateParams=$timelineParams+['latitude'=>$lat,'longitude'=>$lon];
-            $candidate=$this->tideRequest($base.'timeline?'.http_build_query($coordinateParams));
-            if ((string)($candidate['station']['id']??'')===$id && is_array($candidate['timeline']??null)) $timeline=$candidate;
-        } catch (Throwable $timelineError) {
-            error_log('GaugeIQ coordinate tide timeline failed: '.$timelineError->getMessage());
-        }
-        if ($timeline===null) {
-            $timeline=$this->tideRequest($base.'stations/'.rawurlencode($m[1]).'/'.rawurlencode($m[2]).'/timeline?'.http_build_query($timelineParams));
-        }
-        if ((string)($timeline['station']['id']??'')!==$id || !is_array($timeline['timeline']??null)) {
-            return ['extremes'=>$ext,'timeline'=>null,'error'=>'The tide provider did not return a verified timeline for the selected station.'];
-        }
+        $timeline=$this->tideRequest($base.'stations/'.rawurlencode($m[1]).'/'.rawurlencode($m[2]).'/timeline?'.http_build_query($timelineParams));
         return ['extremes'=>$ext,'timeline'=>$timeline,'error'=>null];
     }
 
