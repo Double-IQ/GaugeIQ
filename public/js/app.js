@@ -1738,7 +1738,7 @@ async function loadWeatherChange() {
 
     } catch {
         updateAtmosphericWvi(null, [], Date.now());
-        updateWviCircleIndicator(scoreElement, null);
+        scoreElement.textContent = '—';
         summaryElement.textContent = 'Weather Volatility Index (WVI) indicator unavailable.';
         const topStabilityLabel = document.getElementById('temperatureStabilityLabel');
         if (topStabilityLabel) {
