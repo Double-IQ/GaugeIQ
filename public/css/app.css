@@ -8260,3 +8260,19 @@ body.gaugeiq-menu-open{overflow:hidden}
 }
 .temperature-stability-inline .top-wvi-trend-symbol[data-trend="improving"]{color:#68d2ff}
 .temperature-stability-inline .top-wvi-trend-symbol[data-trend="worsening"]{color:#ffc184}
+
+
+/* Lightweight city names drawn over the weather imagery without map tiles. */
+.gaugeiq-city-label {
+    color: #dceeff;
+    font: 600 11px/1.2 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    letter-spacing: .015em;
+    white-space: nowrap;
+    text-shadow:
+        0 1px 2px rgba(0, 0, 0, .95),
+        1px 0 2px rgba(0, 0, 0, .95),
+        -1px 0 2px rgba(0, 0, 0, .95),
+        0 -1px 2px rgba(0, 0, 0, .95);
+    pointer-events: none;
+    user-select: none;
+}
