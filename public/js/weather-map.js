@@ -301,9 +301,11 @@ protocolOptions.fileReaderConfig = {
         if (mapInstance) { mapInstance.resize(); return; }
         const map = new maplibregl.Map({
             container: 'map',
-            style: appearance.mapStyle === 'light'
-                ? 'https://tiles.openfreemap.org/styles/positron'
-                : 'https://tiles.openfreemap.org/styles/dark',
+            style: {
+                version: 8,
+                sources: {},
+                layers: []
+            },
             // Keep the base-map vector tile grid at 256 px rather than MapLibre's
             // 512 px default. Weather overlays are independent raster sources.
             center: [config.longitude, config.latitude],
@@ -1245,43 +1247,35 @@ protocolOptions.fileReaderConfig = {
             map.setProjection({ type: 'mercator' });
             applyCoverageZoomLimit();
 
-            // EOxCloudless Sentinel-2 2016: CC BY 4.0. Keep the existing
-            // vector labels above the imagery and all EUMETSAT weather layers
-            // above both basemap layers. The imagery is background only.
-            try {
-                const styleLayers = map.getStyle()?.layers || [];
-                map.addSource('gaugeiq-satellite-basemap-2016', {
-                    type: 'raster',
-                    tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],
-                    tileSize: 256,
-                    maxzoom: 14,
-                    attribution: 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)'
-                });
-                // The satellite image is the sole land/ocean basemap. Remove
-                // the vector fill layers entirely so no green land tint or
-                // duplicate polygon styling can appear over the imagery.
-                for (const layer of styleLayers) {
-                    if (layer.type === 'fill' && map.getLayer(layer.id)) {
-                        map.removeLayer(layer.id);
+            // Keep the weather canvas free of geographical basemap tiles.
+            // City labels are loaded from a small local GeoJSON file instead.
+            fetch('/data/cities.geojson', { cache: 'force-cache' })
+                .then(response => {
+                    if (!response.ok) throw new Error('Local city-name data could not be loaded.');
+                    return response.json();
+                })
+                .then(collection => {
+                    const bounds = map.getBounds();
+                    for (const feature of (collection.features || [])) {
+                        const coordinates = feature?.geometry?.coordinates;
+                        const name = String(feature?.properties?.name || '').trim();
+                        if (!name || !Array.isArray(coordinates) || coordinates.length < 2) continue;
+                        const longitude = Number(coordinates[0]);
+                        const latitude = Number(coordinates[1]);
+                        if (!Number.isFinite(longitude) || !Number.isFinite(latitude) ||
+                            !bounds.contains([longitude, latitude])) continue;
+                        const label = document.createElement('div');
+                        label.className = 'gaugeiq-city-label';
+                        label.textContent = name;
+                        label.setAttribute('aria-label', name);
+                        new maplibregl.Marker({
+                            element: label,
+                            anchor: 'left',
+                            offset: [5, 0]
+                        }).setLngLat([longitude, latitude]).addTo(map);
                     }
-                }
-                map.addLayer({
-                    id: 'gaugeiq-satellite-basemap-2016',
-                    type: 'raster',
-                    source: 'gaugeiq-satellite-basemap-2016',
-                    paint: { 'raster-opacity': 1, 'raster-fade-duration': 250 }
-                });
-                // Remove all vector symbol layers (city/place names, road labels
-                // and POI icons) so the observed satellite imagery stays uncluttered.
-                for (const layer of styleLayers) {
-                    if (layer.type === 'symbol' && map.getLayer(layer.id)) {
-                        map.removeLayer(layer.id);
-                    }
-                }
-                console.info('GaugeIQ EOxCloudless 2016 satellite basemap enabled without vector labels.');
-            } catch (error) {
-                console.warn('GaugeIQ satellite basemap unavailable; retaining the vector basemap.', error);
-            }
+                })
+                .catch(error => console.warn('GaugeIQ local city labels unavailable.', error));
 
             // Keep the latest single weather layer visible while the six-frame
             // animation is prepared sequentially. Once every frame is ready,
