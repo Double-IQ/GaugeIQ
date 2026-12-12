@@ -8184,3 +8184,22 @@ body.gaugeiq-menu-open{overflow:hidden}
     font-size:19px;
   }
 }
+
+
+/* WVI score and Conditions Trend use matching circular status indicators. */
+.weather-change-card .weather-change-metrics{grid-template-columns:1fr;justify-items:center}
+.weather-change-card .weather-change-score{
+ position:relative;display:grid;place-items:center;width:64px;height:64px;min-height:64px;padding:0;box-sizing:border-box;
+ border:2px solid rgba(104,210,255,.72);border-radius:50%;background:rgba(4,17,38,.72);overflow:hidden;color:transparent;font-size:0;line-height:0
+}
+.weather-change-card .weather-change-fill{
+ display:block;position:absolute;left:50%;top:50%;width:0;height:0;max-width:100%;max-height:100%;transform:translate(-50%,-50%);
+ border-radius:50%;background:#68d2ff;box-shadow:0 0 12px rgba(104,210,255,.3);transition:width .35s ease,height .35s ease
+}
+.weather-change-card .weather-change-score[data-threshold-reached="true"] .weather-change-fill{animation:wvi-threshold-flash 1s ease-in-out infinite}
+.weather-change-card .weather-change-score[data-wvi-band="unavailable"]{border-color:rgba(117,164,211,.38)}
+.conditions-trend-card .mth-trend-result{justify-content:center;min-height:64px;padding:0;background:transparent;border:0}
+.mth-hud-card .conditions-trend-score{display:grid;place-items:center;flex:0 0 64px;width:64px;height:64px;box-sizing:border-box;border-width:2px;border-radius:50%;font-size:30px}
+.conditions-trend-card .conditions-trend-label{display:none!important}
+@keyframes wvi-threshold-flash{0%,100%{opacity:1;filter:brightness(1)}50%{opacity:.35;filter:brightness(1.7)}}
+@media(prefers-reduced-motion:reduce){.weather-change-card .weather-change-fill{transition:none}.weather-change-card .weather-change-score[data-threshold-reached="true"] .weather-change-fill{animation:none}}
