@@ -1247,8 +1247,24 @@ protocolOptions.fileReaderConfig = {
             map.setProjection({ type: 'mercator' });
             applyCoverageZoomLimit();
 
-            // Keep the weather canvas free of geographical basemap tiles.
-            // City labels are loaded from a small local GeoJSON file instead.
+            // Keep the satellite imagery, but do not load the OpenFreeMap
+            // geographical style or its vector tiles underneath it.
+            map.addSource('gaugeiq-satellite-basemap-2016', {
+                type: 'raster',
+                tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],
+                tileSize: 256,
+                maxzoom: 14,
+                attribution: 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)'
+            });
+            map.addLayer({
+                id: 'gaugeiq-satellite-basemap-2016',
+                type: 'raster',
+                source: 'gaugeiq-satellite-basemap-2016',
+                paint: { 'raster-opacity': 1, 'raster-fade-duration': 250 }
+            });
+
+            // City names are drawn from a small local GeoJSON file; no
+            // geographical vector tiles or external label service is loaded.
             fetch('/data/cities.geojson', { cache: 'force-cache' })
                 .then(response => {
                     if (!response.ok) throw new Error('Local city-name data could not be loaded.');
