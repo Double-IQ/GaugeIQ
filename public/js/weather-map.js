@@ -334,7 +334,14 @@ protocolOptions.fileReaderConfig = {
         const locationMarker = document.createElement('div');
         locationMarker.className = 'gaugeiq-map-location-marker';
         locationMarker.setAttribute('aria-hidden', 'true');
-        new maplibregl.Marker({ element: locationMarker, anchor: 'center' })
+        const locationDot = document.createElement('span');
+        locationDot.className = 'gaugeiq-map-location-dot';
+        locationMarker.appendChild(locationDot);
+        const locationLabel = document.createElement('span');
+        locationLabel.className = 'gaugeiq-map-location-label';
+        locationLabel.textContent = String(mapElement.dataset.locationName || '').trim();
+        if (locationLabel.textContent) locationMarker.appendChild(locationLabel);
+        new maplibregl.Marker({ element: locationMarker, anchor: 'left', offset: [-4, 0] })
             .setLngLat([config.longitude, config.latitude])
             .addTo(map);
 
@@ -1262,36 +1269,6 @@ protocolOptions.fileReaderConfig = {
                 source: 'gaugeiq-satellite-basemap-2016',
                 paint: { 'raster-opacity': 1, 'raster-fade-duration': 250 }
             });
-
-            // City names are drawn from a small local GeoJSON file; no
-            // geographical vector tiles or external label service is loaded.
-            fetch('/data/cities.geojson', { cache: 'force-cache' })
-                .then(response => {
-                    if (!response.ok) throw new Error('Local city-name data could not be loaded.');
-                    return response.json();
-                })
-                .then(collection => {
-                    const bounds = map.getBounds();
-                    for (const feature of (collection.features || [])) {
-                        const coordinates = feature?.geometry?.coordinates;
-                        const name = String(feature?.properties?.name || '').trim();
-                        if (!name || !Array.isArray(coordinates) || coordinates.length < 2) continue;
-                        const longitude = Number(coordinates[0]);
-                        const latitude = Number(coordinates[1]);
-                        if (!Number.isFinite(longitude) || !Number.isFinite(latitude) ||
-                            !bounds.contains([longitude, latitude])) continue;
-                        const label = document.createElement('div');
-                        label.className = 'gaugeiq-city-label';
-                        label.textContent = name;
-                        label.setAttribute('aria-label', name);
-                        new maplibregl.Marker({
-                            element: label,
-                            anchor: 'left',
-                            offset: [5, 0]
-                        }).setLngLat([longitude, latitude]).addTo(map);
-                    }
-                })
-                .catch(error => console.warn('GaugeIQ local city labels unavailable.', error));
 
             // Keep the latest single weather layer visible while the six-frame
             // animation is prepared sequentially. Once every frame is ready,
