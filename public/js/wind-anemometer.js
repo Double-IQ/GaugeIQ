@@ -122,7 +122,30 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
       }
       renderer.render(scene,camera);
     };
-    draw();
-    window.addEventListener('pagehide',()=>{cancelAnimationFrame(frame);observer.disconnect();renderer.dispose();},{once:true});
+    // Render only while the anemometer is visible and the tab is active.
+    // Wind speed/gust values are static inputs, so no background loop is needed.
+    let sceneVisible=false;
+    const syncAnimation=()=>{
+      const shouldRun=sceneVisible&&!document.hidden;
+      if(shouldRun&&!frame) frame=requestAnimationFrame(draw);
+      else if(!shouldRun&&frame){cancelAnimationFrame(frame);frame=0;}
+    };
+    const visibilityObserver='IntersectionObserver' in window
+      ? new IntersectionObserver(entries=>{
+          sceneVisible=entries.some(entry=>entry.isIntersecting);
+          syncAnimation();
+        },{threshold:.01})
+      : null;
+    if(visibilityObserver) visibilityObserver.observe(root);
+    else sceneVisible=true;
+    document.addEventListener('visibilitychange',syncAnimation);
+    syncAnimation();
+    window.addEventListener('pagehide',()=>{
+      cancelAnimationFrame(frame);
+      document.removeEventListener('visibilitychange',syncAnimation);
+      if(visibilityObserver) visibilityObserver.disconnect();
+      observer.disconnect();
+      renderer.dispose();
+    },{once:true});
   });
 })();
