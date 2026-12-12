@@ -8203,3 +8203,13 @@ body.gaugeiq-menu-open{overflow:hidden}
 .conditions-trend-card .conditions-trend-label{display:none!important}
 @keyframes wvi-threshold-flash{0%,100%{opacity:1;filter:brightness(1)}50%{opacity:.35;filter:brightness(1.7)}}
 @media(prefers-reduced-motion:reduce){.weather-change-card .weather-change-fill{transition:none}.weather-change-card .weather-change-score[data-threshold-reached="true"] .weather-change-fill{animation:none}}
+
+
+/* Arrow-only Conditions Trend keeps its state styling without a text label. */
+.conditions-trend-card:has(.conditions-trend-score[data-trend="worsening"]){border-color:rgba(255,193,132,.68)!important}
+.conditions-trend-card:has(.conditions-trend-score[data-trend="improving"]){border-color:rgba(117,164,211,.38)!important}
+.conditions-trend-card:has(.conditions-trend-score[data-trend="steady"]){border-color:rgba(117,164,211,.38)!important}
+.conditions-trend-card .conditions-trend-score[data-trend="improving"]{color:#68d2ff;border-color:rgba(117,164,211,.38)!important;box-shadow:none!important}
+.conditions-trend-card .conditions-trend-score[data-trend="worsening"]{color:#ffc184;border-color:rgba(255,193,132,.68)!important;box-shadow:0 0 16px rgba(255,161,91,.12)}
+.conditions-trend-card .conditions-trend-score[data-trend="steady"],
+.conditions-trend-card .conditions-trend-score[data-trend="unavailable"]{color:#b8cce4;border-color:rgba(117,164,211,.38)!important}
