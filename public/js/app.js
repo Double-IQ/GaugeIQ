@@ -1307,6 +1307,18 @@ function weatherLocalBaseline(readings, currentScore, latestTime) {
     };
 }
 
+function updateWviCircleIndicator(element, score) {
+    if (!element) return;
+    const fill = element.querySelector('.weather-change-fill');
+    const validScore = Number.isFinite(score) ? Math.max(0, Math.min(10, score)) : null;
+    const diameter = validScore === null ? 0 : (validScore / 10) * 100;
+    if (fill) { fill.style.width = diameter + '%'; fill.style.height = diameter + '%'; }
+    const thresholdReached = validScore !== null && validScore >= 6;
+    element.dataset.wviBand = validScore === null ? 'unavailable' : (thresholdReached ? 'orange' : 'blue');
+    element.dataset.thresholdReached = thresholdReached ? 'true' : 'false';
+    element.setAttribute('aria-label', validScore === null ? 'Weather Volatility Index score unavailable' : 'Weather Volatility Index score ' + validScore.toFixed(1) + ' out of 10');
+}
+
 function updateWeatherChangeLevel(score, level) {
     const track = document.getElementById('weatherChangeLevel');
     if (!track) return;
@@ -1604,7 +1616,7 @@ async function loadWeatherChange() {
         }
 
         if (result.score === null) {
-            scoreElement.textContent = '—';
+            updateWviCircleIndicator(scoreElement, null);
             updateWeatherChangeLevel(null, 'unavailable');
             summaryElement.textContent = result.summary + (usedRecentBackfillForScore
                 ? ' Recent hourly model estimates were included, but the available signals are still insufficient.'
@@ -1617,8 +1629,7 @@ async function loadWeatherChange() {
             // The weighted change score is the Weather Volatility Index (WVI):
             // 0 = little recent change; 10 = high recent volatility. Push alerts use this same score.
             const volatilityScore = Math.round(result.score * 10) / 10;
-            scoreElement.textContent = volatilityScore.toFixed(1);
-            scoreElement.dataset.wviBand = volatilityScore >= 6 ? 'orange' : 'blue';
+            updateWviCircleIndicator(scoreElement, volatilityScore);
             updateWeatherChangeLevel(volatilityScore, volatilityScore >= 6 ? 'moderate' : 'high');
             scoreElement.setAttribute('aria-label', 'Weather Volatility Index score ' + volatilityScore.toFixed(1) + ' out of 10');
 
@@ -1726,7 +1737,7 @@ async function loadWeatherChange() {
 
     } catch {
         updateAtmosphericWvi(null, [], Date.now());
-        scoreElement.textContent = '—';
+        updateWviCircleIndicator(scoreElement, null);
         summaryElement.textContent = 'Weather Volatility Index (WVI) indicator unavailable.';
         const topStabilityLabel = document.getElementById('temperatureStabilityLabel');
         if (topStabilityLabel) {
