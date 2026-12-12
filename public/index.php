@@ -1544,7 +1544,7 @@ if ($current && !empty($current['observed_at'])) {
         <div class="mth-section">
             <div class="mth-section-head"><span class="mth-index">01</span><div><strong>CONDITION ASSESSMENT</strong><small>CURRENT DIRECTION / SIX-HOUR WINDOW</small></div><span class="mth-section-state">LIVE DATA</span></div>
             <div class="conditions-trend-result mth-trend-result">
-                <div class="conditions-trend-score" id="conditionsTrendIcon" aria-hidden="true">→</div>
+                <div class="conditions-trend-score" id="conditionsTrendIcon" role="img" aria-label="Conditions trend unavailable">→</div>
                 
             </div>
         </div>
