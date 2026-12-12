@@ -1,0 +1,252 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Cape Town"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          18.4241,
+          -33.9249
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "George"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          22.4617,
+          -33.963
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Gqeberha"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          25.6022,
+          -33.9608
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "East London"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          27.9116,
+          -33.0153
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Mthatha"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.7844,
+          -31.5889
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Durban"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          31.0218,
+          -29.8587
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Pietermaritzburg"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          30.3794,
+          -29.6006
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Bloemfontein"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          26.2309,
+          -29.0852
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Kimberley"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          24.7499,
+          -28.7282
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Johannesburg"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.0473,
+          -26.2041
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Pretoria"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.2293,
+          -25.7479
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Polokwane"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.4486,
+          -23.9045
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Mbombela"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          30.9754,
+          -25.4658
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Maseru"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -27.4869,
+          -29.3151
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Gaborone"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          25.9231,
+          -24.6282
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Maputo"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          32.5732,
+          -25.9692
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Harare"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          31.0335,
+          -17.8252
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Windhoek"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          17.0832,
+          -22.5609
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Lusaka"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          28.3228,
+          -15.3875
+        ]
+      }
+    }
+  ]
+}
