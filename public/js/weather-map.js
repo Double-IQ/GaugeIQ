@@ -287,17 +287,14 @@ protocolOptions.fileReaderConfig = {
             OMWeatherMapLayer.omProtocol(params, abortController, protocolOptions)
         );
 
-        // Keep the weather map focused on the useful regional zoom range.
-        // Clamp previously saved values so older settings cannot restore a
-        // zoom level outside the supported 2–4 range.
-        const savedMapZoom = (() => {
-            try {
-                const value = Number(localStorage.getItem('gaugeiqWeatherMapZoom'));
-                return Number.isFinite(value) ? Math.max(2, Math.min(4, value)) : 4;
-            } catch (error) {
-                return 4;
-            }
-        })();
+        // Keep the weather map at one fixed regional scale. Ignore older
+        // saved zoom preferences so every device opens at zoom level 2.
+        const savedMapZoom = 2;
+        try {
+            localStorage.setItem('gaugeiqWeatherMapZoom', '2');
+        } catch (error) {
+            console.warn('Could not save the fixed weather-map zoom level.', error);
+        }
 
         let mapInstance = null;
         function createMap() {
@@ -313,7 +310,7 @@ protocolOptions.fileReaderConfig = {
             projection: { name: 'mercator' },
             zoom: savedMapZoom,
             minZoom: 2,
-            maxZoom: 4,
+            maxZoom: 2,
             maxBounds: [
                 [weatherRegionBounds[0], weatherRegionBounds[1]],
                 [weatherRegionBounds[2], weatherRegionBounds[3]]
@@ -321,13 +318,16 @@ protocolOptions.fileReaderConfig = {
             cooperativeGestures: false,
             attributionControl: false
         });
-        // Keep the weather map fixed in place. Users can still scroll the page
-        // with one finger and zoom with the map controls or a two-finger pinch.
+        // Keep the regional map fixed at zoom 2. Disable map gestures and
+        // omit the +/- navigation control; normal page scrolling remains usable.
         map.dragPan.disable();
+        map.scrollZoom.disable();
+        map.boxZoom.disable();
         map.doubleClickZoom.disable();
+        map.touchZoomRotate.disable();
+        map.keyboard.disable();
         const mapCanvas = map.getCanvas();
-        mapCanvas.style.touchAction = 'pan-y pinch-zoom';
-        map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
+        mapCanvas.style.touchAction = 'pan-y';
         // Show a live metric scale so coverage can be specified in kilometres.
         const locationMarker = document.createElement('div');
         locationMarker.className = 'gaugeiq-map-location-marker';
@@ -1232,21 +1232,11 @@ protocolOptions.fileReaderConfig = {
         }
 
         const applyCoverageZoomLimit = () => {
-            if (!mapInstance && !map) return;
-            const bounds = [
-                [weatherRegionBounds[0], weatherRegionBounds[1]],
-                [weatherRegionBounds[2], weatherRegionBounds[3]]
-            ];
-            // Calculate the furthest-out zoom that still fits the complete
-            // configured weather rectangle in the current viewport.
-            const fittedCamera = map.cameraForBounds(bounds, { padding: 0 });
-            const coverageMinZoom = Number.isFinite(fittedCamera?.zoom)
-                ? Math.max(2, Math.min(4, fittedCamera.zoom))
-                : 2;
-            map.setMinZoom(coverageMinZoom);
-            if (map.getZoom() < coverageMinZoom) {
-                map.jumpTo({ zoom: coverageMinZoom });
-            }
+            if (!map) return;
+            // One fixed zoom level prevents extra zoom-level tile downloads.
+            map.setMinZoom(2);
+            map.setMaxZoom(2);
+            if (map.getZoom() !== 2) map.jumpTo({ zoom: 2 });
         };
 
         map.on('load', () => {
@@ -1360,13 +1350,7 @@ protocolOptions.fileReaderConfig = {
             setStatus('Map error' + (sourceId ? ' (' + sourceId + ')' : '') + ': ' + message);
         });
         animationToggle.addEventListener('click', toggleAnimation);
-        map.on('zoomend', () => {
-            try {
-                localStorage.setItem('gaugeiqWeatherMapZoom', String(map.getZoom()));
-            } catch (error) {
-                console.warn('Could not save the weather-map zoom level.', error);
-            }
-        });
+
         mapInstance = map;
         window.GaugeIQWeatherMapResize = () => {
             if (!mapInstance) return;
