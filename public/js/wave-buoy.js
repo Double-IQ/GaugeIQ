@@ -489,10 +489,34 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         beaconLight.intensity = beaconPulse * 4.5;
         renderer.render(scene, camera);
     }
-    animate();
+    // Keep the Three.js simulation idle unless this scene is on-screen.
+    // Marine data refresh remains on its existing 30-minute schedule.
+    let sceneVisible = false;
+    const syncAnimation = () => {
+        const shouldRun = sceneVisible && !document.hidden;
+        if (shouldRun && !frame) {
+            previousFrameTime = clock.getElapsedTime();
+            frame = requestAnimationFrame(animate);
+        } else if (!shouldRun && frame) {
+            cancelAnimationFrame(frame);
+            frame = 0;
+        }
+    };
+    const visibilityObserver = 'IntersectionObserver' in window
+        ? new IntersectionObserver(entries => {
+            sceneVisible = entries.some(entry => entry.isIntersecting);
+            syncAnimation();
+        }, { threshold: 0.01 })
+        : null;
+    if (visibilityObserver) visibilityObserver.observe(root);
+    else sceneVisible = true;
+    document.addEventListener('visibilitychange', syncAnimation);
+    syncAnimation();
 
     window.addEventListener('pagehide', () => {
         cancelAnimationFrame(frame);
+        document.removeEventListener('visibilitychange', syncAnimation);
+        if (visibilityObserver) visibilityObserver.disconnect();
         window.clearInterval(marineRefreshTimer);
         resizeObserver.disconnect();
         renderer.dispose();
