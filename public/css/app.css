@@ -8115,3 +8115,73 @@ body.gaugeiq-menu-open{overflow:hidden}
   .wind-telemetry-change,.wind-telemetry-value{font-size:9px}
   .wind-telemetry-value small{font-size:7px}
 }
+
+
+/* Trend arrow only: preserve WVI itself; use its blue on improving and orange
+   only for worsening, with the orange outline around the complete arrow chip. */
+.temperature-conditions-inline{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:24px;
+  height:24px;
+  min-width:24px;
+  margin:0;
+  padding:0;
+  border:1px solid transparent;
+  border-radius:6px;
+  background:transparent;
+  color:var(--muted);
+  box-sizing:border-box;
+}
+.temperature-conditions-inline .conditions-status{
+  display:inline-block;
+  padding:0;
+  border:0;
+  background:transparent;
+  font-size:14px;
+  line-height:1;
+  font-weight:900;
+}
+.temperature-conditions-inline .conditions-status.steady,
+.temperature-conditions-inline .conditions-status.gathering,
+.temperature-conditions-inline .conditions-status.unavailable{
+  color:var(--muted);
+}
+.temperature-conditions-inline .conditions-status.improving{
+  color:#68d2ff;
+}
+.temperature-conditions-inline:has(.conditions-status.worsening){
+  border-color:#ffc184;
+}
+.temperature-conditions-inline .conditions-status.worsening{
+  color:#ffc184;
+}
+
+/* Keep the radar status and its +/- control together, with the control below. */
+.rainfall-radar-card .rainfall-radar-status-stack{
+  display:flex;
+  flex:0 0 auto;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+}
+.rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-expand-button{
+  flex:0 0 28px;
+  width:28px;
+  min-height:28px;
+  height:28px;
+  padding:0;
+  font-size:19px;
+}
+@media(max-width:560px){
+  .rainfall-radar-card .rainfall-radar-status-stack{
+    align-self:flex-start;
+  }
+  .rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-expand-button{
+    min-height:27px;
+    padding:0;
+    font-size:19px;
+  }
+}
