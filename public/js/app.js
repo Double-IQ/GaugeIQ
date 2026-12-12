@@ -1575,7 +1575,6 @@ async function loadWeatherChange() {
 
         const conditionsElement = document.getElementById('weatherConditions');
         const trendIcon = document.getElementById('conditionsTrendIcon');
-        const wviTrendSymbol = document.getElementById('wviTrendSymbol');
         const trendSummary = document.getElementById('conditionsTrendSummary');
         const trendLabel = document.getElementById('conditionsTrendLabel');
         const trendReasons = document.getElementById('conditionsTrendReasonItems');
@@ -1588,18 +1587,12 @@ async function loadWeatherChange() {
             }
             if (trendReasons) trendReasons.innerHTML = '<div class="weather-change-reason">A directional trend needs at least three observations spanning one hour.</div>';
             if (trendIcon) trendIcon.textContent = '→';
-            if (wviTrendSymbol) { wviTrendSymbol.textContent = '→'; wviTrendSymbol.dataset.trend = 'unavailable'; wviTrendSymbol.setAttribute('aria-label', 'Trend unavailable'); }
             if (conditionsElement) conditionsElement.innerHTML = 'Trend: <b class="conditions-status gathering">→</b>';
         } else {
             if (trendIcon) {
                 trendIcon.textContent = trend.arrow;
                 trendIcon.dataset.trend = trend.label.toLowerCase();
                 trendIcon.setAttribute('aria-label', trend.label);
-            }
-            if (wviTrendSymbol) {
-                wviTrendSymbol.textContent = trend.arrow;
-                wviTrendSymbol.dataset.trend = trend.label.toLowerCase();
-                wviTrendSymbol.setAttribute('aria-label', trend.label);
             }
             if (trendLabel) {
                 trendLabel.textContent = trend.label;
