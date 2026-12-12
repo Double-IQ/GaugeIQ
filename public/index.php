@@ -1501,6 +1501,7 @@ if ($current && !empty($current['observed_at'])) {
             </div>
             <span class="mth-live"><i></i> SYSTEM ONLINE</span>
         </div>
+        <div id="wviCardContent" class="wvi-card-content">
         <div class="mth-section">
             <div class="mth-section-head"><span class="mth-index">01</span><div><strong>VOLATILITY INDEX</strong><small>CUMULATIVE WEATHER MOVEMENT / 6H</small></div><span class="mth-section-state">LIVE CALC</span></div>
             <div class="weather-change-metrics">
@@ -1529,7 +1530,8 @@ if ($current && !empty($current['observed_at'])) {
                 <p>GaugeIQ measures cumulative movement in nine weather signals across the latest six-hour observation window. Each signal is converted to a severity using its configured trigger and full-severity level, then combined using the configured weights to produce a score from 0 to 10. Reversals and repeated changes count towards the result. The local baseline is a separate comparison against previous comparable six-hour windows; it does not form part of the WVI score.</p>
             </details>
         </div>
-        <div class="mth-footer"><span>GQ // WVI-01</span><span>ATMOSPHERIC MONITORING</span><span>NO DATA FABRICATED</span></div>
+        </div>
+        <div class="mth-footer"><span>GQ // WVI-01</span><button type="button" class="mth-compact-toggle" id="wviCompactToggle" aria-expanded="true" aria-controls="wviCardContent">MINIMIZE</button><span>ATMOSPHERIC MONITORING</span></div>
     </section>
 
     <section class="card conditions-trend-card mth-hud-card" aria-labelledby="conditionsTrendTitle">

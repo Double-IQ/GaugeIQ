@@ -1901,6 +1901,19 @@ if (conditionsTrendReasonsToggle && conditionsTrendReasonsPanel) {
     });
 }
 
+const wviCompactToggle = document.getElementById('wviCompactToggle');
+const wviCard = wviCompactToggle?.closest('.weather-change-card');
+const wviCardContent = document.getElementById('wviCardContent');
+if (wviCompactToggle && wviCard && wviCardContent) {
+    wviCompactToggle.addEventListener('click', () => {
+        const compact = wviCard.classList.toggle('is-compact');
+        wviCardContent.hidden = compact;
+        wviCompactToggle.textContent = compact ? 'MAXIMISE' : 'MINIMIZE';
+        wviCompactToggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
+        wviCompactToggle.setAttribute('aria-label', compact ? 'Maximise Weather Volatility Index section' : 'Minimise Weather Volatility Index section');
+    });
+}
+
 const historyToggle = document.getElementById('historyToggle');
 const historyContent = document.getElementById('historyContent');
 let historyHasLoaded = false;
