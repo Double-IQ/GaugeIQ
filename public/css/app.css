@@ -8117,31 +8117,30 @@ body.gaugeiq-menu-open{overflow:hidden}
 }
 
 
-/* Trend arrow only: preserve WVI itself; use its blue on improving and orange
-   only for worsening, with the orange outline around the complete arrow chip. */
+/* Trend indicator: retain its original dimensions and spacing. */
 .temperature-conditions-inline{
+  flex:0 0 auto;
+  margin-left:0;
+  padding:3px 7px;
+  border:1px solid transparent;
+  border-radius:6px;
+  box-sizing:border-box;
+  font-size:10px;
+  font-weight:700;
+  color:var(--muted);
+  white-space:nowrap;
+}
+.temperature-conditions-inline .conditions-status{
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  width:24px;
-  height:24px;
-  min-width:24px;
-  margin:0;
-  padding:0;
-  border:1px solid transparent;
-  border-radius:6px;
-  background:transparent;
-  color:var(--muted);
-  box-sizing:border-box;
-}
-.temperature-conditions-inline .conditions-status{
-  display:inline-block;
   padding:0;
   border:0;
-  background:transparent;
-  font-size:14px;
-  line-height:1;
+  border-radius:0;
+  font-size:10px;
+  line-height:1.1;
   font-weight:900;
+  background:transparent;
 }
 .temperature-conditions-inline .conditions-status.steady,
 .temperature-conditions-inline .conditions-status.gathering,
