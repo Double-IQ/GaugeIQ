@@ -1307,6 +1307,16 @@ function weatherLocalBaseline(readings, currentScore, latestTime) {
     };
 }
 
+function updateTopWviCircleIndicator(element, score) {
+    if (!element) return;
+    const fill = element.querySelector('.top-wvi-circle-fill');
+    const validScore = Number.isFinite(score) ? Math.max(0, Math.min(10, score)) : null;
+    const diameter = validScore === null ? 0 : (validScore / 10) * 100;
+    if (fill) { fill.style.width = diameter + '%'; fill.style.height = diameter + '%'; }
+    element.dataset.wviBand = validScore === null ? 'unavailable' : (validScore >= 6 ? 'orange' : 'blue');
+    element.setAttribute('aria-label', validScore === null ? 'Weather Volatility Index score unavailable' : 'Weather Volatility Index score ' + validScore.toFixed(1) + ' out of 10');
+}
+
 function updateWviCircleIndicator(element, score) {
     if (!element) return;
     const fill = element.querySelector('.weather-change-fill');
@@ -1352,6 +1362,8 @@ function graphSvgOrCreateDefs(graphLine, svgNamespace) {
 }
 
 function updateAtmosphericWvi(result, readings, referenceTime) {
+    const topWviCircle = document.getElementById('topWviCircle');
+    updateTopWviCircleIndicator(topWviCircle, result?.score);
     const valueElement = document.getElementById('climateWviValue');
     const changeElement = document.getElementById('climateWviChange');
     const gaugeValue = document.getElementById('climateWviGaugeValue');
@@ -1898,19 +1910,6 @@ if (conditionsTrendReasonsToggle && conditionsTrendReasonsPanel) {
         conditionsTrendReasonsToggle.title = willShow ? 'Hide information' : 'More information';
         const label = document.getElementById('conditionsTrendReasonsButtonLabel');
         if (label) label.textContent = willShow ? 'Less information' : 'More information';
-    });
-}
-
-const wviCompactToggle = document.getElementById('wviCompactToggle');
-const wviCard = wviCompactToggle?.closest('.weather-change-card');
-const wviCardContent = document.getElementById('wviCardContent');
-if (wviCompactToggle && wviCard && wviCardContent) {
-    wviCompactToggle.addEventListener('click', () => {
-        const compact = wviCard.classList.toggle('is-compact');
-        wviCardContent.hidden = compact;
-        wviCompactToggle.textContent = compact ? 'MAXIMISE' : 'MINIMIZE';
-        wviCompactToggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
-        wviCompactToggle.setAttribute('aria-label', compact ? 'Maximise Weather Volatility Index section' : 'Minimise Weather Volatility Index section');
     });
 }
 
