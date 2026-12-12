@@ -680,6 +680,7 @@
         // inclined orbital curve; never reshape the Moon to fit a guide.
         const moonDistanceScale=1.95*(Number(moonPosition.distanceKm)||385001)/385001;
         const moonCenter=moonDir.map(value=>value*moonDistanceScale);
+        const moonDepth=moonCenter[0]*forward[0]+moonCenter[1]*forward[1]+moonCenter[2]*forward[2];
         const orbitGuide=root.querySelector('.mth-lunar-orbit-guide path');
         if(orbitGuide) orbitGuide.setAttribute('d',projectLunarOrbit(date,gmst,right,up,forward,aspect));
         // Keep both bodies rendered at their calculated azimuth/elevation angles,
