@@ -513,7 +513,7 @@ if ($current && !empty($current['observed_at'])) {
                             <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4.9 19a9 9 0 0 0 14.2-2M4 17v-5h5"/><path d="M19.1 5A9 9 0 0 0 4.9 7"/></svg><span class="top-status-dash"></span>
                         </span>
                     </div>
-                    <div class="temperature-conditions-inline" id="weatherConditions" aria-live="polite">Trend: <b class="conditions-status steady">→</b></div>
+                    <div class="temperature-conditions-inline" id="weatherConditions" aria-label="Weather trend" role="img" aria-live="polite"><b class="conditions-status steady">→</b></div>
                 </div>
             <?php else: ?><div class="metric-unavailable">Unavailable</div><?php endif; ?>
             <div class="mth-footer data-usage-footer" data-usage-section="weather"><span>DATA USAGE</span><span id="weatherDataUsage">Calculating page payload…</span><span>THIS VISIT</span></div>
@@ -1232,10 +1232,12 @@ if ($current && !empty($current['observed_at'])) {
                     <p class="label">Rain Radar</p>
                     <div class="wind-hud-subtitle">6 HOUR OUTLOOK</div>
                 </div>
-                <span class="rainfall-radar-system-status is-<?= htmlspecialchars($radarSystemStatus, ENT_QUOTES) ?>" role="status" aria-live="polite">
-                    <i aria-hidden="true"></i><?= htmlspecialchars($radarSystemStatusLabel, ENT_QUOTES) ?>
-                </span>
-                <button type="button" class="rainfall-radar-expand-button" id="rainfallRadarExpandButton" aria-controls="rainfallRadarContent" aria-expanded="<?= $radarInitiallyCompact ? 'false' : 'true' ?>" aria-label="<?= $radarInitiallyCompact ? 'Maximise radar' : 'Minimise radar' ?>" title="<?= $radarInitiallyCompact ? 'Maximise radar' : 'Minimise radar' ?>"><?= $radarInitiallyCompact ? '+' : '−' ?></button>
+                <div class="rainfall-radar-status-stack">
+                    <span class="rainfall-radar-system-status is-<?= htmlspecialchars($radarSystemStatus, ENT_QUOTES) ?>" role="status" aria-live="polite">
+                        <i aria-hidden="true"></i><?= htmlspecialchars($radarSystemStatusLabel, ENT_QUOTES) ?>
+                    </span>
+                    <button type="button" class="rainfall-radar-expand-button" id="rainfallRadarExpandButton" aria-controls="rainfallRadarContent" aria-expanded="<?= $radarInitiallyCompact ? 'false' : 'true' ?>" aria-label="<?= $radarInitiallyCompact ? 'Maximise radar' : 'Minimise radar' ?>" title="<?= $radarInitiallyCompact ? 'Maximise radar' : 'Minimise radar' ?>"><?= $radarInitiallyCompact ? '+' : '−' ?></button>
+                </div>
                 <div class="rainfall-radar-compass-controls">
                     <div class="rainfall-radar-status-controls">
                         <button type="button" class="rainfall-radar-selector-button is-active" id="rainfallRadarScanButton" data-scan-mode="forecast" aria-pressed="false">FORECAST SCAN · +3H</button>
