@@ -1,10 +1,6 @@
 (() => {
     'use strict';
-    // Each footer reports only the markup and network resources belonging to
-    // its own card. Resource Timing is visit-scoped and includes cached bodies.
-    const byteLength = value => window.TextEncoder
-        ? new TextEncoder().encode(value).length
-        : new Blob([value]).size;
+    // Every footer reports network-transferred bytes only; cache hits are zero.
     const formatBytes = bytes => !Number.isFinite(bytes) || bytes <= 0 ? '0 KB'
         : bytes >= 1024 * 1024 ? (bytes / (1024 * 1024)).toFixed(2) + ' MB'
         : (bytes / 1024).toFixed(1) + ' KB';
@@ -22,7 +18,8 @@
         radar: { downloaded: 0, seen: new Set() },
         'weather-map': { downloaded: 0, seen: new Set() },
         moon: { downloaded: 0, seen: new Set() },
-        tide: { downloaded: 0, seen: new Set() }
+        tide: { downloaded: 0, seen: new Set() },
+        sharedMoonTide: { downloaded: 0, seen: new Set() }
     };
     // The dashboard total reports network-transferred bytes only. Cached
     // responses (transferSize === 0) must never inflate the downloaded figure.
@@ -43,9 +40,10 @@
         const path = url.pathname;
         if (path.endsWith('/api/weather-map-tile.php') ||
             path.endsWith('/api/weather-map-observation-tile.php')) return 'weather-map';
+        if (path.endsWith('/api/moon-tide-snapshot.php')) return 'sharedMoonTide';
         if (path.endsWith('/api/tides.php') ||
             (path.endsWith('/api/open-meteo-proxy.php') && url.searchParams.get('endpoint') === 'marine')) return 'tide';
-        if (path.endsWith('/api/moon-tide-snapshot.php') || path.endsWith('/assets/moon-lroc-2k.jpg')) return 'moon';
+        if (path.endsWith('/assets/moon-lroc-2k.jpg')) return 'moon';
         return null;
     };
 
@@ -72,8 +70,9 @@
                 value = 'TOTAL PAGE · ' + formatBytes(pageNetwork.downloaded) + ' downloaded';
             } else {
                 const stats = network[key];
+                const shared = (key === 'moon' || key === 'tide') ? network.sharedMoonTide.downloaded : 0;
                 const downloadLabel = key === 'weather-map' ? 'tiles downloaded' : 'downloaded';
-                value = formatBytes(stats.downloaded) + ' ' + downloadLabel;
+                value = formatBytes(stats.downloaded + shared) + ' ' + downloadLabel;
             }
             nodes.forEach(node => { node.textContent = value; });
         });
