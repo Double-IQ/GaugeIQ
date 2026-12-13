@@ -114,6 +114,18 @@ final class MoonTideSnapshotService
         return $data;
     }
 
+    private function marine(float $lat, float $lon): array
+    {
+        $params = [
+            'latitude' => $lat,
+            'longitude' => $lon,
+            'hourly' => 'sea_surface_temperature,wave_height,wave_direction,wave_period,wind_wave_height,wind_wave_direction,wind_wave_period,swell_wave_height,swell_wave_direction,swell_wave_period',
+            'forecast_days' => 2,
+            'timezone' => 'Africa/Johannesburg',
+        ];
+        return $this->tideRequest('https://marine-api.open-meteo.com/v1/marine?' . http_build_query($params));
+    }
+
     private function tides(float $lat,float $lon,DateTimeImmutable $at): array
     {
         $start=$at->setTimezone(new DateTimeZone('UTC'));
@@ -169,6 +181,17 @@ final class MoonTideSnapshotService
         } catch (Throwable $tideError) {
             error_log('GaugeIQ hourly tide refresh failed: '.$tideError->getMessage());
             $payload['tides']=['extremes'=>null,'timeline'=>null,'error'=>$tideError->getMessage()];
+        }
+        try {
+            // The Wave Buoy uses the same hourly dashboard snapshot. It must
+            // never make its own browser-side marine-model request.
+            $payload['marine'] = $this->marine($lat, $lon);
+        } catch (Throwable $marineError) {
+            error_log('GaugeIQ hourly marine refresh failed: ' . $marineError->getMessage());
+            $previous = json_decode($this->setting('moon_tide_snapshot_location_' . $locationId), true);
+            $payload['marine'] = is_array($previous['marine'] ?? null)
+                ? $previous['marine']
+                : ['error' => $marineError->getMessage()];
         }
         $this->save('moon_tide_snapshot_location_'.$locationId,json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR));
         $this->save('moon_tide_snapshot_location_'.$locationId.'_updated_at',$now->format(DATE_ATOM));
