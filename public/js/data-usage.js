@@ -39,7 +39,8 @@
         catch { return null; }
         const path = url.pathname;
         if (path.endsWith('/api/weather-map-tile.php') ||
-            path.endsWith('/api/weather-map-observation-tile.php')) return 'weather-map';
+            path.endsWith('/api/weather-map-observation-tile.php') ||
+            path.endsWith('/api/weather-map-proxy.php')) return 'weather-map';
         if (path.endsWith('/api/moon-tide-snapshot.php')) return 'sharedMoonTide';
         if (path.endsWith('/api/tides.php') ||
             (path.endsWith('/api/open-meteo-proxy.php') && url.searchParams.get('endpoint') === 'marine')) return 'tide';
