@@ -76,7 +76,7 @@ jobs:
             --output-dir artifacts/rendered/pair \
             --image-format jpeg \
             --duration 3.0 \
-            --still-time 1.5 \
+            --still-time 0.5 \
             --bitrate 10 --maxrate 10 --minrate 10 --bufsize 10 \
             --name NIGHTSHIFT
           python /tmp/Video2LivePhoto/video2livephoto.py \
