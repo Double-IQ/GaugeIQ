@@ -7,7 +7,6 @@
 
     const cards = {
         weather: { selector: '.temperature-summary-card', output: ['weatherDataUsage'] },
-        radar: { selector: '.rainfall-radar-card', output: ['radarDataUsage'] },
         'weather-map': { selector: '#weatherMapView', output: ['weatherMapDataUsage'] },
         moon: { selector: '#moonHudCard', output: ['moonCardDataUsage'] },
         tide: { selector: '#tideHud', output: ['moonTideDataUsage'] }
@@ -15,12 +14,22 @@
     // All footers report network-transferred bytes only. DOM/HTML estimates
     // and cached response bodies are not downloaded data.
     const network = {
-        radar: { downloaded: 0, seen: new Set() },
         'weather-map': { downloaded: 0, seen: new Set() },
         moon: { downloaded: 0, seen: new Set() },
         tide: { downloaded: 0, seen: new Set() },
-        sharedMoonTide: { downloaded: 0, seen: new Set() }
     };
+    // The Moon, Tide and Wave Buoy payloads are embedded in the initial
+    // dashboard response. Attribute each actual JSON payload to its own card;
+    // do not count the whole HTML document or count the shared snapshot twice.
+    try {
+        const snapshot = JSON.parse(document.getElementById('moonTideSnapshotData')?.textContent || 'null');
+        const payloadBytes = value => value == null ? 0 : new TextEncoder().encode(JSON.stringify(value)).length;
+        if (snapshot) {
+            network.moon.downloaded += payloadBytes(snapshot.astronomy);
+            network.tide.downloaded += payloadBytes(snapshot.tides) + payloadBytes(snapshot.marine);
+        }
+    } catch { /* Missing snapshot is reflected as zero downloaded card data. */ }
+
     // The dashboard total reports network-transferred bytes only. Cached
     // responses (transferSize === 0) must never inflate the downloaded figure.
     const pageNetwork = { downloaded: 0, seen: new Set() };
@@ -41,7 +50,6 @@
         if (path.endsWith('/api/weather-map-tile.php') ||
             path.endsWith('/api/weather-map-observation-tile.php') ||
             path.endsWith('/api/weather-map-proxy.php')) return 'weather-map';
-        if (path.endsWith('/api/moon-tide-snapshot.php')) return 'sharedMoonTide';
         if (path.endsWith('/api/tides.php') ||
             (path.endsWith('/api/open-meteo-proxy.php') && url.searchParams.get('endpoint') === 'marine')) return 'tide';
         if (path.endsWith('/assets/moon-lroc-2k.jpg')) return 'moon';
@@ -71,9 +79,8 @@
                 value = 'TOTAL PAGE · ' + formatBytes(pageNetwork.downloaded) + ' downloaded';
             } else {
                 const stats = network[key];
-                const shared = (key === 'moon' || key === 'tide') ? network.sharedMoonTide.downloaded : 0;
                 const downloadLabel = key === 'weather-map' ? 'tiles downloaded' : 'downloaded';
-                value = formatBytes(stats.downloaded + shared) + ' ' + downloadLabel;
+                value = formatBytes(stats.downloaded) + ' ' + downloadLabel;
             }
             nodes.forEach(node => { node.textContent = value; });
         });
