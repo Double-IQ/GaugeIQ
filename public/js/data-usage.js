@@ -18,7 +18,7 @@
         weather: 'weatherDataUsage',
         radar: 'radarDataUsage',
         'weather-map': 'weatherMapDataUsage',
-        'moon-tide': 'moonTideDataUsage'
+        'moon-tide': ['moonTideDataUsage', 'moonCardDataUsage']
     };
     const payload = {};
     Object.entries(selectors).forEach(([key, selector]) => {
@@ -50,17 +50,19 @@
     };
     function render() {
         Object.entries(outputIds).forEach(([key, id]) => {
-            const node = document.getElementById(id);
-            if (!node) return;
+            const nodes = (Array.isArray(id) ? id : [id]).map(nodeId => document.getElementById(nodeId)).filter(Boolean);
+            if (!nodes.length) return;
             const pageText = '~' + formatBytes(payload[key] || 0) + ' page data';
+            let value;
             if (key === 'weather-map' || key === 'moon-tide') {
                 const stats = network[key];
                 const label = key === 'weather-map' ? 'tiles downloaded' : 'downloaded';
-                node.textContent = pageText + ' · ' + formatBytes(stats.downloaded) + ' ' + label
+                value = pageText + ' · ' + formatBytes(stats.downloaded) + ' ' + label
                     + (stats.cached ? ' · ' + formatBytes(stats.cached) + ' cached' : '');
             } else {
-                node.textContent = pageText + ' · included in dashboard load';
+                value = pageText + ' · included in dashboard load';
             }
+            nodes.forEach(node => { node.textContent = value; });
         });
     }
     if (window.performance && performance.getEntriesByType) {

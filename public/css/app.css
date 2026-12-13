@@ -8301,3 +8301,14 @@ body.gaugeiq-menu-open{overflow:hidden}
 #tideHud .tide-compact-toggle:hover,#tideHud .tide-compact-toggle:focus-visible{border-color:rgba(104,210,255,.8);color:#fff;outline:none}
 #tideHud .tide-compact-toggle:focus-visible{box-shadow:0 0 0 2px rgba(104,210,255,.2)}
 @media(max-width:380px){#tideHud .tide-data-usage-footer,#tideHud .tide-card-footer{gap:5px;font-size:6px}#tideHud .tide-compact-toggle{padding:5px 7px;font-size:7px}}
+
+
+/* Moon card footer mirrors the tide card's two-row data / identity layout. */
+#moonHudCard .moon-data-usage-footer{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px}
+#moonHudCard .moon-data-usage-footer #moonCardDataUsage{text-align:center}
+#moonHudCard .moon-card-footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+#moonHudCard .moon-card-footer>span:last-child{text-align:right}
+#moonHudCard .moon-compact-toggle{appearance:none;border:1px solid rgba(104,210,255,.38);border-radius:3px;padding:5px 10px;background:rgba(30,63,60,.16);color:var(--mth-cyan);font:700 8px ui-monospace,monospace;letter-spacing:.1em;cursor:pointer}
+#moonHudCard .moon-compact-toggle:hover,#moonHudCard .moon-compact-toggle:focus-visible{border-color:rgba(104,210,255,.8);color:#fff;outline:none}
+#moonHudCard .moon-compact-toggle:focus-visible{box-shadow:0 0 0 2px rgba(104,210,255,.2)}
+@media(max-width:380px){#moonHudCard .moon-data-usage-footer,#moonHudCard .moon-card-footer{gap:5px;font-size:6px}#moonHudCard .moon-compact-toggle{padding:5px 7px;font-size:7px}}

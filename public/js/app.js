@@ -1917,6 +1917,19 @@ if (wviCompactToggle && wviCard && wviCardContent) {
     });
 }
 
+const moonCompactToggle = document.getElementById('moonCompactToggle');
+const moonCard = moonCompactToggle?.closest('#moonHudCard');
+const moonCardContent = document.getElementById('moonCardContent');
+if (moonCompactToggle && moonCard && moonCardContent) {
+    moonCompactToggle.addEventListener('click', () => {
+        const compact = moonCard.classList.toggle('is-compact');
+        moonCardContent.hidden = compact;
+        moonCompactToggle.textContent = compact ? 'MAXIMISE' : 'MINIMIZE';
+        moonCompactToggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
+        moonCompactToggle.setAttribute('aria-label', compact ? 'Maximise moon card content' : 'Minimise moon card content');
+    });
+}
+
 const tideCompactToggle = document.getElementById('tideCompactToggle');
 const tideCard = tideCompactToggle?.closest('#tideHud');
 const tideCardContent = document.getElementById('tideCardContent');
