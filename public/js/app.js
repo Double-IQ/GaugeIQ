@@ -513,30 +513,7 @@ if (windGauge) {
 
  
 const status = document.getElementById('status');
-const notifyButton = document.getElementById('notifyButton');
-const notificationEnabledNote = document.getElementById('notificationEnabledNote');
-const temperatureAlertsStatus = document.getElementById('temperatureAlertsStatus');
 const historyStatus = document.getElementById('historyStatus');
-let deferredInstallPrompt = null;
-let installedThisSession = false;
-
-function isInstalledPWA() {
-    return installedThisSession || window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
-}
-
-function updateInstallButton() {
-    if (!notifyButton) return;
-    const installed = isInstalledPWA();
-    notifyButton.textContent = installed ? 'Enable alerts' : 'Install';
-    notifyButton.setAttribute('aria-label', installed ? 'Enable GaugeIQ alerts' : 'Install GaugeIQ as an app');
-}
-
-function setTemperatureAlertsStatus(state) {
-    if (!temperatureAlertsStatus) return;
-    const labels = { enabled: 'Enabled', disabled: 'Disabled', na: 'N/A' };
-    temperatureAlertsStatus.dataset.state = state;
-    temperatureAlertsStatus.innerHTML = 'Alerts: <b>' + (labels[state] || labels.na) + '</b>';
-}
 
 function setTopNotificationStatus(state) {
     const indicator = document.getElementById('topNotificationStatus');
@@ -556,9 +533,6 @@ function setTopNotificationStatus(state) {
 }
 
 function showNotificationsEnabledUI() {
-    if (notifyButton) notifyButton.hidden = true;
-    if (notificationEnabledNote) notificationEnabledNote.hidden = false;
-    setTemperatureAlertsStatus('enabled');
     setTopNotificationStatus('on');
 }
 
@@ -648,53 +622,6 @@ if ('serviceWorker' in navigator) {
         });
 }
 
-function isSamsungInternet() {
-    return /SamsungBrowser/i.test(navigator.userAgent);
-}
-
-window.addEventListener('beforeinstallprompt', event => {
-    // Samsung Internet has a reported Android PWA wrapper issue that can trigger
-    // Play Protect's outdated-target warning. Prefer Chrome's installer there.
-    event.preventDefault();
-    deferredInstallPrompt = isSamsungInternet() ? null : event;
-});
-
-window.addEventListener('appinstalled', () => {
-    deferredInstallPrompt = null;
-    installedThisSession = true;
-    updateInstallButton();
-    if (status) status.textContent = 'GaugeIQ has been installed. Open it from your home screen to enable alerts.';
-});
-
-window.matchMedia('(display-mode: standalone)').addEventListener?.('change', updateInstallButton);
-window.addEventListener('pageshow', updateInstallButton);
-updateInstallButton();
-
-async function installGaugeIQ() {
-    if (isInstalledPWA()) return false;
-
-    if (deferredInstallPrompt) {
-        const installPrompt = deferredInstallPrompt;
-        deferredInstallPrompt = null;
-        await installPrompt.prompt();
-        const choice = await installPrompt.userChoice;
-        if (choice.outcome === 'accepted') {
-            if (status) status.textContent = 'Installation accepted. Follow any remaining browser prompts to finish installing GaugeIQ.';
-        } else if (status) {
-            status.textContent = 'Installation was cancelled. You can install GaugeIQ later from this button or your browser menu.';
-        }
-        return true;
-    }
-
-    const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
-        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-    if (status) {
-        status.textContent = isIOS
-            ? 'To install GaugeIQ, open this page in Safari, tap Share, choose Add to Home Screen, and enable Open as Web App if shown.'
-            : 'To install GaugeIQ as an app, open this page in Chrome and use the menu’s “Install app” option if available. If only “Add to Home screen” is offered, the browser has not provided the PWA installer.';
-    }
-    return true;
-}
 
 const notificationRepairDialog = document.getElementById('notificationRepairDialog');
 const notificationRepairButton = document.getElementById('notificationRepairButton');
@@ -775,63 +702,39 @@ if (topNotificationIndicator) {
 }
 
 async function showAlertsOnIfAlreadyEnabled() {
-    if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
-        setTemperatureAlertsStatus('na');
-        return;
-    }
-    setTemperatureAlertsStatus('disabled');
     setTopNotificationStatus('off');
+    if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) return;
     if (Notification.permission !== 'granted') return;
-    try {
-        const response = await fetch('../api/push-config.php', { cache: 'no-store' });
-        if (!response.ok) return;
-        const { publicKey } = await response.json();
 
-        const registration = await getRegistration();
-        const subscription = await getCurrentPushSubscription(registration, publicKey, false);
+    try {
+        // Read the existing browser subscription first so the dashboard status
+        // does not wait for PHP or the server's push-configuration endpoint.
+        const registration = await navigator.serviceWorker.getRegistration();
+        const subscription = registration ? await registration.pushManager.getSubscription() : null;
         if (!subscription) {
             notificationRepairRequired = true;
             setTopNotificationStatus('error');
-            setTemperatureAlertsStatus('disabled');
             return;
         }
 
-        // Only confirm this device as enabled when its browser subscription
-        // was created with the public key currently configured on the server.
-        await savePushSubscription(subscription);
         showNotificationsEnabledUI();
+
+        // Verify the subscription key in the background. Do not POST an
+        // unchanged subscription on every dashboard load.
+        const response = await fetch('../api/push-config.php', { cache: 'no-store' });
+        if (!response.ok) return;
+        const { publicKey } = await response.json();
+        if (publicKey && !pushSubscriptionMatchesKey(subscription, publicKey)) {
+            notificationRepairRequired = true;
+            setTopNotificationStatus('error');
+        }
     } catch {
-        // Keep Enable alerts visible unless the server confirms this device.
-        setTemperatureAlertsStatus('disabled');
+        // A temporary server check failure must not delay or erase the
+        // locally confirmed browser notification state.
     }
 }
 
 showAlertsOnIfAlreadyEnabled();
-
-if (notifyButton) {
-    notifyButton.addEventListener('click', async () => {
-        try {
-            const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) ||
-                (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-            if (!isInstalledPWA() && isIOS) {
-                window.location.href = 'https://github.com/Double-IQ/GaugeIQ#install-gaugeiq';
-                return;
-            }
-            if (!isInstalledPWA()) {
-                await installGaugeIQ();
-                return;
-            }
-            if (!('Notification' in window) || !('PushManager' in window)) {
-                throw new Error('This browser does not support Web Push notifications.');
-            }
-            const permission = await Notification.requestPermission();
-            if (permission !== 'granted') throw new Error('Notification permission was not granted.');
-            await enablePushNotifications();
-        } catch (error) {
-            if (status) status.textContent = error instanceof Error ? error.message : 'Unable to install GaugeIQ or enable notifications.';
-        }
-    });
-}
 
 function formatChartTime(value, hours, timeZone) {
     const date = new Date(value);
