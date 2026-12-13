@@ -185,7 +185,7 @@ final class MoonTideSnapshotService
         try {
             // The Wave Buoy uses the same hourly dashboard snapshot. It must
             // never make its own browser-side marine-model request.
-            $payload['marine'] = $this->marine($lat, $lon);
+            $payload['marine'] = $this->marine(-32.9895, 27.9505);
         } catch (Throwable $marineError) {
             error_log('GaugeIQ hourly marine refresh failed: ' . $marineError->getMessage());
             $previous = json_decode($this->setting('moon_tide_snapshot_location_' . $locationId), true);
