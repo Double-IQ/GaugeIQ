@@ -1393,6 +1393,7 @@ if ($current && !empty($current['observed_at'])) {
             <div><p class="mth-kicker">LUNAR TELEMETRY</p><h2 id="moonTideTitle">MOON</h2><p class="mth-subtitle">LUNAR TELEMETRY <span>·</span> <span data-mth-location><?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></span></p></div>
             <span class="mth-live"><i></i> SYSTEM ONLINE</span>
         </div>
+        <div id="moonCardContent">
         <div class="mth-section mth-lunar">
             <div class="mth-section-head"><span class="mth-index">01</span><div><strong>LUNAR TRACKING</strong><small>PHASE / ILLUMINATION / CYCLE</small></div><span class="mth-section-state">LIVE CALC</span></div>
             <div class="mth-lunar-grid">
@@ -1428,7 +1429,9 @@ if ($current && !empty($current['observed_at'])) {
             </div>
             <p class="mth-note">Earth stays centred while the camera follows your location. Sun and Moon directions use calculated celestial coordinates; orbital distances are visually compressed and are not to scale.</p>
         </div>
-        <div class="mth-footer"><span>GQ // MTH-01</span><span>ASTRONOMICAL VALUES ARE CALCULATED LOCALLY</span><span>MOON DATA</span></div>
+        </div>
+        <div class="mth-footer data-usage-footer moon-data-usage-footer" data-usage-section="moon-tide"><span>DATA USAGE</span><span id="moonCardDataUsage">Measuring lunar data…</span><span>THIS VISIT</span></div>
+        <div class="mth-footer moon-card-footer"><span>G-IQ // MOON-01</span><button type="button" class="mth-compact-toggle moon-compact-toggle" id="moonCompactToggle" aria-expanded="true" aria-controls="moonCardContent">MINIMIZE</button><span>LUNAR DATA</span></div>
     </section>
 
     <section class="moon-tide-hud-card card" id="tideHud" aria-labelledby="tideHudTitle"
