@@ -1,16 +1,15 @@
-# GaugeIQ iPhone Wallpaper Draft
+# Animated iPhone Wallpaper Concept
 
-These are lightweight, editable SVG artwork drafts (no GIF and no generated image credits).
+A cinematic, fictional network-routing / hacker-interface wallpaper concept. This is **not GaugeIQ** and it does not connect to real servers.
 
-- `gaugeiq-lockscreen.svg`: portrait Lock Screen composition with clear upper space for the iOS clock.
-- `gaugeiq-home.svg`: matching Home Screen composition with the map panel higher and atmospheric metric tiles below.
+## Artwork
+- `gaugeiq-lockscreen.svg`: matching portrait still composition with the upper area kept clear for the iOS clock.
+- `gaugeiq-home.svg`: matching Home Screen still composition.
+- `network-wallpaper-preview.html`: browser preview with animated route pulses, node activity, and rotating connection logs.
 
-## Important iPhone limitation
+## iPhone format limitation
+The SVGs are still-image source artwork. The HTML file is an animated preview, not an iPhone wallpaper format. iOS does not run HTML, CSS, JavaScript, or SVG animation as a wallpaper.
 
-SVG is a source artwork format, not an iPhone Live Photo. These files are static wallpaper drafts. A real animated Lock Screen version must be exported as a paired still image and motion asset, packaged as a genuine Apple Live Photo, and tested on the target iPhone/iOS version. iOS may restrict when Live Photo motion plays. The Home Screen should use the matching static export.
+To install actual motion as an iPhone wallpaper, the animation must be rendered to a compatible video/still pair and packaged/imported as a genuine Live Photo, then tested on the target iOS version. This repository draft does not yet contain that packaged Live Photo. The Home Screen can use the matching static image.
 
-The map/radar artwork in this draft is illustrative only; it is not connected to live GaugeIQ observations or map tiles.
-
-## Export
-
-Open either SVG in a modern browser or vector editor and export to a 1290 × 2796 PNG/JPEG for a static wallpaper. Keep the SVG source so colours and layout can be refined without regenerating artwork.
+All locations, routes, encryption labels, and connection states are fictional visual effects. Nothing here indicates real traffic, a VPN, or an active encrypted connection.
