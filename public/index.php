@@ -1463,7 +1463,6 @@ if ($current && !empty($current['observed_at'])) {
             <p class="mth-note">Earth stays centred while the camera follows your location. Sun and Moon directions use calculated celestial coordinates; orbital distances are visually compressed and are not to scale.</p>
         </div>
         </div>
-        <div class="mth-footer data-usage-footer moon-data-usage-footer" data-usage-section="moon-tide"><span>DATA USAGE</span><span id="moonCardDataUsage">Measuring lunar data…</span><span>THIS VISIT</span></div>
         <div class="mth-footer moon-card-footer"><span>G-IQ // MOON-01</span><button type="button" class="mth-compact-toggle moon-compact-toggle" id="moonCompactToggle" aria-expanded="true" aria-controls="moonCardContent">MINIMIZE</button><span>LUNAR DATA</span></div>
     </section>
 
@@ -1518,7 +1517,6 @@ if ($current && !empty($current['observed_at'])) {
         <p class="wave-buoy-footnote">WAVE MOTION DRIVEN BY OPEN-METEO MARINE MODEL DATA · NOT LIVE PHYSICAL BUOY MEASUREMENTS</p>
         </section>
         </div>
-        <div class="mth-footer data-usage-footer tide-data-usage-footer" data-usage-section="moon-tide"><span>DATA USAGE</span><span id="moonTideDataUsage">Measuring tide data…</span><span>THIS VISIT</span></div>
         <div class="mth-footer tide-card-footer"><span>G-IQ // TIDE-01</span><button type="button" class="mth-compact-toggle tide-compact-toggle" id="tideCompactToggle" aria-expanded="true" aria-controls="tideCardContent">MINIMIZE</button><span>COASTAL PREDICTION</span></div>
     </section>
     </div>
