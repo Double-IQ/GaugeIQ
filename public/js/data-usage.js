@@ -16,19 +16,13 @@
         moon: { selector: '#moonHudCard', output: ['moonCardDataUsage'] },
         tide: { selector: '#tideHud', output: ['moonTideDataUsage'] }
     };
-    const payload = {};
-    Object.entries(cards).forEach(([key, card]) => {
-        const element = document.querySelector(card.selector);
-        if (!element) return;
-        const clone = element.cloneNode(true);
-        clone.querySelectorAll('.data-usage-footer').forEach(node => node.remove());
-        payload[key] = byteLength(clone.outerHTML);
-    });
-
+    // All footers report network-transferred bytes only. DOM/HTML estimates
+    // and cached response bodies are not downloaded data.
     const network = {
-        'weather-map': { downloaded: 0, cached: 0, seen: new Set() },
-        moon: { downloaded: 0, cached: 0, seen: new Set() },
-        tide: { downloaded: 0, cached: 0, seen: new Set() }
+        radar: { downloaded: 0, seen: new Set() },
+        'weather-map': { downloaded: 0, seen: new Set() },
+        moon: { downloaded: 0, seen: new Set() },
+        tide: { downloaded: 0, seen: new Set() }
     };
     // The dashboard total reports network-transferred bytes only. Cached
     // responses (transferSize === 0) must never inflate the downloaded figure.
@@ -51,7 +45,7 @@
             path.endsWith('/api/weather-map-observation-tile.php')) return 'weather-map';
         if (path.endsWith('/api/tides.php') ||
             (path.endsWith('/api/open-meteo-proxy.php') && url.searchParams.get('endpoint') === 'marine')) return 'tide';
-        if (path.endsWith('/assets/moon-lroc-2k.jpg')) return 'moon';
+        if (path.endsWith('/api/moon-tide-snapshot.php') || path.endsWith('/assets/moon-lroc-2k.jpg')) return 'moon';
         return null;
     };
 
@@ -64,9 +58,7 @@
             if (network[key].seen.has(identity)) return;
             network[key].seen.add(identity);
             const transfer = Number(entry.transferSize) || 0;
-            const body = Number(entry.encodedBodySize) || 0;
             if (transfer > 0) network[key].downloaded += transfer;
-            else if (body > 0) network[key].cached += body;
         });
         render();
     };
@@ -75,17 +67,13 @@
         Object.entries(cards).forEach(([key, card]) => {
             const nodes = card.output.map(id => document.getElementById(id)).filter(Boolean);
             if (!nodes.length) return;
-            const pageText = '~' + formatBytes(payload[key] || 0) + ' page data';
             let value;
             if (key === 'weather') {
                 value = 'TOTAL PAGE · ' + formatBytes(pageNetwork.downloaded) + ' downloaded';
-            } else if (network[key]) {
+            } else {
                 const stats = network[key];
                 const downloadLabel = key === 'weather-map' ? 'tiles downloaded' : 'downloaded';
-                value = pageText + ' · ' + formatBytes(stats.downloaded) + ' ' + downloadLabel
-                    + (stats.cached ? ' · ' + formatBytes(stats.cached) + ' cached' : '');
-            } else {
-                value = key === 'radar' ? pageText : pageText + ' · included in dashboard load';
+                value = formatBytes(stats.downloaded) + ' ' + downloadLabel;
             }
             nodes.forEach(node => { node.textContent = value; });
         });
