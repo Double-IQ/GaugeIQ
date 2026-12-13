@@ -232,6 +232,15 @@ $moonTideSnapshotJson = json_encode(
     $moonTideSnapshot,
     JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES
 ) ?: 'null';
+$moonSnapshotPayloadBytes = $moonTideSnapshot && isset($moonTideSnapshot['astronomy'])
+    ? strlen((string)json_encode($moonTideSnapshot['astronomy'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES))
+    : 0;
+$tideSnapshotPayloadBytes = $moonTideSnapshot
+    ? strlen((string)json_encode([
+        'tides' => $moonTideSnapshot['tides'] ?? null,
+        'marine' => $moonTideSnapshot['marine'] ?? null,
+    ], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES))
+    : 0;
 
 $lastRefreshedLabel = 'Last updated — waiting for the first scheduled server check';
 if ($current && !empty($current['observed_at'])) {
@@ -265,7 +274,7 @@ if ($current && !empty($current['observed_at'])) {
 <title>GaugeIQ</title>
 </head>
 <body data-weather-formulas="<?= htmlspecialchars((string)$weatherFormulaJson, ENT_QUOTES, 'UTF-8') ?>" data-monitor-last-success-at="<?= htmlspecialchars((string)($lastMonitorAt ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-location-id="<?= $locationId ?>">
-<script type="application/json" id="moonTideSnapshotData"><?= $moonTideSnapshotJson ?></script>
+<script type="application/json" id="moonTideSnapshotData" data-moon-payload-bytes="<?= (int)$moonSnapshotPayloadBytes ?>" data-tide-payload-bytes="<?= (int)$tideSnapshotPayloadBytes ?>"><?= $moonTideSnapshotJson ?></script>
 <div id="gaugeiqLoadingScreen" class="gaugeiq-loading-screen" role="status" aria-live="polite" aria-label="Loading GaugeIQ">
     <img src="/branding/gaugeiq-logo-dark-background-original.png" alt="GaugeIQ" width="300" height="120" fetchpriority="high">
     <p id="gaugeiqLoadingMessage">Loading your weather dashboard…</p>
