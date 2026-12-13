@@ -30,6 +30,17 @@
         moon: { downloaded: 0, cached: 0, seen: new Set() },
         tide: { downloaded: 0, cached: 0, seen: new Set() }
     };
+    const pageNetwork = { downloaded: 0, cached: 0, seen: new Set() };
+
+    const accountPageEntry = entry => {
+        const identity = entry.name + '|' + entry.startTime;
+        if (pageNetwork.seen.has(identity)) return;
+        pageNetwork.seen.add(identity);
+        const transfer = Number(entry.transferSize) || 0;
+        const body = Number(entry.encodedBodySize) || 0;
+        if (transfer > 0) pageNetwork.downloaded += transfer;
+        else if (body > 0) pageNetwork.cached += body;
+    };
 
     const classify = rawUrl => {
         let url;
@@ -46,6 +57,7 @@
 
     const consume = entries => {
         entries.forEach(entry => {
+            accountPageEntry(entry);
             const key = classify(entry.name);
             if (!key) return;
             const identity = entry.name + '|' + entry.startTime;
@@ -65,7 +77,10 @@
             if (!nodes.length) return;
             const pageText = '~' + formatBytes(payload[key] || 0) + ' page data';
             let value;
-            if (network[key]) {
+            if (key === 'weather') {
+                value = 'TOTAL PAGE · ' + formatBytes(pageNetwork.downloaded) + ' downloaded'
+                    + (pageNetwork.cached ? ' · ' + formatBytes(pageNetwork.cached) + ' cached' : '');
+            } else if (network[key]) {
                 const stats = network[key];
                 const downloadLabel = key === 'weather-map' ? 'tiles downloaded' : 'downloaded';
                 value = pageText + ' · ' + formatBytes(stats.downloaded) + ' ' + downloadLabel
@@ -78,6 +93,8 @@
     }
 
     if (window.performance && performance.getEntriesByType) {
+        const navigationEntries = performance.getEntriesByType('navigation');
+        navigationEntries.forEach(accountPageEntry);
         consume(performance.getEntriesByType('resource'));
         if ('PerformanceObserver' in window) {
             try {
