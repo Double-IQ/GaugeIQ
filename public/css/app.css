@@ -7886,9 +7886,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 /* Keep the Rain Radar compact when fresh current and forecast data show no rain. */
 .rainfall-radar-card.is-compact .rainfall-radar-compass-controls,
-.rainfall-radar-card.is-compact .rainfall-radar-layout,
-.rainfall-radar-card.is-compact .rainfall-radar-consistency,
-.rainfall-radar-card.is-compact .rainfall-nowcast-footnote{
+.rainfall-radar-card.is-compact #rainfallRadarContent{
   display:none!important;
 }
 
