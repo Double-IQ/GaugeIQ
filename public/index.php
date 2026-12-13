@@ -1441,6 +1441,7 @@ if ($current && !empty($current['observed_at'])) {
             <div><p class="mth-kicker">COASTAL TELEMETRY</p><h2 id="tideHudTitle">TIDE</h2><p class="mth-subtitle">LOCAL TIDE MONITOR <span>·</span> <span data-mth-location><?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></span></p></div>
             <span class="mth-live"><i></i> SYSTEM ONLINE</span>
         </div>
+        <div id="tideCardContent">
         <div class="mth-section mth-tides">
             <div class="mth-section-head"><span class="mth-index">02</span><div><strong>LOCAL TIDE MONITOR</strong><small>COASTAL STATION HARMONICS</small></div><span class="mth-section-state mth-state-pending">DATA LINK PENDING</span></div>
             <div class="mth-tide-events"><div><small>NEXT HIGH WATER</small><strong id="mthNextHigh">—</strong><span id="mthNextHighTime">—</span></div><div><small>NEXT LOW WATER</small><strong id="mthNextLow">—</strong><span id="mthNextLowTime">—</span></div></div>
@@ -1480,8 +1481,9 @@ if ($current && !empty($current['observed_at'])) {
         </div>
         <p class="wave-buoy-footnote">WAVE MOTION DRIVEN BY OPEN-METEO MARINE MODEL DATA · NOT LIVE PHYSICAL BUOY MEASUREMENTS</p>
         </section>
-        <div class="mth-footer"><span>GQ // TIDE-01</span><span>LOCAL COASTAL PREDICTION</span><span>NO TIDE DATA FABRICATED</span></div>
-        <div class="mth-footer data-usage-footer" data-usage-section="moon-tide"><span>DATA USAGE</span><span id="moonTideDataUsage">Measuring tide data…</span><span>THIS VISIT</span></div>
+        </div>
+        <div class="mth-footer data-usage-footer tide-data-usage-footer" data-usage-section="moon-tide"><span>DATA USAGE</span><span id="moonTideDataUsage">Measuring tide data…</span><span>THIS VISIT</span></div>
+        <div class="mth-footer tide-card-footer"><span>G-IQ // TIDE-01</span><button type="button" class="mth-compact-toggle tide-compact-toggle" id="tideCompactToggle" aria-expanded="true" aria-controls="tideCardContent">MINIMIZE</button><span>COASTAL PREDICTION</span></div>
     </section>
     </div>
 
