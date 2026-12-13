@@ -12,19 +12,7 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     const overlay = root.querySelector('.wave-buoy-overlay');
     if (!canvas || !viewport) return;
 
-    // Nahoon Beach marine-model feed (same-origin GaugeIQ proxy used by Surf Report).
-    const marineEndpoint = '/api/open-meteo-proxy.php?';
-    const marineParams = new URLSearchParams({
-        endpoint: 'marine',
-        latitude: '-32.9895',
-        longitude: '27.9505',
-        hourly: 'sea_surface_temperature,wave_height,wave_direction,wave_period,wind_wave_height,wind_wave_direction,wind_wave_period,swell_wave_height,swell_wave_direction,swell_wave_period',
-        forecast_days: '2',
-        timezone: 'Africa/Johannesburg'
-    });
     let liveMarine = null;
-    let marineRefreshTimer = 0;
-    let marineRequestInFlight = false;
     let waveAmplitude = 0.38;
     let wavePeriodSeconds = 9;
     let waveDirectionRadians = Math.PI;
@@ -37,32 +25,27 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         if (overlay) overlay.textContent = detail;
     }
 
-    async function refreshMarineData() {
-        if (marineRequestInFlight) return;
-        marineRequestInFlight = true;
+    function loadDashboardMarineData() {
         try {
-            const response = await fetch(marineEndpoint + marineParams.toString(), { cache: 'no-store' });
-            if (!response.ok) throw new Error('Marine model HTTP ' + response.status);
-            const payload = await response.json();
-            const hourly = payload.hourly;
+            // Marine observations are embedded in the same hourly snapshot
+            // as Moon and Tide. The browser performs no separate data request.
+            const snapshotNode = document.getElementById('moonTideSnapshotData');
+            const snapshot = JSON.parse(snapshotNode?.textContent || 'null');
+            const payload = snapshot?.marine;
+            const hourly = payload?.hourly;
             if (!hourly || !Array.isArray(hourly.time) || !Array.isArray(hourly.wave_height) ||
                 !Array.isArray(hourly.wave_period) || !Array.isArray(hourly.wave_direction)) {
-                throw new Error('Marine model returned incomplete wave data');
+                throw new Error(payload?.error || 'Hourly marine snapshot unavailable');
             }
-            const now = Date.now();
-            // Use the closest model-valid hour, not the first future hour.
-            // This avoids applying a forecast hour early when the request
-            // happens near the half-hour boundary.
+            const referenceTime = Date.parse(snapshot.generatedAt);
+            const targetTime = Number.isFinite(referenceTime) ? referenceTime : Date.now();
             let index = 0;
             let closestDelta = Infinity;
             for (let i = 0; i < hourly.time.length; i++) {
                 const stamp = new Date(hourly.time[i]).getTime();
                 if (!Number.isFinite(stamp)) continue;
-                const delta = Math.abs(stamp - now);
-                if (delta < closestDelta) {
-                    closestDelta = delta;
-                    index = i;
-                }
+                const delta = Math.abs(stamp - targetTime);
+                if (delta < closestDelta) { closestDelta = delta; index = i; }
             }
             const finite = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) ? Number(value) : null;
             const seaTemperature = finite(hourly.sea_surface_temperature?.[index]);
@@ -70,12 +53,6 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
             const totalPeriod = finite(hourly.wave_period[index]);
             const totalDirection = finite(hourly.wave_direction[index]);
             if (totalHeight === null || totalPeriod === null || totalDirection === null) throw new Error('Current wave values unavailable');
-
-            // Render the two physical components separately. `wave_height` is
-            // the combined sea state; using it as the wind-wave component and
-            // then adding swell would count swell twice. Prefer the dedicated
-            // wind-wave fields, with the combined fields as a compatibility
-            // fallback for providers that omit component data.
             const windHeight = finite(hourly.wind_wave_height?.[index]) ?? totalHeight;
             const windPeriod = finite(hourly.wind_wave_period?.[index]) ?? totalPeriod;
             const windDirection = finite(hourly.wind_wave_direction?.[index]) ?? totalDirection;
@@ -83,21 +60,12 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
             const swellPeriod = finite(hourly.swell_wave_period?.[index]);
             const swellDirection = finite(hourly.swell_wave_direction?.[index]);
             liveMarine = { seaTemperature, height: totalHeight, windHeight, windPeriod, windDirection, swellHeight, swellPeriod, swellDirection, time: hourly.time[index] };
-
-            // Each component has its own height, wavelength, period and travel
-            // direction. Keep the established visual scale while letting the
-            // shorter wind sea ride over the longer underlying swell.
-            // Marine directions are reported as "coming from"; the surface
-            // travels in the opposite direction.
             waveAmplitude = THREE.MathUtils.clamp(windHeight * 0.43, 0.12, 1.25);
             wavePeriodSeconds = THREE.MathUtils.clamp(windPeriod, 4, 20);
             waveDirectionRadians = THREE.MathUtils.degToRad((windDirection + 180) % 360);
-            swellAmplitude = swellHeight === null ? waveAmplitude * 0.28 :
-                THREE.MathUtils.clamp(swellHeight * 0.43, 0.04, 0.48);
-            swellPeriodSeconds = swellPeriod === null ? wavePeriodSeconds * 1.2 :
-                THREE.MathUtils.clamp(swellPeriod, 5, 22);
+            swellAmplitude = swellHeight === null ? waveAmplitude * 0.28 : THREE.MathUtils.clamp(swellHeight * 0.43, 0.04, 0.48);
+            swellPeriodSeconds = swellPeriod === null ? wavePeriodSeconds * 1.2 : THREE.MathUtils.clamp(swellPeriod, 5, 22);
             swellDirectionRadians = THREE.MathUtils.degToRad(((swellDirection ?? windDirection) + 180) % 360);
-
             const stamp = new Date(liveMarine.time).toLocaleTimeString('en-ZA', {
                 hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Johannesburg'
             });
@@ -106,16 +74,11 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
                 (swellHeight === null ? 'N/A' : swellHeight.toFixed(1) + ' M') + ' / ' +
                 (swellPeriod === null ? 'N/A' : Math.round(swellPeriod) + ' S') + ' · ' + stamp);
         } catch (error) {
-            // Keep the last valid marine state if a refresh fails; only show simulation
-            // when no valid model response has ever been received.
-            if (!liveMarine) setMarineStatus('MODEL OFFLINE · SIMULATION', 'MARINE FEED UNAVAILABLE · SIMULATED WAVES');
-            else setMarineStatus('MODEL DATA · STALE', 'LAST MODEL DATA · ' + liveMarine.height.toFixed(1) + ' M · RETRYING');
-        } finally {
-            marineRequestInFlight = false;
+            setMarineStatus('MODEL OFFLINE · SIMULATION', 'HOURLY MARINE SNAPSHOT UNAVAILABLE · ' + (error?.message || 'WAITING FOR CRON'));
         }
     }
-    refreshMarineData();
-    marineRefreshTimer = window.setInterval(refreshMarineData, 30 * 60 * 1000);
+    loadDashboardMarineData();
+
 
     let renderer;
     try {
@@ -517,7 +480,6 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
         cancelAnimationFrame(frame);
         document.removeEventListener('visibilitychange', syncAnimation);
         if (visibilityObserver) visibilityObserver.disconnect();
-        window.clearInterval(marineRefreshTimer);
         resizeObserver.disconnect();
         renderer.dispose();
         oceanGeometry.dispose();
