@@ -47,10 +47,10 @@ jobs:
           with sync_playwright() as p:
               browser = p.chromium.launch()
               context = browser.new_context(
-                  viewport={"width": 390, "height": 845},
-                  device_scale_factor=2,
+                  viewport={"width": 720, "height": 1560},
+                  device_scale_factor=1,
                   record_video_dir="artifacts/raw",
-                  record_video_size={"width": 780, "height": 1690},
+                  record_video_size={"width": 720, "height": 1560},
               )
               page = context.new_page()
               page.goto(source.as_uri(), wait_until="load")
