@@ -1362,7 +1362,6 @@ if ($current && !empty($current['observed_at'])) {
                 ECMWF IFS forecast via Open-Meteo · not live radar · 25 km grid
             </p>
             </div>
-            <div class="mth-footer data-usage-footer" data-usage-section="radar"><span>DATA USAGE</span><span id="radarDataUsage">Calculating page payload…</span><span>THIS VISIT</span></div>
             <div class="mth-footer radar-card-footer"><span>G-IQ // RADAR-01</span><button type="button" class="mth-compact-toggle radar-compact-toggle" id="radarCompactToggle" aria-expanded="<?= $radarInitiallyCompact ? 'false' : 'true' ?>" aria-controls="rainfallRadarContent"><?= $radarInitiallyCompact ? 'MAXIMISE' : 'MINIMIZE' ?></button><span>RAINFALL RADAR</span></div>
         </article>
     <?php endif; ?>
