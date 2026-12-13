@@ -1,6 +1,7 @@
 (() => {
     'use strict';
-    // Every footer reports network-transferred bytes only; cache hits are zero.
+    // Resource requests count transferred bytes only (cache hits are zero).
+    // Embedded Moon/Tide snapshot fragments are counted from their exact JSON byte lengths.
     const formatBytes = bytes => !Number.isFinite(bytes) || bytes <= 0 ? '0 KB'
         : bytes >= 1024 * 1024 ? (bytes / (1024 * 1024)).toFixed(2) + ' MB'
         : (bytes / 1024).toFixed(1) + ' KB';
