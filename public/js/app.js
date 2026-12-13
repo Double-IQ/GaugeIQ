@@ -1904,44 +1904,42 @@ if (conditionsTrendReasonsToggle && conditionsTrendReasonsPanel) {
     });
 }
 
-const wviCompactToggle = document.getElementById('wviCompactToggle');
-const wviCard = wviCompactToggle?.closest('.weather-change-card');
-const wviCardContent = document.getElementById('wviCardContent');
-if (wviCompactToggle && wviCard && wviCardContent) {
-    wviCompactToggle.addEventListener('click', () => {
-        const compact = wviCard.classList.toggle('is-compact');
-        wviCardContent.hidden = compact;
-        wviCompactToggle.textContent = compact ? 'MAXIMISE' : 'MINIMIZE';
-        wviCompactToggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
-        wviCompactToggle.setAttribute('aria-label', compact ? 'Maximise Weather Volatility Index section' : 'Minimise Weather Volatility Index section');
+function bindPersistentCompactToggle(toggleId, cardSelector, contentId, storageKey, sectionName) {
+    const toggle = document.getElementById(toggleId);
+    const card = toggle?.closest(cardSelector);
+    const content = document.getElementById(contentId);
+    if (!toggle || !card || !content) return;
+
+    const applyState = compact => {
+        card.classList.toggle('is-compact', compact);
+        content.hidden = compact;
+        toggle.textContent = compact ? 'MAXIMISE' : 'MINIMIZE';
+        toggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
+        toggle.setAttribute('aria-label', (compact ? 'Maximise ' : 'Minimise ') + sectionName);
+    };
+
+    let compact = false;
+    try {
+        compact = window.localStorage.getItem(storageKey) === 'true';
+    } catch (error) {
+        // Keep the control usable when browser storage is unavailable.
+    }
+    applyState(compact);
+
+    toggle.addEventListener('click', () => {
+        compact = !compact;
+        applyState(compact);
+        try {
+            window.localStorage.setItem(storageKey, compact ? 'true' : 'false');
+        } catch (error) {
+            // The current-page state still works if persistence is blocked.
+        }
     });
 }
 
-const moonCompactToggle = document.getElementById('moonCompactToggle');
-const moonCard = moonCompactToggle?.closest('#moonHudCard');
-const moonCardContent = document.getElementById('moonCardContent');
-if (moonCompactToggle && moonCard && moonCardContent) {
-    moonCompactToggle.addEventListener('click', () => {
-        const compact = moonCard.classList.toggle('is-compact');
-        moonCardContent.hidden = compact;
-        moonCompactToggle.textContent = compact ? 'MAXIMISE' : 'MINIMIZE';
-        moonCompactToggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
-        moonCompactToggle.setAttribute('aria-label', compact ? 'Maximise moon card content' : 'Minimise moon card content');
-    });
-}
-
-const tideCompactToggle = document.getElementById('tideCompactToggle');
-const tideCard = tideCompactToggle?.closest('#tideHud');
-const tideCardContent = document.getElementById('tideCardContent');
-if (tideCompactToggle && tideCard && tideCardContent) {
-    tideCompactToggle.addEventListener('click', () => {
-        const compact = tideCard.classList.toggle('is-compact');
-        tideCardContent.hidden = compact;
-        tideCompactToggle.textContent = compact ? 'MAXIMISE' : 'MINIMIZE';
-        tideCompactToggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
-        tideCompactToggle.setAttribute('aria-label', compact ? 'Maximise tide card content' : 'Minimise tide card content');
-    });
-}
+bindPersistentCompactToggle('wviCompactToggle', '.weather-change-card', 'wviCardContent', 'gaugeiq.wvi.minimized', 'Weather Volatility Index section');
+bindPersistentCompactToggle('moonCompactToggle', '#moonHudCard', 'moonCardContent', 'gaugeiq.moon.minimized', 'moon card content');
+bindPersistentCompactToggle('tideCompactToggle', '#tideHud', 'tideCardContent', 'gaugeiq.tide.minimized', 'tide card content');
 
 const historyToggle = document.getElementById('historyToggle');
 const historyContent = document.getElementById('historyContent');
