@@ -1546,6 +1546,7 @@ if ($current && !empty($current['observed_at'])) {
             </div>
             <span class="mth-live"><i></i> SYSTEM ONLINE</span>
         </div>
+        <div id="conditionsTrendCardContent">
         <div class="mth-section">
             <div class="mth-section-head"><span class="mth-index">01</span><div><strong>CONDITION ASSESSMENT</strong><small>CURRENT DIRECTION / SIX-HOUR WINDOW</small></div><span class="mth-section-state">LIVE DATA</span></div>
             <div class="conditions-trend-result mth-trend-result">
@@ -1573,7 +1574,8 @@ if ($current && !empty($current['observed_at'])) {
                 <p>Falling pressure, developing rain, strengthening wind, increasing cloud cover and more severe weather codes support a Worsening classification. The opposite signals can support Improving. The combined directional score must reach ±2 to classify a trend; otherwise the result is Steady/no clear trend.</p>
             </details>
         </div>
-        <div class="mth-footer"><span>GQ // CT-01</span><span>ATMOSPHERIC MONITORING</span><span>NO DATA FABRICATED</span></div>
+        </div>
+        <div class="mth-footer"><span>G-IQ // CT-01</span><button type="button" class="mth-compact-toggle" id="conditionsTrendCompactToggle" aria-expanded="true" aria-controls="conditionsTrendCardContent">MINIMIZE</button><span>ATMOSPHERIC MONITORING</span></div>
     </section>
 
     <section class="card history-card" data-history-timezone="<?= htmlspecialchars($dashboardTimezone, ENT_QUOTES) ?>">
