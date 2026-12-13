@@ -71,7 +71,7 @@
                 value = pageText + ' · ' + formatBytes(stats.downloaded) + ' ' + downloadLabel
                     + (stats.cached ? ' · ' + formatBytes(stats.cached) + ' cached' : '');
             } else {
-                value = pageText + ' · included in dashboard load';
+                value = key === 'radar' ? pageText : pageText + ' · included in dashboard load';
             }
             nodes.forEach(node => { node.textContent = value; });
         });
