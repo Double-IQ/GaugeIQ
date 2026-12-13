@@ -210,6 +210,29 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 
 $weatherMapJsVersion = (string) (filemtime(__DIR__ . '/js/weather-map.js') ?: time());
 
+// Read the cron-generated Moon & Tide snapshot for inclusion in the initial
+// dashboard response. The dashboard never refreshes this data; cron owns it.
+$moonTideSnapshot = null;
+try {
+    $snapshotStmt = $pdo->prepare('SELECT value FROM gaugeiq_settings WHERE `key` = ? LIMIT 1');
+    $snapshotStmt->execute(['moon_tide_snapshot_location_' . $locationId]);
+    $snapshotRaw = $snapshotStmt->fetchColumn();
+    if (is_string($snapshotRaw) && $snapshotRaw !== '') {
+        $decodedSnapshot = json_decode($snapshotRaw, true);
+        if (is_array($decodedSnapshot)
+            && !empty($decodedSnapshot['generatedAt'])
+            && isset($decodedSnapshot['astronomy'], $decodedSnapshot['tides'])) {
+            $moonTideSnapshot = $decodedSnapshot;
+        }
+    }
+} catch (Throwable $snapshotReadError) {
+    error_log('GaugeIQ dashboard Moon & Tide snapshot read failed: ' . $snapshotReadError->getMessage());
+}
+$moonTideSnapshotJson = json_encode(
+    $moonTideSnapshot,
+    JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES
+) ?: 'null';
+
 $lastRefreshedLabel = 'Last updated — waiting for the first scheduled server check';
 if ($current && !empty($current['observed_at'])) {
     $lastRefreshedTimestamp = strtotime((string)$current['observed_at']);
@@ -241,7 +264,8 @@ if ($current && !empty($current['observed_at'])) {
 <script src="js/weather-map-prefetch-summary.js?v=20261204-prefetch-strip" defer></script>
 <title>GaugeIQ</title>
 </head>
-<body data-weather-formulas="<?= htmlspecialchars((string)$weatherFormulaJson, ENT_QUOTES, 'UTF-8') ?>" data-monitor-last-success-at="<?= htmlspecialchars((string)($lastMonitorAt ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-location-id="<?= $locationId ?>">
+<body data-weather-formulas="<?= htmlspecialchars((string)$weatherFormulaJson, ENT_QUOTES, 'UTF-8') ?>
+<script type="application/json" id="moonTideSnapshotData"><?= $moonTideSnapshotJson ?></script>" data-monitor-last-success-at="<?= htmlspecialchars((string)($lastMonitorAt ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-location-id="<?= $locationId ?>">
 <div id="gaugeiqLoadingScreen" class="gaugeiq-loading-screen" role="status" aria-live="polite" aria-label="Loading GaugeIQ">
     <img src="/branding/gaugeiq-logo-dark-background-original.png" alt="GaugeIQ" width="300" height="120" fetchpriority="high">
     <p id="gaugeiqLoadingMessage">Loading your weather dashboard…</p>
