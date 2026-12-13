@@ -30,16 +30,16 @@
         moon: { downloaded: 0, cached: 0, seen: new Set() },
         tide: { downloaded: 0, cached: 0, seen: new Set() }
     };
-    const pageNetwork = { downloaded: 0, cached: 0, seen: new Set() };
+    // The dashboard total reports network-transferred bytes only. Cached
+    // responses (transferSize === 0) must never inflate the downloaded figure.
+    const pageNetwork = { downloaded: 0, seen: new Set() };
 
     const accountPageEntry = entry => {
         const identity = entry.name + '|' + entry.startTime;
         if (pageNetwork.seen.has(identity)) return;
         pageNetwork.seen.add(identity);
         const transfer = Number(entry.transferSize) || 0;
-        const body = Number(entry.encodedBodySize) || 0;
         if (transfer > 0) pageNetwork.downloaded += transfer;
-        else if (body > 0) pageNetwork.cached += body;
     };
 
     const classify = rawUrl => {
@@ -78,8 +78,7 @@
             const pageText = '~' + formatBytes(payload[key] || 0) + ' page data';
             let value;
             if (key === 'weather') {
-                value = 'TOTAL PAGE · ' + formatBytes(pageNetwork.downloaded) + ' downloaded'
-                    + (pageNetwork.cached ? ' · ' + formatBytes(pageNetwork.cached) + ' cached' : '');
+                value = 'TOTAL PAGE · ' + formatBytes(pageNetwork.downloaded) + ' downloaded';
             } else if (network[key]) {
                 const stats = network[key];
                 const downloadLabel = key === 'weather-map' ? 'tiles downloaded' : 'downloaded';
