@@ -119,29 +119,44 @@ The required PHP extensions are:
 
 Fix any `MISSING` result before continuing.
 
-## 8. Configure the existing cron job
+## 8. Configure the monitoring cron job
 
-GaugeIQ uses one monitoring cron job. Keep the existing job running every 15 minutes:
+Keep the main monitoring job running every 15 minutes:
 
 ```
 php /home/ACCOUNT/GaugeIQ/cron/check-pressure.php
 ```
 
-Use the PHP CLI binary supplied by your host if cPanel requires an absolute executable path. You can check it from Terminal with:
+Use the PHP CLI binary supplied by your host if cPanel requires an absolute executable path. The main job handles pressure monitoring, alerts, Moon & Tide snapshots, and the other lightweight scheduled weather checks.
+
+## 9. Configure the independent EUMETSAT prefetch worker
+
+EUMETSAT satellite-frame downloads and image processing run as a separate PHP CLI cron job. This keeps that heavier workload out of the main monitoring process.
+
+In **cPanel → Cron Jobs**, add a second cron entry with this schedule:
+
+- Minute: `*/30`
+- Hour: `*`
+- Day: `*`
+- Month: `*`
+- Weekday: `*`
+
+Command:
 
 ```
-which php
+php /home/ACCOUNT/GaugeIQ/cron/prefetch-eumetsat-observations.php
 ```
 
-The existing `check-pressure.php` job also handles the server-side preparation tasks, with hourly freshness checks so they are not repeated unnecessarily:
+Replace `php` with the PHP 8.4 CLI executable path supplied by your host if needed. For example, use the same PHP CLI binary as the existing monitoring cron.
 
-- Refreshes the ECMWF map-frame schedule when it is stale.
-- Prefetches regional weather-map data when the hourly cache refresh is due.
-- Refreshes Moon & Tide snapshots for enabled locations when older than one hour.
-- Refreshes the ECMWF rainfall outlook when due.
+This worker:
+- Prepares the EUMETSAT observed satellite frames every 30 minutes.
+- Uses a lock to prevent overlapping runs.
+- Writes progress/status for the dashboard to read.
+- Publishes prepared cache files only through the existing frame-preparation logic, preserving the previous complete set if a run fails.
 
-**Do not create a separate hourly weather-preparation cron.** These tasks are already integrated into the existing monitoring cron.
-## 9. Connect the iPhone
+**Do not run this script through a browser URL.** It is a server-side CLI job. Keep the existing monitoring cron in place; the new entry is an additional scheduled job, not a replacement.
+## 10. Connect the iPhone
 
 1. Open GaugeIQ in Safari over HTTPS.
 2. Add it to the Home Screen.
@@ -151,7 +166,7 @@ The existing `check-pressure.php` job also handles the server-side preparation t
 
 The browser subscription is then saved in GaugeIQ's SQLite database.
 
-## 10. Configure weather alerts
+## 11. Configure weather alerts
 
 After installation, open:
 
@@ -169,7 +184,7 @@ Create the alerts you want GaugeIQ to evaluate. Examples include:
 
 The alert cooldown is per rule. It prevents the same rule from generating a notification on every cron run while its condition remains active.
 
-## 11. Test Web Push from the server
+## 12. Test Web Push from the server
 
 After the iPhone has enabled alerts, run:
 
@@ -185,7 +200,7 @@ GaugeIQ test alert sent to 1 device(s).
 
 The test command is deliberately server-side. GaugeIQ does not expose a public test-push endpoint that an anonymous visitor could use to trigger notifications to every registered device.
 
-## 12. Installing a production release
+## 13. Installing a production release
 
 A published GaugeIQ release package includes the Composer production dependencies in vendor/. Do not use GitHub's **Code → Download ZIP** for installation; that source archive does not contain vendor/.
 
@@ -201,7 +216,7 @@ For a new installation:
 
 You do not need to run Composer when using an official production release package.
 
-## 13. Administrator and updates
+## 14. Administrator and updates
 
 The installer creates an administrator account. Use:
 
