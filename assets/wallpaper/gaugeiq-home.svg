@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1290" height="2796" viewBox="0 0 1290 2796">
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#061323"/><stop offset=".6" stop-color="#071b2d"/><stop offset="1" stop-color="#020913"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#08717b" stop-opacity=".38"/><stop offset="1" stop-color="#08717b" stop-opacity="0"/></radialGradient>
+ <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#4cc5d0" stroke-opacity=".12" stroke-width="1.5"/></pattern>
+ <linearGradient id="rain"><stop stop-color="#00e5ff" stop-opacity=".15"/><stop offset=".5" stop-color="#a6ff00" stop-opacity=".7"/><stop offset="1" stop-color="#ff8c00" stop-opacity=".25"/></linearGradient>
+ <clipPath id="map"><rect x="112" y="610" width="1066" height="1066" rx="42"/></clipPath>
+</defs>
+<rect width="1290" height="2796" fill="url(#bg)"/><circle cx="1000" cy="1100" r="620" fill="url(#glow)"/>
+<g font-family="Arial,Helvetica,sans-serif">
+ <text x="112" y="190" fill="#72dbe5" font-size="28" letter-spacing="9" font-weight="700">GAUGEIQ</text>
+ <text x="112" y="244" fill="#7193a8" font-size="20" letter-spacing="5">ATMOSPHERIC INTELLIGENCE</text>
+ <g transform="translate(112 330)"><circle cx="12" cy="12" r="8" fill="#00e5a8"/><text x="38" y="20" fill="#9ac2ce" font-size="20" letter-spacing="4">SYSTEM ONLINE</text></g>
+ <text x="112" y="510" fill="#dff8fb" font-size="48" font-weight="600">Weather, observed.</text>
+ <text x="112" y="558" fill="#7097a9" font-size="22" letter-spacing="2">A live view of the atmosphere.</text>
+ <g clip-path="url(#map)">
+  <rect x="112" y="610" width="1066" height="1066" fill="#081b2a"/><rect x="112" y="610" width="1066" height="1066" fill="url(#grid)"/>
+  <path d="M-20 850L190 750 340 800 470 720 620 780 760 700 900 780 1080 730 1320 850 1320 1080 1120 1150 970 1080 810 1190 650 1110 480 1220 310 1120 130 1190 -20 1080Z" fill="#0a3440" opacity=".85"/>
+  <path d="M70 960L220 860 360 910 510 820 650 890 790 800 930 880 1120 830 1260 910" fill="none" stroke="#1d7180" stroke-width="7" opacity=".65"/>
+  <path d="M40 1270C210 1110 340 1250 480 1080S760 1010 860 1120 1060 1270 1260 1080" fill="none" stroke="#00c9df" stroke-width="34" opacity=".16"/>
+  <path d="M70 1300C240 1140 370 1280 510 1110S790 1040 890 1150 1090 1300 1290 1110" fill="none" stroke="#00e5ff" stroke-width="8" opacity=".75"/>
+  <path d="M240 740C350 830 360 960 500 1010S650 1150 640 1320 820 1460 1000 1540" fill="none" stroke="url(#rain)" stroke-width="72" opacity=".8"/>
+  <circle cx="650" cy="1143" r="390" fill="none" stroke="#00d8ed" stroke-opacity=".16" stroke-width="3"/><circle cx="650" cy="1143" r="270" fill="none" stroke="#00d8ed" stroke-opacity=".18" stroke-width="3"/><circle cx="650" cy="1143" r="145" fill="none" stroke="#00d8ed" stroke-opacity=".22" stroke-width="3"/>
+  <path d="M650 610V1676M112 1143H1178" stroke="#00d8ed" stroke-opacity=".22" stroke-width="2"/><path d="M650 1143L950 850" stroke="#00e5ff" stroke-width="5" opacity=".8"/><circle cx="650" cy="1143" r="12" fill="#e8ffff"/>
+ </g>
+ <rect x="112" y="610" width="1066" height="1066" rx="42" fill="none" stroke="#3a9ca9" stroke-opacity=".55" stroke-width="3"/>
+ <text x="154" y="690" fill="#9bdbe2" font-size="22" letter-spacing="5">OBSERVED WEATHER FIELD</text>
+ <text x="112" y="1810" fill="#6f9caf" font-size="20" letter-spacing="5">ATMOSPHERIC SIGNALS</text>
+ <g transform="translate(112 1880)">
+  <rect width="330" height="220" rx="28" fill="#0b2031" stroke="#24586a" stroke-width="2"/><rect x="368" width="330" height="220" rx="28" fill="#0b2031" stroke="#24586a" stroke-width="2"/><rect x="736" width="330" height="220" rx="28" fill="#0b2031" stroke="#24586a" stroke-width="2"/>
+  <g fill="#7097a9" font-size="18" letter-spacing="3"><text x="28" y="48">PRESSURE</text><text x="396" y="48">WIND</text><text x="764" y="48">HUMIDITY</text></g>
+  <g fill="#e2f7fb" font-size="48" font-weight="600"><text x="28" y="125">—</text><text x="396" y="125">—</text><text x="764" y="125">—</text></g>
+  <g fill="#63899b" font-size="17"><text x="28" y="164">hPa</text><text x="396" y="164">km/h</text><text x="764" y="164">%</text></g>
+ </g>
+ <g fill="none" stroke="#28566a" stroke-width="2"><path d="M112 2240H1178"/><path d="M112 2340H1178"/></g>
+ <text x="112" y="2310" fill="#4f7e91" font-size="18" letter-spacing="4">GAUGEIQ  •  WEATHER, OBSERVED</text>
+ <text x="112" y="2410" fill="#63899b" font-size="18" letter-spacing="3">DARK MODE / DEEP OCEAN PALETTE</text>
+</g></svg>
