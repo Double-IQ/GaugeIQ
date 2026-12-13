@@ -1940,6 +1940,7 @@ function bindPersistentCompactToggle(toggleId, cardSelector, contentId, storageK
 bindPersistentCompactToggle('wviCompactToggle', '.weather-change-card', 'wviCardContent', 'gaugeiq.wvi.minimized', 'Weather Volatility Index section');
 bindPersistentCompactToggle('moonCompactToggle', '#moonHudCard', 'moonCardContent', 'gaugeiq.moon.minimized', 'moon card content');
 bindPersistentCompactToggle('tideCompactToggle', '#tideHud', 'tideCardContent', 'gaugeiq.tide.minimized', 'tide card content');
+bindPersistentCompactToggle('conditionsTrendCompactToggle', '.conditions-trend-card', 'conditionsTrendCardContent', 'gaugeiq.conditionsTrend.minimized', 'Conditions Trend content');
 
 const historyToggle = document.getElementById('historyToggle');
 const historyContent = document.getElementById('historyContent');
