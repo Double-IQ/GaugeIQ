@@ -763,15 +763,7 @@
     }
     updateEarthMoonTracker(now);
 
-    function tideUrl(mode, start, end, stationId = null) {
-        const params = new URLSearchParams({
-            mode, latitude: String(lat), longitude: String(lon),
-            start: start.toISOString(), end: end.toISOString(), units: 'meters'
-        });
-        if (stationId) params.set('station', stationId);
-        return 'api/tides.php?' + params.toString();
-    }
-    async function fetchTidePayload(mode, start, end, stationId = null, timeoutMs = 30000) {
+    async function readTideSnapshotPayload(mode) {
         const payload = mode === 'extremes'
             ? serverSnapshot.tides.extremes
             : serverSnapshot.tides.timeline;
@@ -932,14 +924,12 @@
         const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
         const extremesEnd = new Date(start.getTime() + 4 * 86400000);
 
-        // Start both documented coordinate-based requests together. The timeline
-        // must not wait for the high/low response before it can even begin loading.
-        // Both responses are still checked against the same resolved station before
-        // any curve is shown.
+        // Read both products from the single hourly snapshot embedded in the
+        // dashboard response; opening the Tide card performs no network requests.
         const graphMessage = $('mthGraphMessage');
         if (graphMessage) graphMessage.textContent = 'Connecting to the tide prediction service…';
-        const extremesRequest = fetchTidePayload('extremes',start,extremesEnd, null,15000);
-        const timelineRequest = fetchTidePayload('timeline',start,end,null,15000);
+        const extremesRequest = readTideSnapshotPayload('extremes');
+        const timelineRequest = readTideSnapshotPayload('timeline');
 
         const extremesUi = extremesRequest.then(extremesPayload => {
             const station = extremesPayload.station || {};
@@ -996,9 +986,7 @@
             $('mthTideDistance').textContent = 'PREDICTION OFFLINE';
         });
 
-        // The 24-hour curve is an independent product of the timeline endpoint.
-        // Never hold it behind the separate extremes/high-low request: that
-        // endpoint may fail even when the timeline is valid.
+        // Render the 24-hour curve independently of the high/low event readout.
         let resolvedTimelinePayload = null;
         const timelineUi = timelineRequest.then(timelinePayload => {
             resolvedTimelinePayload = timelinePayload;
