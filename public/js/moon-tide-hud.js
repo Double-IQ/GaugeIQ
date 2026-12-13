@@ -12,21 +12,20 @@
 
     let serverSnapshot = null;
     try {
-        const snapshotResponse = await fetch('api/moon-tide-snapshot.php?location=' + encodeURIComponent(root.dataset.locationId || '1'), {
-            headers: { Accept: 'application/json' }, cache: 'no-store'
-        });
-        if (!snapshotResponse.ok) throw new Error('Hourly Moon & Tide snapshot unavailable (HTTP ' + snapshotResponse.status + ').');
-        serverSnapshot = await snapshotResponse.json();
-        if (!serverSnapshot.generatedAt || !serverSnapshot.astronomy || !serverSnapshot.tides) {
-            throw new Error('The server returned an incomplete Moon & Tide snapshot.');
+        // The hourly cron snapshot is embedded in the initial dashboard HTML,
+        // just like other dashboard data. No second browser request is needed.
+        const snapshotNode = $('moonTideSnapshotData');
+        serverSnapshot = JSON.parse(snapshotNode?.textContent || 'null');
+        if (!serverSnapshot || !serverSnapshot.generatedAt || !serverSnapshot.astronomy || !serverSnapshot.tides) {
+            throw new Error('The hourly cron has not produced a usable Moon & Tide snapshot.');
         }
     } catch (snapshotError) {
         const live = root.querySelector('.mth-live');
         if (live) live.textContent = 'SNAPSHOT UNAVAILABLE';
         const status = $('mthTideStatus');
         const message = $('mthTideMessage');
-        if (status) if (status) status.textContent = 'HOURLY SNAPSHOT UNAVAILABLE';
-        if (message) if (message) message.textContent = 'GaugeIQ could not retrieve the latest server-generated Moon & Tide data. ' + snapshotError.message;
+        if (status) status.textContent = 'HOURLY SNAPSHOT UNAVAILABLE';
+        if (message) message.textContent = 'GaugeIQ could not read the server-generated Moon & Tide data included with the dashboard. ' + snapshotError.message;
         const graphMessage = $('mthGraphMessage');
         if (graphMessage) { graphMessage.hidden = false; graphMessage.textContent = 'Waiting for the next successful hourly server refresh.'; }
         return;
