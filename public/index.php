@@ -233,7 +233,7 @@ $moonTideSnapshotJson = json_encode(
     JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES
 ) ?: 'null';
 $moonSnapshotPayloadBytes = $moonTideSnapshot && isset($moonTideSnapshot['astronomy'])
-    ? strlen((string)json_encode($moonTideSnapshot['astronomy'], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES))
+    ? strlen((string)json_encode(['astronomy' => $moonTideSnapshot['astronomy']], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES))
     : 0;
 $tideSnapshotPayloadBytes = $moonTideSnapshot
     ? strlen((string)json_encode([
