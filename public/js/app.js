@@ -1917,6 +1917,19 @@ if (wviCompactToggle && wviCard && wviCardContent) {
     });
 }
 
+const tideCompactToggle = document.getElementById('tideCompactToggle');
+const tideCard = tideCompactToggle?.closest('#tideHud');
+const tideCardContent = document.getElementById('tideCardContent');
+if (tideCompactToggle && tideCard && tideCardContent) {
+    tideCompactToggle.addEventListener('click', () => {
+        const compact = tideCard.classList.toggle('is-compact');
+        tideCardContent.hidden = compact;
+        tideCompactToggle.textContent = compact ? 'MAXIMISE' : 'MINIMIZE';
+        tideCompactToggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
+        tideCompactToggle.setAttribute('aria-label', compact ? 'Maximise tide card content' : 'Minimise tide card content');
+    });
+}
+
 const historyToggle = document.getElementById('historyToggle');
 const historyContent = document.getElementById('historyContent');
 let historyHasLoaded = false;
