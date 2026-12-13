@@ -8291,13 +8291,30 @@ body.gaugeiq-menu-open{overflow:hidden}
 @media(max-width:380px){.rainfall-radar-card .radar-card-footer{gap:5px;font-size:6px}.rainfall-radar-card .radar-compact-toggle{padding:5px 7px;font-size:7px}}
 
 
-/* Rain Radar status typography mirrors the Moon card's section-state label. */
-.rainfall-radar-card > .wind-hud-heading > .rainfall-radar-status-stack .rainfall-radar-system-status{
-  display:inline-flex;align-items:center;gap:0;padding:0;border:0;border-radius:0;
-  background:transparent;color:#7db9ff;font-family:inherit;font-size:10px;
-  line-height:1.2;font-weight:700;letter-spacing:.02em;white-space:nowrap;
+/* Match the Rain Radar header status to the Moon card's SYSTEM ONLINE indicator. */
+.rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-system-status{
+  display:inline-flex;align-items:center;gap:6px;padding:6px 8px;
+  border:1px solid rgba(159,202,141,.3);border-radius:4px;
+  background:transparent;color:var(--mth-green);
+  font:700 9px ui-monospace,monospace;letter-spacing:.08em;line-height:1.2;
+  white-space:nowrap;
 }
-.rainfall-radar-card > .wind-hud-heading > .rainfall-radar-status-stack .rainfall-radar-system-status i{display:none}
-.rainfall-radar-card > .wind-hud-heading > .rainfall-radar-status-stack .rainfall-radar-system-status.is-online,
-.rainfall-radar-card > .wind-hud-heading > .rainfall-radar-status-stack .rainfall-radar-system-status.is-no-data,
-.rainfall-radar-card > .wind-hud-heading > .rainfall-radar-status-stack .rainfall-radar-system-status.is-offline{color:#7db9ff;background:transparent;border-color:transparent}
+.rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-system-status i{
+  display:block;flex:0 0 6px;width:6px;height:6px;border-radius:50%;
+  background:#9fca8d;box-shadow:0 0 9px #9fca8d;
+}
+.rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-system-status.is-online{
+  color:var(--mth-green);background:transparent;border-color:rgba(159,202,141,.3);
+}
+.rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-system-status.is-no-data{
+  color:#e7b84d;background:transparent;border-color:rgba(231,184,77,.3);
+}
+.rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-system-status.is-no-data i{
+  background:#e7b84d;box-shadow:0 0 9px #e7b84d;
+}
+.rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-system-status.is-offline{
+  color:#f07878;background:transparent;border-color:rgba(240,120,120,.3);
+}
+.rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-system-status.is-offline i{
+  background:#f07878;box-shadow:0 0 9px #f07878;
+}
