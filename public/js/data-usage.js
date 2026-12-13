@@ -21,14 +21,13 @@
     // The Moon, Tide and Wave Buoy payloads are embedded in the initial
     // dashboard response. Attribute each actual JSON payload to its own card;
     // do not count the whole HTML document or count the shared snapshot twice.
-    try {
-        const snapshot = JSON.parse(document.getElementById('moonTideSnapshotData')?.textContent || 'null');
-        const payloadBytes = value => value == null ? 0 : new TextEncoder().encode(JSON.stringify(value)).length;
-        if (snapshot) {
-            network.moon.downloaded += payloadBytes(snapshot.astronomy);
-            network.tide.downloaded += payloadBytes(snapshot.tides) + payloadBytes(snapshot.marine);
-        }
-    } catch { /* Missing snapshot is reflected as zero downloaded card data. */ }
+    const snapshotNode = document.getElementById('moonTideSnapshotData');
+    if (snapshotNode) {
+        // PHP measures the exact serialized JSON fragments embedded in the
+        // dashboard response, assigning Moon and Tide their own payload bytes.
+        network.moon.downloaded += Number(snapshotNode.dataset.moonPayloadBytes) || 0;
+        network.tide.downloaded += Number(snapshotNode.dataset.tidePayloadBytes) || 0;
+    }
 
     // The dashboard total reports network-transferred bytes only. Cached
     // responses (transferSize === 0) must never inflate the downloaded figure.
