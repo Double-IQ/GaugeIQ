@@ -2268,16 +2268,19 @@ updateNetworkDiagnostics();
     let rangeIndex = 0;
     let scanMode = 'forecast';
     const radarCard = document.querySelector('.rainfall-radar-card');
-    const radarExpandButton = document.getElementById('rainfallRadarExpandButton');
-    if (radarCard && radarExpandButton) {
-        radarExpandButton.addEventListener('click', () => {
-            const compact = radarCard.classList.toggle('is-compact');
-            radarExpandButton.setAttribute('aria-expanded', compact ? 'false' : 'true');
-            radarExpandButton.textContent = compact ? '+' : '−';
-            radarExpandButton.setAttribute('aria-label', compact ? 'Maximise radar' : 'Minimise radar');
-            radarExpandButton.title = compact ? 'Maximise radar' : 'Minimise radar';
+    const radarCompactToggle = document.getElementById('radarCompactToggle');
+    if (radarCard && radarCompactToggle) {
+        const syncRadarCompactToggle = () => {
+            const compact = radarCard.classList.contains('is-compact');
+            radarCompactToggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
+            radarCompactToggle.textContent = compact ? 'MAXIMISE' : 'MINIMIZE';
             syncRadarMotion();
+        };
+        radarCompactToggle.addEventListener('click', () => {
+            radarCard.classList.toggle('is-compact');
+            syncRadarCompactToggle();
         });
+        syncRadarCompactToggle();
     }
     const svgNs = 'http://www.w3.org/2000/svg';
     const byId = id => document.getElementById(id);
