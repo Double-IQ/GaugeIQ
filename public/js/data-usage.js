@@ -1,39 +1,49 @@
 (() => {
     'use strict';
-    // Card markup is delivered in the dashboard HTML. Its share is shown as
-    // an uncompressed payload estimate; additional downloads use Resource Timing.
+    // Each footer reports only the markup and network resources belonging to
+    // its own card. Resource Timing is visit-scoped and includes cached bodies.
     const byteLength = value => window.TextEncoder
         ? new TextEncoder().encode(value).length
         : new Blob([value]).size;
     const formatBytes = bytes => !Number.isFinite(bytes) || bytes <= 0 ? '0 KB'
         : bytes >= 1024 * 1024 ? (bytes / (1024 * 1024)).toFixed(2) + ' MB'
         : (bytes / 1024).toFixed(1) + ' KB';
-    const selectors = {
-        weather: '.temperature-summary-card',
-        radar: '.rainfall-radar-card',
-        'weather-map': '#weatherMapView',
-        'moon-tide': '#moonTideHud'
-    };
-    const outputIds = {
-        weather: 'weatherDataUsage',
-        radar: 'radarDataUsage',
-        'weather-map': 'weatherMapDataUsage',
-        'moon-tide': ['moonTideDataUsage', 'moonCardDataUsage']
+
+    const cards = {
+        weather: { selector: '.temperature-summary-card', output: ['weatherDataUsage'] },
+        radar: { selector: '.rainfall-radar-card', output: ['radarDataUsage'] },
+        'weather-map': { selector: '#weatherMapView', output: ['weatherMapDataUsage'] },
+        moon: { selector: '#moonHudCard', output: ['moonCardDataUsage'] },
+        tide: { selector: '#tideHud', output: ['moonTideDataUsage'] }
     };
     const payload = {};
-    Object.entries(selectors).forEach(([key, selector]) => {
-        const card = document.querySelector(selector);
-        if (!card) return;
-        const clone = card.cloneNode(true);
+    Object.entries(cards).forEach(([key, card]) => {
+        const element = document.querySelector(card.selector);
+        if (!element) return;
+        const clone = element.cloneNode(true);
         clone.querySelectorAll('.data-usage-footer').forEach(node => node.remove());
         payload[key] = byteLength(clone.outerHTML);
     });
+
     const network = {
         'weather-map': { downloaded: 0, cached: 0, seen: new Set() },
-        'moon-tide': { downloaded: 0, cached: 0, seen: new Set() }
+        moon: { downloaded: 0, cached: 0, seen: new Set() },
+        tide: { downloaded: 0, cached: 0, seen: new Set() }
     };
-    const classify = url => (url.includes('/api/weather-map-tile.php') || url.includes('/api/weather-map-observation-tile.php')) ? 'weather-map'
-        : (url.includes('/api/tides.php') || url.includes('lroc_color_2k.jpg')) ? 'moon-tide' : null;
+
+    const classify = rawUrl => {
+        let url;
+        try { url = new URL(rawUrl, window.location.href); }
+        catch { return null; }
+        const path = url.pathname;
+        if (path.endsWith('/api/weather-map-tile.php') ||
+            path.endsWith('/api/weather-map-observation-tile.php')) return 'weather-map';
+        if (path.endsWith('/api/tides.php') ||
+            (path.endsWith('/api/open-meteo-proxy.php') && url.searchParams.get('endpoint') === 'marine')) return 'tide';
+        if (path.endsWith('/assets/moon-lroc-2k.jpg')) return 'moon';
+        return null;
+    };
+
     const consume = entries => {
         entries.forEach(entry => {
             const key = classify(entry.name);
@@ -48,16 +58,17 @@
         });
         render();
     };
+
     function render() {
-        Object.entries(outputIds).forEach(([key, id]) => {
-            const nodes = (Array.isArray(id) ? id : [id]).map(nodeId => document.getElementById(nodeId)).filter(Boolean);
+        Object.entries(cards).forEach(([key, card]) => {
+            const nodes = card.output.map(id => document.getElementById(id)).filter(Boolean);
             if (!nodes.length) return;
             const pageText = '~' + formatBytes(payload[key] || 0) + ' page data';
             let value;
-            if (key === 'weather-map' || key === 'moon-tide') {
+            if (network[key]) {
                 const stats = network[key];
-                const label = key === 'weather-map' ? 'tiles downloaded' : 'downloaded';
-                value = pageText + ' · ' + formatBytes(stats.downloaded) + ' ' + label
+                const downloadLabel = key === 'weather-map' ? 'tiles downloaded' : 'downloaded';
+                value = pageText + ' · ' + formatBytes(stats.downloaded) + ' ' + downloadLabel
                     + (stats.cached ? ' · ' + formatBytes(stats.cached) + ' cached' : '');
             } else {
                 value = pageText + ' · included in dashboard load';
@@ -65,6 +76,7 @@
             nodes.forEach(node => { node.textContent = value; });
         });
     }
+
     if (window.performance && performance.getEntriesByType) {
         consume(performance.getEntriesByType('resource'));
         if ('PerformanceObserver' in window) {
