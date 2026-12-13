@@ -1236,7 +1236,6 @@ if ($current && !empty($current['observed_at'])) {
                     <span class="rainfall-radar-system-status is-<?= htmlspecialchars($radarSystemStatus, ENT_QUOTES) ?>" role="status" aria-live="polite">
                         <i aria-hidden="true"></i><?= htmlspecialchars($radarSystemStatusLabel, ENT_QUOTES) ?>
                     </span>
-                    <button type="button" class="rainfall-radar-expand-button" id="rainfallRadarExpandButton" aria-controls="rainfallRadarContent" aria-expanded="<?= $radarInitiallyCompact ? 'false' : 'true' ?>" aria-label="<?= $radarInitiallyCompact ? 'Maximise radar' : 'Minimise radar' ?>" title="<?= $radarInitiallyCompact ? 'Maximise radar' : 'Minimise radar' ?>"><?= $radarInitiallyCompact ? '+' : '−' ?></button>
                 </div>
                 <div class="rainfall-radar-compass-controls">
                     <div class="rainfall-radar-status-controls">
@@ -1249,6 +1248,7 @@ if ($current && !empty($current['observed_at'])) {
                     </div>
                 </div>
             </div>
+            <div id="rainfallRadarContent">
             <div class="rainfall-radar-layout">
                 <div class="rainfall-radar-scope-wrap">
                     
@@ -1337,7 +1337,9 @@ if ($current && !empty($current['observed_at'])) {
                 <?= $nowcastUpdatedAt !== false ? 'Analysis updated ' . htmlspecialchars((new DateTimeImmutable('@' . $nowcastUpdatedAt))->setTimezone(new DateTimeZone($dashboardTimezone))->format('H:i'), ENT_QUOTES) . ' · ' : '' ?>
                 ECMWF IFS forecast via Open-Meteo · not live radar · 25 km grid
             </p>
+            </div>
             <div class="mth-footer data-usage-footer" data-usage-section="radar"><span>DATA USAGE</span><span id="radarDataUsage">Calculating page payload…</span><span>THIS VISIT</span></div>
+            <div class="mth-footer radar-card-footer"><span>G-IQ // RADAR-01</span><button type="button" class="mth-compact-toggle radar-compact-toggle" id="radarCompactToggle" aria-expanded="<?= $radarInitiallyCompact ? 'false' : 'true' ?>" aria-controls="rainfallRadarContent"><?= $radarInitiallyCompact ? 'MAXIMISE' : 'MINIMIZE' ?></button><span>RAINFALL RADAR</span></div>
         </article>
     <?php endif; ?>
 
