@@ -8420,3 +8420,10 @@ body.gaugeiq-menu-open{overflow:hidden}
 .weather-map-prefetch-strip,
 .weather-map-prefetch-strip>span,
 .weather-map-prefetch-strip.weather-map-frame-info>span:nth-child(2){font-family:inherit;font-size:7px;font-weight:400;letter-spacing:.08em;line-height:1.35;font-variant-numeric:tabular-nums}
+
+
+/* Explicitly lock both strips to the same surface so surrounding elements cannot change their colour. */
+.weather-map-prefetch-strip,
+.weather-map-prefetch-strip.weather-map-frame-info{background:rgba(6,22,72,.18)}
+:root[data-theme="light"] .weather-map-prefetch-strip,
+:root[data-theme="light"] .weather-map-prefetch-strip.weather-map-frame-info{background:rgba(45,78,110,.06)}
