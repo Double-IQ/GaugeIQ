@@ -8427,3 +8427,10 @@ body.gaugeiq-menu-open{overflow:hidden}
 .weather-map-prefetch-strip.weather-map-frame-info{background:rgba(6,22,72,.18)}
 :root[data-theme="light"] .weather-map-prefetch-strip,
 :root[data-theme="light"] .weather-map-prefetch-strip.weather-map-frame-info{background:rgba(45,78,110,.06)}
+
+
+/* Tighten the divider-to-map transition and keep both telemetry strips equally compact. */
+.weather-map-prefetch-strip,
+.weather-map-prefetch-strip.weather-map-frame-info{min-height:0;padding-top:5px;padding-bottom:3px;margin-top:5px}
+.weather-map-prefetch-strip.weather-map-frame-info{margin-bottom:0}
+@media(max-width:480px){.weather-map-prefetch-strip,.weather-map-prefetch-strip.weather-map-frame-info{padding-top:5px;padding-bottom:3px;margin-top:5px}}
