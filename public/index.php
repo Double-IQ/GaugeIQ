@@ -1412,9 +1412,9 @@ if ($current && !empty($current['observed_at'])) {
                 · <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">Contains modified EUMETSAT Meteosat data (2026)</a>
             </div>
         </div>
-        <footer class="mth-footer weather-map-card-footer">
+        <footer class="mth-footer radar-card-footer">
             <span>G-IQ // SAT-01</span>
-            <button type="button" class="mth-compact-toggle weather-map-compact-toggle" id="weatherMapCreditsToggle" aria-expanded="true" aria-controls="weatherMapCreditsContent" aria-label="Minimise Credits &amp; Data Sources" title="Minimise Credits &amp; Data Sources"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
+            <button type="button" class="mth-compact-toggle radar-compact-toggle" id="weatherMapCreditsToggle" aria-expanded="true" aria-controls="weatherMapCreditsContent" aria-label="Minimise Credits &amp; Data Sources" title="Minimise Credits &amp; Data Sources"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
             <span>SATELLITE TELEMETRY</span>
         </footer>
     </section>
