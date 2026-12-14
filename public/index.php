@@ -1384,7 +1384,7 @@ if ($current && !empty($current['observed_at'])) {
                 <strong id="interactiveWeatherMapsTitle">Satellite View</strong>
                 <span class="gaugeiq-weather-map-subtitle">LIVE OBSERVATION</span>
             </div>
-            <div class="gaugeiq-weather-map-server-status is-checking" id="map-server-status" role="status" aria-live="polite">Checking…</div>
+            <div class="gaugeiq-weather-map-server-status is-loading" id="map-server-status" role="status" aria-live="polite">LOADING…</div>
             <div class="gaugeiq-weather-map-controls">
             </div>
         </header>
@@ -1397,7 +1397,6 @@ if ($current && !empty($current['observed_at'])) {
              data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
              data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
              data-location-id="<?= $locationId ?>">
-                        <div class="gaugeiq-weather-map-status" id="map-status" role="status">Loading interactive weather map…</div>
         </div>
         <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchLabel">Prefetch status · checking…</span><span id="weatherMapPrefetchTiles">— / —</span></div>
     </section>

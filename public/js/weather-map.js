@@ -367,16 +367,18 @@ protocolOptions.fileReaderConfig = {
         let animationFrameSourceAdder = null;
         function updateServerStatus(state) {
             if (!serverStatus) return;
-            serverStatus.classList.remove('is-online', 'is-offline', 'is-checking');
-            serverStatus.classList.add('is-' + state);
-            serverStatus.textContent = state === 'online' ? 'Online'
-                 : state === 'offline' ? 'Observation tiles unavailable'
-                : 'Checking server…';
+            serverStatus.classList.remove('is-online', 'is-offline', 'is-checking', 'is-loading');
+            const displayState = state === 'checking' ? 'loading' : state;
+            serverStatus.classList.add('is-' + displayState);
+            serverStatus.textContent = displayState === 'online' ? 'Online'
+                 : displayState === 'offline' ? 'Observation tiles unavailable'
+                : 'Loading…';
         }
 
         function setStatus(message) {
-            status.textContent = message;
-            status.hidden = !message;
+            // Loading and progress are represented by the toolbar status badge.
+            // Keep this compatibility hook inert so no overlay covers the map.
+            if (status) status.hidden = true;
         }
 
         function updateEumetsatHealth(schedule) {
@@ -694,7 +696,7 @@ protocolOptions.fileReaderConfig = {
                 clearAnimation();
             }
 
-            updateServerStatus('checking');
+            updateServerStatus('loading');
             const token = animationToken;
             animationPreparing = true;
             animationToggle.disabled = true;
