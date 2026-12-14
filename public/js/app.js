@@ -1,3 +1,24 @@
+// Credits card uses the same compact footer control as Rainfall Radar.
+(() => {
+    const card = document.querySelector('.weather-map-credits-card');
+    const toggle = document.getElementById('weatherMapCreditsToggle');
+    if (!card || !toggle) return;
+    const sync = () => {
+        const compact = card.classList.contains('is-compact');
+        toggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
+        toggle.innerHTML = compact
+            ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>'
+            : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>';
+        toggle.setAttribute('aria-label', (compact ? 'Maximise ' : 'Minimise ') + 'Credits & Data Sources');
+        toggle.title = (compact ? 'Maximise ' : 'Minimise ') + 'Credits & Data Sources';
+    };
+    toggle.addEventListener('click', () => {
+        card.classList.toggle('is-compact');
+        sync();
+    });
+    sync();
+})();
+
 // Only reload a resumed dashboard when the hourly cron has stored a newer
 // observation since this browser last loaded the dashboard. Reopening the app
 // must never initiate a weather-provider refresh.
