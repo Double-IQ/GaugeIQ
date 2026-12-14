@@ -239,7 +239,7 @@ protocolOptions.fileReaderConfig = {
             longitude: Number(mapElement?.dataset.longitude)
         };
         if (!mapElement || !Number.isFinite(config.latitude) || !Number.isFinite(config.longitude)) {
-            status.textContent = 'Map unavailable: location coordinates are missing.';
+            if (status) status.textContent = 'Map unavailable: location coordinates are missing.';
             throw new Error('GaugeIQ weather map configuration is missing or invalid.');
         }
 
