@@ -94,9 +94,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         if (!data.update_available) {
-            status.textContent = 'GaugeIQ is up to date (v' + currentVersion + ').';
             return;
         }
+        const updatePanel = document.querySelector('.admin-updates-panel');
+        if (updatePanel) updatePanel.hidden = false;
         if (data.package_ready !== true) {
             status.textContent = 'Version ' + latestVersion + ' is available, but its verified release package is not ready yet.';
             return;

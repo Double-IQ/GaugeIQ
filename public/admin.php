@@ -138,7 +138,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 <?php if ($notice): ?><div class="admin-notice"><?= h($notice) ?></div><?php endif; ?>
 <?php if ($errors): ?><div class="admin-notice admin-notice-error"><?php foreach ($errors as $error): ?><div><?= h($error) ?></div><?php endforeach; ?></div><?php endif; ?>
 
-<section class="admin-panel admin-updates-panel" aria-labelledby="updatesTitle">
+<section class="admin-panel admin-updates-panel" aria-labelledby="updatesTitle" hidden>
     <div class="admin-updates-icon" aria-hidden="true">↻</div>
     <div class="admin-updates-copy"><p class="admin-kicker">MAINTENANCE</p><h2 id="updatesTitle">Software updates</h2><p id="adminUpdateStatus" class="admin-muted">Checking for the latest release…</p></div>
     <div id="adminUpdateDetails" class="admin-update-details" hidden>
@@ -178,23 +178,6 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
         <?php if ($secondMonitorError): ?><p class="admin-monitor-warning"><?= htmlspecialchars($secondMonitorError, ENT_QUOTES) ?></p><?php endif; ?>
     </div>
     <?php endif; ?>
-    <section class="admin-prefetch-controls" aria-labelledby="eumetsatPrefetchTitle">
-        <div class="admin-prefetch-header">
-            <div class="admin-prefetch-heading">
-                <span class="admin-prefetch-icon" aria-hidden="true">◉</span>
-                <div>
-                    <p class="admin-prefetch-eyebrow">WEATHER MAP DATA</p>
-                    <h3 id="eumetsatPrefetchTitle">Satellite observations</h3>
-                    <p class="admin-muted">Seven genuine, synchronised observations at 30-minute intervals when available; otherwise four hourly observations. Both modes cover three hours. No interpolated frames.</p>
-                </div>
-            </div>
-            <p id="eumetsatPrefetchStatus" class="admin-prefetch-status" role="status" aria-live="polite">Checking prefetch status…</p>
-        </div>
-        <div class="admin-prefetch-actions">
-            <button id="runEumetsatPrefetch" class="admin-console-button admin-prefetch-button" type="button" data-csrf="<?= h($csrf) ?>">Prepare observed frames <span aria-hidden="true">→</span></button>
-            <button id="flushEumetsatFrames" class="admin-console-button admin-prefetch-button admin-prefetch-danger" type="button" data-csrf="<?= h($csrf) ?>">Flush all satellite frames</button>
-        </div>
-    </section>
 </section>
 
     <section class="eumetsat-health-card" id="eumetsatHealth" aria-labelledby="eumetsatHealthTitle" aria-live="polite">
@@ -264,8 +247,8 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 <footer class="admin-console-footer"><span>GAUGЕIQ · ADMINISTRATION</span><a href="./">Return to dashboard</a></footer>
 
 <script src="js/admin-interactions.js?v=20261120-admin-action-shine" defer></script>
-<script src="js/admin.js?v=20261204-update-check-fix" defer></script>
-<script src="js/admin-eumetsat-prefetch.js?v=20261206-result-only" defer></script>
+<script src="js/admin.js?v=20261214-hide-updates-until-available" defer></script>
+
 <script src="js/admin-eumetsat-health.js?v=20261204-live-health" defer></script>
 <script src="js/alerts.js?v=20261016-wvi-alerts" defer></script>
 </main>
