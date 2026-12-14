@@ -1816,9 +1816,12 @@ function bindPersistentCompactToggle(toggleId, cardSelector, contentId, storageK
     const applyState = compact => {
         card.classList.toggle('is-compact', compact);
         content.hidden = compact;
-        toggle.textContent = compact ? 'MAXIMISE' : 'MINIMIZE';
+        toggle.innerHTML = compact
+            ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>'
+            : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>';
         toggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
         toggle.setAttribute('aria-label', (compact ? 'Maximise ' : 'Minimise ') + sectionName);
+        toggle.title = (compact ? 'Maximise ' : 'Minimise ') + sectionName;
     };
 
     let compact = false;
@@ -2177,7 +2180,11 @@ updateNetworkDiagnostics();
         const syncRadarCompactToggle = () => {
             const compact = radarCard.classList.contains('is-compact');
             radarCompactToggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
-            radarCompactToggle.textContent = compact ? 'MAXIMISE' : 'MINIMIZE';
+            radarCompactToggle.innerHTML = compact
+                ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>'
+                : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>';
+            radarCompactToggle.setAttribute('aria-label', (compact ? 'Maximise ' : 'Minimise ') + 'rainfall radar');
+            radarCompactToggle.title = (compact ? 'Maximise ' : 'Minimise ') + 'rainfall radar';
             syncRadarMotion();
         };
         radarCompactToggle.addEventListener('click', () => {
