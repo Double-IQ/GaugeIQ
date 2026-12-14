@@ -548,14 +548,14 @@ if ($current && !empty($current['observed_at'])) {
                     <div class="temperature-conditions-inline" id="weatherConditions" aria-label="Conditions trend" role="img" aria-live="polite"><b class="conditions-status steady" aria-label="Steady">→</b></div>
                 </div>
             <?php else: ?><div class="metric-unavailable">Unavailable</div><?php endif; ?>
-            <div class="mth-footer data-usage-footer" data-usage-section="weather"><span>DATA USAGE</span><span id="weatherDataUsage">Calculating page payload…</span><span>THIS VISIT</span></div>
+            
         </article>
 
     <?php
     $forecastPreviewDays = [];
     $forecastTodayDate = (new DateTimeImmutable('now', new DateTimeZone($dashboardTimezone)))->format('Y-m-d');
     foreach ($forecast as $forecastDay) {
-        if (!is_array($forecastDay) || !is_string($forecastDay['date'] ?? null) || $forecastDay['date'] < $forecastTodayDate) {
+        if (!is_array($forecastDay) || !is_string($forecastDay['date'] ?? null) || $forecastDay['date'] <= $forecastTodayDate) {
             continue;
         }
         $forecastPreviewDays[] = $forecastDay;
