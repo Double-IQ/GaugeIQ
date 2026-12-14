@@ -8320,3 +8320,56 @@ body.gaugeiq-menu-open{overflow:hidden}
 .rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-system-status.is-offline i{
   background:#f07878;box-shadow:0 0 9px #f07878;
 }
+
+
+/* Match Weather Map server status sizing and typography to the Rain Radar status.
+   Keep each map server state independently coloured. */
+.gaugeiq-weather-map-server-status{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 8px;
+  border:1px solid rgba(159,202,141,.3);
+  border-radius:4px;
+  background:transparent;
+  color:var(--mth-green);
+  font:700 9px ui-monospace,monospace;
+  letter-spacing:.08em;
+  line-height:1.2;
+  white-space:nowrap;
+  backdrop-filter:none;
+}
+.gaugeiq-weather-map-server-status::before{
+  display:block;
+  flex:0 0 6px;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:#9fca8d;
+  box-shadow:0 0 9px #9fca8d;
+}
+.gaugeiq-weather-map-server-status.is-online{
+  color:var(--mth-green);
+  background:transparent;
+  border-color:rgba(159,202,141,.3);
+}
+.gaugeiq-weather-map-server-status.is-online::before{
+  background:#9fca8d;
+  box-shadow:0 0 9px #9fca8d;
+}
+.gaugeiq-weather-map-server-status.is-checking{
+  color:#e7b84d;
+  border-color:rgba(231,184,77,.3);
+}
+.gaugeiq-weather-map-server-status.is-checking::before{
+  background:#e7b84d;
+  box-shadow:0 0 9px #e7b84d;
+}
+.gaugeiq-weather-map-server-status.is-offline{
+  color:#f07878;
+  border-color:rgba(240,120,120,.3);
+}
+.gaugeiq-weather-map-server-status.is-offline::before{
+  background:#f07878;
+  box-shadow:0 0 9px #f07878;
+}
