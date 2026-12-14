@@ -12,11 +12,15 @@
   return g('year')+'/'+g('month')+'/'+g('day')+', '+g('hour')+':'+g('minute')+':'+g('second');
  };
 
- // One status snapshot per page load. A manual page refresh performs a new check.
+ // Refresh the tile count while a prefetch is actively running.
+ let pollHandle=null;
+ let firstLoad=true;
  async function loadSnapshot(){
-  strip.classList.remove('is-success','is-error','is-running');
-  label.textContent='Prefetch status · checking…';
-  tiles.textContent='—/— tiles';
+  if(firstLoad){
+   strip.classList.remove('is-error','is-running');
+   label.textContent='Prefetch status · checking…';
+   tiles.textContent='—/— tiles';
+  }
   try{
    const response=await fetch('api/weather-map-prefetch-status.php',{cache:'no-store'});
    if(!response.ok)throw new Error('HTTP '+response.status);
@@ -29,7 +33,6 @@
 
    if(data.status==='complete'){
     label.textContent='Prefetch completed · '+(time(data.finished_at)||'time unavailable')+' SAST';
-    strip.classList.add('is-success');
    }else if(data.status==='failed'){
     label.textContent='Prefetch failed · '+(time(data.finished_at)||time(data.updated_at)||'time unavailable')+' SAST';
     strip.classList.add('is-error');
@@ -41,10 +44,18 @@
    }else{
     label.textContent='Prefetch status · no run recorded';
    }
+   firstLoad=false;
+   if(data.status==='running'){
+    if(pollHandle===null)pollHandle=setInterval(loadSnapshot,2500);
+   }else if(pollHandle!==null){
+    clearInterval(pollHandle);
+    pollHandle=null;
+   }
   }catch(error){
    label.textContent='Prefetch status check failed'+(error&&error.message?' · '+error.message:'');
    tiles.textContent='—/— tiles';
    strip.classList.add('is-error');
+   if(pollHandle!==null){clearInterval(pollHandle);pollHandle=null;}
   }
  }
 
