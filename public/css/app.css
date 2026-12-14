@@ -8488,3 +8488,11 @@ body.gaugeiq-menu-open{overflow:hidden}
   border-bottom:0!important;
   padding-bottom:5px!important;
 }
+
+
+/* Keep the lower Weather Map prefetch status text aligned to the bottom of its strip. */
+#weatherMapPrefetchStrip{align-items:end}
+
+
+/* Hide the Credits & Data Sources heading together with its content when minimised. */
+.weather-map-credits-card.is-compact .weather-map-credits-heading{display:none!important}
