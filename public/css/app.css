@@ -8442,6 +8442,12 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 
 /* Satellite View identity: compact meteorology label, title and live-observation subtitle. */
+.weather-map-dashboard-card .gaugeiq-weather-map-toolbar{position:relative}
+.weather-map-dashboard-card .gaugeiq-weather-map-heading{padding-right:112px}
+.weather-map-dashboard-card .gaugeiq-weather-map-server-status{
+  position:absolute!important;top:13px;right:15px;left:auto;
+  align-self:auto!important;margin:0!important;z-index:2;
+}
 .gaugeiq-weather-map-toolbar{align-items:center}
 .gaugeiq-weather-map-heading{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-width:0}
 .gaugeiq-weather-map-heading .gaugeiq-weather-map-kicker,
