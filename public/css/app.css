@@ -8481,3 +8481,10 @@ body.gaugeiq-menu-open{overflow:hidden}
   0%,100%{opacity:1;box-shadow:0 0 9px #e7b84d}
   50%{opacity:.22;box-shadow:0 0 2px #e7b84d}
 }
+
+
+/* Tighten Satellite View heading: remove the divider and excess space beneath it. */
+.weather-map-dashboard-card .gaugeiq-weather-map-toolbar{
+  border-bottom:0!important;
+  padding-bottom:5px!important;
+}
