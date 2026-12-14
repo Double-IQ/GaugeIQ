@@ -1384,7 +1384,7 @@ if ($current && !empty($current['observed_at'])) {
                 <strong id="interactiveWeatherMapsTitle">Satellite View</strong>
                 <span class="gaugeiq-weather-map-subtitle">LIVE OBSERVATION</span>
             </div>
-            <div class="gaugeiq-weather-map-server-status is-checking" id="map-server-status" role="status" aria-live="polite">Checking server…</div>
+            <div class="gaugeiq-weather-map-server-status is-checking" id="map-server-status" role="status" aria-live="polite">Checking…</div>
             <div class="gaugeiq-weather-map-controls">
             </div>
         </header>
