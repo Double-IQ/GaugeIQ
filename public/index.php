@@ -1069,6 +1069,7 @@ if ($current && !empty($current['observed_at'])) {
                 <button type="button" class="wind-hud-compass-switch compass-status-toggle top-status-indicator is-off" id="windCompassButton" aria-label="Compass off. Activate to enable compass" title="Toggle compass" aria-pressed="false"><span class="top-status-dash" aria-hidden="true"></span><span class="compass-status-label">COMPASS</span></button>
             </div>
             <div class="wind-compass-onboarding" id="windCompassOnboarding" hidden role="status" aria-live="polite">Tap <strong>COMPASS</strong> to enable wind direction and rain radar orientation.</div>
+            <div id="windCardContent">
             <div class="wind-hud-top-layout">
                 <div class="wind-hud-compass-column">
             <div class="wind-hud-vector" role="img" aria-label="<?= $current ? htmlspecialchars('Wind from ' . $windDirection . ' at ' . number_format($windDegrees, 0) . ' degrees, travelling towards ' . PressureService::directionLabel($windToDegrees) . ' at ' . number_format($windToDegrees, 0) . ' degrees', ENT_QUOTES) : 'Wind direction unavailable' ?>">
@@ -1128,7 +1129,7 @@ if ($current && !empty($current['observed_at'])) {
                         </div>
                         <div class="wind-telemetry" aria-label="Wind speed and gust readings">
                             <div class="wind-telemetry-row">
-                                <span class="wind-telemetry-label">CONSTANT</span>
+                                <span class="wind-telemetry-label">SPEED</span>
                                 <strong class="wind-telemetry-change <?= $windSpeedChangeClass ?>"><?= htmlspecialchars($windSpeedChangeDisplay, ENT_QUOTES) ?></strong>
                                 <strong class="wind-telemetry-value"><?= htmlspecialchars($windSpeedDisplay, ENT_QUOTES) ?> <small>km/h</small></strong>
                             </div>
@@ -1158,6 +1159,8 @@ if ($current && !empty($current['observed_at'])) {
                             <div class="climate-bar-sparkline-unavailable">24-hour wind history unavailable</div>
                         <?php endif; ?>
             </div>
+            </div>
+            <div class="mth-footer wind-card-footer"><span>G-IQ // WIND-01</span><button type="button" class="mth-compact-toggle" id="windCardCompactToggle" aria-expanded="true" aria-controls="windCardContent">MINIMIZE</button><span>WIND TELEMETRY</span></div>
         </article>
     </section>
 
