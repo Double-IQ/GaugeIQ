@@ -1128,7 +1128,7 @@ if ($current && !empty($current['observed_at'])) {
                         </div>
                         <div class="wind-telemetry" aria-label="Wind speed and gust readings">
                             <div class="wind-telemetry-row">
-                                <span class="wind-telemetry-label">CONSTANT</span>
+                                <span class="wind-telemetry-label">SPEED</span>
                                 <strong class="wind-telemetry-change <?= $windSpeedChangeClass ?>"><?= htmlspecialchars($windSpeedChangeDisplay, ENT_QUOTES) ?></strong>
                                 <strong class="wind-telemetry-value"><?= htmlspecialchars($windSpeedDisplay, ENT_QUOTES) ?> <small>km/h</small></strong>
                             </div>
