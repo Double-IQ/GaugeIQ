@@ -8441,3 +8441,13 @@ body.gaugeiq-menu-open{overflow:hidden}
 @media(max-width:480px){
   .weather-map-prefetch-strip.weather-map-frame-info{min-height:31px;margin:0 0 8px;padding:8px 0}
 }
+
+
+/* Satellite View identity: compact meteorology label, title and live-observation subtitle. */
+.gaugeiq-weather-map-toolbar{align-items:center}
+.gaugeiq-weather-map-heading{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-width:0}
+.gaugeiq-weather-map-heading .gaugeiq-weather-map-kicker,
+.gaugeiq-weather-map-heading .gaugeiq-weather-map-subtitle{display:block;max-width:100%;overflow:visible;text-overflow:clip;white-space:nowrap;font-size:9px;font-weight:650;letter-spacing:.12em;line-height:1.25;color:#9fb8df}
+.gaugeiq-weather-map-heading strong{display:block;font-size:17px;font-weight:750;line-height:1.2;color:#edf6ff;text-transform:uppercase;letter-spacing:.035em}
+.gaugeiq-weather-map-server-status{flex:0 0 auto;margin-left:auto}
+@media(max-width:480px){.gaugeiq-weather-map-toolbar{gap:8px;padding:11px 12px}.gaugeiq-weather-map-heading strong{font-size:16px}.gaugeiq-weather-map-heading .gaugeiq-weather-map-kicker,.gaugeiq-weather-map-heading .gaugeiq-weather-map-subtitle{font-size:8px}}
