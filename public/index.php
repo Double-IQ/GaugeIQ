@@ -1389,7 +1389,7 @@ if ($current && !empty($current['observed_at'])) {
         <div class="gaugeiq-weather-map-timeline">
             <button id="map-animation-toggle" class="gaugeiq-weather-map-action" type="button" aria-pressed="false" disabled>Play</button>
         </div>
-        <div class="mth-footer data-usage-footer" data-usage-section="weather-map"><span>DATA USAGE</span><span id="weatherMapDataUsage">Measuring weather tiles…</span><span>THIS VISIT</span></div>
+        <div class="mth-footer data-usage-footer weather-map-frame-info" data-usage-section="weather-map"><span id="weatherMapFeedDelay">FEED DELAY · —</span><span id="weatherMapMode">MODE · —</span><span id="weatherMapDisplayedFrame">FRAME · —</span></div>
         <div id="map" class="gaugeiq-weather-map-canvas"
              data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES, 'UTF-8') ?>"
              data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
