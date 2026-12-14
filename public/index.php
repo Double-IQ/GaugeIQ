@@ -1400,10 +1400,6 @@ if ($current && !empty($current['observed_at'])) {
                         <div class="gaugeiq-weather-map-status" id="map-status" role="status">Loading interactive weather map…</div>
         </div>
         <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchLabel">Prefetch status · checking…</span><span id="weatherMapPrefetchTiles">— / —</span></div>
-        <footer class="mth-footer weather-map-card-footer">
-            <span>G-IQ // SAT-01</span>
-            <span>SATELLITE TELEMETRY</span>
-        </footer>
     </section>
 
     <section class="weather-map-credits-card" aria-labelledby="weatherMapCreditsTitle">
@@ -1416,6 +1412,11 @@ if ($current && !empty($current['observed_at'])) {
             </div>
         </div>
     </section>
+        <footer class="mth-footer weather-map-card-footer">
+            <span>G-IQ // SAT-01</span>
+            <span>SATELLITE TELEMETRY</span>
+        </footer>
+
 
 
 
