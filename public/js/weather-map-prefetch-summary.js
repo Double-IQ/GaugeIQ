@@ -14,10 +14,13 @@
 
  // Refresh the tile count while a prefetch is actively running.
  let pollHandle=null;
+ let firstLoad=true;
  async function loadSnapshot(){
-  strip.classList.remove('is-error','is-running');
-  label.textContent='Prefetch status · checking…';
-  tiles.textContent='—/— tiles';
+  if(firstLoad){
+   strip.classList.remove('is-error','is-running');
+   label.textContent='Prefetch status · checking…';
+   tiles.textContent='—/— tiles';
+  }
   try{
    const response=await fetch('api/weather-map-prefetch-status.php',{cache:'no-store'});
    if(!response.ok)throw new Error('HTTP '+response.status);
@@ -41,6 +44,7 @@
    }else{
     label.textContent='Prefetch status · no run recorded';
    }
+   firstLoad=false;
    if(data.status==='running'){
     if(pollHandle===null)pollHandle=setInterval(loadSnapshot,2500);
    }else if(pollHandle!==null){
