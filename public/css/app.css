@@ -8493,6 +8493,9 @@ body.gaugeiq-menu-open{overflow:hidden}
 /* Keep the lower Weather Map prefetch status text aligned to the bottom of its strip. */
 #weatherMapPrefetchStrip{align-items:end}
 
+/* Remove the residual blank space beneath the Weather Map prefetch strip. */
+#weatherMapPrefetchStrip{min-height:0;margin-bottom:0;padding-bottom:0}
+
 
 /* Hide the Credits & Data Sources heading together with its content when minimised. */
 .weather-map-credits-card.is-compact .weather-map-credits-heading{display:none!important}
