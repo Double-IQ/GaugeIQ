@@ -7482,7 +7482,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 /* Compact prefetch summary above the weather map, using the existing data-footer visual language. */
 .weather-map-prefetch-strip{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 0;padding:8px 0;border-top:1px solid rgba(104,163,218,.16);font-size:7px;font-weight:400;letter-spacing:.08em;font-variant-numeric:tabular-nums}
-.weather-map-prefetch-strip span:first-child{color:#819fc2;text-align:left;min-width:0;overflow-wrap:anywhere}
+.weather-map-prefetch-strip span:first-child{color:#819fc2;text-align:left;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .weather-map-prefetch-strip span:last-child{color:#9cb6d5;text-align:right;white-space:nowrap;font-size:7px}
 .weather-map-prefetch-strip.is-error span:first-child{color:#ff8585}
 .weather-map-prefetch-strip.is-running span:first-child{color:#f6bd55}
