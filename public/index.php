@@ -1411,11 +1411,11 @@ if ($current && !empty($current['observed_at'])) {
                 · <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">Contains modified EUMETSAT Meteosat data (2026)</a>
             </div>
         </div>
-    </section>
         <footer class="mth-footer weather-map-card-footer">
             <span>G-IQ // SAT-01</span>
             <span>SATELLITE TELEMETRY</span>
         </footer>
+    </section>
 
 
 
