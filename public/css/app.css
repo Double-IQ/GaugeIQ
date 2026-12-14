@@ -8376,5 +8376,5 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 
 /* The telemetry strip sits above the map: place its divider underneath, opposite the prefetch strip. */
-.weather-map-frame-info.data-usage-footer{border-top:0;border-bottom:1px solid rgba(104,163,218,.16);margin-top:10px;margin-bottom:0;padding-top:0;padding-bottom:10px}
+.weather-map-frame-info.data-usage-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 0;padding:8px 0;border-top:0;border-bottom:1px solid rgba(104,163,218,.16);background:transparent;font-size:7px;font-weight:400;letter-spacing:.08em;font-variant-numeric:tabular-nums}
 :root[data-theme="light"] .weather-map-frame-info.data-usage-footer{border-bottom-color:rgba(45,78,110,.16)}
