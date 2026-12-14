@@ -8381,3 +8381,26 @@ body.gaugeiq-menu-open{overflow:hidden}
 .weather-map-prefetch-strip.weather-map-frame-info span:last-child{text-align:right;white-space:nowrap}
 :root[data-theme="light"] .weather-map-prefetch-strip.weather-map-frame-info{border-bottom-color:rgba(45,78,110,.16)}
 :root[data-theme="light"] .weather-map-prefetch-strip.weather-map-frame-info span:nth-child(2){color:#405c78}
+
+
+/* Flat, icon-only expand/collapse tabs shared by all card footers. */
+.mth-footer .mth-compact-toggle{
+  display:inline-flex;flex:0 0 48px;align-items:center;justify-content:center;
+  box-sizing:border-box;width:48px;min-width:48px;height:20px;min-height:20px;
+  padding:0;border:1px solid rgba(104,210,255,.48);border-radius:2px;
+  background:rgba(22,69,99,.42);color:#65d8ff;cursor:pointer;line-height:1;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.035);-webkit-tap-highlight-color:transparent;
+}
+.mth-footer .mth-compact-toggle svg{
+  display:block;width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round;
+}
+.mth-footer .mth-compact-toggle:hover,
+.mth-footer .mth-compact-toggle:focus-visible{
+  border-color:rgba(104,210,255,.9);background:rgba(22,69,99,.72);color:#fff;outline:none;
+}
+.mth-footer .mth-compact-toggle:focus-visible{box-shadow:0 0 0 2px rgba(104,210,255,.2)}
+.mth-footer .mth-compact-toggle:active{background:rgba(22,69,99,.9)}
+@media(max-width:380px){
+  .mth-footer .mth-compact-toggle{flex-basis:48px;width:48px;min-width:48px;height:20px;min-height:20px}
+}
