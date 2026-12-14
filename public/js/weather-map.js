@@ -366,7 +366,7 @@ protocolOptions.fileReaderConfig = {
             if (!serverStatus) return;
             serverStatus.classList.remove('is-online', 'is-offline', 'is-checking');
             serverStatus.classList.add('is-' + state);
-            serverStatus.textContent = state === 'online' ? 'Server online'
+            serverStatus.textContent = state === 'online' ? 'Online'
                  : state === 'offline' ? 'Observation tiles unavailable'
                 : 'Checking server…';
         }
