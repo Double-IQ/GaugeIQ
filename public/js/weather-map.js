@@ -537,7 +537,7 @@ protocolOptions.fileReaderConfig = {
                 minute: '2-digit'
             });
             if (feedDelayLabel || mapModeLabel || displayedFrameLabel) {
-                const frameTimestamp = Date.parse(frame.time);
+                const frameTimestamp = typeof frame.time === 'number' ? frame.time : Date.parse(frame.time);
                 if (Number.isFinite(frameTimestamp)) {
                     const delayMinutes = Math.max(0, Math.floor((Date.now() - frameTimestamp) / 60000));
                     const delayText = delayMinutes >= 60
@@ -552,7 +552,7 @@ protocolOptions.fileReaderConfig = {
                 }
                 if (mapModeLabel) {
                     const timestamps = animationFrames
-                        .map(item => Date.parse(item.time))
+                        .map(item => typeof item.time === 'number' ? item.time : Date.parse(item.time))
                         .filter(Number.isFinite)
                         .sort((a, b) => a - b);
                     const gaps = timestamps.slice(1).map((value, i) => value - timestamps[i]).filter(value => value > 0);
