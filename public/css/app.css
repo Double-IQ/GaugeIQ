@@ -8375,10 +8375,9 @@ body.gaugeiq-menu-open{overflow:hidden}
 }
 
 
-/* The telemetry strip sits above the map: place its divider underneath, opposite the prefetch strip. */
-.weather-map-frame-info.data-usage-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:10px;margin:8px 0 0;padding:8px 0;border:0;border-bottom:1px solid rgba(104,163,218,.16);border-radius:0;background:transparent;color:#819fc2;font-size:7px;font-weight:400;letter-spacing:.08em;line-height:normal;font-variant-numeric:tabular-nums}
-.weather-map-frame-info.data-usage-footer span{color:#819fc2;font-size:7px;font-weight:400;letter-spacing:.08em;line-height:normal}
-.weather-map-frame-info.data-usage-footer span:nth-child(2){color:#9cb6d5;font-size:7px;letter-spacing:.08em;text-align:center;overflow-wrap:anywhere}
-.weather-map-frame-info.data-usage-footer span:last-child{text-align:right;white-space:nowrap}
-@media(max-width:480px){.weather-map-frame-info.data-usage-footer{gap:6px}.weather-map-frame-info.data-usage-footer span{font-size:7px}}
-:root[data-theme="light"] .weather-map-frame-info.data-usage-footer{border-bottom-color:rgba(45,78,110,.16)}
+/* Top telemetry uses the exact shared prefetch-strip base styling, with its divider reversed. */
+.weather-map-prefetch-strip.weather-map-frame-info{border-top:0;border-bottom:1px solid rgba(104,163,218,.16)}
+.weather-map-prefetch-strip.weather-map-frame-info span:nth-child(2){color:#9cb6d5;text-align:center;overflow-wrap:anywhere}
+.weather-map-prefetch-strip.weather-map-frame-info span:last-child{text-align:right;white-space:nowrap}
+:root[data-theme="light"] .weather-map-prefetch-strip.weather-map-frame-info{border-bottom-color:rgba(45,78,110,.16)}
+:root[data-theme="light"] .weather-map-prefetch-strip.weather-map-frame-info span:nth-child(2){color:#405c78}
