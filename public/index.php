@@ -1396,8 +1396,9 @@ if ($current && !empty($current['observed_at'])) {
              data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
              data-location-id="<?= $locationId ?>">
                         <div class="gaugeiq-weather-map-status" id="map-status" role="status">Loading interactive weather map…</div>
-        </d        <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchLabel">Prefetch status · checking…</span><span id="weatherMapPrefetchTiles">— / —</span></div>
-iv>
+        </div>
+        <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchLabel">Prefetch status · checking…</span><span id="weatherMapPrefetchTiles">— / —</span></div>
+
     </section>
 
     <section class="weather-map-credits-card" aria-labelledby="weatherMapCreditsTitle">
