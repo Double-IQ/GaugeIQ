@@ -8429,8 +8429,6 @@ body.gaugeiq-menu-open{overflow:hidden}
 :root[data-theme="light"] .weather-map-prefetch-strip.weather-map-frame-info{background:rgba(45,78,110,.06)}
 
 
-/* Tighten the divider-to-map transition and keep both telemetry strips equally compact. */
-.weather-map-prefetch-strip,
-.weather-map-prefetch-strip.weather-map-frame-info{min-height:0;padding-top:5px;padding-bottom:3px;margin-top:5px}
-.weather-map-prefetch-strip.weather-map-frame-info{margin-bottom:0}
-@media(max-width:480px){.weather-map-prefetch-strip,.weather-map-prefetch-strip.weather-map-frame-info{padding-top:5px;padding-bottom:3px;margin-top:5px}}
+/* Tighten only the space between the upper divider and the map; leave the lower strip untouched. */
+.weather-map-prefetch-strip.weather-map-frame-info{min-height:0;padding-top:5px;padding-bottom:3px;margin-top:5px;margin-bottom:0}
+@media(max-width:480px){.weather-map-prefetch-strip.weather-map-frame-info{padding-top:5px;padding-bottom:3px;margin-top:5px}}
