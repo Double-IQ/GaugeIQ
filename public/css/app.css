@@ -8429,6 +8429,15 @@ body.gaugeiq-menu-open{overflow:hidden}
 :root[data-theme="light"] .weather-map-prefetch-strip.weather-map-frame-info{background:rgba(45,78,110,.06)}
 
 
-/* Tighten only the space between the upper divider and the map; leave the lower strip untouched. */
-.weather-map-prefetch-strip.weather-map-frame-info{min-height:0;padding-top:5px;padding-bottom:3px;margin-top:5px;margin-bottom:0}
-@media(max-width:480px){.weather-map-prefetch-strip.weather-map-frame-info{padding-top:5px;padding-bottom:3px;margin-top:5px}}
+/* Mirror the lower strip vertically: same 8px inset, with the divider and outer gap reversed. */
+.weather-map-prefetch-strip.weather-map-frame-info{
+  box-sizing:border-box;min-height:31px;
+  margin:0 0 8px;padding:8px 0;
+  border-top:0;border-bottom:1px solid rgba(104,163,218,.16);
+}
+:root[data-theme="light"] .weather-map-prefetch-strip.weather-map-frame-info{
+  border-bottom-color:rgba(45,78,110,.16);
+}
+@media(max-width:480px){
+  .weather-map-prefetch-strip.weather-map-frame-info{min-height:31px;margin:0 0 8px;padding:8px 0}
+}
