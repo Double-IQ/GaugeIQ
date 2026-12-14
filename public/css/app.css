@@ -8404,3 +8404,50 @@ body.gaugeiq-menu-open{overflow:hidden}
 @media(max-width:380px){
   .mth-footer .mth-compact-toggle{flex-basis:48px;width:48px;min-width:48px;height:20px;min-height:20px}
 }
+
+
+/* Keep the two weather-map telemetry strips on an identical three-column grid. */
+.weather-map-prefetch-strip{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr);align-items:center;gap:10px;box-sizing:border-box;min-height:31px;margin:8px 0 0;padding:8px 0;background:transparent}
+.weather-map-prefetch-strip.weather-map-frame-info{margin:8px 0 0;padding:8px 0}
+.weather-map-prefetch-strip>span:first-child{text-align:left;min-width:0}
+.weather-map-prefetch-strip>span:nth-child(2){text-align:center;min-width:0}
+.weather-map-prefetch-strip>span:last-child{text-align:right;white-space:nowrap;min-width:0}
+.weather-map-prefetch-strip:not(.weather-map-frame-info)>span:last-child{grid-column:3}
+@media(max-width:480px){.weather-map-prefetch-strip{gap:6px;min-height:31px}}
+
+
+/* Typography is identical in both weather-map strips, including the middle item. */
+.weather-map-prefetch-strip,
+.weather-map-prefetch-strip>span,
+.weather-map-prefetch-strip.weather-map-frame-info>span:nth-child(2){font-family:inherit;font-size:7px;font-weight:400;letter-spacing:.08em;line-height:1.35;font-variant-numeric:tabular-nums}
+
+
+/* Explicitly lock both strips to the same surface so surrounding elements cannot change their colour. */
+.weather-map-prefetch-strip,
+.weather-map-prefetch-strip.weather-map-frame-info{background:rgba(6,22,72,.18)}
+:root[data-theme="light"] .weather-map-prefetch-strip,
+:root[data-theme="light"] .weather-map-prefetch-strip.weather-map-frame-info{background:rgba(45,78,110,.06)}
+
+
+/* Mirror the lower strip vertically: same 8px inset, with the divider and outer gap reversed. */
+.weather-map-prefetch-strip.weather-map-frame-info{
+  box-sizing:border-box;min-height:31px;
+  margin:0 0 8px;padding:8px 0;
+  border-top:0;border-bottom:1px solid rgba(104,163,218,.16);
+}
+:root[data-theme="light"] .weather-map-prefetch-strip.weather-map-frame-info{
+  border-bottom-color:rgba(45,78,110,.16);
+}
+@media(max-width:480px){
+  .weather-map-prefetch-strip.weather-map-frame-info{min-height:31px;margin:0 0 8px;padding:8px 0}
+}
+
+
+/* Satellite View identity: compact meteorology label, title and live-observation subtitle. */
+.gaugeiq-weather-map-toolbar{align-items:center}
+.gaugeiq-weather-map-heading{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-width:0}
+.gaugeiq-weather-map-heading .gaugeiq-weather-map-kicker,
+.gaugeiq-weather-map-heading .gaugeiq-weather-map-subtitle{display:block;max-width:100%;overflow:visible;text-overflow:clip;white-space:nowrap;font-size:9px;font-weight:650;letter-spacing:.12em;line-height:1.25;color:#9fb8df}
+.gaugeiq-weather-map-heading strong{display:block;font-size:17px;font-weight:750;line-height:1.2;color:#edf6ff;text-transform:uppercase;letter-spacing:.035em}
+.gaugeiq-weather-map-server-status{flex:0 0 auto;margin-left:auto}
+@media(max-width:480px){.gaugeiq-weather-map-toolbar{gap:8px;padding:11px 12px}.gaugeiq-weather-map-heading strong{font-size:16px}.gaugeiq-weather-map-heading .gaugeiq-weather-map-kicker,.gaugeiq-weather-map-heading .gaugeiq-weather-map-subtitle{font-size:8px}}
