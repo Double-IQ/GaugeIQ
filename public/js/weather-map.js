@@ -230,6 +230,9 @@ protocolOptions.fileReaderConfig = {
         const serverStatus = document.getElementById('map-server-status');
         const animationToggle = document.getElementById('map-animation-toggle');
         const frameTimeLabel = document.getElementById('map-frame-time');
+        const feedDelayLabel = document.getElementById('weatherMapFeedDelay');
+        const mapModeLabel = document.getElementById('weatherMapMode');
+        const displayedFrameLabel = document.getElementById('weatherMapDisplayedFrame');
         const frameProgressBar = document.getElementById('map-frame-progress');
         const config = {
             latitude: Number(mapElement?.dataset.latitude),
@@ -533,6 +536,30 @@ protocolOptions.fileReaderConfig = {
                 hour: '2-digit',
                 minute: '2-digit'
             });
+            if (feedDelayLabel || mapModeLabel || displayedFrameLabel) {
+                const frameTimestamp = Date.parse(frame.time);
+                if (Number.isFinite(frameTimestamp)) {
+                    const delayMinutes = Math.max(0, Math.floor((Date.now() - frameTimestamp) / 60000));
+                    const delayText = delayMinutes >= 60
+                        ? Math.floor(delayMinutes / 60) + 'h ' + (delayMinutes % 60) + 'm'
+                        : delayMinutes + ' min';
+                    if (feedDelayLabel) feedDelayLabel.textContent = 'FEED DELAY · ' + delayText;
+                    if (displayedFrameLabel) {
+                        displayedFrameLabel.textContent = 'FRAME · ' + new Date(frameTimestamp).toLocaleTimeString('en-ZA', {
+                            timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+                        }) + ' SAST';
+                    }
+                }
+                if (mapModeLabel) {
+                    const timestamps = animationFrames
+                        .map(item => Date.parse(item.time))
+                        .filter(Number.isFinite)
+                        .sort((a, b) => a - b);
+                    const gaps = timestamps.slice(1).map((value, i) => value - timestamps[i]).filter(value => value > 0);
+                    const cadence = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 60 * 60 * 1000;
+                    mapModeLabel.textContent = 'MODE · ' + (cadence <= 45 * 60 * 1000 ? '30 MIN' : '1 HOUR');
+                }
+            }
             if (frameTimeLabel && frameProgressBar) {
                 frameTimeLabel.textContent = label + (frame.interpolated ? ' · 50:50' : '');
                 const frameCount = Math.max(1, selectedAnimationFrames().length);
