@@ -1160,7 +1160,7 @@ if ($current && !empty($current['observed_at'])) {
                         <?php endif; ?>
             </div>
             </div>
-            <div class="mth-footer wind-card-footer"><span>G-IQ // WIND-01</span><button type="button" class="mth-compact-toggle" id="windCardCompactToggle" aria-expanded="true" aria-controls="windCardContent">MINIMIZE</button><span>WIND TELEMETRY</span></div>
+            <div class="mth-footer wind-card-footer"><span>G-IQ // WIND-01</span><button type="button" class="mth-compact-toggle" id="windCardCompactToggle" aria-expanded="true" aria-controls="windCardContent" aria-label="Minimise wind telemetry" title="Minimise wind telemetry"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>WIND TELEMETRY</span></div>
         </article>
     </section>
 
@@ -1373,7 +1373,7 @@ if ($current && !empty($current['observed_at'])) {
                 ECMWF IFS forecast via Open-Meteo · not live radar · 25 km grid
             </p>
             </div>
-            <div class="mth-footer radar-card-footer"><span>G-IQ // RADAR-01</span><button type="button" class="mth-compact-toggle radar-compact-toggle" id="radarCompactToggle" aria-expanded="<?= $radarInitiallyCompact ? 'false' : 'true' ?>" aria-controls="rainfallRadarContent"><?= $radarInitiallyCompact ? 'MAXIMISE' : 'MINIMIZE' ?></button><span>RAINFALL RADAR</span></div>
+            <div class="mth-footer radar-card-footer"><span>G-IQ // RADAR-01</span><button type="button" class="mth-compact-toggle radar-compact-toggle" id="radarCompactToggle" aria-expanded="<?= $radarInitiallyCompact ? 'false' : 'true' ?>" aria-controls="rainfallRadarContent" aria-label="<?= $radarInitiallyCompact ? 'Maximise rainfall radar' : 'Minimise rainfall radar' ?>" title="<?= $radarInitiallyCompact ? 'Maximise rainfall radar' : 'Minimise rainfall radar' ?>"><?= $radarInitiallyCompact ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>' : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>' ?></button><span>RAINFALL RADAR</span></div>
         </article>
     <?php endif; ?>
 
@@ -1467,7 +1467,7 @@ if ($current && !empty($current['observed_at'])) {
             <p class="mth-note">Earth stays centred while the camera follows your location. Sun and Moon directions use calculated celestial coordinates; orbital distances are visually compressed and are not to scale.</p>
         </div>
         </div>
-        <div class="mth-footer moon-card-footer"><span>G-IQ // MOON-01</span><button type="button" class="mth-compact-toggle moon-compact-toggle" id="moonCompactToggle" aria-expanded="true" aria-controls="moonCardContent">MINIMIZE</button><span>LUNAR DATA</span></div>
+        <div class="mth-footer moon-card-footer"><span>G-IQ // MOON-01</span><button type="button" class="mth-compact-toggle moon-compact-toggle" id="moonCompactToggle" aria-expanded="true" aria-controls="moonCardContent" aria-label="Minimise moon card" title="Minimise moon card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>LUNAR DATA</span></div>
     </section>
 
     <section class="moon-tide-hud-card card" id="tideHud" aria-labelledby="tideHudTitle"
@@ -1521,7 +1521,7 @@ if ($current && !empty($current['observed_at'])) {
         <p class="wave-buoy-footnote">WAVE MOTION DRIVEN BY OPEN-METEO MARINE MODEL DATA · NOT LIVE PHYSICAL BUOY MEASUREMENTS</p>
         </section>
         </div>
-        <div class="mth-footer tide-card-footer"><span>G-IQ // TIDE-01</span><button type="button" class="mth-compact-toggle tide-compact-toggle" id="tideCompactToggle" aria-expanded="true" aria-controls="tideCardContent">MINIMIZE</button><span>COASTAL PREDICTION</span></div>
+        <div class="mth-footer tide-card-footer"><span>G-IQ // TIDE-01</span><button type="button" class="mth-compact-toggle tide-compact-toggle" id="tideCompactToggle" aria-expanded="true" aria-controls="tideCardContent" aria-label="Minimise tide card" title="Minimise tide card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>COASTAL PREDICTION</span></div>
     </section>
     </div>
 
@@ -1569,7 +1569,7 @@ if ($current && !empty($current['observed_at'])) {
             </details>
         </div>
         </div>
-        <div class="mth-footer"><span>GQ // WVI-01</span><button type="button" class="mth-compact-toggle" id="wviCompactToggle" aria-expanded="true" aria-controls="wviCardContent">MINIMIZE</button><span>ATMOSPHERIC MONITORING</span></div>
+        <div class="mth-footer"><span>GQ // WVI-01</span><button type="button" class="mth-compact-toggle" id="wviCompactToggle" aria-expanded="true" aria-controls="wviCardContent" aria-label="Minimise Weather Volatility Index section" title="Minimise Weather Volatility Index section"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>ATMOSPHERIC MONITORING</span></div>
     </section>
 
     <section class="card conditions-trend-card mth-hud-card" aria-labelledby="conditionsTrendTitle">
@@ -1610,7 +1610,7 @@ if ($current && !empty($current['observed_at'])) {
             </details>
         </div>
         </div>
-        <div class="mth-footer"><span>G-IQ // CT-01</span><button type="button" class="mth-compact-toggle" id="conditionsTrendCompactToggle" aria-expanded="true" aria-controls="conditionsTrendCardContent">MINIMIZE</button><span>ATMOSPHERIC MONITORING</span></div>
+        <div class="mth-footer"><span>G-IQ // CT-01</span><button type="button" class="mth-compact-toggle" id="conditionsTrendCompactToggle" aria-expanded="true" aria-controls="conditionsTrendCardContent" aria-label="Minimise Conditions Trend content" title="Minimise Conditions Trend content"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>ATMOSPHERIC MONITORING</span></div>
     </section>
 
     <section class="card history-card" data-history-timezone="<?= htmlspecialchars($dashboardTimezone, ENT_QUOTES) ?>">
