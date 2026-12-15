@@ -1326,7 +1326,7 @@ if ($current && !empty($current['observed_at'])) {
                 </div>
                 <div class="rainfall-radar-readouts">
                     <div class="rainfall-radar-readout-primary">
-                        <span>AT YOUR LOCATION</span>
+                        <span>AT LOCATION</span>
                         <strong id="rainfallRadarLocalAmount"><?= $radarLocalAmount !== null ? number_format($radarLocalAmount, 1) : '—' ?> <small><?= htmlspecialchars($rainfallDisplayUnit, ENT_QUOTES) ?></small></strong>
                     </div>
                     <div class="rainfall-radar-readout-primary">
@@ -1460,7 +1460,7 @@ if ($current && !empty($current['observed_at'])) {
             <div class="mth-tracker-readouts">
                 <div><small>MOON RANGE</small><strong id="mthOrbitDistance">—</strong></div>
                 <div><small>ORBIT POSITION</small><strong id="mthOrbitPosition">—</strong></div>
-                <div><small>YOUR LOCATION</small><strong id="mthOrbitLocation">—</strong></div>
+                <div><small>LOCATION</small><strong id="mthOrbitLocation">—</strong></div>
             </div>
             <div class="mth-orbit-display mth-tracker-display">
                 <svg class="mth-lunar-orbit-guide" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="" /></svg>
