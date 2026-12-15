@@ -8283,3 +8283,6 @@ body.gaugeiq-menu-open{overflow:hidden}
   border-color:#aab4c0;
   box-shadow:0 8px 22px rgba(32,43,56,.16),inset 0 1px 0 rgba(255,255,255,.78);
 }
+
+/* Satellite View card: keep square bottom corners despite the shared card-shell rule. */
+.weather-map-dashboard-card.gaugeiq-dashboard-card-shell{border-radius:18px 18px 0 0}
