@@ -7,6 +7,11 @@
     const zone = root.dataset.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const validLocation = root.dataset.latitude.trim() !== '' && root.dataset.longitude.trim() !== '' && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
     const $ = id => document.getElementById(id);
+    // Populate the tracker location independently of the 3D marker/WebGL render.
+    const orbitLocationReadout = document.getElementById('mthOrbitLocation');
+    if (orbitLocationReadout) {
+        orbitLocationReadout.textContent = validLocation ? lat.toFixed(2) + ', ' + lon.toFixed(2) : 'LOCATION UNAVAILABLE';
+    }
     // Temporary Section 05 diagnostic logging has been removed.
     const tideLog = () => {};
 
@@ -594,8 +599,9 @@
                     vec3 v=vec3(dot(a_position,u_right),dot(a_position,u_up),dot(a_position,u_forward));
                     float d=max(0.25,4.8-v.z);
                     gl_Position=vec4(v.x*1.72/u_aspect,v.y*1.72,d*1.004008-0.200401,d);
+                    gl_PointSize=2.2;
                 }`;
-            const fs=`precision mediump float; void main(){gl_FragColor=vec4(0.30,0.82,1.0,0.9);}`;
+            const fs=`precision mediump float; void main(){vec2 p=gl_PointCoord-vec2(0.5);if(dot(p,p)>0.25)discard;gl_FragColor=vec4(0.30,0.82,1.0,0.95);}`;
             const compile=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh;};
             try {
                 const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,vs));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
@@ -609,7 +615,9 @@
             const t=new Date(date.getTime()+(i/samples-0.5)*period);
             const m=i===samples/2?orbitalElements(date):orbitalElements(t);
             const g=i===samples/2?gmst:gmstDegrees(t);
-            const d=[Math.cos(m.dec*rad)*Math.cos((m.ra-g)*rad),Math.cos(m.dec*rad)*Math.sin((m.ra-g)*rad),Math.sin(m.dec*rad)];
+            // Keep the orbit in a fixed Earth-centred inertial frame. Slider time
+            // moves the Moon along this stable path instead of rotating the guide.
+            const d=[Math.cos(m.dec*rad)*Math.cos(m.ra*rad),Math.cos(m.dec*rad)*Math.sin(m.ra*rad),Math.sin(m.dec*rad)];
             const east=d[0]*right[0]+d[1]*right[1]+d[2]*right[2];
             const north=d[0]*up[0]+d[1]*up[1]+d[2]*up[2];
             const alt=Math.asin(Math.max(-1,Math.min(1,d[0]*forward[0]+d[1]*forward[1]+d[2]*forward[2])));
@@ -617,11 +625,11 @@
             points.push([right[0]*side+up[0]*elev+forward[0]*depth,right[1]*side+up[1]*elev+forward[1]*depth,right[2]*side+up[2]*elev+forward[2]*depth]);
         }
         const vertices=[];
-        for(let i=0;i<samples;i+=3) vertices.push(...points[i],...points[i+1]);
+        for(let i=0;i<samples;i+=3) vertices.push(...points[i]);
         gl.useProgram(trackerOrbitProgram);gl.bindBuffer(gl.ARRAY_BUFFER,trackerOrbitBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);
         gl.enableVertexAttribArray(trackerOrbitLocations.pos);gl.vertexAttribPointer(trackerOrbitLocations.pos,3,gl.FLOAT,false,0,0);
         gl.uniform3fv(trackerOrbitLocations.right,right);gl.uniform3fv(trackerOrbitLocations.up,up);gl.uniform3fv(trackerOrbitLocations.forward,forward);gl.uniform1f(trackerOrbitLocations.aspect,aspect);
-        gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(gl.LINES,0,vertices.length/3);gl.depthMask(true);gl.disable(gl.BLEND);
+        gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(gl.POINTS,0,vertices.length/3);gl.depthMask(true);gl.disable(gl.BLEND);
         gl.useProgram(trackerProgram);
         gl.bindBuffer(gl.ARRAY_BUFFER,trackerSphere.vertexBuffer);gl.enableVertexAttribArray(trackerUniforms.position);gl.vertexAttribPointer(trackerUniforms.position,3,gl.FLOAT,false,0,0);
         const uv=gl.getAttribLocation(trackerProgram,'a_uv');gl.bindBuffer(gl.ARRAY_BUFFER,trackerSphere.uvBuffer);gl.enableVertexAttribArray(uv);gl.vertexAttribPointer(uv,2,gl.FLOAT,false,0,0);
@@ -648,9 +656,10 @@
         let right=[-Math.sin(observerLon),Math.cos(observerLon),0];
         const up=[-Math.sin(latRad)*Math.cos(observerLon),-Math.sin(latRad)*Math.sin(observerLon),Math.cos(latRad)];
         const celestial=(ra,dec)=>[Math.cos(dec*rad)*Math.cos(ra*rad),Math.cos(dec*rad)*Math.sin(ra*rad),Math.sin(dec*rad)];
-        // Convert inertial equatorial coordinates into the Earth-fixed frame.
-        // The globe and observer stay fixed; only Sun/Moon directions change.
-        const moonDir=celestial(moonPosition.ra-gmst,moonPosition.dec),sunDir=celestial(sunPosition.ra-gmst,sunPosition.dec);
+        // Keep the Moon in the fixed Earth-centred inertial frame so it follows
+        // the stable orbital guide as the timeline slider changes. The Sun remains
+        // Earth-fixed for the globe's day/night illumination.
+        const moonDir=celestial(moonPosition.ra,moonPosition.dec),sunDir=celestial(sunPosition.ra-gmst,sunPosition.dec);
         const aspect=pixelWidth/pixelHeight;
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D,trackerEarthTexture);
@@ -751,8 +760,6 @@
             locationMarker.style.opacity = markerZ > 0 ? '1' : '.22';
             locationMarker.style.zIndex = markerZ > 0 ? '5' : '0';
             locationMarker.title = (root.dataset.locationName || 'Selected location') + (markerZ > 0 ? ' · visible hemisphere' : ' · far side of Earth');
-            const locationLabel = (root.dataset.locationName || 'LOCATION').toUpperCase();
-            $('mthOrbitLocation').textContent = lat.toFixed(2) + ', ' + lon.toFixed(2);
         }
         $('mthOrbitDistance').textContent = Math.round(moonPosition.distanceKm).toLocaleString() + ' KM';
         $('mthOrbitPosition').textContent = norm360(moonPosition.eclipticLongitude).toFixed(1) + '° ECL.';
