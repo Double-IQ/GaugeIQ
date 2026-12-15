@@ -8511,4 +8511,22 @@ body.gaugeiq-menu-open{overflow:hidden}
   background:rgba(45,78,110,.06)!important;
 }
 
-
+/* Keep the Moon card's outer shell and online badge consistent with the dashboard cards above it. */
+.moon-tide-hud-card{
+  background:var(--card);
+  border:1px solid var(--border);
+  border-radius:22px;
+  box-shadow:0 8px 30px rgba(17,24,39,.06);
+}
+.moon-tide-hud-card .mth-live{
+  color:var(--mth-green);
+  border:1px solid rgba(159,202,141,.3);
+  background:transparent;
+  border-radius:4px;
+  font:700 9px ui-monospace,monospace;
+  letter-spacing:.08em;
+}
+.moon-tide-hud-card .mth-live i{
+  background:#9fca8d;
+  box-shadow:0 0 9px #9fca8d;
+}

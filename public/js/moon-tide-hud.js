@@ -795,6 +795,35 @@
         }
     }, 30000);
 
+    // The Moon card can be restored in its minimised state from localStorage.
+    // In that case the WebGL canvas initially measures 0×0; its first render
+    // is effectively blank. Redraw when the tracker becomes visible/resizes,
+    // using the current timeline position so the slider is not needed to wake it.
+    if (trackerDisplay && typeof ResizeObserver !== 'undefined') {
+        let trackerResizeFrame = 0;
+        let lastTrackerSize = '';
+        const trackerResizeObserver = new ResizeObserver(() => {
+            const width = trackerCanvas ? trackerCanvas.clientWidth : 0;
+            const height = trackerCanvas ? trackerCanvas.clientHeight : 0;
+            if (width < 2 || height < 2) return;
+            const sizeKey = width + 'x' + height;
+            if (sizeKey === lastTrackerSize) return;
+            lastTrackerSize = sizeKey;
+            if (trackerResizeFrame) cancelAnimationFrame(trackerResizeFrame);
+            trackerResizeFrame = requestAnimationFrame(() => {
+                trackerResizeFrame = 0;
+                updateEarthMoonTracker(trackerRenderDate || trackerNow);
+            });
+        });
+        trackerResizeObserver.observe(trackerDisplay);
+    } else {
+        window.addEventListener('resize', () => {
+            if (trackerCanvas && trackerCanvas.clientWidth > 1 && trackerCanvas.clientHeight > 1) {
+                updateEarthMoonTracker(trackerRenderDate || trackerNow);
+            }
+        }, { passive: true });
+    }
+
     async function readTideSnapshotPayload(mode) {
         const payload = mode === 'extremes'
             ? serverSnapshot.tides.extremes
