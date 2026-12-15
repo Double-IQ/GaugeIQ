@@ -138,7 +138,33 @@ final class MoonTideSnapshotService
             return ['extremes'=>$ext,'timeline'=>null,'error'=>'No verified nearby tide station was returned.'];
         }
         $timelineParams=['start'=>$start->format('Y-m-d\TH:i:s\Z'),'end'=>$end->format('Y-m-d\TH:i:s\Z'),'units'=>'meters'];
-        $timeline=$this->tideRequest($base.'stations/'.rawurlencode($m[1]).'/'.rawurlencode($m[2]).'/timeline?'.http_build_query($timelineParams));
+        // Keep the hourly snapshot architecture, but use the coordinate-based
+        // timeline lookup that previously returned the verified station curve.
+        // Only accept it when its station matches the independently fetched
+        // high/low extremes; otherwise fall back to the station-specific route.
+        $timeline=null;
+        try {
+            $coordinateParams=$timelineParams+['latitude'=>$lat,'longitude'=>$lon];
+            $candidate=$this->tideRequest($base.'timeline?'.http_build_query($coordinateParams));
+            if ((string)($candidate['station']['id']??'')===$id && is_array($candidate['timeline']??null)) {
+                $timeline=$candidate;
+            }
+        } catch (Throwable $timelineError) {
+            error_log('GaugeIQ coordinate tide timeline failed: '.$timelineError->getMessage());
+        }
+        if ($timeline===null) {
+            try {
+                $candidate=$this->tideRequest($base.'stations/'.rawurlencode($m[1]).'/'.rawurlencode($m[2]).'/timeline?'.http_build_query($timelineParams));
+                if ((string)($candidate['station']['id']??'')===$id && is_array($candidate['timeline']??null)) {
+                    $timeline=$candidate;
+                }
+            } catch (Throwable $timelineError) {
+                error_log('GaugeIQ station-specific tide timeline failed: '.$timelineError->getMessage());
+            }
+        }
+        if ($timeline===null) {
+            return ['extremes'=>$ext,'timeline'=>null,'error'=>'The tide provider did not return a verified timeline for the selected station.'];
+        }
         return ['extremes'=>$ext,'timeline'=>$timeline,'error'=>null];
     }
 
