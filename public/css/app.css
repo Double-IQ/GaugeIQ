@@ -8499,5 +8499,5 @@ body.gaugeiq-menu-open{overflow:hidden}
 .weather-map-credits-card.is-compact .weather-map-credits-heading{display:none!important}
 
 
-/* Align the Weather Map feed-delay strip content to its top edge. */
-.weather-map-dashboard-card .weather-map-prefetch-strip.weather-map-frame-info{align-items:start}
+/* Remove the extra vertical gap between the divider and Weather Map feed-delay text. */
+.weather-map-dashboard-card .weather-map-prefetch-strip.weather-map-frame-info{align-items:start;min-height:0;padding-top:0}
