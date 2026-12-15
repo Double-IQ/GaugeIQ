@@ -413,6 +413,7 @@ foreach ($locations as $locationId) {
         'location' => (string)$locationId, 'frame' => '', 'layer' => '', 'zoom' => null,
         'tile' => '', 'stage' => 'starting', 'downloaded_tiles' => 0,
         'total_downloads' => $totalDownloadRequests,
+        'downloaded_tile_positions' => 0,
         'completed_tiles' => 0, 'total_tiles' => $totalDownloadRequests,
     ];
     $publishTileProgress();
@@ -555,6 +556,7 @@ foreach ($locations as $locationId) {
                             $frameWork[$time]['content_changed'] = true;
                         }
 
+                        $locationProgress['downloaded_tile_positions'] = (int)($locationProgress['downloaded_tile_positions'] ?? 0) + 1;
                         $locationProgress['completed_tiles'] = (int)($locationProgress['completed_tiles'] ?? 0) + 1;
                         $publishTileProgress();
                     }
