@@ -8511,118 +8511,19 @@ body.gaugeiq-menu-open{overflow:hidden}
   background:rgba(45,78,110,.06)!important;
 }
 
-/* Match the Moon card shell to the dashboard .card surface in both themes. */
-.moon-tide-hud-card.card{
-  background:var(--card)!important;
-  border:1px solid var(--border)!important;
-  border-radius:22px;
-  box-shadow:0 8px 30px rgba(17,24,39,.06)!important;
-}
-:root[data-theme="light"] .moon-tide-hud-card.card{
-  background:linear-gradient(145deg,#e9ecf0 0%,#d5dae1 100%)!important;
-  border-color:#aeb7c2!important;
-  box-shadow:0 6px 18px rgba(32,43,56,.14),inset 0 1px 0 rgba(255,255,255,.72)!important;
-}
-
-/* Match the dashboard online-status pill's dimensions, typography and dot treatment. */
-.moon-tide-hud-card .mth-live{
-  display:inline-flex;
-  align-items:center;
-  gap:6px;
-  padding:6px 8px;
-  border:1px solid rgba(159,202,141,.3);
-  border-radius:4px;
-  background:transparent;
-  color:var(--mth-green);
-  font:700 9px/1.2 ui-monospace,monospace;
-  letter-spacing:.08em;
-  white-space:nowrap;
-}
-.moon-tide-hud-card .mth-live i{
-  display:block;
-  flex:0 0 6px;
-  width:6px;
-  height:6px;
-  border-radius:50%;
-  background:#9fca8d;
-  box-shadow:0 0 9px #9fca8d;
-}
 
 
-/* Final parity: Moon and Tide use the exact dashboard card shell and
-   Weather Map server-status treatment. Higher specificity intentionally
-   neutralises the older HUD/light-theme overrides above. */
-.moon-tide-hud-card.card{
-  background:var(--card)!important;
-  border:1px solid var(--border)!important;
-  border-radius:18px!important;
-  box-shadow:0 8px 30px rgba(17,24,39,.06)!important;
+/* Shared dashboard card surface: Satellite View, Moon and Tide use one source. */
+.gaugeiq-dashboard-card-shell{
+  color:#edf6ff;
+  background:radial-gradient(ellipse at 50% -20%,rgba(38,132,201,.18),transparent 54%),linear-gradient(145deg,#10294a 0%,#07172e 52%,#041126 100%);
+  border:1px solid rgba(104,163,218,.34);
+  border-radius:18px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 30px rgba(2,8,23,.17);
 }
-:root[data-theme="light"] .moon-tide-hud-card.card{
-  background:linear-gradient(145deg,#e9ecf0 0%,#d5dae1 100%)!important;
-  border-color:#aeb7c2!important;
-  box-shadow:0 6px 18px rgba(32,43,56,.14),inset 0 1px 0 rgba(255,255,255,.72)!important;
-}
-.moon-tide-hud-card .mth-live{
-  display:inline-flex;
-  align-items:center;
-  gap:6px;
-  padding:6px 8px;
-  border:1px solid rgba(159,202,141,.3);
-  border-radius:4px;
-  background:transparent;
-  color:var(--mth-green);
-  font:700 9px/1.2 ui-monospace,monospace;
-  letter-spacing:.08em;
-  line-height:1.2;
-  white-space:nowrap;
-  backdrop-filter:none;
-}
-.moon-tide-hud-card .mth-live i{
-  display:block;
-  flex:0 0 6px;
-  width:6px;
-  height:6px;
-  border-radius:50%;
-  background:#9fca8d;
-  box-shadow:0 0 9px #9fca8d;
-}
-
-
-/* Moon and Tide reuse the Satellite View card shell and live-status component. */
-.moon-tide-hud-card.card{
-  background:radial-gradient(ellipse at 50% -20%,rgba(38,132,201,.18),transparent 54%),linear-gradient(145deg,#10294a 0%,#07172e 52%,#041126 100%)!important;
-  border:1px solid rgba(104,163,218,.34)!important;
-  border-radius:18px!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 30px rgba(2,8,23,.17)!important;
-}
-:root[data-theme="light"] .moon-tide-hud-card.card{
-  color:#202b38!important;
-  background:radial-gradient(ellipse at 20% 0%,rgba(255,255,255,.62),transparent 52%),linear-gradient(145deg,#e7ebef 0%,#d1d7df 58%,#c5ccd5 100%)!important;
-  border-color:#aab4c0!important;
-  box-shadow:0 8px 22px rgba(32,43,56,.16),inset 0 1px 0 rgba(255,255,255,.78)!important;
-}
-.moon-tide-hud-card .gaugeiq-weather-map-server-status{
-  display:inline-flex;
-  align-items:center;
-  gap:6px;
-  padding:6px 8px;
-  border:1px solid rgba(159,202,141,.3);
-  border-radius:4px;
-  background:transparent;
-  color:var(--mth-green);
-  font:700 9px ui-monospace,monospace;
-  letter-spacing:.08em;
-  line-height:1.2;
-  white-space:nowrap;
-  backdrop-filter:none;
-}
-.moon-tide-hud-card .gaugeiq-weather-map-server-status.is-online{
-  color:var(--mth-green);
-  background:transparent;
-  border-color:rgba(159,202,141,.3);
-}
-.moon-tide-hud-card .gaugeiq-weather-map-server-status.is-online::before{
-  background:#9fca8d;
-  box-shadow:0 0 9px #9fca8d;
+:root[data-theme="light"] .gaugeiq-dashboard-card-shell{
+  color:#202b38;
+  background:radial-gradient(ellipse at 20% 0%,rgba(255,255,255,.62),transparent 52%),linear-gradient(145deg,#e7ebef 0%,#d1d7df 58%,#c5ccd5 100%);
+  border-color:#aab4c0;
+  box-shadow:0 8px 22px rgba(32,43,56,.16),inset 0 1px 0 rgba(255,255,255,.78);
 }
