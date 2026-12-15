@@ -8547,3 +8547,43 @@ body.gaugeiq-menu-open{overflow:hidden}
   background:#9fca8d;
   box-shadow:0 0 9px #9fca8d;
 }
+
+
+/* Final parity: Moon and Tide use the exact dashboard card shell and
+   Weather Map server-status treatment. Higher specificity intentionally
+   neutralises the older HUD/light-theme overrides above. */
+.moon-tide-hud-card.card{
+  background:var(--card)!important;
+  border:1px solid var(--border)!important;
+  border-radius:18px!important;
+  box-shadow:0 8px 30px rgba(17,24,39,.06)!important;
+}
+:root[data-theme="light"] .moon-tide-hud-card.card{
+  background:linear-gradient(145deg,#e9ecf0 0%,#d5dae1 100%)!important;
+  border-color:#aeb7c2!important;
+  box-shadow:0 6px 18px rgba(32,43,56,.14),inset 0 1px 0 rgba(255,255,255,.72)!important;
+}
+.moon-tide-hud-card .mth-live{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:6px 8px;
+  border:1px solid rgba(159,202,141,.3);
+  border-radius:4px;
+  background:transparent;
+  color:var(--mth-green);
+  font:700 9px/1.2 ui-monospace,monospace;
+  letter-spacing:.08em;
+  line-height:1.2;
+  white-space:nowrap;
+  backdrop-filter:none;
+}
+.moon-tide-hud-card .mth-live i{
+  display:block;
+  flex:0 0 6px;
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:#9fca8d;
+  box-shadow:0 0 9px #9fca8d;
+}
