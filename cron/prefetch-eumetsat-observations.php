@@ -407,6 +407,7 @@ foreach ($locations as $locationId) {
     // The strip counts tile positions, not individual PNG requests. A cloud tile's
     // separate Natural Colour RGB request is part of that tile, not another tile.
     $downloadedTileRequests = 0;
+    $downloadedBytes = 0;
     $totalDownloadRequests = $tilesPerFramePerLayer * 2 * count($schedule['frames']);
     $locationProgress = [
         'location' => (string)$locationId, 'frame' => '', 'layer' => '', 'zoom' => null,
