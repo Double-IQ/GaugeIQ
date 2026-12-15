@@ -1459,10 +1459,10 @@ if ($current && !empty($current['observed_at'])) {
                 <div><small>ORBIT POSITION</small><strong id="mthOrbitPosition">—</strong></div>
                 <div><small>LOCATION</small><strong id="mthOrbitLocation">—</strong></div>
             </div>
-            <div class="mth-orbit-display mth-tracker-display">
+            <div class="mth-orbit-display mth-tracker-display" style="position:relative;">
                 <svg class="mth-lunar-orbit-guide" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="" /></svg>
                 <canvas id="mthTracker3D" class="mth-tracker-3d" role="img" aria-label="Three-dimensional Earth-centred view showing the Sun, Moon and selected location at the chosen time"></canvas>
-            <p class="mth-note">Earth stays centred while the camera follows your location. Sun and Moon directions use calculated celestial coordinates; orbital distances are visually compressed and are not to scale.</p>
+                <p class="mth-note" style="position:absolute;left:12px;right:12px;bottom:12px;margin:0;text-align:center;z-index:4;pointer-events:none;">Earth stays centred while the camera follows your location. Sun and Moon directions use calculated celestial coordinates; orbital distances are visually compressed and are not to scale.</p>
             </div>
             <div class="mth-time-control">
                 <div class="mth-time-heading"><strong>TIME POSITION SIMULATOR</strong><span id="mthOrbitTime">NOW</span></div>
