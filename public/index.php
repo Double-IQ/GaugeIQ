@@ -1405,8 +1405,8 @@ if ($current && !empty($current['observed_at'])) {
         </div>
         <div class="weather-map-credits-content" id="weatherMapCreditsContent">
             <div class="weather-map-inline-attribution" aria-label="Map and satellite data attribution">
-                <a href="https://cloudless.eox.at/" target="_blank" rel="noopener noreferrer">EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017)</a>
-                · <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">Contains modified EUMETSAT Meteosat data (2026)</a>
+                <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">Map data © OpenFreeMap</a>
+                · <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">Satellite imagery © EUMETSAT</a>
             </div>
         </div>
         <footer class="mth-footer radar-card-footer">
