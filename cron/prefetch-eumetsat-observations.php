@@ -44,14 +44,15 @@ if (!is_dir($statusDir)) @mkdir($statusDir, 0750, true);
 $prefetchStartedAt = gmdate('c');
 $prefetchDiagnostics = [];
 $locationProgress = [];
-$publishTileProgress = static function () use ($statusPath, $prefetchStartedAt, &$prefetchDiagnostics, &$locationProgress): void {
-    $total = max(0, (int)($locationProgress['total_downloads'] ?? 0));
-    $completed = min($total, (int)($locationProgress['downloaded_tiles'] ?? 0));
-    $locationProgress['percent'] = $total > 0 ? (int)floor(($completed / $total) * 100) : 100;
+$downloadedTileRequests = 0;
+$publishTileProgress = static function () use ($statusPath, $prefetchStartedAt, &$prefetchDiagnostics, &$locationProgress, &$downloadedTileRequests): void {
+    $total = max(1, (int)($locationProgress['total_tiles'] ?? 1));
+    $completed = min($total, (int)($locationProgress['completed_tiles'] ?? 0));
+    $locationProgress['percent'] = (int)floor(($completed / $total) * 100);
     $state = [
         'status' => 'running', 'started_at' => $prefetchStartedAt,
         'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
-        'diagnostics' => $prefetchDiagnostics, 'progress' => $locationProgress,
+        'diagnostics' => $prefetchDiagnostics, 'progress' => $locationProgress + ['downloaded_tiles' => $downloadedTileRequests],
     ];
     $tmp = $statusPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
     $json = json_encode($state, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -72,7 +73,7 @@ $writePrefetchStatus = static function (array $state) use ($statusPath): void {
 $writePrefetchStatus([
     'status' => 'running', 'started_at' => $prefetchStartedAt,
     'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
-    'progress' => ['stage' => 'initialising', 'downloaded_tiles' => 0, 'total_downloads' => 0, 'percent' => 0],
+    'progress' => ['stage' => 'initialising', 'completed_tiles' => 0, 'total_tiles' => 0, 'percent' => 0],
 ]);
 register_shutdown_function(static function () use ($statusPath, $prefetchStartedAt, $prefetchDiagnostics, $writePrefetchStatus): void {
     $current = is_file($statusPath) ? json_decode((string)@file_get_contents($statusPath), true) : null;
@@ -247,7 +248,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
 
 // Fetch Natural Colour Enhanced RGB on the exact same Web Mercator tile bounds
 // as the cloud mask. A missing RGB tile is a preparation failure, never a fake mask.
-$fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y): ?string {
+$fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y) use (&$downloadedTileRequests): ?string {
     $world = 20037508.342789244;
     $count = 1 << $z;
     $span = (2.0 * $world) / $count;
@@ -278,6 +279,7 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
     curl_close($ch);
     if (!is_string($png) || $status !== 200 || stripos($type, 'image/png') === false ||
         substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") return null;
+    $downloadedTileRequests++;
     return $png;
 };
 
@@ -399,9 +401,11 @@ foreach ($locations as $locationId) {
         if (is_array($oldMarkerData)) $previousFrameMarkers[$scheduledTime] = $oldMarkerData;
     }
 
-    // Count only cache misses/invalid tiles that will require an actual tile PNG request.
-    // Cache hits and cached-image style upgrades are deliberately excluded.
-    $tilesToDownload = 0;
+    // Count only upstream PNG requests required for this location. A missing cloud
+    // tile needs both the cloud-mask PNG and its Natural Colour RGB PNG; a cached
+    // cloud tile needing a style upgrade needs only the RGB PNG.
+    $downloadedTileRequests = 0;
+    $totalDownloadRequests = 0;
     foreach ($schedule['frames'] as $countFrame) {
         $countTime = (string)($countFrame['time'] ?? '');
         $countDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $countTime, new DateTimeZone('UTC'));
@@ -413,14 +417,17 @@ foreach ($locations as $locationId) {
                     for ($countY = (int)$coverage['yMin']; $countY <= (int)$coverage['yMax']; $countY++) {
                         $countPath = $prefetchCacheRoot . '/' . $regionHash . '/' . $countDate->format('YmdHi') .
                             '/' . $countVariable . '/' . $countZoom . '/' . $countX . '/' . $countY . '.png';
-                        $countImage = is_file($countPath) ? @getimagesize($countPath) : false;
+                        $countSize = is_file($countPath) ? @getimagesize($countPath) : false;
                         $countValid = is_file($countPath) && (int)@filesize($countPath) > 8 &&
                             @file_get_contents($countPath, false, null, 0, 8) === "\\x89PNG\\r\\n\\x1a\\n" &&
-                            is_array($countImage) && (int)$countImage[0] === 256 && (int)$countImage[1] === 256;
-                        $countMarker = $countVariable === 'cloud_cover'
-                            ? $countPath . '.cloud-colour-v11'
-                            : $countPath . '.precip-colour-v1';
-                        if (!$countValid) $tilesToDownload++;
+                            is_array($countSize) && (int)$countSize[0] === 256 && (int)$countSize[1] === 256;
+                        if (!$countValid) {
+                            $totalDownloadRequests++;
+                            if ($countVariable === 'cloud_cover') $totalDownloadRequests++;
+                        } elseif ($countVariable === 'cloud_cover' &&
+                            !is_file($countPath . '.cloud-colour-v11')) {
+                            $totalDownloadRequests++;
+                        }
                     }
                 }
             }
@@ -429,7 +436,7 @@ foreach ($locations as $locationId) {
     $locationProgress = [
         'location' => (string)$locationId, 'frame' => '', 'layer' => '', 'zoom' => null,
         'tile' => '', 'stage' => 'starting', 'downloaded_tiles' => 0,
-        'total_downloads' => $tilesToDownload,
+        'total_downloads' => $totalDownloadRequests,
     ];
     $publishTileProgress();
 
@@ -484,6 +491,7 @@ foreach ($locations as $locationId) {
                             (int)$cachedImageSize[1] === $expectedTilePixels) {
                             if (($variable !== 'cloud_cover' || is_file($cloudColourMarker)) &&
                                 ($variable !== 'precipitation' || is_file($precipitationColourMarker))) {
+                                $locationProgress['completed_tiles']++;
                                 $publishTileProgress();
                                 continue;
                             }
@@ -498,6 +506,7 @@ foreach ($locations as $locationId) {
                                 }
                                 file_put_contents($precipitationColourMarker, 'v1', LOCK_EX);
                                 $frameContentChanged = true;
+                                $locationProgress['completed_tiles']++;
                                 $publishTileProgress();
                                 continue;
                             }
@@ -523,6 +532,7 @@ foreach ($locations as $locationId) {
                                     $z . '/' . $x . '/' . $y . '; refusing to publish a possibly black cloud frame.'
                                 );
                             }
+                            $locationProgress['completed_tiles']++;
                             $publishTileProgress();
                             continue;
                         }
@@ -572,6 +582,7 @@ foreach ($locations as $locationId) {
                                 ($sample !== '' ? '; response: ' . $sample : '')
                             );
                         }
+                        $downloadedTileRequests++;
                         if ($variable === 'precipitation') {
                             $recoloured = $recolourPrecipitation($png);
                             if ($recoloured === null) throw new RuntimeException('H60B precipitation recolouring failed for downloaded tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
@@ -603,7 +614,7 @@ foreach ($locations as $locationId) {
                             $recoloured !== null && $satellitePng !== null) {
                             file_put_contents($cloudColourMarker, 'v11', LOCK_EX);
                         }
-                        $locationProgress['downloaded_tiles']++;
+                        $locationProgress['completed_tiles']++;
                         $publishTileProgress();
                     }
                 }
@@ -720,6 +731,7 @@ foreach ($locations as $locationId) {
 
     $locationProgress['completed_frames'] = count($verifiedPreparedFrames);
     $locationProgress['stage'] = 'verified ' . count($verifiedPreparedFrames) . ' of ' . $expectedFrameCount . ' observed frames (' . ($scheduleCadence === 'approximately-30-minute' ? '30-minute mode' : 'hourly mode') . ')';
+    $locationProgress['completed_tiles'] = (int)$locationProgress['total_tiles'];
     $publishTileProgress();
 }
 
