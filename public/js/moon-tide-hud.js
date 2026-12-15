@@ -617,7 +617,7 @@
             const g=i===samples/2?gmst:gmstDegrees(t);
             // Keep the orbit in a fixed Earth-centred inertial frame. Slider time
             // moves the Moon along this stable path instead of rotating the guide.
-            const d=[Math.cos(m.dec*rad)*Math.cos(m.ra*rad),Math.cos(m.dec*rad)*Math.sin(m.ra*rad),Math.sin(m.dec*rad)];
+            const d=[Math.cos(m.dec*rad)*Math.cos((m.ra-g)*rad),Math.cos(m.dec*rad)*Math.sin((m.ra-g)*rad),Math.sin(m.dec*rad)];
             const east=d[0]*right[0]+d[1]*right[1]+d[2]*right[2];
             const north=d[0]*up[0]+d[1]*up[1]+d[2]*up[2];
             const alt=Math.asin(Math.max(-1,Math.min(1,d[0]*forward[0]+d[1]*forward[1]+d[2]*forward[2])));
@@ -659,7 +659,7 @@
         // Keep the Moon in the fixed Earth-centred inertial frame so it follows
         // the stable orbital guide as the timeline slider changes. The Sun remains
         // Earth-fixed for the globe's day/night illumination.
-        const moonDir=celestial(moonPosition.ra,moonPosition.dec),sunDir=celestial(sunPosition.ra-gmst,sunPosition.dec);
+        const moonDir=celestial(moonPosition.ra-gmst,moonPosition.dec),sunDir=celestial(sunPosition.ra-gmst,sunPosition.dec);
         const aspect=pixelWidth/pixelHeight;
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D,trackerEarthTexture);
