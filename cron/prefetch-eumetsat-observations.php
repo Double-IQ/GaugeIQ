@@ -72,7 +72,7 @@ $writePrefetchStatus = static function (array $state) use ($statusPath): void {
 $writePrefetchStatus([
     'status' => 'running', 'started_at' => $prefetchStartedAt,
     'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
-    'progress' => ['stage' => 'initialising', 'completed_tiles' => 0, 'total_tiles' => 0, 'percent' => 0],
+    'progress' => ['stage' => 'initialising', 'downloaded_tiles' => 0, 'total_downloads' => 0, 'percent' => 0],
 ]);
 register_shutdown_function(static function () use ($statusPath, $prefetchStartedAt, $prefetchDiagnostics, $writePrefetchStatus): void {
     $current = is_file($statusPath) ? json_decode((string)@file_get_contents($statusPath), true) : null;
@@ -484,7 +484,6 @@ foreach ($locations as $locationId) {
                             (int)$cachedImageSize[1] === $expectedTilePixels) {
                             if (($variable !== 'cloud_cover' || is_file($cloudColourMarker)) &&
                                 ($variable !== 'precipitation' || is_file($precipitationColourMarker))) {
-                                $locationProgress['completed_tiles']++;
                                 $publishTileProgress();
                                 continue;
                             }
@@ -499,7 +498,6 @@ foreach ($locations as $locationId) {
                                 }
                                 file_put_contents($precipitationColourMarker, 'v1', LOCK_EX);
                                 $frameContentChanged = true;
-                                $locationProgress['completed_tiles']++;
                                 $publishTileProgress();
                                 continue;
                             }
@@ -525,7 +523,6 @@ foreach ($locations as $locationId) {
                                     $z . '/' . $x . '/' . $y . '; refusing to publish a possibly black cloud frame.'
                                 );
                             }
-                            $locationProgress['completed_tiles']++;
                             $publishTileProgress();
                             continue;
                         }
@@ -606,7 +603,7 @@ foreach ($locations as $locationId) {
                             $recoloured !== null && $satellitePng !== null) {
                             file_put_contents($cloudColourMarker, 'v11', LOCK_EX);
                         }
-                        $locationProgress['completed_tiles']++;
+                        $locationProgress['downloaded_tiles']++;
                         $publishTileProgress();
                     }
                 }
@@ -723,7 +720,6 @@ foreach ($locations as $locationId) {
 
     $locationProgress['completed_frames'] = count($verifiedPreparedFrames);
     $locationProgress['stage'] = 'verified ' . count($verifiedPreparedFrames) . ' of ' . $expectedFrameCount . ' observed frames (' . ($scheduleCadence === 'approximately-30-minute' ? '30-minute mode' : 'hourly mode') . ')';
-    $locationProgress['completed_tiles'] = (int)$locationProgress['total_tiles'];
     $publishTileProgress();
 }
 
