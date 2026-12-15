@@ -17,7 +17,6 @@
  let firstLoad=true;
  async function loadSnapshot(){
   if(firstLoad){
-   strip.classList.remove('is-error','is-running');
    tiles.textContent='Tiles: —/—';
    label.textContent='Data: —';
   }
@@ -32,6 +31,8 @@
     : '—/—');
    label.textContent='Data: '+formatBytes(data.downloaded_bytes);
 
+   // Recalculate the state on every response so stale colours never persist.
+   strip.classList.remove('is-error','is-running');
    if(data.status==='failed'){
     strip.classList.add('is-error');
    }else if(data.status==='running'){
@@ -47,6 +48,7 @@
   }catch(error){
    tiles.textContent='Tiles: —/—';
    label.textContent='Data: —';
+   strip.classList.remove('is-running');
    strip.classList.add('is-error');
    if(pollHandle!==null){clearInterval(pollHandle);pollHandle=null;}
   }
