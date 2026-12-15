@@ -751,8 +751,7 @@
             locationMarker.style.opacity = markerZ > 0 ? '1' : '.22';
             locationMarker.style.zIndex = markerZ > 0 ? '5' : '0';
             locationMarker.title = (root.dataset.locationName || 'Selected location') + (markerZ > 0 ? ' · visible hemisphere' : ' · far side of Earth');
-            const locationLabel = (root.dataset.locationName || 'LOCATION').toUpperCase();
-            $('mthOrbitLocation').textContent = locationLabel + ' · ' + Math.abs(lat).toFixed(1) + (lat >= 0 ? 'N' : 'S') + ' ' + Math.abs(lon).toFixed(1) + (lon >= 0 ? 'E' : 'W');
+            $('mthOrbitLocation').textContent = lat.toFixed(2) + ', ' + lon.toFixed(2);
         }
         $('mthOrbitDistance').textContent = Math.round(moonPosition.distanceKm).toLocaleString() + ' KM';
         $('mthOrbitPosition').textContent = norm360(moonPosition.eclipticLongitude).toFixed(1) + '° ECL.';
