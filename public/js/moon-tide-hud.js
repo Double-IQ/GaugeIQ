@@ -687,19 +687,14 @@
             const azimuth=Math.atan2(east,north);
             return {azimuth,altitude:altitude*180/Math.PI};
         };
-        const moonSky=skyPosition(moonDir);
-        // Preserve the original Moon movement exactly: a flattened 3D orbit
-        // around Earth, driven by the calculated local-sky azimuth/elevation.
-        const moonAzimuth=moonSky.azimuth;
+        // Position the Moon on the exact same fixed 3D orbital plane as the
+        // dotted guide. Do not flatten it into local azimuth/elevation: that
+        // made the Moon travel horizontally while its true orbit was slanted.
+        const guideGmst=gmstDegrees(trackerNow);
+        const moonGuideDirection=celestial(moonPosition.ra-guideGmst,moonPosition.dec);
         const orbitRadius=1.95;
-        const moonSide=Math.sin(moonAzimuth)*orbitRadius;
-        const moonDepth=Math.cos(moonAzimuth)*orbitRadius;
-        const moonElevation=Math.sin(moonSky.altitude*Math.PI/180)*0.16;
-        moonSky.center=[
-            right[0]*moonSide+up[0]*moonElevation+forward[0]*moonDepth,
-            right[1]*moonSide+up[1]*moonElevation+forward[1]*moonDepth,
-            right[2]*moonSide+up[2]*moonElevation+forward[2]*moonDepth
-        ];
+        const moonCenter=moonGuideDirection.map(value=>value*orbitRadius);
+        const moonDepth=moonCenter[0]*forward[0]+moonCenter[1]*forward[1]+moonCenter[2]*forward[2];
         // Draw the orbit by sampling the exact same lunar position calculation used by the Moon.
         const orbitSvg=root.querySelector('.mth-lunar-orbit-guide');
         if(orbitSvg) orbitSvg.style.display='none';
@@ -715,7 +710,7 @@
         // Scale by actual view depth: near-side Moon is larger, far-side
         // Moon is smaller and is correctly depth-occluded by Earth's globe.
         const perspectiveRadius=0.135*(2.8/Math.max(1.9,3.4-moonDepth));
-        drawTrackerSphere(moonSky.center,perspectiveRadius,1,moonLight,right,up,forward,aspect);
+        drawTrackerSphere(moonCenter,perspectiveRadius,1,moonLight,right,up,forward,aspect);
         // The Sun remains the directional light source for Earth and Moon,
         // but its separate visible sphere is intentionally omitted.
         gl.activeTexture(gl.TEXTURE0);
