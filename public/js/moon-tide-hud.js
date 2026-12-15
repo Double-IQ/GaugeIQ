@@ -617,19 +617,17 @@
         // Anchor the guide to the server snapshot time, not the timeline slider.
         // This keeps the dotted orbital path stationary while the Moon advances
         // along it as the selected time changes.
-        const guideAnchor=now;
+        const guideAnchor=trackerNow;
+        const guideGmst=gmstDegrees(guideAnchor);
         for(let i=0;i<=samples;i++) {
             const t=new Date(guideAnchor.getTime()+(i/samples-0.5)*period);
             const m=i===samples/2?orbitalElements(guideAnchor):orbitalElements(t);
-            // Keep every sample in the same Earth-fixed frame as the current view.
-            // Applying a different sidereal rotation to each sample twists the guide
-            // into a broad band instead of one stationary lunar-orbit path.
-            const d=[Math.cos(m.dec*rad)*Math.cos((m.ra-gmst)*rad),Math.cos(m.dec*rad)*Math.sin((m.ra-gmst)*rad),Math.sin(m.dec*rad)];
-            const east=d[0]*right[0]+d[1]*right[1]+d[2]*right[2];
-            const north=d[0]*up[0]+d[1]*up[1]+d[2]*up[2];
-            const alt=Math.asin(Math.max(-1,Math.min(1,d[0]*forward[0]+d[1]*forward[1]+d[2]*forward[2])));
-            const az=Math.atan2(east,north),side=Math.sin(az)*1.95,depth=Math.cos(az)*1.95,elev=Math.sin(alt)*0.16;
-            points.push([right[0]*side+up[0]*elev+forward[0]*depth,right[1]*side+up[1]*elev+forward[1]*depth,right[2]*side+up[2]*elev+forward[2]*depth]);
+            // Convert every orbital sample with the same fixed sidereal reference.
+            // The guide must not inherit the selected timeline's changing GMST.
+            const d=[Math.cos(m.dec*rad)*Math.cos((m.ra-guideGmst)*rad),Math.cos(m.dec*rad)*Math.sin((m.ra-guideGmst)*rad),Math.sin(m.dec*rad)];
+            // Preserve the actual 3D orbital plane. Flattening altitude and rebuilding
+            // points from azimuth bends the path and makes it unlike the Moon's orbit.
+            points.push([d[0]*1.95,d[1]*1.95,d[2]*1.95]);
         }
         const vertices=[];
         // Draw small, evenly spaced points along the single sampled lunar orbit.
