@@ -257,7 +257,7 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
     $maxX = $minX + $span;
     $maxY = $world - $y * $span;
     $minY = $maxY - $span;
-    $requestSize = 256;
+    $requestSize = 512;
     $params = [
         'service' => 'WMS', 'version' => '1.3.0', 'request' => 'GetMap',
         'layers' => 'msg_fes:rgb_naturalenhncd', 'styles' => '', 'format' => 'image/png',
@@ -454,9 +454,9 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
                         $path = $directory . '/' . $y . '.png';
-                        $cloudColourMarker = $path . '.cloud-colour-v11';
+                        $cloudColourMarker = $path . '.cloud-colour-v12';
                         $precipitationColourMarker = $path . '.precip-colour-v1';
-                        $expectedTilePixels = 256;
+                        $expectedTilePixels = 512;
                         $cachedImageSize = is_file($path) ? @getimagesize($path) : false;
                         if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
                             is_array($cachedImageSize) && (int)$cachedImageSize[0] === $expectedTilePixels &&
@@ -497,7 +497,7 @@ foreach ($locations as $locationId) {
                                 $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
                                 if (file_put_contents($upgradeTmp, $recoloured, LOCK_EX) === strlen($recoloured) && rename($upgradeTmp, $path)) {
                                     $frameContentChanged = true;
-                                    if ($satellitePng !== null) file_put_contents($cloudColourMarker, 'v11', LOCK_EX);
+                                    if ($satellitePng !== null) file_put_contents($cloudColourMarker, 'v12', LOCK_EX);
                                 } else {
                                     @unlink($upgradeTmp);
                                     throw new RuntimeException('Could not upgrade cached EUMETSAT cloud tile.');
@@ -633,7 +633,7 @@ foreach ($locations as $locationId) {
         // Keep the existing cloud-colour generation. Tile dimensions are checked
         // independently, so legacy 512px zoom-4 PNGs are replaced without
         // forcing unchanged 256px tiles at other zooms to be downloaded again.
-        $cloudStyleVersion = $cloudSatelliteComplete ? 11 : 0;
+        $cloudStyleVersion = $cloudSatelliteComplete ? 12 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
         $previousMarkerMatches = is_array($previousMarker) &&
             ($previousMarker['time'] ?? '') === $time &&
