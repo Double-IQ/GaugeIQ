@@ -638,21 +638,53 @@
             right[1]*moonSide+up[1]*moonElevation+forward[1]*moonDepth,
             right[2]*moonSide+up[2]*moonElevation+forward[2]*moonDepth
         ];
-        // Draw the dotted guide along that existing orbit; it never changes
-        // the Moon's calculated position or movement.
+        // Draw the actual lunar orbital ellipse in the same observer-centred
+        // projection as the Moon. Keep the orbital plane fixed for this instant:
+        // Earth rotation changes the camera frame, not the Moon's orbital plane.
         const orbitGuide=root.querySelector('.mth-lunar-orbit-guide path');
         if(orbitGuide){
             const points=[];
-            for(let i=0;i<=180;i++){
-                const angle=i/180*Math.PI*2;
-                const x=right[0]*Math.sin(angle)*orbitRadius+forward[0]*Math.cos(angle)*orbitRadius;
-                const y=right[1]*Math.sin(angle)*orbitRadius+forward[1]*Math.cos(angle)*orbitRadius;
-                const z=right[2]*Math.sin(angle)*orbitRadius+forward[2]*Math.cos(angle)*orbitRadius;
-                const vx=x*right[0]+y*right[1]+z*right[2];
-                const vy=x*up[0]+y*up[1]+z*up[2];
-                const vz=x*forward[0]+y*forward[1]+z*forward[2];
-                const depth=Math.max(0.25,3.4-vz);
-                points.push((i?'L':'M')+(50+vx*1.72/(aspect*depth)*50).toFixed(2)+' '+(50-vy*1.72/depth*50).toFixed(2));
+            const day=(date.getTime()-Date.UTC(2000,0,0,0,0,0))/86400000;
+            const node=norm360(125.1228-0.0529538083*day)*rad;
+            const inclination=5.1454*rad;
+            const periapsis=norm360(318.0634+0.1643573223*day)*rad;
+            const eccentricity=0.0549;
+            const semiMajor=60.2666;
+            const obliquity=(23.4393-3.563e-7*day)*rad;
+            const orbitRadius=1.95;
+            const projectOrbitPoint=(trueAnomaly)=>{
+                const radius=semiMajor*(1-eccentricity*eccentricity)/(1+eccentricity*Math.cos(trueAnomaly));
+                const argument=periapsis+trueAnomaly;
+                const xh=radius*(Math.cos(node)*Math.cos(argument)-Math.sin(node)*Math.sin(argument)*Math.cos(inclination));
+                const yh=radius*(Math.sin(node)*Math.cos(argument)+Math.cos(node)*Math.sin(argument)*Math.cos(inclination));
+                const zh=radius*Math.sin(argument)*Math.sin(inclination);
+                const xe=xh;
+                const ye=yh*Math.cos(obliquity)-zh*Math.sin(obliquity);
+                const ze=yh*Math.sin(obliquity)+zh*Math.cos(obliquity);
+                const ra=Math.atan2(ye,xe)/rad;
+                const dec=Math.atan2(ze,Math.hypot(xe,ye))/rad;
+                const direction=celestial(ra-gmst,dec);
+                const east=direction[0]*right[0]+direction[1]*right[1]+direction[2]*right[2];
+                const north=direction[0]*up[0]+direction[1]*up[1]+direction[2]*up[2];
+                const altitude=Math.asin(Math.max(-1,Math.min(1,direction[0]*forward[0]+direction[1]*forward[1]+direction[2]*forward[2])));
+                const azimuth=Math.atan2(east,north);
+                const side=Math.sin(azimuth)*orbitRadius;
+                const depth=Math.cos(azimuth)*orbitRadius;
+                const elevation=Math.sin(altitude)*0.16;
+                const world=[
+                    right[0]*side+up[0]*elevation+forward[0]*depth,
+                    right[1]*side+up[1]*elevation+forward[1]*depth,
+                    right[2]*side+up[2]*elevation+forward[2]*depth
+                ];
+                const vx=world[0]*right[0]+world[1]*right[1]+world[2]*right[2];
+                const vy=world[0]*up[0]+world[1]*up[1]+world[2]*up[2];
+                const vz=world[0]*forward[0]+world[1]*forward[1]+world[2]*forward[2];
+                const depthPerspective=Math.max(0.25,3.4-vz);
+                return (50+vx*1.72/(aspect*depthPerspective)*50).toFixed(2)+' '+(50-vy*1.72/depthPerspective*50).toFixed(2);
+            };
+            for(let i=0;i<=240;i++){
+                const point=projectOrbitPoint(i/240*Math.PI*2);
+                points.push((i?'L':'M')+point);
             }
             orbitGuide.setAttribute('d',points.join(' '));
         }
