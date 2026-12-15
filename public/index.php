@@ -1462,14 +1462,13 @@ if ($current && !empty($current['observed_at'])) {
             <div class="mth-orbit-display mth-tracker-display">
                 <svg class="mth-lunar-orbit-guide" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="" /></svg>
                 <canvas id="mthTracker3D" class="mth-tracker-3d" role="img" aria-label="Three-dimensional Earth-centred view showing the Sun, Moon and selected location at the chosen time"></canvas>
-                
+            <p class="mth-note">Earth stays centred while the camera follows your location. Sun and Moon directions use calculated celestial coordinates; orbital distances are visually compressed and are not to scale.</p>
             </div>
             <div class="mth-time-control">
                 <div class="mth-time-heading"><strong>TIME POSITION SIMULATOR</strong><span id="mthOrbitTime">NOW</span></div>
                 <input id="mthTimeScrubber" type="range" min="-12" max="12" step="0.25" value="0" aria-label="Preview Earth and Moon positions from 12 hours ago to 12 hours ahead">
                 <div class="mth-time-labels"><span>−12 HOURS</span><span>NOW</span><span>+12 HOURS</span></div>
             </div>
-            <p class="mth-note">Earth stays centred while the camera follows your location. Sun and Moon directions use calculated celestial coordinates; orbital distances are visually compressed and are not to scale.</p>
         </div>
         </div>
         <div class="mth-footer moon-card-footer"><span>G-IQ // MOON-01</span><button type="button" class="mth-compact-toggle moon-compact-toggle" id="moonCompactToggle" aria-expanded="true" aria-controls="moonCardContent" aria-label="Minimise moon card" title="Minimise moon card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>LUNAR DATA</span></div>
