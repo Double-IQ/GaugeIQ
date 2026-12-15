@@ -39,7 +39,7 @@
     const now = new Date(serverSnapshot.generatedAt);
     // Keep snapshot time for hourly tide/astronomy data, but use the live browser
     // clock as the reference for the interactive Earth–Moon tracker.
-    const trackerNow = new Date();
+    let trackerNow = new Date();
     const astronomySnapshot = serverSnapshot.astronomy;
     const cycle = Number(astronomySnapshot.lunarAgeDays);
     const phase = Number(astronomySnapshot.phase);
@@ -790,7 +790,8 @@
     // Keep NOW aligned with the real clock when the timeline is at its live position.
     setInterval(() => {
         if (!timeScrubber || Number(timeScrubber.value) === 0) {
-            updateEarthMoonTracker(new Date());
+            trackerNow = new Date();
+            updateEarthMoonTracker(trackerNow);
         }
     }, 30000);
 
