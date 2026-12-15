@@ -695,7 +695,7 @@
         // its movement is perceptible in the short interactive timeline. The
         // selected date, real orbital position, distance and readouts remain
         // calculated from the unmodified timestamp.
-        const visualMotionMultiplier=8;
+        const visualMotionMultiplier=30;
         const visualDate=new Date(trackerNow.getTime()+(date.getTime()-trackerNow.getTime())*visualMotionMultiplier);
         const visualMoonPosition=orbitalElements(visualDate);
         const moonGuideDirection=celestial(visualMoonPosition.ra-guideGmst,visualMoonPosition.dec);
