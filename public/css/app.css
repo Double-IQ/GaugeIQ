@@ -8497,3 +8497,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 /* Hide the Credits & Data Sources heading together with its content when minimised. */
 .weather-map-credits-card.is-compact .weather-map-credits-heading{display:none!important}
+
+
+/* Align the Weather Map feed-delay strip content to its top edge. */
+.weather-map-dashboard-card .weather-map-prefetch-strip.weather-map-frame-info{align-items:start}
