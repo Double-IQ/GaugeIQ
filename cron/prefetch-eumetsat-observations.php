@@ -257,7 +257,7 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
     $maxX = $minX + $span;
     $maxY = $world - $y * $span;
     $minY = $maxY - $span;
-    $requestSize = 512;
+    $requestSize = 1024;
     $params = [
         'service' => 'WMS', 'version' => '1.3.0', 'request' => 'GetMap',
         'layers' => 'msg_fes:rgb_naturalenhncd', 'styles' => '', 'format' => 'image/png',
@@ -456,7 +456,7 @@ foreach ($locations as $locationId) {
                         $path = $directory . '/' . $y . '.png';
                         $cloudColourMarker = $path . '.cloud-colour-v12';
                         $precipitationColourMarker = $path . '.precip-colour-v1';
-                        $expectedTilePixels = 512;
+                        $expectedTilePixels = 1024;
                         $cachedImageSize = is_file($path) ? @getimagesize($path) : false;
                         if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
                             is_array($cachedImageSize) && (int)$cachedImageSize[0] === $expectedTilePixels &&
@@ -631,7 +631,7 @@ foreach ($locations as $locationId) {
         $locationProgress['frame'] = $time;
         $publishTileProgress();
         // Keep the existing cloud-colour generation. Tile dimensions are checked
-        // independently, so legacy 512px zoom-4 PNGs are replaced without
+        // independently, so legacy lower-resolution PNGs are replaced without
         // forcing unchanged 256px tiles at other zooms to be downloaded again.
         $cloudStyleVersion = $cloudSatelliteComplete ? 12 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
