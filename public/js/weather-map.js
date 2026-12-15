@@ -367,7 +367,12 @@ protocolOptions.fileReaderConfig = {
         let animationFrameSourceAdder = null;
         function updateServerStatus(state) {
             if (!serverStatus) return;
-            serverStatus.classList.remove('is-online', 'is-offline', 'is-checking', 'is-loading');
+            serverStatus.classList.remove('is-online', 'is-offline', 'is-checking', 'is-loading', 'is-delay');
+            if (serverStatus.dataset.prefetchDelay === 'true') {
+                serverStatus.classList.add('is-delay');
+                serverStatus.textContent = 'DELAY';
+                return;
+            }
             const displayState = state === 'checking' ? 'loading' : state;
             serverStatus.classList.add('is-' + displayState);
             serverStatus.textContent = displayState === 'online' ? 'Online'
