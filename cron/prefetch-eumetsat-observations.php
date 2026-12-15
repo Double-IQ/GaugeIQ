@@ -52,7 +52,8 @@ $publishTileProgress = static function () use ($statusPath, $prefetchStartedAt, 
     $state = [
         'status' => 'running', 'started_at' => $prefetchStartedAt,
         'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
-        'diagnostics' => $prefetchDiagnostics, 'progress' => $locationProgress + ['downloaded_tiles' => $downloadedTileRequests],
+        'diagnostics' => $prefetchDiagnostics,
+        'progress' => array_merge($locationProgress, ['downloaded_tiles' => $downloadedTileRequests]),
     ];
     $tmp = $statusPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
     $json = json_encode($state, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -784,6 +785,7 @@ if (is_dir($preparedDir)) {
     }
 }
 
+$locationProgress['downloaded_tiles'] = $downloadedTileRequests;
 $writePrefetchStatus([
     'status' => 'complete',
     'started_at' => $prefetchStartedAt,
