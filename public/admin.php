@@ -91,6 +91,26 @@ $monitorAge = $lastMonitorAt ? time() - (int)strtotime($lastMonitorAt) : null;
 $monitorHealthy = $monitorAge !== null && $monitorAge <= ($monitorCronMinutes * 60 * 1.5);
 $cronScript = realpath(__DIR__ . '/../cron/check-pressure.php') ?: (__DIR__ . '/../cron/check-pressure.php');
 $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
+
+$tideAdminRows = [];
+for ($tideLocationId = 1; $tideLocationId <= 2; $tideLocationId++) {
+    $snapshotRaw = gaugeSetting($pdo, 'moon_tide_snapshot_location_' . $tideLocationId, '');
+    $snapshot = $snapshotRaw !== '' ? json_decode($snapshotRaw, true) : null;
+    $diagnosticsRaw = gaugeSetting($pdo, 'moon_tide_diagnostics_location_' . $tideLocationId, '');
+    $diagnostics = $diagnosticsRaw !== '' ? json_decode($diagnosticsRaw, true) : null;
+    $tides = is_array($snapshot['tides'] ?? null) ? $snapshot['tides'] : [];
+    $extremesStation = (string)($tides['extremes']['station']['id'] ?? '');
+    $timeline = is_array($tides['timeline']['timeline'] ?? null) ? $tides['timeline']['timeline'] : [];
+    $tideAdminRows[] = [
+        'location' => $tideLocationId === 1 ? (string)gaugeSetting($pdo, 'active_location_name', gaugeSetting($pdo, 'location_name', 'Location 1')) : (string)gaugeSetting($pdo, 'second_location_name', 'Location 2'),
+        'snapshotAt' => (string)($snapshot['generatedAt'] ?? ''),
+        'station' => $extremesStation !== '' ? $extremesStation : (string)($diagnostics['stationId'] ?? ''),
+        'timelineSamples' => count($timeline),
+        'timelineAvailable' => $timeline !== [],
+        'tideError' => (string)($tides['error'] ?? ''),
+        'diagnostics' => is_array($diagnostics) ? $diagnostics : [],
+    ];
+}
 ?>
 <!doctype html>
 <html lang="en">
@@ -178,6 +198,42 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
         <?php if ($secondMonitorError): ?><p class="admin-monitor-warning"><?= htmlspecialchars($secondMonitorError, ENT_QUOTES) ?></p><?php endif; ?>
     </div>
     <?php endif; ?>
+</section>
+
+<section class="admin-panel admin-monitor-panel" aria-labelledby="tideDiagnosticsTitle">
+    <div class="admin-panel-heading">
+        <div><p class="admin-kicker">HOURLY MOON &amp; TIDE SNAPSHOT</p><h2 id="tideDiagnosticsTitle">Tide curve diagnostics</h2><p class="admin-muted">Automatically records why the verified station curve is available or unavailable. No log collection is needed.</p></div>
+    </div>
+    <?php foreach ($tideAdminRows as $tideRow): ?>
+    <div class="admin-location-monitor">
+        <div class="admin-location-monitor-heading">
+            <div><h3><?= h($tideRow['location']) ?></h3><p class="admin-muted"><?= $tideRow['snapshotAt'] !== '' ? 'Snapshot ' . h($tideRow['snapshotAt']) : 'No hourly snapshot recorded' ?></p></div>
+            <span class="admin-status-pill <?= $tideRow['timelineAvailable'] ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= $tideRow['timelineAvailable'] ? 'Verified curve ready' : 'Curve unavailable' ?></span>
+        </div>
+        <div class="admin-metrics-grid">
+            <div class="admin-metric"><span>Extremes station</span><strong><?= h($tideRow['station'] !== '' ? $tideRow['station'] : 'Not identified') ?></strong><small>Selected by nearby-station lookup</small></div>
+            <div class="admin-metric"><span>Timeline samples</span><strong><?= (int)$tideRow['timelineSamples'] ?></strong><small><?= $tideRow['timelineAvailable'] ? 'Returned in saved snapshot' : 'No usable curve in saved snapshot' ?></small></div>
+            <div class="admin-metric"><span>Last diagnostic</span><strong><?= h((string)($tideRow['diagnostics']['checkedAt'] ?? 'Not recorded')) ?></strong><small>Captured by hourly cron</small></div>
+        </div>
+        <?php if ($tideRow['tideError'] !== ''): ?><p class="admin-monitor-warning"><?= h($tideRow['tideError']) ?></p><?php endif; ?>
+        <?php if ($tideRow['diagnostics'] === []): ?>
+            <p class="admin-muted">Detailed lookup diagnostics will appear after the next hourly Moon &amp; Tide refresh.</p>
+        <?php else: ?>
+            <div class="admin-metrics-grid">
+                <?php foreach (['coordinateLookup' => 'Coordinate timeline lookup', 'stationLookup' => 'Station-specific fallback'] as $lookupKey => $lookupLabel):
+                    $lookup = is_array($tideRow['diagnostics'][$lookupKey] ?? null) ? $tideRow['diagnostics'][$lookupKey] : [];
+                ?>
+                <div class="admin-metric">
+                    <span><?= h($lookupLabel) ?></span>
+                    <strong><?= h((string)($lookup['status'] ?? 'Not recorded')) ?></strong>
+                    <small>Station: <?= h((string)($lookup['stationId'] ?? '—')) ?> · Samples: <?= (int)($lookup['sampleCount'] ?? 0) ?></small>
+                    <?php if (!empty($lookup['error'])): ?><small class="admin-monitor-warning"><?= h((string)$lookup['error']) ?></small><?php endif; ?>
+                </div>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+    </div>
+    <?php endforeach; ?>
 </section>
 
     <section class="eumetsat-health-card" id="eumetsatHealth" aria-labelledby="eumetsatHealthTitle" aria-live="polite">
