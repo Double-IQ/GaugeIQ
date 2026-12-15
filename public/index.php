@@ -1696,7 +1696,7 @@ $historyWeatherLatest = (string)($historyWeatherLatestStmt->fetchColumn() ?: '')
 <script src="js/loading-screen.js?v=20261029-loading-screen-restored"></script>
 <script src="js/app.js?v=20261207-radar-compact-no-rain"></script>
 <script src="js/admin-interactions.js?v=20261116-hud-feedback"></script>
-<script src="js/moon-tide-hud.js?v=20261208-moon-only"></script>
+<script src="js/moon-tide-hud.js?v=20261215-location-coordinates"></script>
 <script src="js/data-usage.js?v=20261213-whole-page-usage"></script>
 <script type="module" src="js/wave-buoy.js?v=20261210-buoy-dynamics"></script>
 </body>
