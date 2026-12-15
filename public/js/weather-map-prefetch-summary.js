@@ -39,6 +39,12 @@
     serverStatus.dataset.prefetchDelay=prefetchFailed?'true':'false';
     serverStatus.classList.toggle('is-delay',prefetchFailed);
     if(prefetchFailed){serverStatus.classList.remove('is-online','is-offline','is-checking','is-loading');serverStatus.textContent='DELAY';}
+    else if(serverStatus.dataset.prefetchDelay==='false'){
+     const mapState=serverStatus.dataset.mapState||'loading';
+     serverStatus.classList.remove('is-online','is-offline','is-checking','is-loading');
+     serverStatus.classList.add('is-'+mapState);
+     serverStatus.textContent=mapState==='online'?'Online':mapState==='offline'?'Observation tiles unavailable':'Loading…';
+    }
    }
    if(data.status==='failed'){
     strip.classList.add('is-error');
