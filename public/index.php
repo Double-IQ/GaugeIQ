@@ -1408,6 +1408,7 @@ if ($current && !empty($current['observed_at'])) {
                 <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer">Map data © OpenFreeMap</a>
                 · <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">Satellite imagery © EUMETSAT</a>
             </div>
+            <p class="mth-note" id="mthTideAttribution" hidden></p>
         </div>
         <footer class="mth-footer radar-card-footer">
             <span>G-IQ // SAT-01</span>
@@ -1503,7 +1504,7 @@ if ($current && !empty($current['observed_at'])) {
             <div class="mth-graph-legend"><span><i class="mth-legend-curve"></i> PREDICTED WATER LEVEL</span><span><i class="mth-legend-now"></i> CURRENT TIME</span><span><i class="mth-legend-extreme"></i> HIGH / LOW WATER</span></div>
             <div class="mth-graph-source"><span id="mthGraphStation">NO VERIFIED STATION DATA</span><strong id="mthGraphDistance">PREDICTION OFFLINE</strong></div>
             <p class="mth-note">Harmonic station prediction in metres relative to the station’s chart datum. Actual water levels can differ due to wind, atmospheric pressure, waves and storm surge. Not for navigation.</p>
-            <p class="mth-note" id="mthTideAttribution" hidden></p>
+
         </div>
         <section class="wave-buoy-card wave-buoy-embedded" id="waveBuoyScene" aria-labelledby="waveBuoyTitle">
         <div class="wave-buoy-heading">
