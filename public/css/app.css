@@ -8509,3 +8509,40 @@ body.gaugeiq-menu-open{overflow:hidden}
 :root[data-theme="light"] .weather-map-dashboard-card .weather-map-prefetch-strip.weather-map-frame-info{
   background:rgba(45,78,110,.06)!important;
 }
+
+
+/* Compact satellite facts between the Weather Map heading and feed-delay strip. */
+.weather-map-satellite-info{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+  align-items:center;
+  margin:0 0 7px;
+  padding:7px 10px;
+  border:1px solid rgba(126,174,222,.13);
+  border-radius:7px;
+  background:rgba(6,22,72,.18);
+  color:var(--muted-text,#a9bddb);
+  font-size:9px;
+  line-height:1.35;
+  letter-spacing:.045em;
+}
+.weather-map-satellite-info span{min-width:0}
+.weather-map-satellite-info strong{
+  display:block;
+  margin-bottom:2px;
+  color:var(--accent,#78b9ef);
+  font-size:8px;
+  font-weight:800;
+  letter-spacing:.1em;
+}
+:root[data-theme="light"] .weather-map-satellite-info{
+  background:rgba(45,78,110,.06);
+  border-color:rgba(45,78,110,.12);
+  color:#42566d;
+}
+:root[data-theme="light"] .weather-map-satellite-info strong{color:#28628e}
+@media(max-width:520px){
+  .weather-map-satellite-info{gap:5px;padding:6px 7px;font-size:8px}
+  .weather-map-satellite-info strong{font-size:7px}
+}
