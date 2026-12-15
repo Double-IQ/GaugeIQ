@@ -61,35 +61,12 @@
     // Apparent orientation of lunar north in the selected observer's local sky.
     let lunarSurfaceRotation = validLocation && lat < 0 ? Math.PI : 0;
     function renderLunarDisc(target, lunarPhase, litFraction) {
-        // Quiet, non-cartoon fallback if the photographic texture is unavailable.
-        const size = 320;
-        const canvas = document.createElement('canvas');
-        canvas.width = size;
-        canvas.height = size;
-        canvas.setAttribute('aria-hidden', 'true');
-        Object.assign(canvas.style, {position:'absolute',inset:'0',width:'100%',height:'100%',display:'block',borderRadius:'50%'});
-        target.replaceChildren(canvas);
-        const context = canvas.getContext('2d');
-        if (context) {
-            context.clearRect(0, 0, size, size);
-            const hemisphere = validLocation && lat >= 0 ? -1 : 1;
-            const angle = Math.PI * 2 * lunarPhase;
-            const lightX = -Math.sin(angle) * hemisphere;
-            const gradient = context.createRadialGradient(size*(0.5-lightX*0.16),size*0.34,size*0.025,size*0.5,size*0.5,size*0.49);
-            gradient.addColorStop(0,'#b9bdba');
-            gradient.addColorStop(0.72,'#777d7c');
-            gradient.addColorStop(1,'#242b30');
-            context.fillStyle = gradient;
-            context.beginPath();
-            context.arc(size/2,size/2,size*0.485,0,Math.PI*2);
-            context.fill();
-        }
-        target.style.setProperty('--mth-phase',String(lunarPhase));
-        target.style.setProperty('--mth-illumination',String(litFraction));
-        setMoonDiscSize(target, distance);
-        target.style.setProperty('--mth-shadow-width','0%');
+        // Do not substitute a synthetic grey Moon when the photographic texture is unavailable.
+        target.replaceChildren();
+        target.style.background = 'transparent';
+        target.style.boxShadow = 'none';
         target.dataset.phase=lunarPhase.toFixed(4);
-        target.dataset.lunarTexture='fallback';
+        target.dataset.lunarTexture='unavailable';
         target.setAttribute('role','img');
         target.setAttribute('aria-label',phaseName+', '+(litFraction*100).toFixed(1)+'% illuminated. Lunar surface texture unavailable.');
     }
