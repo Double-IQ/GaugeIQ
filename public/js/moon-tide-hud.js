@@ -7,6 +7,11 @@
     const zone = root.dataset.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const validLocation = root.dataset.latitude.trim() !== '' && root.dataset.longitude.trim() !== '' && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
     const $ = id => document.getElementById(id);
+    // Populate the tracker location independently of the 3D marker/WebGL render.
+    const orbitLocationReadout = document.getElementById('mthOrbitLocation');
+    if (orbitLocationReadout) {
+        orbitLocationReadout.textContent = validLocation ? lat.toFixed(2) + ', ' + lon.toFixed(2) : 'LOCATION UNAVAILABLE';
+    }
     // Temporary Section 05 diagnostic logging has been removed.
     const tideLog = () => {};
 
@@ -755,8 +760,6 @@
             locationMarker.style.opacity = markerZ > 0 ? '1' : '.22';
             locationMarker.style.zIndex = markerZ > 0 ? '5' : '0';
             locationMarker.title = (root.dataset.locationName || 'Selected location') + (markerZ > 0 ? ' · visible hemisphere' : ' · far side of Earth');
-            const locationLabel = (root.dataset.locationName || 'LOCATION').toUpperCase();
-            $('mthOrbitLocation').textContent = lat.toFixed(2) + ', ' + lon.toFixed(2);
         }
         $('mthOrbitDistance').textContent = Math.round(moonPosition.distanceKm).toLocaleString() + ' KM';
         $('mthOrbitPosition').textContent = norm360(moonPosition.eclipticLongitude).toFixed(1) + '° ECL.';
