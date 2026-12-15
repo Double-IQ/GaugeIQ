@@ -37,6 +37,9 @@
     }
 
     const now = new Date(serverSnapshot.generatedAt);
+    // Keep snapshot time for hourly tide/astronomy data, but use the live browser
+    // clock as the reference for the interactive Earth–Moon tracker.
+    const trackerNow = new Date();
     const astronomySnapshot = serverSnapshot.astronomy;
     const cycle = Number(astronomySnapshot.lunarAgeDays);
     const phase = Number(astronomySnapshot.phase);
@@ -409,7 +412,7 @@
     let trackerEarthTextureReady = false;
     let trackerMoonTexture = null;
     let trackerMoonTextureReady = false;
-    let trackerRenderDate = now;
+    let trackerRenderDate = trackerNow;
     function loadTrackerEarthTexture(gl,texture) {
         const image=new Image();
         // Load through GaugeIQ's same-origin cached proxy so iOS/PWA does not
@@ -767,7 +770,7 @@
         }
         $('mthOrbitDistance').textContent = Math.round(moonPosition.distanceKm).toLocaleString() + ' KM';
         $('mthOrbitPosition').textContent = norm360(moonPosition.eclipticLongitude).toFixed(1) + '° ECL.';
-        const hourOffset = (date.getTime()-now.getTime())/3600000;
+        const hourOffset = (date.getTime()-trackerNow.getTime())/3600000;
         $('mthOrbitTime').textContent = Math.abs(hourOffset)<0.01 ? 'NOW · ' + timeLabel(date) : (hourOffset>0?'+':'') + hourOffset.toFixed(2) + ' H · ' + timeLabel(date);
         $('mthOrbitState').textContent = 'CALCULATED';
         if (globe) {
@@ -779,11 +782,17 @@
     }
     if (timeScrubber) {
         timeScrubber.addEventListener('input',() => {
-            const previewDate = new Date(now.getTime() + Number(timeScrubber.value)*3600000);
+            const previewDate = new Date(trackerNow.getTime() + Number(timeScrubber.value)*3600000);
             updateEarthMoonTracker(previewDate);
         });
     }
-    updateEarthMoonTracker(now);
+    updateEarthMoonTracker(trackerNow);
+    // Keep NOW aligned with the real clock when the timeline is at its live position.
+    setInterval(() => {
+        if (!timeScrubber || Number(timeScrubber.value) === 0) {
+            updateEarthMoonTracker(new Date());
+        }
+    }, 30000);
 
     async function readTideSnapshotPayload(mode) {
         const payload = mode === 'extremes'
