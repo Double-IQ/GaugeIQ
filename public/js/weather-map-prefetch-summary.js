@@ -2,6 +2,7 @@
  const label=document.getElementById('weatherMapPrefetchLabel');
  const tiles=document.getElementById('weatherMapPrefetchTiles');
  const strip=document.getElementById('weatherMapPrefetchStrip');
+ const serverStatus=document.getElementById('map-server-status');
  if(!label||!tiles||!strip)return;
 
  const formatBytes=value=>{
@@ -33,6 +34,18 @@
 
    // Recalculate the state on every response so stale colours never persist.
    strip.classList.remove('is-error','is-running');
+   const prefetchFailed=data.status==='failed';
+   if(serverStatus){
+    serverStatus.dataset.prefetchDelay=prefetchFailed?'true':'false';
+    serverStatus.classList.toggle('is-delay',prefetchFailed);
+    if(prefetchFailed){serverStatus.classList.remove('is-online','is-offline','is-checking','is-loading');serverStatus.textContent='DELAY';}
+    else if(serverStatus.dataset.prefetchDelay==='false'){
+     const mapState=serverStatus.dataset.mapState||'loading';
+     serverStatus.classList.remove('is-online','is-offline','is-checking','is-loading');
+     serverStatus.classList.add('is-'+mapState);
+     serverStatus.textContent=mapState==='online'?'Online':mapState==='offline'?'Observation tiles unavailable':'Loading…';
+    }
+   }
    if(data.status==='failed'){
     strip.classList.add('is-error');
    }else if(data.status==='running'){
@@ -50,6 +63,7 @@
    label.textContent='Data: —';
    strip.classList.remove('is-running');
    strip.classList.add('is-error');
+   if(serverStatus){serverStatus.dataset.prefetchDelay='true';serverStatus.classList.remove('is-online','is-offline','is-checking','is-loading');serverStatus.classList.add('is-delay');serverStatus.textContent='DELAY';}
    if(pollHandle!==null){clearInterval(pollHandle);pollHandle=null;}
   }
  }
