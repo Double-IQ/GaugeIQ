@@ -963,7 +963,20 @@
         const extremesRequest = readTideSnapshotPayload('extremes');
         const timelineRequest = readTideSnapshotPayload('timeline');
 
+        let resolvedExtremesPayload = null;
+        const applyTideAttribution = (...payloads) => {
+            const node = $('mthTideAttribution');
+            if (!node) return;
+            const source = payloads
+                .map(payload => payload?.station?.attribution)
+                .find(value => typeof value === 'string' && value.trim() !== '');
+            node.textContent = source ? source.trim() : '';
+            node.hidden = !source;
+        };
+
         const extremesUi = extremesRequest.then(extremesPayload => {
+            resolvedExtremesPayload = extremesPayload;
+            applyTideAttribution(extremesPayload, resolvedTimelinePayload);
             const station = extremesPayload.station || {};
             const distance = Number(extremesPayload.distance);
             if (!station.name || !Array.isArray(extremesPayload.extremes)) {
@@ -1001,12 +1014,6 @@
             if (message) message.textContent = 'Upcoming high and low water from the nearest supported prediction station. Heights use that station’s chart datum.';
             $('mthTideStation').textContent = station.name.toUpperCase();
             $('mthTideDistance').textContent = Number.isFinite(distance) ? distance.toFixed(1) + ' KM FROM LOCATION' : 'NEAREST STATION';
-            const attribution = $('mthTideAttribution');
-            if (attribution) {
-                const source = station.attribution ? String(station.attribution).trim() : 'Source: Open Waters';
-                attribution.textContent = source;
-                attribution.hidden = !source;
-            }
             root.querySelector('.mth-tides .mth-state-pending')?.classList.remove('mth-state-pending');
             const tideState = root.querySelector('.mth-tides .mth-section-state');
             if (tideState && tideState.textContent.includes('DATA LINK')) tideState.textContent = 'STATION LINKED';
@@ -1022,6 +1029,7 @@
         let resolvedTimelinePayload = null;
         const timelineUi = timelineRequest.then(timelinePayload => {
             resolvedTimelinePayload = timelinePayload;
+            applyTideAttribution(resolvedExtremesPayload, timelinePayload);
             tideLog('TIMELINE PAYLOAD RECEIVED', 'samples=' + (Array.isArray(timelinePayload?.timeline) ? timelinePayload.timeline.length : 'not-array') + '; station=' + (timelinePayload?.station?.name || 'none') + '; distance=' + timelinePayload?.distance);
             try { drawTideGraph(timelinePayload, null); } catch (error) { tideLog('GRAPH RENDER EXCEPTION', error?.stack || error?.message || String(error)); throw error; }
         }).catch(error => {
