@@ -409,6 +409,7 @@ foreach ($locations as $locationId) {
         'location' => (string)$locationId, 'frame' => '', 'layer' => '', 'zoom' => null,
         'tile' => '', 'stage' => 'starting', 'downloaded_tiles' => 0,
         'total_downloads' => $totalDownloadRequests,
+        'completed_tiles' => 0, 'total_tiles' => $totalDownloadRequests,
     ];
     $publishTileProgress();
 
