@@ -1001,10 +1001,10 @@
                 .find(value => typeof value === 'string' && value.trim() !== '');
             // Keep the complete attribution wording, but never display URLs or link targets.
             const plainAttribution = source ? source.trim()
-                .replace(/\\s*\\(\\s*https?:\\/\\/[^)]+\\)/gi, '')
-                .replace(/https?:\\/\\/\\S+/gi, '')
-                .replace(/\\s{2,}/g, ' ')
-                .replace(/\\bModified:\\s*see\\s*$/i, 'Modified: source data modified')
+                .replace(/\s*\(\s*https?:\/\/[^)]+\)/gi, '')
+                .replace(/https?:\/\/\S+/gi, '')
+                .replace(/\s{2,}/g, ' ')
+                .replace(/\bModified:\s*see\s*$/i, 'Modified: source data modified')
                 .trim() : '';
             node.textContent = plainAttribution;
             node.hidden = !plainAttribution;
