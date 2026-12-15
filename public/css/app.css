@@ -2995,60 +2995,6 @@ button:disabled{ opacity: .55; cursor: default; }
 .satellite-card{margin-top:16px}.satellite-player{position:relative;width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:16px;background:#000;margin-top:14px}.satellite-player iframe{position:absolute;inset:0;width:100%;height:100%;border:0}.satellite-caption{margin:10px 0 0;color:var(--muted);font-size:12px}
 
 
-.wind-gauge-card{padding:18px;overflow:hidden}
-.wind-gauge-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
-.wind-gauge-heading .label{margin:0 0 3px;font-size:22px;font-weight:700;color:#fff}
-:root[data-theme="light"] .wind-gauge-heading .label{color:#000}
-.wind-compass-controls{display:flex;flex-direction:column;align-items:flex-end;gap:7px;flex-wrap:nowrap;justify-content:flex-start}
-.wind-compass-status{font-size:11px;font-weight:800;letter-spacing:.04em;color:var(--muted);white-space:nowrap;text-align:right}
-.wind-compass-status[hidden]{display:none!important}
-.wind-compass-button{padding:7px 10px;font-size:11px;white-space:nowrap}
-.wind-compass-button:disabled{opacity:.72;cursor:default}
-.wind-compass-button[aria-pressed="true"]{background:var(--surface);color:var(--text);border:1px solid var(--border)}
-
-.wind-gauge-live{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:5px 8px;border:1px solid var(--border);border-radius:999px;background:var(--surface)}
-.wind-gauge{position:relative;width:min(100%,290px);margin:6px auto 0;aspect-ratio:1;filter:drop-shadow(0 8px 14px rgba(17,24,39,.08))}
-.wind-gauge svg{display:block;width:100%;height:100%;overflow:visible}
-.wind-speed-track{fill:none;stroke:rgba(116, 127, 143, 0.51);stroke-width:5.2;stroke-linecap:round;opacity:.72}
-:root[data-theme="dark"] .wind-speed-track{stroke:#747f8f;opacity:.72}
-.wind-speed-fill{fill:none;stroke:#2563eb;stroke-width:3.2;stroke-linecap:round;transition:d .7s ease,stroke-dasharray .7s ease}
-.wind-speed-fill[data-active="true"]{filter:drop-shadow(0 0 3px rgba(37,99,235,.22))}
-.wind-speed-segments{stroke:var(--border);stroke-width:2.6;stroke-linecap:butt;opacity:.98}
-.wind-speed-segments line.active{stroke:#22d3ee;filter:drop-shadow(0 0 1px rgba(34,211,238,.25))}
-.wind-speed-segments line.change{stroke:#f97316;filter:drop-shadow(0 0 1px rgba(249,115,22,.35))}
-.wind-speed-segments line.active.high-wind{stroke:#f97316;filter:drop-shadow(0 0 1px rgba(249,115,22,.3))}
-.wind-speed-scale-labels{fill:var(--text);font-size:3.1px;font-weight:900;text-anchor:middle;dominant-baseline:middle;paint-order:stroke fill;stroke:var(--card);stroke-width:.65px;stroke-linejoin:round}
-.wind-speed-ticks{stroke:var(--muted);stroke-width:.9}
-.wind-speed-ticks line.major{stroke:var(--text);stroke-width:1.45}
-.wind-speed-ticks text{fill:#111827;font-size:4.1px;font-weight:450;text-anchor:middle;dominant-baseline:middle;paint-order:stroke fill;stroke:var(--card);stroke-width:.55px}
-.wind-speed-ticks line.major+text{fill:#111827;font-weight:500}
-:root[data-theme="dark"] .wind-speed-ticks text{fill:#e5e7eb;stroke:#111827;stroke-width:.55px}
-:root[data-theme="dark"] .wind-speed-ticks line.major+text{fill:#f3f4f6;stroke:#111827;stroke-width:.55px}
-.wind-compass-ring{fill:rgba(255,255,255,.025);stroke:color-mix(in srgb,var(--text) 15%,transparent);stroke-width:.7}
-.wind-gauge-glass-overlay{fill:url(#windCompassGlass);stroke:rgba(255,255,255,.18);stroke-width:.7;opacity:.72;pointer-events:none}
-:root[data-theme="dark"] .wind-compass-ring{fill:rgba(255,255,255,.018);stroke:rgba(255,255,255,.15)}
-.wind-compass-ticks{stroke:color-mix(in srgb,var(--text) 66%,transparent);stroke-width:.22}
-.wind-compass-ticks line.medium{stroke-width:.3}
-.wind-compass-ticks line.major{stroke:var(--text);stroke-width:.48}
-.wind-compass-labels{fill:var(--text);font-size:4.2px;font-weight:850;text-anchor:middle;dominant-baseline:middle}
-.wind-compass-labels .north-label{fill:#ef4444;font-size:5px;font-weight:950}
-.wind-compass-ticks line.north-marker{stroke:#ef4444;stroke-width:.8}
-.wind-degree-labels{fill:var(--text);font-size:2.8px;font-weight:650;text-anchor:middle;dominant-baseline:middle}
-.wind-degree-labels .north-degree{fill:#ef4444;font-weight:900}
-.wind-direction-line{fill:none;stroke-width:1.15;stroke-linecap:round}
-.wind-direction-line-from{stroke:#facc15}
-.wind-direction-line-to{stroke:#facc15}
-.wind-direction-from-dot{fill:#ef4444;stroke:var(--card);stroke-width:.8;filter:drop-shadow(0 0 1px rgba(0,0,0,.3))}
-.wind-direction-marker{fill:#facc15;stroke:var(--card);stroke-width:.7px}
-.wind-direction-to-marker{fill:#facc15;stroke:#facc15;stroke-width:.4px}
-.wind-compass-labels .minor{font-size:3.2px}
-.wind-center{fill:var(--card);stroke:var(--border);stroke-width:1}
-/* The SVG needle uses rotate(angle 50 50) in viewBox units.
-   Do not override its origin in CSS pixels; that offsets the needle when rotated. */
-.wind-gauge-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;padding:1px 0 0}
-.wind-gauge-center .wind-speed-readout{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:40px;line-height:1.05;letter-spacing:-.035em;color:var(--text);font-weight:850;white-space:nowrap;font-variant-numeric:tabular-nums}
-.wind-gauge-center .wind-heading-readout{position:absolute;top:calc(50% + 17px);left:50%;transform:translateX(-50%);font-size:clamp(9px,2.5vw,12px);line-height:1.2;font-weight:750;color:var(--muted);margin-top:0;letter-spacing:.01em;white-space:nowrap;font-variant-numeric:tabular-nums}
-@media(max-width:700px){.wind-gauge-card{padding:18px}.wind-gauge{width:min(100%,350px)}}
 
 
 
