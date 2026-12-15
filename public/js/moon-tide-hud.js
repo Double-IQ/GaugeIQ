@@ -970,38 +970,7 @@
             const source = payloads
                 .map(payload => payload?.station?.attribution)
                 .find(value => typeof value === 'string' && value.trim() !== '');
-            node.replaceChildren();
-            if (source) {
-                const attribution = source.trim();
-                const urlPattern = /https?:\/\/[^\s<>"']+/gi;
-                let cursor = 0;
-                let match;
-                while ((match = urlPattern.exec(attribution)) !== null) {
-                    let url = match[0];
-                    let trailing = '';
-                    while (/[.,;:!?)]$/.test(url)) {
-                        trailing = url.slice(-1) + trailing;
-                        url = url.slice(0, -1);
-                    }
-                    if (match.index > cursor) {
-                        node.appendChild(document.createTextNode(attribution.slice(cursor, match.index)));
-                    }
-                    if (url) {
-                        const link = document.createElement('a');
-                        link.href = url;
-                        link.textContent = url;
-                        link.target = '_blank';
-                        link.rel = 'noopener noreferrer';
-                        link.className = 'mth-attribution-link';
-                        node.appendChild(link);
-                    }
-                    if (trailing) node.appendChild(document.createTextNode(trailing));
-                    cursor = match.index + match[0].length;
-                }
-                if (cursor < attribution.length) {
-                    node.appendChild(document.createTextNode(attribution.slice(cursor)));
-                }
-            }
+            node.textContent = source ? source.trim() : '';
             node.hidden = !source;
         };
 
