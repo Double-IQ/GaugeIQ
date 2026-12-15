@@ -579,6 +579,54 @@
         gl.uniform3fv(u.light,light);gl.uniform3fv(u.viewForward,forward);gl.uniform3fv(u.right,right);gl.uniform3fv(u.up,up);gl.uniform3fv(u.forward,forward);gl.uniform1f(u.aspect,aspect);
         gl.drawElements(gl.TRIANGLES,trackerSphere.count,gl.UNSIGNED_SHORT,0);
     }
+    let trackerOrbitProgram=null;
+    let trackerOrbitBuffer=null;
+    let trackerOrbitLocations=null;
+    function drawTrackerOrbit(date,gmst,right,up,forward,aspect) {
+        const gl=trackerGL;
+        if(!gl) return;
+        if(!trackerOrbitProgram) {
+            const vs=`
+                attribute vec3 a_position;
+                uniform vec3 u_right,u_up,u_forward;
+                uniform float u_aspect;
+                void main(){
+                    vec3 v=vec3(dot(a_position,u_right),dot(a_position,u_up),dot(a_position,u_forward));
+                    float d=max(0.25,4.8-v.z);
+                    gl_Position=vec4(v.x*1.72/u_aspect,v.y*1.72,d*1.004008-0.200401,d);
+                }`;
+            const fs=`precision mediump float; void main(){gl_FragColor=vec4(0.30,0.82,1.0,0.9);}`;
+            const compile=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh;};
+            try {
+                const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,vs));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
+                if(!gl.getProgramParameter(p,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
+                trackerOrbitProgram=p;trackerOrbitBuffer=gl.createBuffer();
+                trackerOrbitLocations={pos:gl.getAttribLocation(p,'a_position'),right:gl.getUniformLocation(p,'u_right'),up:gl.getUniformLocation(p,'u_up'),forward:gl.getUniformLocation(p,'u_forward'),aspect:gl.getUniformLocation(p,'u_aspect')};
+            } catch(e) { trackerOrbitProgram=null; return; }
+        }
+        const samples=360,period=27.321661*86400000,points=[];
+        for(let i=0;i<=samples;i++) {
+            const t=new Date(date.getTime()+(i/samples-0.5)*period);
+            const m=i===samples/2?orbitalElements(date):orbitalElements(t);
+            const g=i===samples/2?gmst:gmstDegrees(t);
+            const d=[Math.cos(m.dec*rad)*Math.cos((m.ra-g)*rad),Math.cos(m.dec*rad)*Math.sin((m.ra-g)*rad),Math.sin(m.dec*rad)];
+            const east=d[0]*right[0]+d[1]*right[1]+d[2]*right[2];
+            const north=d[0]*up[0]+d[1]*up[1]+d[2]*up[2];
+            const alt=Math.asin(Math.max(-1,Math.min(1,d[0]*forward[0]+d[1]*forward[1]+d[2]*forward[2])));
+            const az=Math.atan2(east,north),side=Math.sin(az)*1.95,depth=Math.cos(az)*1.95,elev=Math.sin(alt)*0.16;
+            points.push([right[0]*side+up[0]*elev+forward[0]*depth,right[1]*side+up[1]*elev+forward[1]*depth,right[2]*side+up[2]*elev+forward[2]*depth]);
+        }
+        const vertices=[];
+        for(let i=0;i<samples;i+=3) vertices.push(...points[i],...points[i+1]);
+        gl.useProgram(trackerOrbitProgram);gl.bindBuffer(gl.ARRAY_BUFFER,trackerOrbitBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);
+        gl.enableVertexAttribArray(trackerOrbitLocations.pos);gl.vertexAttribPointer(trackerOrbitLocations.pos,3,gl.FLOAT,false,0,0);
+        gl.uniform3fv(trackerOrbitLocations.right,right);gl.uniform3fv(trackerOrbitLocations.up,up);gl.uniform3fv(trackerOrbitLocations.forward,forward);gl.uniform1f(trackerOrbitLocations.aspect,aspect);
+        gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(gl.LINES,0,vertices.length/3);gl.depthMask(true);gl.disable(gl.BLEND);
+        gl.useProgram(trackerProgram);
+        gl.bindBuffer(gl.ARRAY_BUFFER,trackerSphere.vertexBuffer);gl.enableVertexAttribArray(trackerUniforms.position);gl.vertexAttribPointer(trackerUniforms.position,3,gl.FLOAT,false,0,0);
+        const uv=gl.getAttribLocation(trackerProgram,'a_uv');gl.bindBuffer(gl.ARRAY_BUFFER,trackerSphere.uvBuffer);gl.enableVertexAttribArray(uv);gl.vertexAttribPointer(uv,2,gl.FLOAT,false,0,0);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,trackerSphere.indexBuffer);
+    }
     function renderTracker3D(date,moonPosition,sunPosition,gmst) {
         if(!trackerCanvas) return;
         if(!initTracker3D()) {
@@ -638,56 +686,10 @@
             right[1]*moonSide+up[1]*moonElevation+forward[1]*moonDepth,
             right[2]*moonSide+up[2]*moonElevation+forward[2]*moonDepth
         ];
-        // Draw the actual lunar orbital ellipse in the same observer-centred
-        // projection as the Moon. Keep the orbital plane fixed for this instant:
-        // Earth rotation changes the camera frame, not the Moon's orbital plane.
-        const orbitGuide=root.querySelector('.mth-lunar-orbit-guide path');
-        if(orbitGuide){
-            const points=[];
-            const day=(date.getTime()-Date.UTC(2000,0,0,0,0,0))/86400000;
-            const node=norm360(125.1228-0.0529538083*day)*rad;
-            const inclination=5.1454*rad;
-            const periapsis=norm360(318.0634+0.1643573223*day)*rad;
-            const eccentricity=0.0549;
-            const semiMajor=60.2666;
-            const obliquity=(23.4393-3.563e-7*day)*rad;
-            const orbitRadius=1.95;
-            const projectOrbitPoint=(trueAnomaly)=>{
-                const radius=semiMajor*(1-eccentricity*eccentricity)/(1+eccentricity*Math.cos(trueAnomaly));
-                const argument=periapsis+trueAnomaly;
-                const xh=radius*(Math.cos(node)*Math.cos(argument)-Math.sin(node)*Math.sin(argument)*Math.cos(inclination));
-                const yh=radius*(Math.sin(node)*Math.cos(argument)+Math.cos(node)*Math.sin(argument)*Math.cos(inclination));
-                const zh=radius*Math.sin(argument)*Math.sin(inclination);
-                const xe=xh;
-                const ye=yh*Math.cos(obliquity)-zh*Math.sin(obliquity);
-                const ze=yh*Math.sin(obliquity)+zh*Math.cos(obliquity);
-                const ra=Math.atan2(ye,xe)/rad;
-                const dec=Math.atan2(ze,Math.hypot(xe,ye))/rad;
-                const direction=celestial(ra-gmst,dec);
-                const east=direction[0]*right[0]+direction[1]*right[1]+direction[2]*right[2];
-                const north=direction[0]*up[0]+direction[1]*up[1]+direction[2]*up[2];
-                const altitude=Math.asin(Math.max(-1,Math.min(1,direction[0]*forward[0]+direction[1]*forward[1]+direction[2]*forward[2])));
-                const azimuth=Math.atan2(east,north);
-                const side=Math.sin(azimuth)*orbitRadius;
-                const depth=Math.cos(azimuth)*orbitRadius;
-                const elevation=Math.sin(altitude)*0.16;
-                const world=[
-                    right[0]*side+up[0]*elevation+forward[0]*depth,
-                    right[1]*side+up[1]*elevation+forward[1]*depth,
-                    right[2]*side+up[2]*elevation+forward[2]*depth
-                ];
-                const vx=world[0]*right[0]+world[1]*right[1]+world[2]*right[2];
-                const vy=world[0]*up[0]+world[1]*up[1]+world[2]*up[2];
-                const vz=world[0]*forward[0]+world[1]*forward[1]+world[2]*forward[2];
-                const depthPerspective=Math.max(0.25,3.4-vz);
-                return (50+vx*1.72/(aspect*depthPerspective)*50).toFixed(2)+' '+(50-vy*1.72/depthPerspective*50).toFixed(2);
-            };
-            for(let i=0;i<=240;i++){
-                const point=projectOrbitPoint(i/240*Math.PI*2);
-                points.push((i?'L':'M')+point);
-            }
-            orbitGuide.setAttribute('d',points.join(' '));
-        }
+        // Draw the orbit by sampling the exact same lunar position calculation used by the Moon.
+        const orbitSvg=root.querySelector('.mth-lunar-orbit-guide');
+        if(orbitSvg) orbitSvg.style.display='none';
+        drawTrackerOrbit(date,gmst,right,up,forward,aspect);
         // Keep both bodies rendered at their calculated azimuth/elevation angles,
         // including when they are below the local horizon. The sky-dome projection
         // is independent of whether the observer can currently see them outdoors.
