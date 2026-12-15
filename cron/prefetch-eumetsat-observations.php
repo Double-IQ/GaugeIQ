@@ -341,7 +341,7 @@ foreach ($locations as $locationId) {
     // this run. Counts mirror the same Web Mercator range calculations below.
     $tileCoverage = [];
     $tilesPerFramePerLayer = 0;
-    for ($z = 2; $z <= 4; $z++) {
+    for ($z = 2; $z <= 2; $z++) {
         $count = 1 << $z;
         $tileX = static fn(float $lon): int => max(0, min($count - 1, (int)floor(($lon + 180.0) / 360.0 * $count)));
         $tileY = static function (float $lat) use ($count): int {
@@ -426,9 +426,9 @@ foreach ($locations as $locationId) {
         // based on its marker; validate/reuse each PNG individually in the tile loop.
         $cloudSatelliteComplete = true;
         foreach (['precipitation' => 'msg_fes:h60b', 'cloud_cover' => 'msg_fes:clm'] as $variable => $layer) {
-            // Zoom 2-4 matches the supported weather-map display range.
-            // MapLibre overzooms the prepared native tiles at higher display zooms.
-            for ($z = 2; $z <= 4; $z++) {
+            // The weather map is locked to zoom 2. Prepare only native zoom-2 tiles;
+            // higher zoom levels are not displayed and must not be prefetched.
+            for ($z = 2; $z <= 2; $z++) {
                 $count = 1 << $z;
                 $tileX = static fn(float $lon): int => max(0, min($count - 1, (int)floor(($lon + 180.0) / 360.0 * $count)));
                 $tileY = static function (float $lat) use ($count): int {
