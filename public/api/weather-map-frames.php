@@ -201,7 +201,7 @@ try {
         if (!is_array($publishedSet) ||
             ($publishedSet['bounds'] ?? null) !== $regionBounds ||
             (int)($publishedSet['minZoom'] ?? 0) !== 2 ||
-            (int)($publishedSet['maxZoom'] ?? 0) !== 4 ||
+            (int)($publishedSet['maxZoom'] ?? 0) !== 2 ||
             $expectedPublishedCount === 0 ||
             count($publishedFrames) !== $expectedPublishedCount) {
             throw new RuntimeException('No complete prepared EUMETSAT observation set is currently published.');
@@ -223,7 +223,7 @@ try {
                 ($markerData['time'] ?? null) !== $candidateTime ||
                 ($markerData['bounds'] ?? null) !== $regionBounds ||
                 (int)($markerData['minZoom'] ?? 0) !== 2 ||
-                (int)($markerData['maxZoom'] ?? 0) !== 4 ||
+                (int)($markerData['maxZoom'] ?? 0) !== 2 ||
                 trim((string)($markerData['preparedAt'] ?? '')) === '' ||
                 (string)($publishedFrame['preparedAt'] ?? '') !== (string)$markerData['preparedAt']) {
                 continue;
