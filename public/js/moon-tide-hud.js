@@ -618,10 +618,10 @@
         for(let i=0;i<=samples;i++) {
             const t=new Date(guideAnchor.getTime()+(i/samples-0.5)*period);
             const m=i===samples/2?orbitalElements(guideAnchor):orbitalElements(t);
-            const g=gmstDegrees(t);
-            // Convert each sampled position into the Earth-fixed frame at its own time,
-            // so the dotted guide follows the same apparent path as the Moon.
-            const d=[Math.cos(m.dec*rad)*Math.cos((m.ra-g)*rad),Math.cos(m.dec*rad)*Math.sin((m.ra-g)*rad),Math.sin(m.dec*rad)];
+            // Keep every sample in the same Earth-fixed frame as the current view.
+            // Applying a different sidereal rotation to each sample twists the guide
+            // into a broad band instead of one stationary lunar-orbit path.
+            const d=[Math.cos(m.dec*rad)*Math.cos((m.ra-gmst)*rad),Math.cos(m.dec*rad)*Math.sin((m.ra-gmst)*rad),Math.sin(m.dec*rad)];
             const east=d[0]*right[0]+d[1]*right[1]+d[2]*right[2];
             const north=d[0]*up[0]+d[1]*up[1]+d[2]*up[2];
             const alt=Math.asin(Math.max(-1,Math.min(1,d[0]*forward[0]+d[1]*forward[1]+d[2]*forward[2])));
