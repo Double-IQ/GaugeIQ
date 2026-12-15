@@ -469,6 +469,8 @@ foreach ($locations as $locationId) {
                             }
                             $cachedPng = file_get_contents($path);
                             if ($variable === 'precipitation' && !is_file($precipitationColourMarker)) {
+                                $locationProgress['stage'] = 'processing';
+                                $publishTileProgress();
                                 $recoloured = is_string($cachedPng) ? $recolourPrecipitation($cachedPng) : null;
                                 if ($recoloured === null) throw new RuntimeException('H60B precipitation recolouring failed for cached tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
                                 $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
@@ -488,6 +490,8 @@ foreach ($locations as $locationId) {
                                 $cloudSatelliteComplete = false;
                                 throw new RuntimeException('Natural Colour Enhanced RGB unavailable while rebuilding cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
                             }
+                            $locationProgress['stage'] = 'processing';
+                            $publishTileProgress();
                             $recoloured = is_string($cachedPng) ? $recolourCloudMask($cachedPng, $satellitePng, $time, $z, $x, $y) : null;
                             if ($recoloured !== null) {
                                 $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
@@ -556,11 +560,15 @@ foreach ($locations as $locationId) {
                         }
                         $downloadedTileRequests++;
                         if ($variable === 'precipitation') {
+                            $locationProgress['stage'] = 'processing';
+                            $publishTileProgress();
                             $recoloured = $recolourPrecipitation($png);
                             if ($recoloured === null) throw new RuntimeException('H60B precipitation recolouring failed for downloaded tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
                             $png = $recoloured;
                         } elseif ($variable === 'cloud_cover') {
                             $satellitePng = $fetchCloudSatellitePng($time, $z, $x, $y);
+                            $locationProgress['stage'] = 'processing';
+                            $publishTileProgress();
                             $recoloured = $recolourCloudMask($png, $satellitePng, $time, $z, $x, $y);
                             if ($recoloured === null) {
                                 throw new RuntimeException(
