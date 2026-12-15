@@ -31,13 +31,14 @@
     ? downloaded.toLocaleString()+'/'+total.toLocaleString()
     : '—/—';
 
+   const stage=String(data.stage||'').trim();
    if(data.status==='complete'){
     label.textContent='Prefetch completed · '+(time(data.finished_at)||'time unavailable')+' SAST';
    }else if(data.status==='failed'){
     label.textContent='Prefetch failed · '+(time(data.finished_at)||time(data.updated_at)||'time unavailable')+' SAST';
     strip.classList.add('is-error');
    }else if(data.status==='running'){
-    label.textContent='Prefetch running · '+(time(data.started_at)||'in progress')+' SAST';
+    label.textContent='Prefetch '+(stage?stage.replace(/\b\w/g,c=>c.toUpperCase()):'running')+' · '+(time(data.started_at)||'in progress')+' SAST';
     strip.classList.add('is-running');
    }else if(data.status==='flushed'){
     label.textContent='Prefetch flushed · awaiting new run';
