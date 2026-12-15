@@ -8501,3 +8501,11 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 /* Remove the extra vertical gap between the divider and Weather Map feed-delay text. */
 .weather-map-dashboard-card .weather-map-prefetch-strip.weather-map-frame-info{align-items:start;min-height:0;padding-top:0}
+
+/* Keep the feed-delay strip on exactly the same surface as the lower prefetch strip. */
+.weather-map-dashboard-card .weather-map-prefetch-strip.weather-map-frame-info{
+  background:rgba(6,22,72,.18)!important;
+}
+:root[data-theme="light"] .weather-map-dashboard-card .weather-map-prefetch-strip.weather-map-frame-info{
+  background:rgba(45,78,110,.06)!important;
+}
