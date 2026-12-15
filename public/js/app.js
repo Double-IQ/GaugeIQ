@@ -1,8 +1,14 @@
-// Credits card uses the same compact footer control as Rainfall Radar.
+// Credits card uses the same compact footer control as Rainfall Radar and remembers its state.
 (() => {
     const card = document.querySelector('.weather-map-credits-card');
     const toggle = document.getElementById('weatherMapCreditsToggle');
     if (!card || !toggle) return;
+    const storageKey = 'gaugeiq.weatherMapCredits.minimized';
+    try {
+        card.classList.toggle('is-compact', window.localStorage.getItem(storageKey) === 'true');
+    } catch (error) {
+        // Keep the control usable when browser storage is unavailable.
+    }
     const sync = () => {
         const compact = card.classList.contains('is-compact');
         toggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
@@ -15,6 +21,11 @@
     toggle.addEventListener('click', () => {
         card.classList.toggle('is-compact');
         sync();
+        try {
+            window.localStorage.setItem(storageKey, card.classList.contains('is-compact') ? 'true' : 'false');
+        } catch (error) {
+            // The current-page state still works if browser storage is blocked.
+        }
     });
     sync();
 })();
