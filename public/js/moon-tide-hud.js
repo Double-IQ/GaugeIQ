@@ -627,7 +627,7 @@
             const d=[Math.cos(m.dec*rad)*Math.cos((m.ra-guideGmst)*rad),Math.cos(m.dec*rad)*Math.sin((m.ra-guideGmst)*rad),Math.sin(m.dec*rad)];
             // Preserve the actual 3D orbital plane. Flattening altitude and rebuilding
             // points from azimuth bends the path and makes it unlike the Moon's orbit.
-            points.push([d[0]*1.95,d[1]*1.95,d[2]*1.95]);
+            points.push([d[0]*2.35,d[1]*2.35,d[2]*2.35]);
         }
         const vertices=[];
         // Draw small, evenly spaced points along the single sampled lunar orbit.
@@ -692,7 +692,7 @@
         // made the Moon travel horizontally while its true orbit was slanted.
         const guideGmst=gmstDegrees(trackerNow);
         const moonGuideDirection=celestial(moonPosition.ra-guideGmst,moonPosition.dec);
-        const orbitRadius=1.95;
+        const orbitRadius=2.35;
         const moonCenter=moonGuideDirection.map(value=>value*orbitRadius);
         const moonDepth=moonCenter[0]*forward[0]+moonCenter[1]*forward[1]+moonCenter[2]*forward[2];
         // Draw the orbit by sampling the exact same lunar position calculation used by the Moon.
