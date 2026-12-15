@@ -1377,7 +1377,7 @@ if ($current && !empty($current['observed_at'])) {
         </article>
     <?php endif; ?>
 
-    <section id="weatherMapView" class="weather-map-dashboard-card card" aria-labelledby="interactiveWeatherMapsTitle">
+    <section id="weatherMapView" class="weather-map-dashboard-card card gaugeiq-dashboard-card-shell" aria-labelledby="interactiveWeatherMapsTitle">
         <header class="gaugeiq-weather-map-toolbar">
             <div class="gaugeiq-weather-map-heading">
                 <span class="gaugeiq-weather-map-kicker">G-IQ // METEOROLOGY</span>
