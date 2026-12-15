@@ -592,7 +592,7 @@ foreach ($locations as $locationId) {
                             file_put_contents($precipitationColourMarker, 'v1', LOCK_EX);
                         } elseif ($variable === 'cloud_cover' && function_exists('imagecreatefromstring') &&
                             $recoloured !== null && $satellitePng !== null) {
-                            file_put_contents($cloudColourMarker, 'v11', LOCK_EX);
+                            file_put_contents($cloudColourMarker, 'v12', LOCK_EX);
                         }
                         $locationProgress['completed_tiles']++;
                         $publishTileProgress();
