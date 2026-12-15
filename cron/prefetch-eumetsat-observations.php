@@ -44,14 +44,15 @@ if (!is_dir($statusDir)) @mkdir($statusDir, 0750, true);
 $prefetchStartedAt = gmdate('c');
 $prefetchDiagnostics = [];
 $locationProgress = [];
-$publishTileProgress = static function () use ($statusPath, $prefetchStartedAt, &$prefetchDiagnostics, &$locationProgress): void {
+$downloadedTileRequests = 0;
+$publishTileProgress = static function () use ($statusPath, $prefetchStartedAt, &$prefetchDiagnostics, &$locationProgress, &$downloadedTileRequests): void {
     $total = max(1, (int)($locationProgress['total_tiles'] ?? 1));
     $completed = min($total, (int)($locationProgress['completed_tiles'] ?? 0));
     $locationProgress['percent'] = (int)floor(($completed / $total) * 100);
     $state = [
         'status' => 'running', 'started_at' => $prefetchStartedAt,
         'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
-        'diagnostics' => $prefetchDiagnostics, 'progress' => $locationProgress,
+        'diagnostics' => $prefetchDiagnostics, 'progress' => $locationProgress + ['downloaded_tiles' => $downloadedTileRequests],
     ];
     $tmp = $statusPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
     $json = json_encode($state, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -247,7 +248,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
 
 // Fetch Natural Colour Enhanced RGB on the exact same Web Mercator tile bounds
 // as the cloud mask. A missing RGB tile is a preparation failure, never a fake mask.
-$fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y): ?string {
+$fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y) use (&$downloadedTileRequests): ?string {
     $world = 20037508.342789244;
     $count = 1 << $z;
     $span = (2.0 * $world) / $count;
@@ -278,6 +279,7 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
     curl_close($ch);
     if (!is_string($png) || $status !== 200 || stripos($type, 'image/png') === false ||
         substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") return null;
+    $downloadedTileRequests++;
     return $png;
 };
 
@@ -548,6 +550,7 @@ foreach ($locations as $locationId) {
                                 ($sample !== '' ? '; response: ' . $sample : '')
                             );
                         }
+                        $downloadedTileRequests++;
                         if ($variable === 'precipitation') {
                             $recoloured = $recolourPrecipitation($png);
                             if ($recoloured === null) throw new RuntimeException('H60B precipitation recolouring failed for downloaded tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
