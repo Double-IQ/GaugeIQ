@@ -999,8 +999,15 @@
             const source = payloads
                 .map(payload => payload?.station?.attribution)
                 .find(value => typeof value === 'string' && value.trim() !== '');
-            node.textContent = source ? source.trim() : '';
-            node.hidden = !source;
+            // Keep the complete attribution wording, but never display URLs or link targets.
+            const plainAttribution = source ? source.trim()
+                .replace(/\\s*\\(\\s*https?:\\/\\/[^)]+\\)/gi, '')
+                .replace(/https?:\\/\\/\\S+/gi, '')
+                .replace(/\\s{2,}/g, ' ')
+                .replace(/\\bModified:\\s*see\\s*$/i, 'Modified: source data modified')
+                .trim() : '';
+            node.textContent = plainAttribution;
+            node.hidden = !plainAttribution;
         };
 
         const extremesUi = extremesRequest.then(extremesPayload => {
