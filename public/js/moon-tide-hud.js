@@ -615,9 +615,9 @@
             const t=new Date(date.getTime()+(i/samples-0.5)*period);
             const m=i===samples/2?orbitalElements(date):orbitalElements(t);
             const g=i===samples/2?gmst:gmstDegrees(t);
-            // Keep the orbit in a fixed Earth-centred inertial frame. Slider time
-            // moves the Moon along this stable path instead of rotating the guide.
-            const d=[Math.cos(m.dec*rad)*Math.cos(m.ra*rad),Math.cos(m.dec*rad)*Math.sin(m.ra*rad),Math.sin(m.dec*rad)];
+            // Convert each sampled position into the Earth-fixed frame at its own time,
+            // so the dotted guide follows the same apparent path as the Moon.
+            const d=[Math.cos(m.dec*rad)*Math.cos((m.ra-g)*rad),Math.cos(m.dec*rad)*Math.sin((m.ra-g)*rad),Math.sin(m.dec*rad)];
             const east=d[0]*right[0]+d[1]*right[1]+d[2]*right[2];
             const north=d[0]*up[0]+d[1]*up[1]+d[2]*up[2];
             const alt=Math.asin(Math.max(-1,Math.min(1,d[0]*forward[0]+d[1]*forward[1]+d[2]*forward[2])));
@@ -656,10 +656,9 @@
         let right=[-Math.sin(observerLon),Math.cos(observerLon),0];
         const up=[-Math.sin(latRad)*Math.cos(observerLon),-Math.sin(latRad)*Math.sin(observerLon),Math.cos(latRad)];
         const celestial=(ra,dec)=>[Math.cos(dec*rad)*Math.cos(ra*rad),Math.cos(dec*rad)*Math.sin(ra*rad),Math.sin(dec*rad)];
-        // Keep the Moon in the fixed Earth-centred inertial frame so it follows
-        // the stable orbital guide as the timeline slider changes. The Sun remains
-        // Earth-fixed for the globe's day/night illumination.
-        const moonDir=celestial(moonPosition.ra,moonPosition.dec),sunDir=celestial(sunPosition.ra-gmst,sunPosition.dec);
+        // The observer and globe use Earth-fixed axes, so apply GMST to both
+        // celestial bodies before projecting them into the local view.
+        const moonDir=celestial(moonPosition.ra-gmst,moonPosition.dec),sunDir=celestial(sunPosition.ra-gmst,sunPosition.dec);
         const aspect=pixelWidth/pixelHeight;
         gl.activeTexture(gl.TEXTURE0);
         gl.bindTexture(gl.TEXTURE_2D,trackerEarthTexture);
