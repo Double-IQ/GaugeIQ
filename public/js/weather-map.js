@@ -374,6 +374,7 @@ protocolOptions.fileReaderConfig = {
                 return;
             }
             const displayState = state === 'checking' ? 'loading' : state;
+            serverStatus.dataset.mapState = displayState;
             serverStatus.classList.add('is-' + displayState);
             serverStatus.textContent = displayState === 'online' ? 'Online'
                  : displayState === 'offline' ? 'Observation tiles unavailable'
