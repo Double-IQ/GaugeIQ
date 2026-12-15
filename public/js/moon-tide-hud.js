@@ -297,7 +297,7 @@
     const norm360 = value => (value % 360 + 360) % 360;
     const orbitalElements = date => {
         if (Math.abs(date.getTime() - now.getTime()) < 1000) {
-            return {...serverSnapshot.astronomy.moon, eclipticLatitude: 0};
+            return {...serverSnapshot.astronomy.moon, distanceKm: Number(serverSnapshot.astronomy.moonDistanceKm), eclipticLatitude: 0};
         }
         const d = (date.getTime() - Date.UTC(2000,0,0,0,0,0)) / 86400000;
         const N = norm360(125.1228 - 0.0529538083 * d);
