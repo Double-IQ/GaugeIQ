@@ -599,7 +599,7 @@
                     vec3 v=vec3(dot(a_position,u_right),dot(a_position,u_up),dot(a_position,u_forward));
                     float d=max(0.25,4.8-v.z);
                     gl_Position=vec4(v.x*1.72/u_aspect,v.y*1.72,d*1.004008-0.200401,d);
-                    gl_PointSize=2.2;
+                    gl_PointSize=2.0;
                 }`;
             const fs=`precision mediump float; void main(){vec2 p=gl_PointCoord-vec2(0.5);if(dot(p,p)>0.25)discard;gl_FragColor=vec4(0.30,0.82,1.0,0.95);}`;
             const compile=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh;};
@@ -611,10 +611,14 @@
             } catch(e) { trackerOrbitProgram=null; return; }
         }
         const samples=360,period=27.321661*86400000,points=[];
+        // Anchor the guide to the server snapshot time, not the timeline slider.
+        // This keeps the dotted orbital path stationary while the Moon advances
+        // along it as the selected time changes.
+        const guideAnchor=now;
         for(let i=0;i<=samples;i++) {
-            const t=new Date(date.getTime()+(i/samples-0.5)*period);
-            const m=i===samples/2?orbitalElements(date):orbitalElements(t);
-            const g=i===samples/2?gmst:gmstDegrees(t);
+            const t=new Date(guideAnchor.getTime()+(i/samples-0.5)*period);
+            const m=i===samples/2?orbitalElements(guideAnchor):orbitalElements(t);
+            const g=gmstDegrees(t);
             // Convert each sampled position into the Earth-fixed frame at its own time,
             // so the dotted guide follows the same apparent path as the Moon.
             const d=[Math.cos(m.dec*rad)*Math.cos((m.ra-g)*rad),Math.cos(m.dec*rad)*Math.sin((m.ra-g)*rad),Math.sin(m.dec*rad)];
@@ -625,7 +629,7 @@
             points.push([right[0]*side+up[0]*elev+forward[0]*depth,right[1]*side+up[1]*elev+forward[1]*depth,right[2]*side+up[2]*elev+forward[2]*depth]);
         }
         const vertices=[];
-        for(let i=0;i<samples;i+=3) vertices.push(...points[i]);
+        for(let i=0;i<samples;i+=6) vertices.push(...points[i]);
         gl.useProgram(trackerOrbitProgram);gl.bindBuffer(gl.ARRAY_BUFFER,trackerOrbitBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);
         gl.enableVertexAttribArray(trackerOrbitLocations.pos);gl.vertexAttribPointer(trackerOrbitLocations.pos,3,gl.FLOAT,false,0,0);
         gl.uniform3fv(trackerOrbitLocations.right,right);gl.uniform3fv(trackerOrbitLocations.up,up);gl.uniform3fv(trackerOrbitLocations.forward,forward);gl.uniform1f(trackerOrbitLocations.aspect,aspect);
