@@ -8286,3 +8286,8 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 /* Satellite View card: keep square bottom corners despite the shared card-shell rule. */
 .weather-map-dashboard-card.gaugeiq-dashboard-card-shell{border-radius:18px 18px 0 0}
+
+
+/* EUMETSAT prefetch failure is a delay condition, not a full map-offline state. */
+.gaugeiq-weather-map-server-status.is-delay{border-color:rgba(244,114,182,.62);color:#fbcfe8}
+.gaugeiq-weather-map-server-status.is-delay::before{background:#f472b6;box-shadow:0 0 8px #f472b6}
