@@ -1388,13 +1388,13 @@ if ($current && !empty($current['observed_at'])) {
             <div class="gaugeiq-weather-map-controls">
             </div>
         </header>
-        <div class="gaugeiq-weather-map-timeline">
-            <button id="map-animation-toggle" class="gaugeiq-weather-map-action" type="button" aria-pressed="false" disabled>Play</button>
-        </div>
         <div class="weather-map-satellite-info" aria-label="Satellite information">
             <span><strong>PLATFORM</strong> METEOSAT</span>
             <span><strong>ORBIT</strong> GEOSTATIONARY</span>
             <span><strong>DATA</strong> EUMETSAT OBSERVED IMAGERY</span>
+        </div>
+        <div class="gaugeiq-weather-map-timeline">
+            <button id="map-animation-toggle" class="gaugeiq-weather-map-action" type="button" aria-pressed="false" disabled>Play</button>
         </div>
         <div class="weather-map-prefetch-strip data-usage-footer weather-map-frame-info" data-usage-section="weather-map"><span id="weatherMapFeedDelay">FEED DELAY · —</span><span id="weatherMapMode">MODE · —</span><span id="weatherMapDisplayedFrame">FRAME · —</span></div>
         <div id="map" class="gaugeiq-weather-map-canvas"
