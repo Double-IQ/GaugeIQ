@@ -25,10 +25,10 @@
    const response=await fetch('api/weather-map-prefetch-status.php',{cache:'no-store'});
    if(!response.ok)throw new Error('HTTP '+response.status);
    const data=await response.json();
-   const downloaded=Number(data.downloaded_tiles);
-   const total=Number(data.total_downloads);
-   tiles.textContent=Number.isFinite(downloaded)&&Number.isFinite(total)
-    ? downloaded.toLocaleString()+'/'+total.toLocaleString()
+   const progress=Number(data.progress_tiles ?? data.downloaded_tiles);
+   const total=Number(data.progress_total ?? data.total_downloads);
+   tiles.textContent=Number.isFinite(progress)&&Number.isFinite(total)
+    ? progress.toLocaleString()+'/'+total.toLocaleString()
     : '—/—';
 
    const stage=String(data.stage||'').trim();
