@@ -469,6 +469,8 @@ foreach ($locations as $locationId) {
                             }
                             $cachedPng = file_get_contents($path);
                             if ($variable === 'precipitation' && !is_file($precipitationColourMarker)) {
+                                $locationProgress['stage'] = 'processing';
+                                $publishTileProgress();
                                 $recoloured = is_string($cachedPng) ? $recolourPrecipitation($cachedPng) : null;
                                 if ($recoloured === null) throw new RuntimeException('H60B precipitation recolouring failed for cached tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
                                 $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
@@ -488,6 +490,8 @@ foreach ($locations as $locationId) {
                                 $cloudSatelliteComplete = false;
                                 throw new RuntimeException('Natural Colour Enhanced RGB unavailable while rebuilding cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
                             }
+                            $locationProgress['stage'] = 'processing';
+                            $publishTileProgress();
                             $recoloured = is_string($cachedPng) ? $recolourCloudMask($cachedPng, $satellitePng, $time, $z, $x, $y) : null;
                             if ($recoloured !== null) {
                                 $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
@@ -556,11 +560,15 @@ foreach ($locations as $locationId) {
                         }
                         $downloadedTileRequests++;
                         if ($variable === 'precipitation') {
+                            $locationProgress['stage'] = 'processing';
+                            $publishTileProgress();
                             $recoloured = $recolourPrecipitation($png);
                             if ($recoloured === null) throw new RuntimeException('H60B precipitation recolouring failed for downloaded tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
                             $png = $recoloured;
                         } elseif ($variable === 'cloud_cover') {
                             $satellitePng = $fetchCloudSatellitePng($time, $z, $x, $y);
+                            $locationProgress['stage'] = 'processing';
+                            $publishTileProgress();
                             $recoloured = $recolourCloudMask($png, $satellitePng, $time, $z, $x, $y);
                             if ($recoloured === null) {
                                 throw new RuntimeException(
@@ -631,7 +639,7 @@ foreach ($locations as $locationId) {
             ($previousMarker['time'] ?? '') === $time &&
             ($previousMarker['bounds'] ?? null) === $bounds &&
             (int)($previousMarker['minZoom'] ?? 0) === 2 &&
-            (int)($previousMarker['maxZoom'] ?? 0) === 4 &&
+            (int)($previousMarker['maxZoom'] ?? 0) === 2 &&
             (int)($previousMarker['cloudStyleVersion'] ?? 0) === $cloudStyleVersion &&
             !empty($previousMarker['preparedAt']);
         $preparedAt = !$frameContentChanged && $previousMarkerMatches
@@ -639,7 +647,7 @@ foreach ($locations as $locationId) {
             : gmdate('c');
         $markerData = [
             'time' => $time, 'bounds' => $bounds, 'preparedAt' => $preparedAt,
-            'minZoom' => 2, 'maxZoom' => 4, 'cloudStyleVersion' => $cloudStyleVersion,
+            'minZoom' => 2, 'maxZoom' => 2, 'cloudStyleVersion' => $cloudStyleVersion,
         ];
         $tmp = $marker . '.' . bin2hex(random_bytes(5)) . '.tmp';
         $encoded = json_encode($markerData, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -665,7 +673,7 @@ foreach ($locations as $locationId) {
             ($verifiedData['time'] ?? null) !== $verifiedTime ||
             ($verifiedData['bounds'] ?? null) !== $bounds ||
             (int)($verifiedData['minZoom'] ?? 0) !== 2 ||
-            (int)($verifiedData['maxZoom'] ?? 0) !== 4) {
+            (int)($verifiedData['maxZoom'] ?? 0) !== 2) {
             throw new RuntimeException('Location ' . $locationId . ' is missing a valid prepared marker for observed frame ' . $verifiedTime . '.');
         }
         $verifiedPreparedFrames[] = $verifiedTime;
@@ -687,7 +695,7 @@ foreach ($locations as $locationId) {
     $publishedSetData = [
         'bounds' => $bounds,
         'minZoom' => 2,
-        'maxZoom' => 4,
+        'maxZoom' => 2,
         'cadence' => $scheduleCadence,
         'expectedFrameCount' => $expectedFrameCount,
         'frames' => $verifiedEndpointFrames,

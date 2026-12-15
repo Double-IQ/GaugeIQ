@@ -13,5 +13,6 @@ echo json_encode([
  'started_at' => (string)($state['started_at'] ?? ''),
  'downloaded_tiles' => max(0, (int)($progress['downloaded_tiles'] ?? 0)),
  'total_downloads' => max(0, (int)($progress['total_downloads'] ?? 0)),
- 'message' => substr((string)($state['message'] ?? ''), 0, 250)
+ 'message' => substr((string)($state['message'] ?? ''), 0, 250),
+ 'stage' => substr((string)($progress['stage'] ?? ''), 0, 80)
 ], JSON_UNESCAPED_SLASHES);
