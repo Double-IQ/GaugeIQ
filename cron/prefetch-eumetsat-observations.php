@@ -280,7 +280,6 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
     curl_close($ch);
     if (!is_string($png) || $status !== 200 || stripos($type, 'image/png') === false ||
         substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") return null;
-    $downloadedTileRequests++;
     return $png;
 };
 
@@ -402,38 +401,10 @@ foreach ($locations as $locationId) {
         if (is_array($oldMarkerData)) $previousFrameMarkers[$scheduledTime] = $oldMarkerData;
     }
 
-    // Count only upstream PNG requests required for this location. A missing cloud
-    // tile needs both the cloud-mask PNG and its Natural Colour RGB PNG; a cached
-    // cloud tile needing a style upgrade needs only the RGB PNG.
+    // The strip counts tile positions, not individual PNG requests. A cloud tile's
+    // separate Natural Colour RGB request is part of that tile, not another tile.
     $downloadedTileRequests = 0;
-    $totalDownloadRequests = 0;
-    foreach ($schedule['frames'] as $countFrame) {
-        $countTime = (string)($countFrame['time'] ?? '');
-        $countDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $countTime, new DateTimeZone('UTC'));
-        if (!$countDate) throw new RuntimeException('Invalid observed frame timestamp during download count.');
-        foreach (['precipitation', 'cloud_cover'] as $countVariable) {
-            foreach ($tileCoverage as $coverage) {
-                $countZoom = (int)$coverage['zoom'];
-                for ($countX = (int)$coverage['xMin']; $countX <= (int)$coverage['xMax']; $countX++) {
-                    for ($countY = (int)$coverage['yMin']; $countY <= (int)$coverage['yMax']; $countY++) {
-                        $countPath = $prefetchCacheRoot . '/' . $regionHash . '/' . $countDate->format('YmdHi') .
-                            '/' . $countVariable . '/' . $countZoom . '/' . $countX . '/' . $countY . '.png';
-                        $countSize = is_file($countPath) ? @getimagesize($countPath) : false;
-                        $countValid = is_file($countPath) && (int)@filesize($countPath) > 8 &&
-                            @file_get_contents($countPath, false, null, 0, 8) === "\\x89PNG\\r\\n\\x1a\\n" &&
-                            is_array($countSize) && (int)$countSize[0] === 256 && (int)$countSize[1] === 256;
-                        if (!$countValid) {
-                            $totalDownloadRequests++;
-                            if ($countVariable === 'cloud_cover') $totalDownloadRequests++;
-                        } elseif ($countVariable === 'cloud_cover' &&
-                            !is_file($countPath . '.cloud-colour-v11')) {
-                            $totalDownloadRequests++;
-                        }
-                    }
-                }
-            }
-        }
-    }
+    $totalDownloadRequests = $tilesPerFramePerLayer * 2 * count($schedule['frames']);
     $locationProgress = [
         'location' => (string)$locationId, 'frame' => '', 'layer' => '', 'zoom' => null,
         'tile' => '', 'stage' => 'starting', 'downloaded_tiles' => 0,
