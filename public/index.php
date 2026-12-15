@@ -1430,7 +1430,7 @@ if ($current && !empty($current['observed_at'])) {
         data-timezone="<?= htmlspecialchars($dashboardTimezone, ENT_QUOTES, 'UTF-8') ?>"
         data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
         data-location-id="<?= (int)$locationId ?>">
-        <section class="moon-tide-hud-card card" id="moonHudCard" aria-labelledby="moonTideTitle">
+        <section class="moon-tide-hud-card card gaugeiq-dashboard-card-shell" id="moonHudCard" aria-labelledby="moonTideTitle">
         <div class="mth-header">
             <div><p class="mth-kicker">LUNAR TELEMETRY</p><h2 id="moonTideTitle">MOON</h2><p class="mth-subtitle">LUNAR TELEMETRY <span>·</span> <span data-mth-location><?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></span></p></div>
             <span class="gaugeiq-weather-map-server-status is-online">SYSTEM ONLINE</span>
