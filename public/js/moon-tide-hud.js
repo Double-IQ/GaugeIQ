@@ -599,8 +599,9 @@
                     vec3 v=vec3(dot(a_position,u_right),dot(a_position,u_up),dot(a_position,u_forward));
                     float d=max(0.25,4.8-v.z);
                     gl_Position=vec4(v.x*1.72/u_aspect,v.y*1.72,d*1.004008-0.200401,d);
+                    gl_PointSize=2.0;
                 }`;
-            const fs=`precision mediump float; void main(){gl_FragColor=vec4(0.30,0.82,1.0,0.95);}`;
+            const fs=`precision mediump float; void main(){vec2 p=gl_PointCoord-vec2(0.5);if(dot(p,p)>0.25)discard;gl_FragColor=vec4(0.30,0.82,1.0,0.95);}`;
             const compile=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh;};
             try {
                 const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,vs));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);
@@ -628,11 +629,12 @@
             points.push([right[0]*side+up[0]*elev+forward[0]*depth,right[1]*side+up[1]*elev+forward[1]*depth,right[2]*side+up[2]*elev+forward[2]*depth]);
         }
         const vertices=[];
-        for(let i=0;i<=samples;i++) vertices.push(...points[i]);
+        // Draw small, evenly spaced points along the single sampled lunar orbit.
+        for(let i=0;i<=samples;i+=10) vertices.push(...points[i]);
         gl.useProgram(trackerOrbitProgram);gl.bindBuffer(gl.ARRAY_BUFFER,trackerOrbitBuffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(vertices),gl.DYNAMIC_DRAW);
         gl.enableVertexAttribArray(trackerOrbitLocations.pos);gl.vertexAttribPointer(trackerOrbitLocations.pos,3,gl.FLOAT,false,0,0);
         gl.uniform3fv(trackerOrbitLocations.right,right);gl.uniform3fv(trackerOrbitLocations.up,up);gl.uniform3fv(trackerOrbitLocations.forward,forward);gl.uniform1f(trackerOrbitLocations.aspect,aspect);
-        gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.lineWidth(1.0);gl.drawArrays(gl.LINE_STRIP,0,vertices.length/3);gl.depthMask(true);gl.disable(gl.BLEND);
+        gl.depthMask(false);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(gl.POINTS,0,vertices.length/3);gl.depthMask(true);gl.disable(gl.BLEND);
         gl.useProgram(trackerProgram);
         gl.bindBuffer(gl.ARRAY_BUFFER,trackerSphere.vertexBuffer);gl.enableVertexAttribArray(trackerUniforms.position);gl.vertexAttribPointer(trackerUniforms.position,3,gl.FLOAT,false,0,0);
         const uv=gl.getAttribLocation(trackerProgram,'a_uv');gl.bindBuffer(gl.ARRAY_BUFFER,trackerSphere.uvBuffer);gl.enableVertexAttribArray(uv);gl.vertexAttribPointer(uv,2,gl.FLOAT,false,0,0);
