@@ -1388,7 +1388,6 @@ if ($current && !empty($current['observed_at'])) {
             <div class="gaugeiq-weather-map-controls">
             </div>
         </header>
-        
         <div class="gaugeiq-weather-map-timeline">
             <button id="map-animation-toggle" class="gaugeiq-weather-map-action" type="button" aria-pressed="false" disabled>Play</button>
         </div>
