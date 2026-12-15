@@ -1395,7 +1395,7 @@ if ($current && !empty($current['observed_at'])) {
              data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
              data-location-id="<?= $locationId ?>">
         </div>
-        <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchLabel">Prefetch status · checking…</span><span id="weatherMapPrefetchTiles">— / —</span></div>
+        <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles">Tiles: —/—</span><span id="weatherMapPrefetchLabel">Data: —</span></div>
     </section>
 
     <section class="weather-map-credits-card" aria-labelledby="weatherMapCreditsTitle">
