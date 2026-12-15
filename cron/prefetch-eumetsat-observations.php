@@ -413,38 +413,36 @@ foreach ($locations as $locationId) {
     $publishTileProgress();
 
     $verifiedEndpointFrames = [];
+    $frameWork = [];
+    $recolourWork = [];
+
+    // PASS 1: download every missing/outdated source tile for every selected
+    // frame, sequentially. No GD image processing is allowed in this pass.
     foreach ($schedule['frames'] as $frame) {
         $time = (string)($frame['time'] ?? '');
-        $frameContentChanged = false;
         $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $time, new DateTimeZone('UTC'));
         if (!$date || $date->format('Y-m-d\TH:i:s\Z') !== $time) {
             throw new RuntimeException('Invalid observed frame timestamp.');
         }
-        $preparedDir = $prefetchCacheRoot . '/prepared';
-        $marker = $preparedDir . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
-        // A marker can outlive missing or damaged tile files. Do not skip a frame
-        // based on its marker; validate/reuse each PNG individually in the tile loop.
-        $cloudSatelliteComplete = true;
+        $frameWork[$time] = [
+            'date' => $date,
+            'content_changed' => false,
+            'cloud_satellite_complete' => true,
+        ];
+
         foreach (['precipitation' => 'msg_fes:h60b', 'cloud_cover' => 'msg_fes:clm'] as $variable => $layer) {
-            // The weather map is locked to zoom 2. Prepare only native zoom-2 tiles;
-            // higher zoom levels are not displayed and must not be prefetched.
-            for ($z = 2; $z <= 2; $z++) {
+            foreach ($tileCoverage as $coverage) {
+                $z = (int)$coverage['zoom'];
                 $count = 1 << $z;
-                $tileX = static fn(float $lon): int => max(0, min($count - 1, (int)floor(($lon + 180.0) / 360.0 * $count)));
-                $tileY = static function (float $lat) use ($count): int {
-                    $lat = max(-85.05112878, min(85.05112878, $lat));
-                    return max(0, min($count - 1, (int)floor((1.0 - asinh(tan(deg2rad($lat))) / M_PI) / 2.0 * $count)));
-                };
-                $xMin = $tileX($west); $xMax = $tileX($east);
-                $yMin = $tileY($north); $yMax = $tileY($south);
-                for ($x = $xMin; $x <= $xMax; $x++) {
-                    for ($y = $yMin; $y <= $yMax; $y++) {
+                for ($x = (int)$coverage['xMin']; $x <= (int)$coverage['xMax']; $x++) {
+                    for ($y = (int)$coverage['yMin']; $y <= (int)$coverage['yMax']; $y++) {
                         $locationProgress['frame'] = $time;
                         $locationProgress['layer'] = $variable;
                         $locationProgress['zoom'] = $z;
                         $locationProgress['tile'] = $z . '/' . $x . '/' . $y;
                         $locationProgress['stage'] = 'downloading';
                         $publishTileProgress();
+
                         $regionCacheRoot = $prefetchCacheRoot . '/' . $regionHash;
                         if (!is_dir($regionCacheRoot) && !mkdir($regionCacheRoot, 0750, true) && !is_dir($regionCacheRoot)) {
                             throw new RuntimeException('Could not create region-specific EUMETSAT cache directory.');
@@ -458,150 +456,169 @@ foreach ($locations as $locationId) {
                         $precipitationColourMarker = $path . '.precip-colour-v1';
                         $expectedTilePixels = 1024;
                         $cachedImageSize = is_file($path) ? @getimagesize($path) : false;
-                        if (is_file($path) && filesize($path) > 8 && file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
-                            is_array($cachedImageSize) && (int)$cachedImageSize[0] === $expectedTilePixels &&
-                            (int)$cachedImageSize[1] === $expectedTilePixels) {
-                            if (($variable !== 'cloud_cover' || is_file($cloudColourMarker)) &&
-                                ($variable !== 'precipitation' || is_file($precipitationColourMarker))) {
-                                $locationProgress['completed_tiles']++;
-                                $publishTileProgress();
-                                continue;
-                            }
-                            $cachedPng = file_get_contents($path);
-                            if ($variable === 'precipitation' && !is_file($precipitationColourMarker)) {
-                                $locationProgress['stage'] = 'processing';
-                                $publishTileProgress();
-                                $recoloured = is_string($cachedPng) ? $recolourPrecipitation($cachedPng) : null;
-                                if ($recoloured === null) throw new RuntimeException('H60B precipitation recolouring failed for cached tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
-                                $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
-                                if (file_put_contents($upgradeTmp, $recoloured, LOCK_EX) !== strlen($recoloured) || !rename($upgradeTmp, $path)) {
-                                    @unlink($upgradeTmp);
-                                    throw new RuntimeException('Could not upgrade cached H60B precipitation tile.');
+                        $cachedTileReady = is_file($path) && filesize($path) > 8 &&
+                            file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
+                            is_array($cachedImageSize) &&
+                            (int)$cachedImageSize[0] === $expectedTilePixels &&
+                            (int)$cachedImageSize[1] === $expectedTilePixels &&
+                            ($variable !== 'cloud_cover' || is_file($cloudColourMarker)) &&
+                            ($variable !== 'precipitation' || is_file($precipitationColourMarker));
+
+                        if (!$cachedTileReady) {
+                            // Keep raw sources separate from the published/recoloured PNG.
+                            // A processed tile is never fed back into a recolour operation.
+                            $rawPath = $path . '.raw-source.png';
+                            $satelliteRawPath = $path . '.raw-satellite.png';
+                            $rawValid = static function (string $file, int $pixels): bool {
+                                if (!is_file($file) || (int)(filesize($file) ?: 0) <= 8 ||
+                                    file_get_contents($file, false, null, 0, 8) !== "\x89PNG\r\n\x1a\n") return false;
+                                $size = @getimagesize($file);
+                                return is_array($size) && (int)$size[0] === $pixels && (int)$size[1] === $pixels;
+                            };
+
+                            if (!$rawValid($rawPath, $expectedTilePixels)) {
+                                $world = 20037508.342789244;
+                                $span = (2.0 * $world) / $count;
+                                $minX = -$world + $x * $span;
+                                $maxX = $minX + $span;
+                                $maxY = $world - $y * $span;
+                                $minY = $maxY - $span;
+                                $params = [
+                                    'service' => 'WMS', 'version' => '1.3.0', 'request' => 'GetMap',
+                                    'layers' => $layer, 'styles' => '', 'format' => 'image/png',
+                                    'transparent' => 'true', 'width' => (string)$expectedTilePixels, 'height' => (string)$expectedTilePixels,
+                                    'crs' => 'EPSG:3857',
+                                    'bbox' => implode(',', array_map(static fn(float $v): string => sprintf('%.3f', $v), [$minX, $minY, $maxX, $maxY])),
+                                    'time' => $time,
+                                ];
+                                $url = 'https://view.eumetsat.int/geoserver/ows?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
+                                $ch = curl_init($url);
+                                curl_setopt_array($ch, [
+                                    CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
+                                    CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 45,
+                                    CURLOPT_HTTPHEADER => ['Accept: image/png'],
+                                    CURLOPT_USERAGENT => 'GaugeIQ-WeatherMap/1.0',
+                                ]);
+                                $rawPng = curl_exec($ch);
+                                $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                                $type = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+                                $error = curl_error($ch);
+                                curl_close($ch);
+                                $isPng = is_string($rawPng) && substr($rawPng, 0, 8) === "\x89PNG\r\n\x1a\n";
+                                if (!is_string($rawPng) || $status !== 200 || stripos($type, 'image/png') === false || !$isPng) {
+                                    $sample = is_string($rawPng) ? substr($rawPng, 0, 1200) : '';
+                                    $sample = trim(html_entity_decode(strip_tags($sample), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                                    $sample = preg_replace('/\s+/', ' ', $sample) ?? '';
+                                    if (strlen($sample) > 220) $sample = substr($sample, 0, 220) . '…';
+                                    $signature = is_string($rawPng) ? bin2hex(substr($rawPng, 0, 8)) : 'no-body';
+                                    throw new RuntimeException(
+                                        'EUMETSAT prefetch rejected ' . $variable . ' tile ' . $z . '/' . $x . '/' . $y .
+                                        ' (HTTP ' . $status . ', content-type ' . ($type !== '' ? $type : 'unknown') .
+                                        ', bytes ' . (is_string($rawPng) ? strlen($rawPng) : 0) .
+                                        ', PNG signature ' . $signature . ')' .
+                                        ($error !== '' ? '; cURL: ' . $error : '') .
+                                        ($sample !== '' ? '; response: ' . $sample : '')
+                                    );
                                 }
-                                file_put_contents($precipitationColourMarker, 'v1', LOCK_EX);
-                                $frameContentChanged = true;
-                                $locationProgress['completed_tiles']++;
-                                $publishTileProgress();
-                                continue;
-                            }
-                            // Upgrade already-cached cloud tiles once, without refetching them.
-                            $satellitePng = $fetchCloudSatellitePng($time, $z, $x, $y);
-                            if ($satellitePng === null) {
-                                $cloudSatelliteComplete = false;
-                                throw new RuntimeException('Natural Colour Enhanced RGB unavailable while rebuilding cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
-                            }
-                            $locationProgress['stage'] = 'processing';
-                            $publishTileProgress();
-                            $recoloured = is_string($cachedPng) ? $recolourCloudMask($cachedPng, $satellitePng, $time, $z, $x, $y) : null;
-                            if ($recoloured !== null) {
-                                $upgradeTmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
-                                if (file_put_contents($upgradeTmp, $recoloured, LOCK_EX) === strlen($recoloured) && rename($upgradeTmp, $path)) {
-                                    $frameContentChanged = true;
-                                    if ($satellitePng !== null) file_put_contents($cloudColourMarker, 'v12', LOCK_EX);
-                                } else {
-                                    @unlink($upgradeTmp);
-                                    throw new RuntimeException('Could not upgrade cached EUMETSAT cloud tile.');
+                                $rawTmp = $rawPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+                                if (file_put_contents($rawTmp, $rawPng, LOCK_EX) !== strlen($rawPng) || !rename($rawTmp, $rawPath)) {
+                                    @unlink($rawTmp);
+                                    throw new RuntimeException('Could not save raw EUMETSAT source tile.');
                                 }
-                            } else {
-                                throw new RuntimeException(
-                                    'Cloud tile recolouring failed for ' . $time . ' tile ' .
-                                    $z . '/' . $x . '/' . $y . '; refusing to publish a possibly black cloud frame.'
-                                );
+                                $downloadedTileRequests++;
                             }
-                            $locationProgress['completed_tiles']++;
-                            $publishTileProgress();
-                            continue;
+
+                            if ($variable === 'cloud_cover' && !$rawValid($satelliteRawPath, $expectedTilePixels)) {
+                                $satellitePng = $fetchCloudSatellitePng($time, $z, $x, $y);
+                                if ($satellitePng === null) {
+                                    $frameWork[$time]['cloud_satellite_complete'] = false;
+                                    throw new RuntimeException('Natural Colour Enhanced RGB unavailable for cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
+                                }
+                                $satelliteTmp = $satelliteRawPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+                                if (file_put_contents($satelliteTmp, $satellitePng, LOCK_EX) !== strlen($satellitePng) || !rename($satelliteTmp, $satelliteRawPath)) {
+                                    @unlink($satelliteTmp);
+                                    throw new RuntimeException('Could not save raw Natural Colour Enhanced RGB tile.');
+                                }
+                            }
+
+                            $recolourWork[] = [
+                                'time' => $time, 'variable' => $variable, 'path' => $path,
+                                'raw_path' => $rawPath, 'satellite_raw_path' => $satelliteRawPath,
+                                'time_string' => $time, 'z' => $z, 'x' => $x, 'y' => $y,
+                            ];
+                            $frameWork[$time]['content_changed'] = true;
                         }
 
-                        $world = 20037508.342789244;
-                        $span = (2.0 * $world) / $count;
-                        $minX = -$world + $x * $span;
-                        $maxX = $minX + $span;
-                        $maxY = $world - $y * $span;
-                        $minY = $maxY - $span;
-                        $params = [
-                            'service' => 'WMS', 'version' => '1.3.0', 'request' => 'GetMap',
-                            'layers' => $layer, 'styles' => '', 'format' => 'image/png',
-                            'transparent' => 'true', 'width' => (string)$expectedTilePixels, 'height' => (string)$expectedTilePixels,
-                            'crs' => 'EPSG:3857',
-                            'bbox' => implode(',', array_map(static fn(float $v): string => sprintf('%.3f', $v), [$minX, $minY, $maxX, $maxY])),
-                            'time' => $time,
-                        ];
-                        $url = 'https://view.eumetsat.int/geoserver/ows?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
-                        $ch = curl_init($url);
-                        curl_setopt_array($ch, [
-                            CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
-                            CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 45,
-                            CURLOPT_HTTPHEADER => ['Accept: image/png'],
-                            CURLOPT_USERAGENT => 'GaugeIQ-WeatherMap/1.0',
-                        ]);
-                        $png = curl_exec($ch);
-                        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                        $type = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-                        $error = curl_error($ch);
-                        curl_close($ch);
-                        $isPng = is_string($png) && substr($png, 0, 8) === "\x89PNG\r\n\x1a\n";
-                        if (!is_string($png) || $status !== 200 || stripos($type, 'image/png') === false || !$isPng) {
-                            // GeoServer can return an XML/HTML exception document with HTTP 200.
-                            // Capture a short sanitised sample so Admin diagnostics explain the rejection.
-                            $sample = is_string($png) ? substr($png, 0, 1200) : '';
-                            $sample = trim(html_entity_decode(strip_tags($sample), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-                            $sample = preg_replace('/\\s+/', ' ', $sample) ?? '';
-                            if (strlen($sample) > 220) $sample = substr($sample, 0, 220) . '…';
-                            $signature = is_string($png) ? bin2hex(substr($png, 0, 8)) : 'no-body';
-                            throw new RuntimeException(
-                                'EUMETSAT prefetch rejected ' . $variable . ' tile ' . $z . '/' . $x . '/' . $y .
-                                ' (HTTP ' . $status . ', content-type ' . ($type !== '' ? $type : 'unknown') .
-                                ', bytes ' . (is_string($png) ? strlen($png) : 0) .
-                                ', PNG signature ' . $signature . ')' .
-                                ($error !== '' ? '; cURL: ' . $error : '') .
-                                ($sample !== '' ? '; response: ' . $sample : '')
-                            );
-                        }
-                        $downloadedTileRequests++;
-                        if ($variable === 'precipitation') {
-                            $locationProgress['stage'] = 'processing';
-                            $publishTileProgress();
-                            $recoloured = $recolourPrecipitation($png);
-                            if ($recoloured === null) throw new RuntimeException('H60B precipitation recolouring failed for downloaded tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
-                            $png = $recoloured;
-                        } elseif ($variable === 'cloud_cover') {
-                            $satellitePng = $fetchCloudSatellitePng($time, $z, $x, $y);
-                            $locationProgress['stage'] = 'processing';
-                            $publishTileProgress();
-                            $recoloured = $recolourCloudMask($png, $satellitePng, $time, $z, $x, $y);
-                            if ($recoloured === null) {
-                                throw new RuntimeException(
-                                    'Cloud tile recolouring failed for ' . $time . ' tile ' .
-                                    $z . '/' . $x . '/' . $y . '; refusing to store an unprocessed cloud mask.'
-                                );
-                            }
-                            $png = $recoloured;
-                            if ($satellitePng === null) {
-                                $cloudSatelliteComplete = false;
-                                throw new RuntimeException('Natural Colour Enhanced RGB unavailable for cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '; refusing to publish an artificial cloud mask.');
-                            }
-                        }
-                        $tmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
-                        if (file_put_contents($tmp, $png, LOCK_EX) !== strlen($png) || !rename($tmp, $path)) {
-                            @unlink($tmp);
-                            throw new RuntimeException('Could not atomically store EUMETSAT observation tile.');
-                        }
-                        $frameContentChanged = true;
-                        if ($variable === 'precipitation') {
-                            file_put_contents($precipitationColourMarker, 'v1', LOCK_EX);
-                        } elseif ($variable === 'cloud_cover' && function_exists('imagecreatefromstring') &&
-                            $recoloured !== null && $satellitePng !== null) {
-                            file_put_contents($cloudColourMarker, 'v12', LOCK_EX);
-                        }
-                        $locationProgress['completed_tiles']++;
+                        $locationProgress['completed_tiles'] = (int)($locationProgress['completed_tiles'] ?? 0) + 1;
                         $publishTileProgress();
                     }
                 }
             }
         }
-        // Verify every expected tile on disk before publishing this frame's marker.
-        // This makes the marker a reliable promise that the complete footprint exists.
+    }
+
+    // PASS 2: only after every required EUMETSAT download has succeeded, recolour
+    // the staged originals locally. Requests remain strictly sequential (one at a time).
+    $locationProgress['stage'] = 'downloads complete';
+    $locationProgress['completed_tiles'] = (int)$locationProgress['total_tiles'];
+    $publishTileProgress();
+    $locationProgress['stage'] = 'recolouring';
+    $locationProgress['completed_tiles'] = 0;
+    $locationProgress['total_tiles'] = count($recolourWork);
+    $locationProgress['recolour_total_tiles'] = count($recolourWork);
+    $locationProgress['recoloured_tiles'] = 0;
+    $publishTileProgress();
+
+    foreach ($recolourWork as $work) {
+        $time = $work['time'];
+        $variable = $work['variable'];
+        $path = $work['path'];
+        $z = (int)$work['z']; $x = (int)$work['x']; $y = (int)$work['y'];
+        $rawPng = is_file($work['raw_path']) ? file_get_contents($work['raw_path']) : false;
+        if (!is_string($rawPng) || substr($rawPng, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+            throw new RuntimeException('Staged raw source PNG is missing or invalid for ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
+        }
+
+        if ($variable === 'precipitation') {
+            $recoloured = $recolourPrecipitation($rawPng);
+            if ($recoloured === null) throw new RuntimeException('H60B precipitation recolouring failed for tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
+        } else {
+            $satellitePng = is_file($work['satellite_raw_path']) ? file_get_contents($work['satellite_raw_path']) : false;
+            if (!is_string($satellitePng) || substr($satellitePng, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+                throw new RuntimeException('Staged Natural Colour RGB PNG is missing or invalid for cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
+            }
+            $recoloured = $recolourCloudMask($rawPng, $satellitePng, $time, $z, $x, $y);
+            if ($recoloured === null) {
+                throw new RuntimeException('Cloud tile recolouring failed for ' . $time . ' tile ' . $z . '/' . $x . '/' . $y . '; refusing to publish an unprocessed cloud mask.');
+            }
+        }
+
+        $tmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
+        if (file_put_contents($tmp, $recoloured, LOCK_EX) !== strlen($recoloured) || !rename($tmp, $path)) {
+            @unlink($tmp);
+            throw new RuntimeException('Could not atomically store recoloured EUMETSAT observation tile.');
+        }
+        if ($variable === 'precipitation') {
+            file_put_contents($path . '.precip-colour-v1', 'v1', LOCK_EX);
+        } else {
+            file_put_contents($path . '.cloud-colour-v12', 'v12', LOCK_EX);
+        }
+        @unlink($work['raw_path']);
+        @unlink($work['satellite_raw_path']);
+        $locationProgress['frame'] = $time;
+        $locationProgress['layer'] = $variable;
+        $locationProgress['tile'] = $z . '/' . $x . '/' . $y;
+        $locationProgress['completed_tiles'] = (int)$locationProgress['completed_tiles'] + 1;
+        $locationProgress['recoloured_tiles'] = (int)$locationProgress['completed_tiles'];
+        $publishTileProgress();
+    }
+
+    // Verify every frame only after the complete recolouring pass has finished.
+    foreach ($schedule['frames'] as $frame) {
+        $time = (string)($frame['time'] ?? '');
+        $date = $frameWork[$time]['date'];
+        $frameContentChanged = (bool)$frameWork[$time]['content_changed'];
+        $cloudSatelliteComplete = (bool)$frameWork[$time]['cloud_satellite_complete'];
         foreach (['precipitation', 'cloud_cover'] as $verifyVariable) {
             foreach ($tileCoverage as $coverage) {
                 $verifyZoom = (int)$coverage['zoom'];
@@ -612,7 +629,9 @@ foreach ($locations as $locationId) {
                         $signature = is_file($verifyPath) && (int)(filesize($verifyPath) ?: 0) > 8
                             ? file_get_contents($verifyPath, false, null, 0, 8)
                             : false;
-                        if ($signature !== "\x89PNG\r\n\x1a\n") {
+                        $size = is_file($verifyPath) ? @getimagesize($verifyPath) : false;
+                        if ($signature !== "\x89PNG\r\n\x1a\n" || !is_array($size) ||
+                            (int)$size[0] !== 1024 || (int)$size[1] !== 1024) {
                             throw new RuntimeException('Cannot publish observed frame ' . $time .
                                 ': missing or invalid ' . $verifyVariable . ' tile ' .
                                 $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.');
@@ -630,9 +649,6 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        // Keep the existing cloud-colour generation. Tile dimensions are checked
-        // independently, so legacy lower-resolution PNGs are replaced without
-        // forcing unchanged 256px tiles at other zooms to be downloaded again.
         $cloudStyleVersion = $cloudSatelliteComplete ? 12 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
         $previousMarkerMatches = is_array($previousMarker) &&
