@@ -45,7 +45,8 @@ $prefetchStartedAt = gmdate('c');
 $prefetchDiagnostics = [];
 $locationProgress = [];
 $downloadedTileRequests = 0;
-$publishTileProgress = static function () use ($statusPath, $prefetchStartedAt, &$prefetchDiagnostics, &$locationProgress, &$downloadedTileRequests): void {
+$downloadedBytes = 0;
+$publishTileProgress = static function () use ($statusPath, $prefetchStartedAt, &$prefetchDiagnostics, &$locationProgress, &$downloadedTileRequests, &$downloadedBytes): void {
     $total = max(1, (int)($locationProgress['total_tiles'] ?? 1));
     $completed = min($total, (int)($locationProgress['completed_tiles'] ?? 0));
     $locationProgress['percent'] = (int)floor(($completed / $total) * 100);
@@ -53,7 +54,7 @@ $publishTileProgress = static function () use ($statusPath, $prefetchStartedAt, 
         'status' => 'running', 'started_at' => $prefetchStartedAt,
         'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
         'diagnostics' => $prefetchDiagnostics,
-        'progress' => array_merge($locationProgress, ['downloaded_tiles' => $downloadedTileRequests]),
+        'progress' => array_merge($locationProgress, ['downloaded_tiles' => $downloadedTileRequests, 'downloaded_bytes' => $downloadedBytes]),
     ];
     $tmp = $statusPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
     $json = json_encode($state, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -249,7 +250,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
 
 // Fetch Natural Colour Enhanced RGB on the exact same Web Mercator tile bounds
 // as the cloud mask. A missing RGB tile is a preparation failure, never a fake mask.
-$fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y) use (&$downloadedTileRequests): ?string {
+$fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y) use (&$downloadedTileRequests, &$downloadedBytes): ?string {
     $world = 20037508.342789244;
     $count = 1 << $z;
     $span = (2.0 * $world) / $count;
@@ -280,6 +281,8 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
     curl_close($ch);
     if (!is_string($png) || $status !== 200 || stripos($type, 'image/png') === false ||
         substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") return null;
+    $downloadedTileRequests++;
+    $downloadedBytes += strlen($png);
     return $png;
 };
 
@@ -404,11 +407,13 @@ foreach ($locations as $locationId) {
     // The strip counts tile positions, not individual PNG requests. A cloud tile's
     // separate Natural Colour RGB request is part of that tile, not another tile.
     $downloadedTileRequests = 0;
+    $downloadedBytes = 0;
     $totalDownloadRequests = $tilesPerFramePerLayer * 2 * count($schedule['frames']);
     $locationProgress = [
         'location' => (string)$locationId, 'frame' => '', 'layer' => '', 'zoom' => null,
         'tile' => '', 'stage' => 'starting', 'downloaded_tiles' => 0,
         'total_downloads' => $totalDownloadRequests,
+        'downloaded_tile_positions' => 0,
         'completed_tiles' => 0, 'total_tiles' => $totalDownloadRequests,
     ];
     $publishTileProgress();
@@ -527,6 +532,7 @@ foreach ($locations as $locationId) {
                                     throw new RuntimeException('Could not save raw EUMETSAT source tile.');
                                 }
                                 $downloadedTileRequests++;
+                                $downloadedBytes += strlen($rawPng);
                             }
 
                             if ($variable === 'cloud_cover' && !$rawValid($satelliteRawPath, $expectedTilePixels)) {
@@ -550,6 +556,7 @@ foreach ($locations as $locationId) {
                             $frameWork[$time]['content_changed'] = true;
                         }
 
+                        $locationProgress['downloaded_tile_positions'] = (int)($locationProgress['downloaded_tile_positions'] ?? 0) + 1;
                         $locationProgress['completed_tiles'] = (int)($locationProgress['completed_tiles'] ?? 0) + 1;
                         $publishTileProgress();
                     }
@@ -782,6 +789,7 @@ if (is_dir($preparedDir)) {
 }
 
 $locationProgress['downloaded_tiles'] = $downloadedTileRequests;
+$locationProgress['downloaded_bytes'] = $downloadedBytes;
 $writePrefetchStatus([
     'status' => 'complete',
     'started_at' => $prefetchStartedAt,
