@@ -639,7 +639,7 @@ foreach ($locations as $locationId) {
                             : false;
                         $size = is_file($verifyPath) ? @getimagesize($verifyPath) : false;
                         if ($signature !== "\x89PNG\r\n\x1a\n" || !is_array($size) ||
-                            (int)$size[0] !== 1024 || (int)$size[1] !== 1024) {
+                            (int)$size[0] !== 512 || (int)$size[1] !== 512) {
                             throw new RuntimeException('Cannot publish observed frame ' . $time .
                                 ': missing or invalid ' . $verifyVariable . ' tile ' .
                                 $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.');
