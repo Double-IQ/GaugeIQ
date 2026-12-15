@@ -539,18 +539,24 @@ protocolOptions.fileReaderConfig = {
                 minute: '2-digit'
             });
             if (feedDelayLabel || mapModeLabel || displayedFrameLabel) {
-                const frameTimestamp = typeof frame.time === 'number' ? frame.time : Date.parse(frame.time);
-                if (Number.isFinite(frameTimestamp)) {
-                    const delayMinutes = Math.max(0, Math.floor((Date.now() - frameTimestamp) / 60000));
+                // Feed delay describes the newest available observation, not the
+                // older frame currently being shown during animation playback.
+                const latestFrameTimestamp = animationFrames
+                    .map(item => typeof item.time === 'number' ? item.time : Date.parse(item.time))
+                    .filter(Number.isFinite)
+                    .reduce((latest, timestamp) => Math.max(latest, timestamp), 0);
+                if (latestFrameTimestamp > 0) {
+                    const delayMinutes = Math.max(0, Math.floor((Date.now() - latestFrameTimestamp) / 60000));
                     const delayText = delayMinutes >= 60
                         ? Math.floor(delayMinutes / 60) + 'h ' + (delayMinutes % 60) + 'm'
                         : delayMinutes + ' min';
                     if (feedDelayLabel) feedDelayLabel.textContent = 'FEED DELAY · ' + delayText;
-                    if (displayedFrameLabel) {
-                        displayedFrameLabel.textContent = 'FRAME · ' + new Date(frameTimestamp).toLocaleTimeString('en-ZA', {
-                            timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-                        }) + ' SAST';
-                    }
+                }
+                const frameTimestamp = typeof frame.time === 'number' ? frame.time : Date.parse(frame.time);
+                if (Number.isFinite(frameTimestamp) && displayedFrameLabel) {
+                    displayedFrameLabel.textContent = 'FRAME · ' + new Date(frameTimestamp).toLocaleTimeString('en-ZA', {
+                        timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+                    }) + ' SAST';
                 }
                 if (mapModeLabel) {
                     const timestamps = animationFrames
