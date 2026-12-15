@@ -258,7 +258,7 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
     $maxX = $minX + $span;
     $maxY = $world - $y * $span;
     $minY = $maxY - $span;
-    $requestSize = 1024;
+    $requestSize = 512;
     $params = [
         'service' => 'WMS', 'version' => '1.3.0', 'request' => 'GetMap',
         'layers' => 'msg_fes:rgb_naturalenhncd', 'styles' => '', 'format' => 'image/png',
@@ -460,7 +460,7 @@ foreach ($locations as $locationId) {
                         $path = $directory . '/' . $y . '.png';
                         $cloudColourMarker = $path . '.cloud-colour-v12';
                         $precipitationColourMarker = $path . '.precip-colour-v1';
-                        $expectedTilePixels = 1024;
+                        $expectedTilePixels = 512;
                         $cachedImageSize = is_file($path) ? @getimagesize($path) : false;
                         $cachedTileReady = is_file($path) && filesize($path) > 8 &&
                             file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
