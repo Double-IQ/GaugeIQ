@@ -270,7 +270,7 @@ if ($current && !empty($current['observed_at'])) {
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-gl.css">
 <script type="module" src="js/weather-map.js?v=<?= htmlspecialchars($weatherMapJsVersion, ENT_QUOTES, 'UTF-8') ?>"></script>
 <script type="module" src="js/wind-anemometer.js?v=20261213-rotor-042"></script>
-<script src="js/weather-map-prefetch-summary.js?v=20261204-prefetch-strip" defer></script>
+<script src="js/weather-map-prefetch-summary.js?v=20261215-prefetch-data" defer></script>
 <title>GaugeIQ</title>
 </head>
 <body data-weather-formulas="<?= htmlspecialchars((string)$weatherFormulaJson, ENT_QUOTES, 'UTF-8') ?>" data-monitor-last-success-at="<?= htmlspecialchars((string)($lastMonitorAt ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-location-id="<?= $locationId ?>">
