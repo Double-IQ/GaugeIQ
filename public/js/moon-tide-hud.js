@@ -691,7 +691,14 @@
         // dotted guide. Do not flatten it into local azimuth/elevation: that
         // made the Moon travel horizontally while its true orbit was slanted.
         const guideGmst=gmstDegrees(trackerNow);
-        const moonGuideDirection=celestial(moonPosition.ra-guideGmst,moonPosition.dec);
+        // Exaggerate only the Moon's rendered travel along the fixed guide so
+        // its movement is perceptible in the short interactive timeline. The
+        // selected date, real orbital position, distance and readouts remain
+        // calculated from the unmodified timestamp.
+        const visualMotionMultiplier=8;
+        const visualDate=new Date(trackerNow.getTime()+(date.getTime()-trackerNow.getTime())*visualMotionMultiplier);
+        const visualMoonPosition=orbitalElements(visualDate);
+        const moonGuideDirection=celestial(visualMoonPosition.ra-guideGmst,visualMoonPosition.dec);
         const orbitRadius=2.35;
         const moonCenter=moonGuideDirection.map(value=>value*orbitRadius);
         const moonDepth=moonCenter[0]*forward[0]+moonCenter[1]*forward[1]+moonCenter[2]*forward[2];
