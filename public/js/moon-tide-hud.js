@@ -617,7 +617,7 @@
         const guideAnchor=now;
         for(let i=0;i<=samples;i++) {
             const t=new Date(guideAnchor.getTime()+(i/samples-0.5)*period);
-            const m=i===samples/180?orbitalElements(guideAnchor):orbitalElements(t);
+            const m=i===samples/2?orbitalElements(guideAnchor):orbitalElements(t);
             const g=gmstDegrees(t);
             // Convert each sampled position into the Earth-fixed frame at its own time,
             // so the dotted guide follows the same apparent path as the Moon.
