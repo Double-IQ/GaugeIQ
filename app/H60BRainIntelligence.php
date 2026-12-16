@@ -27,8 +27,8 @@ final class H60BRainIntelligence
      * Classify one opaque source-palette pixel using the same H60B colour
      * ramp calibration already used by GaugeIQ's precipitation tile styling.
      *
-     * Returns null for transparent pixels, otherwise one of:
-     * light, moderate, heavy, very_heavy, extreme.
+     * Returns null for transparent pixels and estimated rates below 0.2 mm/h.
+     * Positive rain is returned as one of: light, moderate, heavy, very_heavy, extreme.
      */
     public static function classifySourcePixel(int $red, int $green, int $blue, int $alpha = 0): ?string
     {
@@ -79,6 +79,13 @@ final class H60BRainIntelligence
         // Reject colours that do not sit close to the calibrated H60B ramp
         // instead of accidentally interpreting every opaque colour as rain.
         if ($bestError > 1800.0) {
+            return null;
+        }
+
+        // Ignore trace/background values: GaugeIQ only treats 0.2 mm/h or
+        // greater as measurable rain. This also prevents the H60B 0.0
+        // palette colour from being painted as a false light-rain area.
+        if ($estimatedRate < 0.2) {
             return null;
         }
 

@@ -11,7 +11,6 @@ function assertH60BRain(bool $condition, string $message): void
 }
 
 $paletteCases = [
-    [[255, 255, 204], 'light'],
     [[199, 233, 180], 'moderate'],
     [[127, 205, 187], 'heavy'],
     [[65, 182, 196], 'very_heavy'],
@@ -21,6 +20,18 @@ foreach ($paletteCases as [$rgb, $expected]) {
     $actual = H60BRainIntelligence::classifySourcePixel($rgb[0], $rgb[1], $rgb[2]);
     assertH60BRain($actual === $expected, 'H60B source palette category did not match ' . $expected . '.');
 }
+assertH60BRain(
+    H60BRainIntelligence::classifySourcePixel(255, 255, 204) === null,
+    'The zero-rate H60B palette colour must not be classified as rain.'
+);
+assertH60BRain(
+    H60BRainIntelligence::classifySourcePixel(250, 253, 202) === null,
+    'Estimated precipitation below 0.2 mm/h must be ignored.'
+);
+assertH60BRain(
+    H60BRainIntelligence::classifySourcePixel(249, 253, 202) === 'light',
+    'Estimated precipitation at or above 0.2 mm/h must be retained as light rain.'
+);
 assertH60BRain(
     H60BRainIntelligence::classifySourcePixel(255, 255, 255) === null,
     'Opaque white background pixels must not be mistaken for H60B rainfall.'
