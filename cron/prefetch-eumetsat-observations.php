@@ -326,7 +326,7 @@ foreach ($locations as $locationId) {
         'diagnostics' => $prefetchDiagnostics,
     ]);
     printf(
-        "EUMETSAT catalogue Location %s: cloud latest %s; precipitation latest %s; latest common %s (%s min old).\\n",
+        "EUMETSAT catalogue Location %s: cloud latest %s; precipitation latest %s; latest common %s (%s min old).\n",
         $locationId,
         (string)($latestByLayer['msg_fes:clm'] ?? 'unknown'),
         (string)($latestByLayer['msg_fes:h60b'] ?? 'unknown'),
@@ -334,7 +334,7 @@ foreach ($locations as $locationId) {
         (string)($diagnostics['latestCommonAgeMinutes'] ?? 'unknown')
     );
     foreach ($schedule['frames'] as $scheduledFrame) {
-        printf("EUMETSAT selected frame Location %s: %s\\n", $locationId, (string)($scheduledFrame['time'] ?? 'unknown'));
+        printf("EUMETSAT selected frame Location %s: %s\n", $locationId, (string)($scheduledFrame['time'] ?? 'unknown'));
     }
     $bounds = WeatherMapRegionSettings::get($pdo, (int)$locationId, $config);
     [$west, $south, $east, $north] = $bounds;
@@ -472,7 +472,7 @@ foreach ($locations as $locationId) {
                                 is_file($precipitationColourMarker) &&
                                 is_file($path . '.raw-source.png') &&
                                 (int)(filesize($path . '.raw-source.png') ?: 0) > 8 &&
-                                file_get_contents($path . '.raw-source.png', false, null, 0, 8) === "\\x89PNG\\r\\n\\x1a\\n"
+                                file_get_contents($path . '.raw-source.png', false, null, 0, 8) === "\x89PNG\r\n\x1a\n"
                             ));
 
                         if (!$cachedTileReady) {
@@ -750,7 +750,7 @@ foreach ($locations as $locationId) {
         $rainAnalysis = new H60BRainAnalysisService($pdo, $config, $prefetchCacheRoot);
         $rainSnapshot = $rainAnalysis->refresh((int)$locationId);
         printf(
-            "H60B Rain Intelligence Location %s: %s (wet frames=%d/4, motion=%s, confidence=%s).\\n",
+            "H60B Rain Intelligence Location %s: %s (wet frames=%d/4, motion=%s, confidence=%s).\n",
             $locationId,
             (string)$rainSnapshot['updated_at'],
             (int)$rainSnapshot['wet_frame_count'],
@@ -759,7 +759,7 @@ foreach ($locations as $locationId) {
         );
     } catch (Throwable $rainAnalysisError) {
         error_log('GaugeIQ H60B Rain Intelligence analysis failed for Location ' . $locationId . ': ' . $rainAnalysisError->getMessage());
-        fwrite(STDERR, "H60B Rain Intelligence unavailable for Location {$locationId} (previous snapshot retained): " . $rainAnalysisError->getMessage() . "\\n");
+        fwrite(STDERR, "H60B Rain Intelligence unavailable for Location {$locationId} (previous snapshot retained): " . $rainAnalysisError->getMessage() . "\n");
     }
 
     $locationProgress['completed_frames'] = count($verifiedPreparedFrames);
