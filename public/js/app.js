@@ -1,3 +1,63 @@
+// Shared, restrained expand/collapse motion for dashboard telemetry cards.
+// Content fades first on collapse; the card then resizes. Expansion resizes and fades content in together.
+function animateCompactCard(card, content, wasCompact, applyState) {
+    const startHeight = card.getBoundingClientRect().height;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration = 220;
+
+    return new Promise(resolve => {
+        const resize = () => {
+            applyState();
+            const endHeight = card.getBoundingClientRect().height;
+            if (reducedMotion || Math.abs(endHeight - startHeight) < 1 || typeof card.animate !== 'function') {
+                resolve();
+                return;
+            }
+
+            card.style.overflow = 'hidden';
+            card.style.height = startHeight + 'px';
+            card.getBoundingClientRect();
+            const animation = card.animate(
+                [{ height: startHeight + 'px' }, { height: endHeight + 'px' }],
+                { duration, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' }
+            );
+            animation.onfinish = () => {
+                card.style.removeProperty('height');
+                card.style.removeProperty('overflow');
+                resolve();
+            };
+            animation.oncancel = () => {
+                card.style.removeProperty('height');
+                card.style.removeProperty('overflow');
+                resolve();
+            };
+        };
+
+        if (!wasCompact && content && !reducedMotion && typeof content.animate === 'function') {
+            const fade = content.animate(
+                [{ opacity: 1 }, { opacity: 0 }],
+                { duration: 110, easing: 'ease-out' }
+            );
+            fade.onfinish = resize;
+            fade.oncancel = resize;
+        } else {
+            resize();
+        }
+
+        if (wasCompact && content && !reducedMotion && typeof content.animate === 'function') {
+            // The state is applied by resize() immediately on expansion.
+            requestAnimationFrame(() => {
+                if (!content.hidden) {
+                    content.animate(
+                        [{ opacity: 0 }, { opacity: 1 }],
+                        { duration: 180, easing: 'ease-out' }
+                    );
+                }
+            });
+        }
+    });
+}
+
 // Credits card uses the same compact footer control as Rainfall Radar and remembers its state.
 (() => {
     const card = document.querySelector('.weather-map-credits-card');
@@ -21,15 +81,15 @@
     toggle.addEventListener('click', () => {
         const wasCompact = card.classList.contains('is-compact');
         const viewportTop = toggle.getBoundingClientRect().top;
-        card.classList.toggle('is-compact');
-        sync();
-        requestAnimationFrame(() => {
+        const content = card.querySelector('.weather-map-credits-content');
+        animateCompactCard(card, content, wasCompact, () => {
+            card.classList.toggle('is-compact');
+            sync();
+        }).then(() => {
             if (wasCompact) {
-                // On expansion, bring the card's beginning into view.
                 const cardTop = card.getBoundingClientRect().top;
                 window.scrollTo({ top: window.scrollY + cardTop, behavior: 'instant' });
             } else {
-                // On collapse, keep the footer toggle anchored as the card shrinks.
                 const adjustment = toggle.getBoundingClientRect().top - viewportTop;
                 if (Math.abs(adjustment) > 0.5) window.scrollTo({ top: window.scrollY + adjustment, behavior: 'instant' });
             }
@@ -1881,14 +1941,11 @@ function bindPersistentCompactToggle(toggleId, cardSelector, contentId, storageK
         const wasCompact = compact;
         const viewportTop = toggle.getBoundingClientRect().top;
         compact = !compact;
-        applyState(compact);
-        requestAnimationFrame(() => {
+        animateCompactCard(card, content, wasCompact, () => applyState(compact)).then(() => {
             if (wasCompact) {
-                // On expansion, bring the beginning of the card into view.
                 const cardTop = card.getBoundingClientRect().top;
                 window.scrollTo({ top: window.scrollY + cardTop, behavior: 'instant' });
             } else {
-                // On collapse, keep the footer toggle anchored as the card shrinks.
                 const adjustment = toggle.getBoundingClientRect().top - viewportTop;
                 if (Math.abs(adjustment) > 0.5) window.scrollTo({ top: window.scrollY + adjustment, behavior: 'instant' });
             }
@@ -2248,15 +2305,15 @@ updateNetworkDiagnostics();
         radarCompactToggle.addEventListener('click', () => {
             const wasCompact = radarCard.classList.contains('is-compact');
             const viewportTop = radarCompactToggle.getBoundingClientRect().top;
-            radarCard.classList.toggle('is-compact');
-            syncRadarCompactToggle();
-            requestAnimationFrame(() => {
+            const radarContent = document.getElementById('rainfallRadarContent');
+            animateCompactCard(radarCard, radarContent, wasCompact, () => {
+                radarCard.classList.toggle('is-compact');
+                syncRadarCompactToggle();
+            }).then(() => {
                 if (wasCompact) {
-                    // On expansion, bring the beginning of the radar card into view.
                     const cardTop = radarCard.getBoundingClientRect().top;
                     window.scrollTo({ top: window.scrollY + cardTop, behavior: 'instant' });
                 } else {
-                    // On collapse, keep the footer toggle anchored as the card shrinks.
                     const adjustment = radarCompactToggle.getBoundingClientRect().top - viewportTop;
                     if (Math.abs(adjustment) > 0.5) window.scrollTo({ top: window.scrollY + adjustment, behavior: 'instant' });
                 }
