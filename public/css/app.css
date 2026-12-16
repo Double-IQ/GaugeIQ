@@ -8291,3 +8291,28 @@ body.gaugeiq-menu-open{overflow:hidden}
 /* EUMETSAT prefetch failure is a delay condition, not a full map-offline state. */
 .gaugeiq-weather-map-server-status.is-delay{border-color:rgba(244,114,182,.62);color:#fbcfe8}
 .gaugeiq-weather-map-server-status.is-delay::before{background:#f472b6;box-shadow:0 0 8px #f472b6}
+
+
+/* Moon & Tide diagnostic panel: deliberately placed at the very bottom of the dashboard. */
+.moon-tide-debug-panel{
+  margin:22px 0 18px;padding:0;border:1px solid rgba(105,169,220,.34);
+  border-radius:12px;background:rgba(4,16,35,.94);color:#d9e9fa;
+  font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+.moon-tide-debug-panel details{padding:0 12px 12px}
+.moon-tide-debug-panel summary{
+  display:flex;justify-content:space-between;gap:12px;align-items:center;
+  padding:12px 0;cursor:pointer;color:#9bd8ff;font-weight:800;letter-spacing:.1em;
+}
+.moon-tide-debug-panel summary span:last-child{color:#f5c86b;font-size:9px}
+.moon-tide-debug-note{margin:0 0 8px;color:#8fa9c5;font:10px/1.4 inherit}
+.moon-tide-debug-panel pre{
+  max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;
+  margin:0;padding:10px;border-radius:7px;background:rgba(0,0,0,.28);
+  color:#c9e4ff;font:10px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+:root[data-theme="light"] .moon-tide-debug-panel{background:#e9eef4;color:#26394d;border-color:#aabbd0}
+:root[data-theme="light"] .moon-tide-debug-panel summary{color:#245b86}
+:root[data-theme="light"] .moon-tide-debug-panel summary span:last-child{color:#805b13}
+:root[data-theme="light"] .moon-tide-debug-note{color:#536b82}
+:root[data-theme="light"] .moon-tide-debug-panel pre{background:#f7f9fc;color:#26394d}
