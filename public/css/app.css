@@ -2138,7 +2138,6 @@ body.gaugeiq-menu-open{overflow:hidden}
 /* Conditions Trend uses the same dark glass card treatment as the WVI instrument. */
 .conditions-trend-card{
   color:#edf6ff!important;
-  background:#07172e!important;
   border:1px solid rgba(104,163,218,.34)!important;
   border-radius:18px!important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 30px rgba(2,8,23,.17)!important;
@@ -4582,79 +4581,6 @@ body.gaugeiq-menu-open{overflow:hidden}
 }
 
 
-/* WVI instrument card shares the Wind HUD glass treatment. */
-.weather-change-card.wind-hud-card{
-  color:#edf6ff;
-  background:radial-gradient(ellipse at 50% -20%,rgba(38,132,201,.18),transparent 54%),linear-gradient(145deg,#10294a 0%,#07172e 52%,#041126 100%);
-  border:1px solid rgba(104,163,218,.34);
-  border-radius:18px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 30px rgba(2,8,23,.17);
-}
-.weather-change-card.wind-hud-card .muted,
-.weather-change-card.wind-hud-card .algorithm-details,
-.weather-change-card.wind-hud-card .algorithm-details p,
-.weather-change-card.wind-hud-card .algorithm-details summary{color:#b8cce4}
-.weather-change-card.wind-hud-card .weather-change-score{
-  background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.025));
-  border-color:rgba(117,164,211,.38);
-  color:#edf6ff;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 5px 16px rgba(0,0,0,.16);
-}
-.weather-change-card.wind-hud-card .weather-change-level span{
-  background:rgba(117,164,211,.18);
-  border-color:rgba(117,164,211,.25);
-}
-.weather-change-card.wind-hud-card .weather-change-level[data-level="high"] span.is-active{
-  background:linear-gradient(180deg,#68d2ff,#159bd4);
-  border-color:#35c4eb;
-  box-shadow:0 0 8px rgba(53,196,235,.24);
-}
-.weather-change-card.wind-hud-card .weather-change-level[data-level="moderate"] span.is-active,
-.weather-change-card.wind-hud-card .weather-change-level[data-level="low"] span.is-active{
-  background:linear-gradient(180deg,#ffd0a0,#f28b3c);
-  border-color:#f6a45e;
-  box-shadow:0 0 8px rgba(255,161,91,.24);
-}
-.weather-change-card.wind-hud-card .weather-change-summary{color:#edf6ff}
-.weather-change-card.wind-hud-card .weather-change-summary-change{color:#b8cce4}
-.weather-change-card.wind-hud-card .weather-change-reason{
-  color:#edf6ff;
-  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
-  border-color:rgba(117,164,211,.2);
-}
-.weather-change-card.wind-hud-card .weather-change-reasons-toggle.info-icon-button{
-  color:#d6e7fa;
-  background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.025));
-  border-color:rgba(117,164,211,.32);
-}
-.weather-change-card.wind-hud-card .weather-change-reasons-toggle.info-icon-button:hover{
-  color:#fff;border-color:rgba(104,210,255,.65)
-}
-.weather-change-card.wind-hud-card .algorithm-details{
-  border-top-color:rgba(117,164,211,.2)
-}
-
-.weather-change-card.wind-hud-card .weather-change-score[data-wvi-band="blue"]{
-  color:#68d2ff;border-color:rgba(53,196,235,.62);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 0 16px rgba(53,196,235,.12);
-}
-.weather-change-card.wind-hud-card .weather-change-score[data-wvi-band="orange"]{
-  color:#ffc184;border-color:rgba(255,193,132,.68);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 0 16px rgba(255,161,91,.12);
-}
-
-.weather-change-card.wind-hud-card .weather-change-reasons-toggle.info-icon-button{
-  display:flex;
-  width:max-content;
-  margin-left:auto;
-  margin-right:auto;
-}
-
-
-/* WVI needle remains the same lime green as the other instrument needles.
-   The score arc, segments and readout retain the blue/orange threshold colours. */
-
-
 /* Keep the graph selector in the Atmospheric Monitor title row. */
 
 
@@ -4722,81 +4648,6 @@ body.gaugeiq-menu-open{overflow:hidden}
   background:color-mix(in srgb,#ffc184 12%,var(--surface));
 }
 .conditions-trend-card .conditions-trend-label[data-trend="steady"]{color:#8293a8}
-
-/* Conditions Trend uses the same dark glass card treatment as the WVI instrument. */
-.conditions-trend-card{
-  color:#edf6ff!important;
-  background:radial-gradient(ellipse at 50% -20%,rgba(38,132,201,.18),transparent 54%),linear-gradient(145deg,#10294a 0%,#07172e 52%,#041126 100%)!important;
-  border:1px solid rgba(104,163,218,.34)!important;
-  border-radius:18px!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 30px rgba(2,8,23,.17)!important;
-}
-.conditions-trend-card .conditions-trend-heading h2,
-.conditions-trend-card .conditions-trend-label,
-.conditions-trend-card .conditions-trend-summary,
-.conditions-trend-card .algorithm-details,
-.conditions-trend-card .algorithm-details p,
-.conditions-trend-card .algorithm-details summary{color:#edf6ff}
-.conditions-trend-card .conditions-trend-heading p{color:#b8cce4}
-.conditions-trend-card .conditions-trend-score{
-  background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.025));
-  border:2px solid rgba(117,164,211,.38);
-  color:#edf6ff;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 5px 16px rgba(0,0,0,.16);
-}
-.conditions-trend-card .conditions-trend-label[data-trend="improving"]{color:#8fdaa9}
-.conditions-trend-card .conditions-trend-label[data-trend="steady"]{color:#b8cce4}
-.conditions-trend-card .conditions-trend-label[data-trend="worsening"]{color:#ffc184}
-.conditions-trend-card:has(.conditions-trend-label[data-trend="improving"]){
-  border-color:rgba(143,218,169,.62)!important;
-}
-.conditions-trend-card:has(.conditions-trend-label[data-trend="steady"]){
-  border-color:rgba(117,164,211,.38)!important;
-}
-.conditions-trend-card:has(.conditions-trend-label[data-trend="worsening"]){
-  border-color:rgba(255,193,132,.68)!important;
-}
-.conditions-trend-card:has(.conditions-trend-label[data-trend="improving"]) .conditions-trend-score{
-  color:#8fdaa9;border-color:rgba(143,218,169,.62);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 0 16px rgba(143,218,169,.12);
-}
-.conditions-trend-card:has(.conditions-trend-label[data-trend="steady"]) .conditions-trend-score{
-  color:#b8cce4;border-color:rgba(117,164,211,.38);
-}
-.conditions-trend-card:has(.conditions-trend-label[data-trend="worsening"]) .conditions-trend-score{
-  color:#ffc184;border-color:rgba(255,193,132,.68);
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.10),0 0 16px rgba(255,161,91,.12);
-}
-.conditions-trend-card .conditions-trend-reasonItems,
-.conditions-trend-card .weather-change-reason{
-  color:#edf6ff;
-}
-.conditions-trend-card .weather-change-reason{
-  background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));
-  border-color:rgba(117,164,211,.2);
-}
-.conditions-trend-card .weather-change-reasons-toggle.info-icon-button{
-  color:#d6e7fa;
-  background:linear-gradient(180deg,rgba(255,255,255,.075),rgba(255,255,255,.025));
-  border-color:rgba(117,164,211,.32);
-}
-.conditions-trend-card .algorithm-details{border-top-color:rgba(117,164,211,.2)}
-
-/* Match the Conditions Trend icon circle to the WVI score circle. */
-.conditions-trend-card .conditions-trend-score{
-  flex:0 0 78px;
-  width:78px;
-  height:78px;
-  font-size:30px;
-}
-@media(max-width:560px){
-  .conditions-trend-card .conditions-trend-score{
-    flex-basis:64px;
-    width:64px;
-    height:64px;
-    font-size:26px;
-  }
-}
 
 /* Wind speed change: falling is blue, rising is orange. */
 
@@ -6129,8 +5980,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 .mth-hud-card{
   --mth-bg:#090f13;--mth-panel:#0d171b;--mth-line:rgba(101,213,198,.22);
   --mth-cyan:#72e5e0;--mth-green:#9fca8d;--mth-amber:#e9b66a;--mth-dim:#718d8b;
-  /* Match the Moon & Tide card's shared dashboard surface exactly. */
-  background:var(--card)!important;
+  /* Card-specific outer surfaces are defined in one place below. */
   border-color:var(--border)!important;
   color:var(--text)!important;
   box-shadow:0 8px 30px rgba(17,24,39,.06)!important;
@@ -7017,11 +6867,21 @@ body.gaugeiq-menu-open{overflow:hidden}
 /* WVI and Conditions Trend: use the same navy glass card system as Wind and Rain Radar. */
 .mth-hud-card{
   color:#edf6ff!important;
-  background:radial-gradient(ellipse at 50% -20%,rgba(38,132,201,.18),transparent 54%),linear-gradient(145deg,#10294a 0%,#07172e 52%,#041126 100%)!important;
   border:1px solid rgba(104,163,218,.34)!important;
   border-radius:18px!important;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 30px rgba(2,8,23,.17)!important;
 }
+
+/* Single source of truth for the two outer card surfaces. */
+.weather-change-card.mth-hud-card{
+  background:var(--card);
+  background-image:none;
+}
+.conditions-trend-card.mth-hud-card{
+  background:#07172e;
+  background-image:none;
+}
+
 .mth-hud-card .mth-header{border-bottom-color:rgba(117,164,211,.2)}
 .mth-hud-card .mth-kicker{font-family:inherit;color:#9cb6d5;font-size:10px;letter-spacing:.12em}
 .mth-hud-card .mth-header h2{font-family:inherit;color:#edf6ff;font-size:22px;font-weight:750;letter-spacing:normal}
