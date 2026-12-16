@@ -462,6 +462,9 @@ foreach ($locations as $locationId) {
                         $precipitationColourMarker = $path . '.precip-colour-v2';
                         $expectedTilePixels = $variable === 'precipitation' ? 1024 : 512;
                         $cachedImageSize = is_file($path) ? @getimagesize($path) : false;
+                        $cachedRawImageSize = $variable === 'precipitation' && is_file($path . '.raw-source.png')
+                            ? @getimagesize($path . '.raw-source.png')
+                            : false;
                         $cachedTileReady = is_file($path) && filesize($path) > 8 &&
                             file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
                             is_array($cachedImageSize) &&
@@ -472,7 +475,10 @@ foreach ($locations as $locationId) {
                                 is_file($precipitationColourMarker) &&
                                 is_file($path . '.raw-source.png') &&
                                 (int)(filesize($path . '.raw-source.png') ?: 0) > 8 &&
-                                file_get_contents($path . '.raw-source.png', false, null, 0, 8) === "\x89PNG\r\n\x1a\n"
+                                file_get_contents($path . '.raw-source.png', false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
+                                is_array($cachedRawImageSize) &&
+                                (int)$cachedRawImageSize[0] === 1024 &&
+                                (int)$cachedRawImageSize[1] === 1024
                             ));
 
                         if (!$cachedTileReady) {
