@@ -1996,8 +1996,6 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 /* WVI instrument card shares the Wind HUD glass treatment. */
 .weather-change-card.wind-hud-card{
-  color:#edf6ff;
-  background:var(--card);background-image:none;
   border:1px solid rgba(104,163,218,.34);
   border-radius:18px;
   box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 30px rgba(2,8,23,.17);
