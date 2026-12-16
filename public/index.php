@@ -1579,7 +1579,7 @@ if ($current && !empty($current['observed_at'])) {
     <section class="card conditions-trend-card mth-hud-card" aria-labelledby="conditionsTrendTitle">
         <div class="mth-header">
             <div>
-                <p class="mth-kicker">GAUGEIQ // ATMOSPHERIC TELEMETRY</p>
+                <p class="mth-kicker">ATMOSPHERIC TELEMETRY</p>
                 <h2 id="conditionsTrendTitle">CONDITIONS TREND</h2>
                 <p class="mth-subtitle">LOCAL WEATHER MOVEMENT <span>·</span> DIRECTIONAL ANALYSIS</p>
             </div>

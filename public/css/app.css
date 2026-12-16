@@ -6874,7 +6874,7 @@ body.gaugeiq-menu-open{overflow:hidden}
   background-image:none;
 }
 .conditions-trend-card.mth-hud-card{
-  background:#07172e;
+  background:var(--card);
   background-image:none;
 }
 
