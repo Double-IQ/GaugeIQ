@@ -2784,8 +2784,6 @@ body.gaugeiq-menu-open{overflow:hidden}
   line-height:1.2;letter-spacing:.02em;text-transform:uppercase;pointer-events:none;backdrop-filter:blur(8px);
 }
 .gaugeiq-weather-map-server-status::before{content:"";width:7px;height:7px;flex:0 0 7px;border-radius:50%;background:#fbbf24;box-shadow:0 0 8px currentColor}
-.gaugeiq-weather-map-server-status.is-online{border-color:rgba(34,197,94,.5);color:#bbf7d0}
-.gaugeiq-weather-map-server-status.is-online::before{background:#22c55e}
 .gaugeiq-weather-map-server-status.is-offline{border-color:rgba(248,113,113,.55);color:#fecaca}
 .gaugeiq-weather-map-server-status.is-offline::before{background:#ef4444}
 .gaugeiq-weather-map-server-status.is-checking{color:#fde68a}
@@ -7963,7 +7961,7 @@ body.gaugeiq-menu-open{overflow:hidden}
   box-shadow:0 0 9px #9fca8d;
 }
 .gaugeiq-weather-map-server-status.is-online{
-  color:var(--mth-green);
+  color:#edf6ff;
   background:transparent;
   border-color:rgba(159,202,141,.3);
 }
