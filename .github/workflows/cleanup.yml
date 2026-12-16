@@ -119,13 +119,14 @@ jobs:
 
   old-releases:
     name: Clean old GitHub releases
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.delete_old_releases }}
+    if: ${{ github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     steps:
       - name: Preview and delete releases beyond retention count
         env:
           GH_TOKEN: ${{ github.token }}
           KEEP_COUNT: ${{ inputs.keep_release_count }}
+          DELETE_OLD_RELEASES: ${{ inputs.delete_old_releases }}
         shell: bash
         run: |
           set -euo pipefail
@@ -146,6 +147,11 @@ jobs:
             echo
             echo "- Releases found: $TOTAL"
             echo "- Releases retained: $KEEP_COUNT"
+            if [[ "$DELETE_OLD_RELEASES" == "true" ]]; then
+              echo "- Mode: **DELETE**"
+            else
+              echo "- Mode: **PREVIEW ONLY**"
+            fi
             echo
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -154,7 +160,16 @@ jobs:
             exit 0
           fi
 
-          while IFS=$'\t' read -r release_id tag published; do
+          if [[ "$DELETE_OLD_RELEASES" != "true" ]]; then
+            echo "Preview only. Re-run with delete_old_releases enabled to remove the listed releases." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          while IFS=
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/$release_id"
+            echo "- Deleted release `$tag`; its Git tag was left untouched." >> "$GITHUB_STEP_SUMMARY"
+          done <<< "$PLAN"
+\t' read -r release_id tag published; do
             echo "Deleting release $tag (published/created $published)"
             gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/$release_id"
             echo "- Deleted release `$tag`; its Git tag was left untouched." >> "$GITHUB_STEP_SUMMARY"
