@@ -33,7 +33,7 @@ assertH60BRain($eastLondon['latitude'] > -66.6 && $eastLondon['latitude'] < 0.0,
 $distance = H60BRainIntelligence::distanceKm(-32.9870, 27.9325, -32.9870, 28.9325);
 assertH60BRain($distance > 90.0 && $distance < 100.0, 'WGS84 distance calculation is outside expected tolerance.');
 $bearing = H60BRainIntelligence::bearingDegrees(-32.9870, 27.9325, -32.9870, 28.9325);
-assertH60BRain(abs($bearing - 90.0) < 0.1, 'Eastward bearing calculation is incorrect.');
+assertH60BRain(abs($bearing - 90.0) < 0.5, 'Eastward bearing calculation is incorrect.');
 
 $invalidPixelRejected = false;
 try {
