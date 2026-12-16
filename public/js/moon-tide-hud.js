@@ -75,6 +75,41 @@
         return;
     }
 
+    function renderSeaTemperature(snapshot) {
+        const valueNode = $('mthGraphSeaTemp');
+        const metaNode = $('mthGraphSeaTempMeta');
+        if (!valueNode || !metaNode) return;
+        const times = snapshot?.marine?.hourly?.time;
+        const values = snapshot?.marine?.hourly?.sea_surface_temperature;
+        const generatedAt = Date.parse(snapshot?.generatedAt || '');
+        if (!Array.isArray(times) || !Array.isArray(values) || !Number.isFinite(generatedAt)) {
+            valueNode.textContent = '— °C';
+            metaNode.textContent = 'MODEL DATA UNAVAILABLE';
+            return;
+        }
+        let selected = null;
+        for (let index = 0; index < Math.min(times.length, values.length); index++) {
+            const timestamp = Date.parse(times[index]);
+            const temperature = Number(values[index]);
+            if (!Number.isFinite(timestamp) || !Number.isFinite(temperature)) continue;
+            // Prefer the latest model hour at or before the snapshot time.
+            if (timestamp <= generatedAt && (!selected || timestamp > selected.timestamp)) {
+                selected = { timestamp, temperature };
+            }
+        }
+        if (!selected || generatedAt - selected.timestamp > 3 * 60 * 60 * 1000) {
+            valueNode.textContent = '— °C';
+            metaNode.textContent = 'NO RECENT MODEL VALUE';
+            return;
+        }
+        valueNode.textContent = selected.temperature.toFixed(1) + ' °C';
+        const observedTime = new Intl.DateTimeFormat(undefined, {
+            timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false
+        }).format(new Date(selected.timestamp));
+        metaNode.textContent = 'OPEN-METEO MODEL · ' + observedTime;
+    }
+    renderSeaTemperature(serverSnapshot);
+
     const now = new Date(serverSnapshot.generatedAt);
     // Keep snapshot time for hourly tide/astronomy data, but use the live browser
     // clock as the reference for the interactive Earth–Moon tracker.
