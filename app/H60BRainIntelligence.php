@@ -463,8 +463,10 @@ final class H60BRainIntelligence
         }
 
         $arrivalMinutes = null;
-        if ($closingSpeed >= 5.0 && $distanceToTarget <= 600.0 && $confidence !== 'low') {
-            $arrivalMinutes = (int)round(($distanceToTarget / $closingSpeed) * 60.0);
+        $estimatedTravelHours = $closingSpeed > 0.0 ? $distanceToTarget / $closingSpeed : INF;
+        if ($closingSpeed >= 5.0 && $distanceToTarget <= 600.0 &&
+            $estimatedTravelHours <= 6.0 && $confidence !== 'low') {
+            $arrivalMinutes = (int)round($estimatedTravelHours * 60.0);
         }
 
         return [
