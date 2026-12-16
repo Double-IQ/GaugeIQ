@@ -22,6 +22,15 @@ foreach ($paletteCases as [$rgb, $expected]) {
     assertH60BRain($actual === $expected, 'H60B source palette category did not match ' . $expected . '.');
 }
 assertH60BRain(
+    H60BRainIntelligence::classifySourcePixel(255, 255, 255) === null,
+    'Opaque white background pixels must not be mistaken for H60B rainfall.'
+);
+assertH60BRain(
+    H60BRainIntelligence::classifySourcePixel(0, 0, 0) === null,
+    'Opaque black background pixels must not be mistaken for H60B rainfall.'
+);
+
+assertH60BRain(
     H60BRainIntelligence::classifySourcePixel(255, 255, 204, 127) === null,
     'Transparent H60B pixels must not be classified as precipitation.'
 );
