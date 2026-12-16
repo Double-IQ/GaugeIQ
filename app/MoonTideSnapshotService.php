@@ -164,7 +164,10 @@ final class MoonTideSnapshotService
         $ext=$this->tideRequest($base.'extremes?'.http_build_query($params));
         $station=$ext['station']??[]; $id=(string)($station['id']??'');
         if ($id==='' || !preg_match('~^([a-z0-9_-]+)/([a-z0-9._@-]+)$~i',$id,$m)) {
-            return ['extremes'=>$ext,'timeline'=>null,'error'=>'No verified nearby tide station was returned.'];
+            return ['extremes'=>$ext,'timeline'=>null,'error'=>'No verified nearby tide station was returned.','diagnostics'=>[
+                'extremes'=>['status'=>'station_missing_or_invalid','station_id'=>$id!==''?$id:null,'station_name'=>(string)($station['name']??''),'event_count'=>is_array($ext['extremes']??null)?count($ext['extremes']):null],
+                'timeline'=>['final_status'=>'not_requested_no_valid_station_id']
+            ]];
         }
         $timelineParams=['start'=>$start->format('Y-m-d\TH:i:s\Z'),'end'=>$end->format('Y-m-d\TH:i:s\Z'),'units'=>'meters'];
         // Keep the hourly snapshot architecture, but use the coordinate-based
@@ -276,7 +279,10 @@ final class MoonTideSnapshotService
             $payload['tides']=$this->tides($lat,$lon,$now);
         } catch (Throwable $tideError) {
             error_log('GaugeIQ hourly tide refresh failed: '.$tideError->getMessage());
-            $payload['tides']=['extremes'=>null,'timeline'=>null,'error'=>$tideError->getMessage()];
+            $payload['tides']=['extremes'=>null,'timeline'=>null,'error'=>$tideError->getMessage(),'diagnostics'=>[
+                'extremes'=>['status'=>'request_or_provider_error','error'=>$tideError->getMessage()],
+                'timeline'=>['final_status'=>'not_reached_due_to_extremes_failure']
+            ]];
         }
         try {
             // The Wave Buoy uses the same hourly dashboard snapshot. It must
