@@ -2547,8 +2547,8 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 /* Historical graph controls and chart surfaces. The outer card and header
    use the shared Moon & Tide dashboard shell and header components. */
-.history-card{overflow:hidden}
-.history-card .history-toggle{border-radius:12px;transition:background .18s ease}
+.history-card{overflow:hidden;--mth-line:rgba(104,163,218,.22);--mth-green:#86bce8;--mth-dim:#819fc2}
+.history-card .history-toggle{padding:0 0 16px;border-radius:12px;transition:background .18s ease}
 .history-card .history-toggle:hover{background:rgba(53,196,235,.055)}
 .history-card .history-title{color:#edf6ff;letter-spacing:.01em}
 .history-card #historyContent{margin-top:15px}
