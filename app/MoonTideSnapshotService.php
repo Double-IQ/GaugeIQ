@@ -263,6 +263,7 @@ final class MoonTideSnapshotService
             $hasUsableTimeline = $this->hasUsableTimeline($timelinePayload);
             if ($generatedAt !== false && (time() - $generatedAt) < $maxAgeSeconds
                 && is_array($snapshot['marine']['hourly'] ?? null)
+                && is_array($snapshot['seaTemperature']['hourly'] ?? null)
                 && $hasUsableTimeline) {
                 return $snapshot;
             }
