@@ -326,7 +326,7 @@ foreach ($locations as $locationId) {
         'diagnostics' => $prefetchDiagnostics,
     ]);
     printf(
-        "EUMETSAT catalogue Location %s: cloud latest %s; precipitation latest %s; latest common %s (%s min old).\\n",
+        "EUMETSAT catalogue Location %s: cloud latest %s; precipitation latest %s; latest common %s (%s min old).\n",
         $locationId,
         (string)($latestByLayer['msg_fes:clm'] ?? 'unknown'),
         (string)($latestByLayer['msg_fes:h60b'] ?? 'unknown'),
@@ -334,7 +334,7 @@ foreach ($locations as $locationId) {
         (string)($diagnostics['latestCommonAgeMinutes'] ?? 'unknown')
     );
     foreach ($schedule['frames'] as $scheduledFrame) {
-        printf("EUMETSAT selected frame Location %s: %s\\n", $locationId, (string)($scheduledFrame['time'] ?? 'unknown'));
+        printf("EUMETSAT selected frame Location %s: %s\n", $locationId, (string)($scheduledFrame['time'] ?? 'unknown'));
     }
     $bounds = WeatherMapRegionSettings::get($pdo, (int)$locationId, $config);
     [$west, $south, $east, $north] = $bounds;
@@ -462,13 +462,24 @@ foreach ($locations as $locationId) {
                         $precipitationColourMarker = $path . '.precip-colour-v2';
                         $expectedTilePixels = $variable === 'precipitation' ? 1024 : 512;
                         $cachedImageSize = is_file($path) ? @getimagesize($path) : false;
+                        $cachedRawImageSize = $variable === 'precipitation' && is_file($path . '.raw-source.png')
+                            ? @getimagesize($path . '.raw-source.png')
+                            : false;
                         $cachedTileReady = is_file($path) && filesize($path) > 8 &&
                             file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
                             is_array($cachedImageSize) &&
                             (int)$cachedImageSize[0] === $expectedTilePixels &&
                             (int)$cachedImageSize[1] === $expectedTilePixels &&
                             ($variable !== 'cloud_cover' || is_file($cloudColourMarker)) &&
-                            ($variable !== 'precipitation' || is_file($precipitationColourMarker));
+                            ($variable !== 'precipitation' || (
+                                is_file($precipitationColourMarker) &&
+                                is_file($path . '.raw-source.png') &&
+                                (int)(filesize($path . '.raw-source.png') ?: 0) > 8 &&
+                                file_get_contents($path . '.raw-source.png', false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
+                                is_array($cachedRawImageSize) &&
+                                (int)$cachedRawImageSize[0] === 1024 &&
+                                (int)$cachedRawImageSize[1] === 1024
+                            ));
 
                         if (!$cachedTileReady) {
                             // Keep raw sources separate from the published/recoloured PNG.
@@ -611,7 +622,9 @@ foreach ($locations as $locationId) {
         } else {
             file_put_contents($path . '.cloud-colour-v12', 'v12', LOCK_EX);
         }
-        @unlink($work['raw_path']);
+        // Retain original H60B precipitation pixels for Rain Intelligence.
+        // Cloud source and satellite RGB are still disposable after recolouring.
+        if ($variable !== 'precipitation') @unlink($work['raw_path']);
         @unlink($work['satellite_raw_path']);
         $locationProgress['frame'] = $time;
         $locationProgress['layer'] = $variable;
@@ -732,6 +745,27 @@ foreach ($locations as $locationId) {
         !rename($publishedSetTmp, $publishedSetPath)) {
         @unlink($publishedSetTmp);
         throw new RuntimeException('Could not atomically publish the complete EUMETSAT frame set for Location ' . $locationId . '.');
+    }
+
+    // Analyse the exact same atomic H60B observation generation that has
+    // just been published to the map. Analysis failure is non-fatal: the
+    // previous location snapshot remains available and ordinary prefetch
+    // publication is not rolled back.
+    try {
+        require_once __DIR__ . '/../app/H60BRainAnalysisService.php';
+        $rainAnalysis = new H60BRainAnalysisService($pdo, $config, $prefetchCacheRoot);
+        $rainSnapshot = $rainAnalysis->refresh((int)$locationId);
+        printf(
+            "H60B Rain Intelligence Location %s: %s (wet frames=%d/4, motion=%s, confidence=%s).\n",
+            $locationId,
+            (string)$rainSnapshot['updated_at'],
+            (int)$rainSnapshot['wet_frame_count'],
+            (string)($rainSnapshot['motion']['status'] ?? 'unavailable'),
+            (string)($rainSnapshot['motion']['confidence'] ?? 'low')
+        );
+    } catch (Throwable $rainAnalysisError) {
+        error_log('GaugeIQ H60B Rain Intelligence analysis failed for Location ' . $locationId . ': ' . $rainAnalysisError->getMessage());
+        fwrite(STDERR, "H60B Rain Intelligence unavailable for Location {$locationId} (previous snapshot retained): " . $rainAnalysisError->getMessage() . "\n");
     }
 
     $locationProgress['completed_frames'] = count($verifiedPreparedFrames);
