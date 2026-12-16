@@ -1541,7 +1541,7 @@ if ($current && !empty($current['observed_at'])) {
                 <h2 id="weatherChangeTitle">VOLATILITY INDEX</h2>
                 <p class="mth-subtitle">ENVIRONMENTAL MONITORING SYSTEM</p>
             </div>
-            <span class="gaugeiq-weather-map-server-status is-online">ONLINE</span>
+            <span class="mth-live"><i></i> ONLINE</span>
         </div>
         <div id="wviCardContent" class="wvi-card-content">
         <div class="mth-section">
@@ -1583,7 +1583,7 @@ if ($current && !empty($current['observed_at'])) {
                 <h2 id="conditionsTrendTitle">CONDITIONS TREND</h2>
                 <p class="mth-subtitle">LOCAL WEATHER MOVEMENT <span>·</span> DIRECTIONAL ANALYSIS</p>
             </div>
-            <span class="mth-live"><i></i> SYSTEM ONLINE</span>
+            <span class="mth-live"><i></i> ONLINE</span>
         </div>
         <div id="conditionsTrendCardContent">
         <div class="mth-section">
