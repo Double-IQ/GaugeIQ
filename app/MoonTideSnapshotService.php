@@ -178,8 +178,11 @@ final class MoonTideSnapshotService
         if ($existing !== '') {
             $snapshot = json_decode($existing, true);
             $generatedAt = is_array($snapshot) ? strtotime((string)($snapshot['generatedAt'] ?? '')) : false;
+            $timeline = $snapshot['tides']['timeline']['timeline'] ?? null;
+            $hasUsableTimeline = is_array($timeline) && count($timeline) >= 2;
             if ($generatedAt !== false && (time() - $generatedAt) < $maxAgeSeconds
-                && is_array($snapshot['marine']['hourly'] ?? null)) {
+                && is_array($snapshot['marine']['hourly'] ?? null)
+                && $hasUsableTimeline) {
                 return $snapshot;
             }
         }
