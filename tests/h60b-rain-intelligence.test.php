@@ -84,4 +84,25 @@ $insufficientMotion = H60BRainIntelligence::trackFrames([
 ], -32.9870, 27.9325);
 assertH60BRain($insufficientMotion['arrival_minutes'] === null, 'A single observation must never produce an arrival estimate.');
 
+
+$recedingFrames = [];
+foreach ([28.0, 28.5, 29.0, 29.5] as $index => $longitude) {
+    $recedingFrames[] = [
+        'time' => sprintf('2026-12-16T%02d:00:00Z', 10 + $index),
+        'footprint' => [
+            'centroid_latitude' => -32.9870,
+            'centroid_longitude' => $longitude,
+        ],
+    ];
+}
+$recedingMotion = H60BRainIntelligence::trackFrames($recedingFrames, -32.9870, 27.9325);
+assertH60BRain($recedingMotion['closing_speed_kmh'] < 0.0, 'Rain moving away from the target must have a negative closing speed.');
+assertH60BRain($recedingMotion['arrival_minutes'] === null, 'Rain moving away must never produce an arrival estimate.');
+
+$staleGapMotion = H60BRainIntelligence::trackFrames([
+    ['time' => '2026-12-16T10:00:00Z', 'footprint' => ['centroid_latitude' => -32.9870, 'centroid_longitude' => 26.0]],
+    ['time' => '2026-12-16T12:00:00Z', 'footprint' => ['centroid_latitude' => -32.9870, 'centroid_longitude' => 27.0]],
+], -32.9870, 27.9325);
+assertH60BRain($staleGapMotion['arrival_minutes'] === null, 'A stale observation gap must not produce an arrival estimate.');
+
 echo "H60B Rain Intelligence foundation tests passed.\n";
