@@ -1024,7 +1024,7 @@
             state.textContent = 'LIVE PREDICTION';
             state.classList.remove('mth-state-pending');
         }
-        const windowNode = $('mthGraphWindow');
+        const windowNode = $('mthSeaTemperature');
         const graphWrap = $('mthTideGraphWrap');
         const graphStyle = window.getComputedStyle(graph);
         const windowStyle = window.getComputedStyle(windowNode);
@@ -1040,7 +1040,7 @@
         tideLog('RENDER GEOMETRY', 'graph=' + Math.round(graphRect.width) + 'x' + Math.round(graphRect.height) + '; wrap=' + Math.round(wrapRect.width) + 'x' + Math.round(wrapRect.height) + '; display=' + graphStyle.display + '; inlineDisplay=' + graph.style.getPropertyValue('display') + '; inlinePriority=' + graph.style.getPropertyPriority('display') + '; visibility=' + graphStyle.visibility + '; opacity=' + graphStyle.opacity + '; color=' + graphStyle.color + '; pathBounds=' + pathBounds);
         tideLog('WINDOW GEOMETRY', 'text=' + windowNode.textContent + '; rect=' + Math.round(windowRect.width) + 'x' + Math.round(windowRect.height) + '; display=' + windowStyle.display + '; visibility=' + windowStyle.visibility + '; opacity=' + windowStyle.opacity + '; color=' + windowStyle.color + '; fontSize=' + windowStyle.fontSize);
         tideLog('PARENT GEOMETRY', 'readout=' + Math.round($('mthGraphCurrent').parentElement.parentElement.getBoundingClientRect().width) + 'px; section=' + Math.round(root.querySelector('.mth-tide-graph-section').getBoundingClientRect().width) + 'px');
-        tideLog('GRAPH RENDER COMPLETE', 'state=' + (state ? state.textContent : 'status element not present') + '; graphHidden=' + graph.hidden + '; window=' + $('mthGraphWindow').textContent);
+        tideLog('GRAPH RENDER COMPLETE', 'state=' + (state ? state.textContent : 'status element not present') + '; graphHidden=' + graph.hidden + '; seaTemperature=' + $('mthSeaTemperature').textContent);
     }
     async function loadTidePredictions() {
         const status = $('mthTideStatus');
