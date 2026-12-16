@@ -74,7 +74,7 @@ final class H60BRainAnalysisService
                 $time,
                 $latitude,
                 $longitude,
-                4,
+                2,
                 600.0,
                 80.0
             );
