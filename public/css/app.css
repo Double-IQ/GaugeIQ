@@ -5702,7 +5702,8 @@ body.gaugeiq-menu-open{overflow:hidden}
 }
 .gaugeiq-map-location-label{
   color:#eaf4ff;
-  font:600 11px/1.2 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  font:400 7px/1.35 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  letter-spacing:.08em;
   text-shadow:0 1px 3px rgba(0,0,0,.95),1px 0 2px rgba(0,0,0,.95),-1px 0 2px rgba(0,0,0,.95);
 }
 .gaugeiq-map-location-dot::before,
