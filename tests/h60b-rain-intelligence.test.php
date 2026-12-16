@@ -43,4 +43,35 @@ try {
 }
 assertH60BRain($invalidPixelRejected, 'Out-of-range pixel channels must be rejected.');
 
+
+$footprint = H60BRainIntelligence::summariseWetPixels([
+    ['latitude' => -32.9870, 'longitude' => 27.0000, 'intensity' => 'heavy'],
+    ['latitude' => -32.9900, 'longitude' => 27.0200, 'intensity' => 'very_heavy'],
+    ['latitude' => -32.9870, 'longitude' => 29.5000, 'intensity' => 'extreme'],
+    ['latitude' => -32.9870, 'longitude' => 27.1000, 'intensity' => 'clear'],
+], -32.9870, 27.9325);
+assertH60BRain(is_array($footprint), 'A valid nearby H60B footprint was not summarised.');
+assertH60BRain($footprint['pixel_count'] === 2, 'The nearest footprint cluster included unrelated or non-rain pixels.');
+assertH60BRain(in_array($footprint['dominant_intensity'], ['heavy', 'very_heavy'], true), 'The footprint lost its categorical intensity.');
+
+$trackedFrames = [];
+foreach ([26.0, 26.5, 27.0, 27.3] as $index => $longitude) {
+    $trackedFrames[] = [
+        'time' => sprintf('2026-12-16T%02d:00:00Z', 10 + $index),
+        'footprint' => [
+            'centroid_latitude' => -32.9870,
+            'centroid_longitude' => $longitude,
+        ],
+    ];
+}
+$motion = H60BRainIntelligence::trackFrames($trackedFrames, -32.9870, 27.9325);
+assertH60BRain($motion['status'] === 'approaching', 'A consistent eastward rain footprint should be identified as approaching.');
+assertH60BRain($motion['confidence'] === 'high', 'Four consistent observed frames should produce high motion confidence.');
+assertH60BRain(is_int($motion['arrival_minutes']) && $motion['arrival_minutes'] > 0, 'A plausible approach should produce an arrival window.');
+
+$insufficientMotion = H60BRainIntelligence::trackFrames([
+    ['time' => '2026-12-16T10:00:00Z', 'footprint' => ['centroid_latitude' => -32.9870, 'centroid_longitude' => 27.0]],
+], -32.9870, 27.9325);
+assertH60BRain($insufficientMotion['arrival_minutes'] === null, 'A single observation must never produce an arrival estimate.');
+
 echo "H60B Rain Intelligence foundation tests passed.\n";
