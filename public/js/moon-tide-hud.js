@@ -12,8 +12,45 @@
     if (orbitLocationReadout) {
         orbitLocationReadout.textContent = validLocation ? lat.toFixed(2) + ', ' + lon.toFixed(2) : 'LOCATION UNAVAILABLE';
     }
-    // Temporary Section 05 diagnostic logging has been removed.
-    const tideLog = () => {};
+    const debugPanel = document.getElementById('moonTideDebugPanel');
+    const debugOutput = document.getElementById('moonTideDebugOutput');
+    const debugState = document.getElementById('moonTideDebugState');
+    const debugLines = [];
+    const debugValue = value => {
+        try { return typeof value === 'string' ? value : JSON.stringify(value, null, 2); }
+        catch (_) { return String(value); }
+    };
+    const renderDebug = () => {
+        if (!debugOutput) return;
+        debugOutput.textContent = debugLines.slice(-80).join('\\n');
+        if (debugState) debugState.textContent = debugLines.length ? 'LIVE' : 'COLLECTING';
+    };
+    const tideLog = (label, detail = '') => {
+        const stamp = new Date().toISOString();
+        debugLines.push('[' + stamp + '] ' + label + (detail ? '\\n' + debugValue(detail) : ''));
+        renderDebug();
+    };
+    const addServerDiagnostics = snapshot => {
+        const tides = snapshot?.tides || {};
+        const diagnostics = tides.diagnostics || {};
+        tideLog('SNAPSHOT SUMMARY', {
+            generated_at: snapshot?.generatedAt || null,
+            location: snapshot?.locationName || null,
+            location_id: snapshot?.locationId ?? null,
+            coordinates: { latitude: snapshot?.latitude ?? null, longitude: snapshot?.longitude ?? null },
+            snapshot_age_minutes: snapshot?.generatedAt ? Math.round((Date.now() - Date.parse(snapshot.generatedAt)) / 60000) : null,
+            tide_error: tides.error || null,
+            station: diagnostics.extremes || tides.extremes?.station || null,
+            timeline_diagnostics: diagnostics.timeline || null,
+            extremes_payload_present: !!tides.extremes,
+            timeline_payload_present: !!tides.timeline,
+            timeline_sample_count: Array.isArray(tides.timeline?.timeline) ? tides.timeline.timeline.length : null
+        });
+    };
+    window.addEventListener('error', event => tideLog('BROWSER ERROR', {
+        message: event.message, source: event.filename, line: event.lineno, column: event.colno
+    }));
+    window.addEventListener('unhandledrejection', event => tideLog('UNHANDLED PROMISE REJECTION', event.reason?.stack || event.reason?.message || String(event.reason)));
 
     let serverSnapshot = null;
     try {
@@ -24,7 +61,9 @@
         if (!serverSnapshot || !serverSnapshot.generatedAt || !serverSnapshot.astronomy || !serverSnapshot.tides) {
             throw new Error('The hourly cron has not produced a usable Moon & Tide snapshot.');
         }
+        addServerDiagnostics(serverSnapshot);
     } catch (snapshotError) {
+        tideLog('SNAPSHOT READ FAILED', snapshotError?.stack || snapshotError?.message || String(snapshotError));
         const live = root.querySelector('.mth-live');
         if (live) live.textContent = 'SNAPSHOT UNAVAILABLE';
         const status = $('mthTideStatus');
