@@ -1493,7 +1493,7 @@ if ($current && !empty($current['observed_at'])) {
     
             <div class="mth-graph-readout">
                 <div class="mth-graph-current"><small>CURRENT HEIGHT</small><strong id="mthGraphCurrent">—</strong><span id="mthGraphTrend">WAITING FOR STATION DATA</span></div>
-                <div class="mth-graph-window"><small>FORECAST WINDOW</small><strong id="mthGraphWindow">NEXT 24 HOURS</strong><span id="mthGraphDatum">STATION DATUM</span></div>
+                <div class="mth-graph-window"><small>SEA TEMPERATURE</small><strong id="mthGraphSeaTemp">— °C</strong><span id="mthGraphSeaTempMeta">MODEL DATA UNAVAILABLE</span></div>
             </div>
             <div class="mth-tide-graph-wrap" id="mthTideGraphWrap">
                 <div class="mth-graph-loading" id="mthGraphMessage" role="status">Waiting for verified local tide-station predictions…</div>
