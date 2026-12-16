@@ -1617,15 +1617,14 @@ if ($current && !empty($current['observed_at'])) {
         <div class="mth-footer"><span>G-IQ // CT-01</span><button type="button" class="mth-compact-toggle" id="conditionsTrendCompactToggle" aria-expanded="true" aria-controls="conditionsTrendCardContent" aria-label="Minimise Conditions Trend content" title="Minimise Conditions Trend content"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>ATMOSPHERIC MONITORING</span></div>
     </section>
 
-    <section class="card history-card" data-history-timezone="<?= htmlspecialchars($dashboardTimezone, ENT_QUOTES) ?>">
-        <button type="button" class="history-toggle" id="historyToggle" aria-expanded="false" aria-controls="historyContent">
-            <span class="section-heading">
-                <span>
-                    <span class="history-title" id="historyTitle">Last 24 hours</span>
-                    <span id="historyStatus" class="muted">Press to view historical graphs</span>
-                </span>
-                <span class="history-toggle-indicator" aria-hidden="true">+</span>
+    <section class="card history-card gaugeiq-dashboard-card-shell" data-history-timezone="<?= htmlspecialchars($dashboardTimezone, ENT_QUOTES) ?>">
+        <button type="button" class="history-toggle mth-header" id="historyToggle" aria-expanded="false" aria-controls="historyContent">
+            <span class="history-heading">
+                <p class="mth-kicker">WEATHER HISTORY</p>
+                <h2 class="history-title" id="historyTitle">Last 24 hours</h2>
+                <p id="historyStatus" class="mth-subtitle">Press to view historical graphs</p>
             </span>
+            <span class="history-toggle-indicator" aria-hidden="true">+</span>
         </button>
         <div id="historyContent" hidden>
             <div class="history-range" role="group" aria-label="History range">
@@ -1652,13 +1651,6 @@ if ($current && !empty($current['observed_at'])) {
         </div>
     </dialog>
     <p id="status" class="status"></p>
-    <section id="moonTideDebugPanel" class="moon-tide-debug-panel" aria-labelledby="moonTideDebugTitle">
-        <details open>
-            <summary id="moonTideDebugTitle"><span>MOON &amp; TIDE DIAGNOSTICS</span><span id="moonTideDebugState">COLLECTING</span></summary>
-            <p class="moon-tide-debug-note">Read-only diagnostics for the hourly server snapshot and browser rendering.</p>
-            <pre id="moonTideDebugOutput">Waiting for Moon &amp; Tide diagnostics…</pre>
-        </details>
-    </section>
 </main>
 <?php
 try { $historyTimezone = new DateTimeZone($dashboardTimezone); } catch (Throwable) { $historyTimezone = new DateTimeZone('UTC'); }
