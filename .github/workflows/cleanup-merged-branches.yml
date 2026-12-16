@@ -1,0 +1,117 @@
+name: Clean up merged pull request branches
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Preview eligible branches without deleting them
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+  pull-requests: read
+
+concurrency:
+  group: gaugeiq-merged-branch-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Find and clean up merged branches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || false }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          REPO="$GITHUB_REPOSITORY"
+          DEFAULT_BRANCH="$(gh api "repos/$REPO" --jq '.default_branch')"
+          CLOSED_PRS="$(gh api --paginate --slurp "repos/$REPO/pulls?state=closed&per_page=100")"
+          OPEN_PRS="$(gh api --paginate --slurp "repos/$REPO/pulls?state=open&per_page=100")"
+
+          OPEN_BRANCHES="$(jq -r --arg repo "$REPO" '
+            [.[][] | select(.head.repo.full_name == $repo) | .head.ref]
+            | unique | .[]
+          ' <<< "$OPEN_PRS")"
+
+          CANDIDATES="$(jq -r --arg repo "$REPO" --arg default "$DEFAULT_BRANCH" '
+            [.[][][]
+              | select(.merged_at != null)
+              | select(.head.repo != null and .head.repo.full_name == $repo)
+              | select(.head.ref != $default)
+              | select((now - (.merged_at | fromdateiso8601)) >= 259200)
+            ]
+            | sort_by(.merged_at)
+            | .[]
+            | [.number, .head.ref, .head.sha, .merged_at]
+            | @tsv
+          ' <<< "$CLOSED_PRS")"
+
+          {
+            echo "## GaugeIQ merged-branch cleanup"
+            echo
+            echo "- Default branch protected: `$DEFAULT_BRANCH`"
+            echo "- Age threshold: 72 hours after merge"
+            if [[ "$DRY_RUN" == "true" ]]; then
+              echo "- Mode: **PREVIEW ONLY**"
+            else
+              echo "- Mode: **DELETE ELIGIBLE BRANCHES**"
+            fi
+            echo
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          if [[ -z "$CANDIDATES" ]]; then
+            echo "No merged branches are older than 72 hours." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          DELETED=0
+          SKIPPED=0
+
+          while IFS=$'\t' read -r pr_number branch expected_sha merged_at; do
+            [[ -n "$branch" ]] || continue
+
+            if grep -Fqx -- "$branch" <<< "$OPEN_BRANCHES"; then
+              echo "- Skipped `$branch` (still used by an open PR)." | tee -a "$GITHUB_STEP_SUMMARY"
+              ((SKIPPED+=1))
+              continue
+            fi
+
+            if ! REF_JSON="$(gh api "repos/$REPO/git/ref/heads/$branch" 2>/dev/null)"; then
+              echo "- Skipped `$branch` (branch no longer exists)." | tee -a "$GITHUB_STEP_SUMMARY"
+              ((SKIPPED+=1))
+              continue
+            fi
+
+            CURRENT_SHA="$(jq -r '.object.sha' <<< "$REF_JSON")"
+            if [[ "$CURRENT_SHA" != "$expected_sha" ]]; then
+              echo "- Skipped `$branch` (it has changed since PR #$pr_number was merged)." | tee -a "$GITHUB_STEP_SUMMARY"
+              ((SKIPPED+=1))
+              continue
+            fi
+
+            if [[ "$DRY_RUN" == "true" ]]; then
+              echo "- Would delete `$branch` (PR #$pr_number, merged $merged_at)." | tee -a "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+
+            if gh api --method DELETE "repos/$REPO/git/refs/heads/$branch"; then
+              echo "- Deleted `$branch` (PR #$pr_number, merged $merged_at)." | tee -a "$GITHUB_STEP_SUMMARY"
+              ((DELETED+=1))
+            else
+              echo "- Could not delete `$branch`; it may be protected." | tee -a "$GITHUB_STEP_SUMMARY"
+              ((SKIPPED+=1))
+            fi
+          done <<< "$CANDIDATES"
+
+          echo
+          echo "- Deleted: $DELETED"
+          echo "- Skipped: $SKIPPED"
+          echo "- Closed pull-request records and merge history were not changed."
