@@ -126,6 +126,117 @@ final class H60BRainIntelligence
     }
 
     /**
+     * Read a cached original H60B PNG tile and yield geolocated categorical
+     * rain pixels. Sampling every few pixels keeps the hourly analysis bounded
+     * while retaining useful footprint geometry at the production zoom.
+     *
+     * @return Generator<int, array{latitude: float, longitude: float, intensity: string}>
+     */
+    public static function sourceTilePixels(
+        string $png,
+        int $zoom,
+        int $tileX,
+        int $tileY,
+        int $sampleStride = 4
+    ): Generator {
+        if (!function_exists('imagecreatefromstring') || !function_exists('imagecolorat') ||
+            !function_exists('imagecolorsforindex')) {
+            throw new RuntimeException('PHP GD is required for H60B image analysis.');
+        }
+        if ($sampleStride < 1 || $sampleStride > 32) {
+            throw new InvalidArgumentException('H60B image sample stride must be between 1 and 32.');
+        }
+        $image = @imagecreatefromstring($png);
+        if ($image === false) {
+            throw new RuntimeException('The cached H60B source tile is not a valid image.');
+        }
+        $width = imagesx($image);
+        $height = imagesy($image);
+        try {
+            for ($pixelY = 0; $pixelY < $height; $pixelY += $sampleStride) {
+                for ($pixelX = 0; $pixelX < $width; $pixelX += $sampleStride) {
+                    $colour = imagecolorsforindex($image, imagecolorat($image, $pixelX, $pixelY));
+                    $intensity = self::classifySourcePixel(
+                        (int)$colour['red'],
+                        (int)$colour['green'],
+                        (int)$colour['blue'],
+                        (int)$colour['alpha']
+                    );
+                    if ($intensity === null) {
+                        continue;
+                    }
+                    $coordinates = self::tilePixelToCoordinates(
+                        $zoom,
+                        $tileX,
+                        $tileY,
+                        $pixelX,
+                        $pixelY,
+                        $width,
+                        $height
+                    );
+                    yield $coordinates + ['intensity' => $intensity];
+                }
+            }
+        } finally {
+            imagedestroy($image);
+        }
+    }
+
+    /**
+     * Analyse all cached precipitation tiles belonging to one observed frame.
+     * Tile records contain path, zoom, x and y. Only the original H60B source
+     * PNG is read; the separately styled map PNG is never used as input.
+     */
+    public static function analyseFrameTiles(
+        array $tiles,
+        string $observationTime,
+        float $targetLatitude,
+        float $targetLongitude,
+        int $sampleStride = 4,
+        float $maximumDistanceKm = 600.0,
+        float $clusterRadiusKm = 80.0
+    ): array {
+        $timestamp = strtotime($observationTime);
+        if ($timestamp === false || $tiles === []) {
+            throw new InvalidArgumentException('A valid H60B observation time and at least one tile are required.');
+        }
+
+        $pixels = (static function () use ($tiles, $sampleStride): Generator {
+            foreach ($tiles as $tile) {
+                if (!is_array($tile) || !is_string($tile['path'] ?? null) ||
+                    !is_file($tile['path']) ||
+                    !is_numeric($tile['zoom'] ?? null) ||
+                    !is_numeric($tile['x'] ?? null) ||
+                    !is_numeric($tile['y'] ?? null)) {
+                    continue;
+                }
+                $png = file_get_contents($tile['path']);
+                if (!is_string($png) || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+                    continue;
+                }
+                yield from self::sourceTilePixels(
+                    $png,
+                    (int)$tile['zoom'],
+                    (int)$tile['x'],
+                    (int)$tile['y'],
+                    $sampleStride
+                );
+            }
+        })();
+
+        return [
+            'time' => gmdate('c', $timestamp),
+            'footprint' => self::summariseWetPixels(
+                $pixels,
+                $targetLatitude,
+                $targetLongitude,
+                $maximumDistanceKm,
+                $clusterRadiusKm
+            ),
+        ];
+    }
+
+    /**
      * Summarise the nearest observed precipitation footprint from geolocated
      * H60B pixels. Pixel intensity is categorical; no synthetic mm/h value is
      * created. The local cluster is anchored to the nearest wet pixel so a
