@@ -1537,9 +1537,9 @@ if ($current && !empty($current['observed_at'])) {
     <section class="card weather-change-card wind-hud-card mth-hud-card" aria-labelledby="weatherChangeTitle">
         <div class="mth-header">
             <div>
-                <p class="mth-kicker">GAUGEIQ // ATMOSPHERIC TELEMETRY</p>
-                <h2 id="weatherChangeTitle">WEATHER VOLATILITY INDEX</h2>
-                <p class="mth-subtitle">ENVIRONMENTAL MONITORING SYSTEM <span>·</span> LOCAL CONDITIONS</p>
+                <p class="mth-kicker">ATMOSPHERIC TELEMETRY</p>
+                <h2 id="weatherChangeTitle">VOLATILITY INDEX</h2>
+                <p class="mth-subtitle">ENVIRONMENTAL MONITORING SYSTEM</p>
             </div>
             <span class="mth-live"><i></i> SYSTEM ONLINE</span>
         </div>
