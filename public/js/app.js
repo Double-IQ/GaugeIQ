@@ -13,8 +13,8 @@
         const compact = card.classList.contains('is-compact');
         toggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
         toggle.innerHTML = compact
-            ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>'
-            : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>';
+            ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>'
+            : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>';
         toggle.setAttribute('aria-label', (compact ? 'Maximise ' : 'Minimise ') + 'Credits & Data Sources');
         toggle.title = (compact ? 'Maximise ' : 'Minimise ') + 'Credits & Data Sources';
     };
@@ -1854,8 +1854,8 @@ function bindPersistentCompactToggle(toggleId, cardSelector, contentId, storageK
         card.classList.toggle('is-compact', compact);
         content.hidden = compact;
         toggle.innerHTML = compact
-            ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>'
-            : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>';
+            ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>'
+            : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>';
         toggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
         toggle.setAttribute('aria-label', (compact ? 'Maximise ' : 'Minimise ') + sectionName);
         toggle.title = (compact ? 'Maximise ' : 'Minimise ') + sectionName;
@@ -2223,8 +2223,8 @@ updateNetworkDiagnostics();
             const compact = radarCard.classList.contains('is-compact');
             radarCompactToggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
             radarCompactToggle.innerHTML = compact
-                ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>'
-                : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>';
+                ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>'
+                : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>';
             radarCompactToggle.setAttribute('aria-label', (compact ? 'Maximise ' : 'Minimise ') + 'rainfall radar');
             radarCompactToggle.title = (compact ? 'Maximise ' : 'Minimise ') + 'rainfall radar';
             syncRadarMotion();
