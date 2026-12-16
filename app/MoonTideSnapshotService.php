@@ -114,6 +114,35 @@ final class MoonTideSnapshotService
         return $data;
     }
 
+    /**
+     * Match the frontend's graph requirements before treating a timeline as usable.
+     * The graph needs at least 20 hours of valid time/height data.
+     */
+    private function hasUsableTimeline(mixed $payload): bool
+    {
+        if (!is_array($payload) || !is_array($payload['timeline'] ?? null)) {
+            return false;
+        }
+
+        $timestamps = [];
+        foreach ($payload['timeline'] as $point) {
+            if (!is_array($point) || !isset($point['time']) || !is_numeric($point['level'] ?? null)) {
+                continue;
+            }
+            $timestamp = strtotime((string)$point['time']);
+            $level = (float)$point['level'];
+            if ($timestamp !== false && is_finite($level)) {
+                $timestamps[] = $timestamp;
+            }
+        }
+
+        if (count($timestamps) < 2) {
+            return false;
+        }
+
+        return max($timestamps) - min($timestamps) >= 20 * 60 * 60;
+    }
+
     private function marine(float $lat, float $lon): array
     {
         $params = [
@@ -146,7 +175,7 @@ final class MoonTideSnapshotService
         try {
             $coordinateParams=$timelineParams+['latitude'=>$lat,'longitude'=>$lon];
             $candidate=$this->tideRequest($base.'timeline?'.http_build_query($coordinateParams));
-            if ((string)($candidate['station']['id']??'')===$id && is_array($candidate['timeline']??null)) {
+            if ((string)($candidate['station']['id']??'')===$id && $this->hasUsableTimeline($candidate)) {
                 $timeline=$candidate;
             }
         } catch (Throwable $timelineError) {
@@ -155,7 +184,7 @@ final class MoonTideSnapshotService
         if ($timeline===null) {
             try {
                 $candidate=$this->tideRequest($base.'stations/'.rawurlencode($m[1]).'/'.rawurlencode($m[2]).'/timeline?'.http_build_query($timelineParams));
-                if ((string)($candidate['station']['id']??'')===$id && is_array($candidate['timeline']??null)) {
+                if ((string)($candidate['station']['id']??'')===$id && $this->hasUsableTimeline($candidate)) {
                     $timeline=$candidate;
                 }
             } catch (Throwable $timelineError) {
@@ -163,7 +192,7 @@ final class MoonTideSnapshotService
             }
         }
         if ($timeline===null) {
-            return ['extremes'=>$ext,'timeline'=>null,'error'=>'The tide provider did not return a verified timeline for the selected station.'];
+            return ['extremes'=>$ext,'timeline'=>null,'error'=>'The tide provider did not return a verified timeline with at least 20 hours of valid samples for the selected station.'];
         }
         return ['extremes'=>$ext,'timeline'=>$timeline,'error'=>null];
     }
@@ -178,8 +207,8 @@ final class MoonTideSnapshotService
         if ($existing !== '') {
             $snapshot = json_decode($existing, true);
             $generatedAt = is_array($snapshot) ? strtotime((string)($snapshot['generatedAt'] ?? '')) : false;
-            $timeline = $snapshot['tides']['timeline']['timeline'] ?? null;
-            $hasUsableTimeline = is_array($timeline) && count($timeline) >= 2;
+            $timelinePayload = $snapshot['tides']['timeline'] ?? null;
+            $hasUsableTimeline = $this->hasUsableTimeline($timelinePayload);
             if ($generatedAt !== false && (time() - $generatedAt) < $maxAgeSeconds
                 && is_array($snapshot['marine']['hourly'] ?? null)
                 && $hasUsableTimeline) {
