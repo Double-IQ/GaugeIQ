@@ -6,6 +6,12 @@ header('Cache-Control: no-store, max-age=0');
 header('X-Content-Type-Options: nosniff');
 
 try {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+        header('Allow: GET');
+        http_response_code(405);
+        echo json_encode(['error' => 'Method not allowed.']);
+        exit;
+    }
     $configPath = __DIR__ . '/../../config/local.php';
     if (!is_file($configPath)) {
         throw new RuntimeException('GaugeIQ is not installed.');
@@ -51,7 +57,6 @@ try {
         'updated_at' => $snapshot['updated_at'] ?? null,
         'published_at' => $snapshot['published_at'] ?? null,
         'location_id' => $locationId,
-        'location' => $snapshot['location'] ?? null,
         'frame_count' => $snapshot['frame_count'] ?? 0,
         'wet_frame_count' => $snapshot['wet_frame_count'] ?? 0,
         'frames' => $snapshot['frames'] ?? [],
