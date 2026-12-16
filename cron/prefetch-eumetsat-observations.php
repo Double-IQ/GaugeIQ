@@ -459,8 +459,8 @@ foreach ($locations as $locationId) {
                         }
                         $path = $directory . '/' . $y . '.png';
                         $cloudColourMarker = $path . '.cloud-colour-v12';
-                        $precipitationColourMarker = $path . '.precip-colour-v1';
-                        $expectedTilePixels = 512;
+                        $precipitationColourMarker = $path . '.precip-colour-v2';
+                        $expectedTilePixels = $variable === 'precipitation' ? 1024 : 512;
                         $cachedImageSize = is_file($path) ? @getimagesize($path) : false;
                         $cachedTileReady = is_file($path) && filesize($path) > 8 &&
                             file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
@@ -607,7 +607,7 @@ foreach ($locations as $locationId) {
             throw new RuntimeException('Could not atomically store recoloured EUMETSAT observation tile.');
         }
         if ($variable === 'precipitation') {
-            file_put_contents($path . '.precip-colour-v1', 'v1', LOCK_EX);
+            file_put_contents($path . '.precip-colour-v2', 'v2', LOCK_EX);
         } else {
             file_put_contents($path . '.cloud-colour-v12', 'v12', LOCK_EX);
         }
@@ -639,7 +639,8 @@ foreach ($locations as $locationId) {
                             : false;
                         $size = is_file($verifyPath) ? @getimagesize($verifyPath) : false;
                         if ($signature !== "\x89PNG\r\n\x1a\n" || !is_array($size) ||
-                            (int)$size[0] !== 512 || (int)$size[1] !== 512) {
+                            (int)$size[0] !== ($verifyVariable === 'precipitation' ? 1024 : 512) ||
+                            (int)$size[1] !== ($verifyVariable === 'precipitation' ? 1024 : 512)) {
                             throw new RuntimeException('Cannot publish observed frame ' . $time .
                                 ': missing or invalid ' . $verifyVariable . ' tile ' .
                                 $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.');
