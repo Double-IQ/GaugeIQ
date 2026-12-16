@@ -334,6 +334,7 @@ final class H60BRainIntelligence
                 $nearest['latitude'],
                 $nearest['longitude']
             ), 1),
+            'nearest_intensity' => $nearest['intensity'],
             'centroid_latitude' => $latitudeTotal / $weightTotal,
             'centroid_longitude' => $longitudeTotal / $weightTotal,
             'pixel_count' => $clusterCount,
