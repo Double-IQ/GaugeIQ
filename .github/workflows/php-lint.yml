@@ -34,7 +34,7 @@ jobs:
       - name: Run ECMWF rainfall-rate tests
         run: php -l tests/weather-map-rainfall-rate.test.php && php tests/weather-map-rainfall-rate.test.php
       - name: Run H60B Rain Intelligence foundation tests
-        run: php -l app/H60BRainIntelligence.php && php -l tests/h60b-rain-intelligence.test.php && php tests/h60b-rain-intelligence.test.php
+        run: php -l app/H60BRainIntelligence.php && php -l app/H60BRainAnalysisService.php && php -l tests/h60b-rain-intelligence.test.php && php tests/h60b-rain-intelligence.test.php
       - name: Run dew point alert regression tests
         run: php -l tests/dew-point-alerts.test.php && php tests/dew-point-alerts.test.php
       - name: Run independent location alert tests
