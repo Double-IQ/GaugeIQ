@@ -1620,9 +1620,9 @@ if ($current && !empty($current['observed_at'])) {
     <section class="card history-card gaugeiq-dashboard-card-shell" data-history-timezone="<?= htmlspecialchars($dashboardTimezone, ENT_QUOTES) ?>">
         <button type="button" class="history-toggle mth-header" id="historyToggle" aria-expanded="false" aria-controls="historyContent">
             <span class="history-heading">
-                <span class="mth-kicker">WEATHER HISTORY</span>
-                <span class="history-title" id="historyTitle">Last 24 hours</span>
-                <span id="historyStatus" class="mth-subtitle">Press to view historical graphs</span>
+                <p class="mth-kicker">WEATHER HISTORY</p>
+                <h2 class="history-title" id="historyTitle">Last 24 hours</h2>
+                <p id="historyStatus" class="mth-subtitle">Press to view historical graphs</p>
             </span>
             <span class="history-toggle-indicator" aria-hidden="true">+</span>
         </button>
