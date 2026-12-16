@@ -1,0 +1,90 @@
+name: Clean up old releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      keep_count:
+        description: Number of newest releases to retain
+        required: true
+        default: "2"
+        type: string
+      delete_older:
+        description: Actually delete older releases (leave unchecked for a preview)
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gaugeiq-release-cleanup
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Preview and optionally delete older releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEEP_COUNT: ${{ inputs.keep_count }}
+          DELETE_OLDER: ${{ inputs.delete_older }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if ! [[ "$KEEP_COUNT" =~ ^[1-9][0-9]*$ ]] || (( KEEP_COUNT > 100 )); then
+            echo "keep_count must be a whole number from 1 to 100."
+            exit 1
+          fi
+
+          RELEASES_JSON="$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100")"
+          TOTAL="$(jq '[.[][]] | length' <<< "$RELEASES_JSON")"
+          PLAN="$(jq -r --argjson keep "$KEEP_COUNT" '
+            [.[][]]
+            | sort_by(.published_at // .created_at)
+            | reverse
+            | .[$keep:]
+            | .[]
+            | [.id, .tag_name, (.published_at // .created_at)]
+            | @tsv
+          ' <<< "$RELEASES_JSON")"
+
+          {
+            echo "## GaugeIQ release cleanup"
+            echo
+            echo "- Releases found: $TOTAL"
+            echo "- Releases to retain: $KEEP_COUNT"
+            if [[ "$DELETE_OLDER" == "true" ]]; then
+              echo "- Mode: **DELETE**"
+            else
+              echo "- Mode: **PREVIEW ONLY**"
+            fi
+            echo
+            if [[ -z "$PLAN" ]]; then
+              echo "No older releases need to be removed."
+            else
+              echo "| Release tag | Published/created |"
+              echo "|---|---|"
+              while IFS=$'\t' read -r release_id tag published; do
+                echo "| `$tag` | $published |"
+              done <<< "$PLAN"
+            fi
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+          if [[ "$DELETE_OLDER" != "true" ]]; then
+            echo "Preview complete. Re-run with delete_older enabled to delete the listed releases."
+            exit 0
+          fi
+
+          if [[ -n "$PLAN" ]]; then
+            while IFS=$'\t' read -r release_id tag published; do
+              echo "Deleting release $tag (ID $release_id)"
+              gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/$release_id"
+              echo "- Deleted `$tag`" >> "$GITHUB_STEP_SUMMARY"
+            done <<< "$PLAN"
+          fi
+
+          echo
+          echo "Release entries and their attached assets have been deleted. Git tags were left untouched."
