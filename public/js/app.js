@@ -19,12 +19,20 @@
         toggle.title = (compact ? 'Maximise ' : 'Minimise ') + 'Credits & Data Sources';
     };
     toggle.addEventListener('click', () => {
+        const wasCompact = card.classList.contains('is-compact');
         const viewportTop = toggle.getBoundingClientRect().top;
         card.classList.toggle('is-compact');
         sync();
         requestAnimationFrame(() => {
-            const adjustment = toggle.getBoundingClientRect().top - viewportTop;
-            if (Math.abs(adjustment) > 0.5) window.scrollTo({ top: window.scrollY + adjustment, behavior: 'instant' });
+            if (wasCompact) {
+                // On expansion, bring the card's beginning into view.
+                const cardTop = card.getBoundingClientRect().top;
+                window.scrollTo({ top: window.scrollY + cardTop, behavior: 'instant' });
+            } else {
+                // On collapse, keep the footer toggle anchored as the card shrinks.
+                const adjustment = toggle.getBoundingClientRect().top - viewportTop;
+                if (Math.abs(adjustment) > 0.5) window.scrollTo({ top: window.scrollY + adjustment, behavior: 'instant' });
+            }
         });
         try {
             window.localStorage.setItem(storageKey, card.classList.contains('is-compact') ? 'true' : 'false');
@@ -1870,12 +1878,20 @@ function bindPersistentCompactToggle(toggleId, cardSelector, contentId, storageK
     applyState(compact);
 
     toggle.addEventListener('click', () => {
+        const wasCompact = compact;
         const viewportTop = toggle.getBoundingClientRect().top;
         compact = !compact;
         applyState(compact);
         requestAnimationFrame(() => {
-            const adjustment = toggle.getBoundingClientRect().top - viewportTop;
-            if (Math.abs(adjustment) > 0.5) window.scrollTo({ top: window.scrollY + adjustment, behavior: 'instant' });
+            if (wasCompact) {
+                // On expansion, bring the beginning of the card into view.
+                const cardTop = card.getBoundingClientRect().top;
+                window.scrollTo({ top: window.scrollY + cardTop, behavior: 'instant' });
+            } else {
+                // On collapse, keep the footer toggle anchored as the card shrinks.
+                const adjustment = toggle.getBoundingClientRect().top - viewportTop;
+                if (Math.abs(adjustment) > 0.5) window.scrollTo({ top: window.scrollY + adjustment, behavior: 'instant' });
+            }
         });
         try {
             window.localStorage.setItem(storageKey, compact ? 'true' : 'false');
@@ -2230,12 +2246,20 @@ updateNetworkDiagnostics();
             syncRadarMotion();
         };
         radarCompactToggle.addEventListener('click', () => {
+            const wasCompact = radarCard.classList.contains('is-compact');
             const viewportTop = radarCompactToggle.getBoundingClientRect().top;
             radarCard.classList.toggle('is-compact');
             syncRadarCompactToggle();
             requestAnimationFrame(() => {
-                const adjustment = radarCompactToggle.getBoundingClientRect().top - viewportTop;
-                if (Math.abs(adjustment) > 0.5) window.scrollTo({ top: window.scrollY + adjustment, behavior: 'instant' });
+                if (wasCompact) {
+                    // On expansion, bring the beginning of the radar card into view.
+                    const cardTop = radarCard.getBoundingClientRect().top;
+                    window.scrollTo({ top: window.scrollY + cardTop, behavior: 'instant' });
+                } else {
+                    // On collapse, keep the footer toggle anchored as the card shrinks.
+                    const adjustment = radarCompactToggle.getBoundingClientRect().top - viewportTop;
+                    if (Math.abs(adjustment) > 0.5) window.scrollTo({ top: window.scrollY + adjustment, behavior: 'instant' });
+                }
             });
         });
         syncRadarCompactToggle();
