@@ -1,16 +1,22 @@
 // Shared, restrained expand/collapse motion for dashboard telemetry cards.
 // Content fades first on collapse; the card then resizes. Expansion resizes and fades content in together.
 function animateCompactCard(card, content, wasCompact, applyState) {
+    if (card.dataset.compactTransition === 'true') return Promise.resolve();
+    card.dataset.compactTransition = 'true';
     const startHeight = card.getBoundingClientRect().height;
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const duration = 220;
 
     return new Promise(resolve => {
+        const finish = () => {
+            delete card.dataset.compactTransition;
+            resolve();
+        };
         const resize = () => {
             applyState();
             const endHeight = card.getBoundingClientRect().height;
             if (reducedMotion || Math.abs(endHeight - startHeight) < 1 || typeof card.animate !== 'function') {
-                resolve();
+                finish();
                 return;
             }
 
@@ -21,16 +27,13 @@ function animateCompactCard(card, content, wasCompact, applyState) {
                 [{ height: startHeight + 'px' }, { height: endHeight + 'px' }],
                 { duration, easing: 'cubic-bezier(0.22, 0.61, 0.36, 1)' }
             );
-            animation.onfinish = () => {
+            const clearAnimationStyles = () => {
                 card.style.removeProperty('height');
                 card.style.removeProperty('overflow');
-                resolve();
+                finish();
             };
-            animation.oncancel = () => {
-                card.style.removeProperty('height');
-                card.style.removeProperty('overflow');
-                resolve();
-            };
+            animation.onfinish = clearAnimationStyles;
+            animation.oncancel = clearAnimationStyles;
         };
 
         if (!wasCompact && content && !reducedMotion && typeof content.animate === 'function') {
@@ -45,7 +48,6 @@ function animateCompactCard(card, content, wasCompact, applyState) {
         }
 
         if (wasCompact && content && !reducedMotion && typeof content.animate === 'function') {
-            // The state is applied by resize() immediately on expansion.
             requestAnimationFrame(() => {
                 if (!content.hidden) {
                     content.animate(
