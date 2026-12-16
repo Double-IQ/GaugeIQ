@@ -164,7 +164,10 @@ final class MoonTideSnapshotService
         $ext=$this->tideRequest($base.'extremes?'.http_build_query($params));
         $station=$ext['station']??[]; $id=(string)($station['id']??'');
         if ($id==='' || !preg_match('~^([a-z0-9_-]+)/([a-z0-9._@-]+)$~i',$id,$m)) {
-            return ['extremes'=>$ext,'timeline'=>null,'error'=>'No verified nearby tide station was returned.'];
+            return ['extremes'=>$ext,'timeline'=>null,'error'=>'No verified nearby tide station was returned.','diagnostics'=>[
+                'extremes'=>['status'=>'station_missing_or_invalid','station_id'=>$id!==''?$id:null,'station_name'=>(string)($station['name']??''),'event_count'=>is_array($ext['extremes']??null)?count($ext['extremes']):null],
+                'timeline'=>['final_status'=>'not_requested_no_valid_station_id']
+            ]];
         }
         $timelineParams=['start'=>$start->format('Y-m-d\TH:i:s\Z'),'end'=>$end->format('Y-m-d\TH:i:s\Z'),'units'=>'meters'];
         // Keep the hourly snapshot architecture, but use the coordinate-based
@@ -172,29 +175,66 @@ final class MoonTideSnapshotService
         // Only accept it when its station matches the independently fetched
         // high/low extremes; otherwise fall back to the station-specific route.
         $timeline=null;
+        $diagnostics=[
+            'expected_station_id'=>$id,
+            'extremes'=>[
+                'status'=>'received',
+                'station_id'=>(string)($station['id']??''),
+                'station_name'=>(string)($station['name']??''),
+                'event_count'=>is_array($ext['extremes']??null)?count($ext['extremes']):null,
+                'has_extremes_array'=>is_array($ext['extremes']??null),
+            ],
+            'timeline'=>[],
+        ];
+        $inspectCandidate = function(string $route, array $candidate) use ($id, &$timeline, &$diagnostics): void {
+            $returnedId=(string)($candidate['station']['id']??'');
+            $points=is_array($candidate['timeline']??null)?$candidate['timeline']:[];
+            $times=[];
+            $validCount=0;
+            foreach($points as $point){
+                if(!is_array($point)||!isset($point['time'])||!is_numeric($point['level']??null)) continue;
+                $timestamp=strtotime((string)$point['time']);
+                if($timestamp!==false&&is_finite((float)$point['level'])){$times[]=$timestamp;$validCount++;}
+            }
+            $span=count($times)>=2?max($times)-min($times):0;
+            $matches=$returnedId===$id;
+            $usable=$this->hasUsableTimeline($candidate);
+            $diagnostics['timeline'][$route]=[
+                'status'=>!$matches?'station_mismatch':(!$usable?'insufficient_or_invalid_data':'accepted'),
+                'expected_station_id'=>$id,
+                'returned_station_id'=>$returnedId!==''?$returnedId:null,
+                'sample_count'=>count($points),
+                'valid_sample_count'=>$validCount,
+                'coverage_hours'=>round($span/3600,2),
+                'required_coverage_hours'=>20,
+                'station_matches'=>$matches,
+                'usable_timeline'=>$usable,
+            ];
+            if($matches&&$usable) $timeline=$candidate;
+        };
         try {
             $coordinateParams=$timelineParams+['latitude'=>$lat,'longitude'=>$lon];
             $candidate=$this->tideRequest($base.'timeline?'.http_build_query($coordinateParams));
-            if ((string)($candidate['station']['id']??'')===$id && $this->hasUsableTimeline($candidate)) {
-                $timeline=$candidate;
-            }
+            $inspectCandidate('coordinate_route',$candidate);
         } catch (Throwable $timelineError) {
+            $diagnostics['timeline']['coordinate_route']=['status'=>'request_error','error'=>$timelineError->getMessage()];
             error_log('GaugeIQ coordinate tide timeline failed: '.$timelineError->getMessage());
         }
         if ($timeline===null) {
             try {
                 $candidate=$this->tideRequest($base.'stations/'.rawurlencode($m[1]).'/'.rawurlencode($m[2]).'/timeline?'.http_build_query($timelineParams));
-                if ((string)($candidate['station']['id']??'')===$id && $this->hasUsableTimeline($candidate)) {
-                    $timeline=$candidate;
-                }
+                $inspectCandidate('station_route',$candidate);
             } catch (Throwable $timelineError) {
+                $diagnostics['timeline']['station_route']=['status'=>'request_error','error'=>$timelineError->getMessage()];
                 error_log('GaugeIQ station-specific tide timeline failed: '.$timelineError->getMessage());
             }
         }
         if ($timeline===null) {
-            return ['extremes'=>$ext,'timeline'=>null,'error'=>'The tide provider did not return a verified timeline with at least 20 hours of valid samples for the selected station.'];
+            $diagnostics['timeline']['final_status']='rejected';
+            return ['extremes'=>$ext,'timeline'=>null,'error'=>'The tide provider did not return a verified timeline with at least 20 hours of valid samples for the selected station.','diagnostics'=>$diagnostics];
         }
-        return ['extremes'=>$ext,'timeline'=>$timeline,'error'=>null];
+        $diagnostics['timeline']['final_status']='accepted';
+        return ['extremes'=>$ext,'timeline'=>$timeline,'error'=>null,'diagnostics'=>$diagnostics];
     }
 
     public function refreshIfDue(int $locationId, int $maxAgeSeconds = 3600): array
@@ -239,7 +279,10 @@ final class MoonTideSnapshotService
             $payload['tides']=$this->tides($lat,$lon,$now);
         } catch (Throwable $tideError) {
             error_log('GaugeIQ hourly tide refresh failed: '.$tideError->getMessage());
-            $payload['tides']=['extremes'=>null,'timeline'=>null,'error'=>$tideError->getMessage()];
+            $payload['tides']=['extremes'=>null,'timeline'=>null,'error'=>$tideError->getMessage(),'diagnostics'=>[
+                'extremes'=>['status'=>'request_or_provider_error','error'=>$tideError->getMessage()],
+                'timeline'=>['final_status'=>'not_reached_due_to_extremes_failure']
+            ]];
         }
         try {
             // The Wave Buoy uses the same hourly dashboard snapshot. It must

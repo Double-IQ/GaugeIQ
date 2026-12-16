@@ -1652,6 +1652,13 @@ if ($current && !empty($current['observed_at'])) {
         </div>
     </dialog>
     <p id="status" class="status"></p>
+    <section id="moonTideDebugPanel" class="moon-tide-debug-panel" aria-labelledby="moonTideDebugTitle">
+        <details open>
+            <summary id="moonTideDebugTitle"><span>MOON &amp; TIDE DIAGNOSTICS</span><span id="moonTideDebugState">COLLECTING</span></summary>
+            <p class="moon-tide-debug-note">Read-only diagnostics for the hourly server snapshot and browser rendering.</p>
+            <pre id="moonTideDebugOutput">Waiting for Moon &amp; Tide diagnostics…</pre>
+        </details>
+    </section>
 </main>
 <?php
 try { $historyTimezone = new DateTimeZone($dashboardTimezone); } catch (Throwable) { $historyTimezone = new DateTimeZone('UTC'); }
@@ -1692,7 +1699,7 @@ $historyWeatherLatest = (string)($historyWeatherLatestStmt->fetchColumn() ?: '')
 <script src="js/loading-screen.js?v=20261029-loading-screen-restored"></script>
 <script src="js/app.js?v=20261207-radar-compact-no-rain"></script>
 <script src="js/admin-interactions.js?v=20261116-hud-feedback"></script>
-<script src="js/moon-tide-hud.js?v=20261215-location-coordinates"></script>
+<script src="js/moon-tide-hud.js?v=20261216-bottom-debug-panel"></script>
 <script src="js/data-usage.js?v=20261213-whole-page-usage"></script>
 <script type="module" src="js/wave-buoy.js?v=20261210-buoy-dynamics"></script>
 </body>
