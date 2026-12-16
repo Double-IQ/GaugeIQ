@@ -162,7 +162,8 @@ final class MoonTideSnapshotService
             'longitude' => $lon,
             'hourly' => 'sea_surface_temperature',
             'forecast_days' => 1,
-            'timezone' => 'Africa/Johannesburg',
+            'timezone' => 'UTC',
+            'timeformat' => 'unixtime',
         ];
         return $this->tideRequest('https://marine-api.open-meteo.com/v1/marine?' . http_build_query($params));
     }
