@@ -320,6 +320,70 @@ foreach ($locations as $locationId) {
         'latestCommonAgeMinutes' => $diagnostics['latestCommonAgeMinutes'] ?? null,
         'selectedFrames' => array_values(array_map(static fn(array $f): string => (string)($f['time'] ?? ''), $schedule['frames'])),
     ];
+    // Measure when each catalogue observation is first detected by GaugeIQ.
+    // This is an upper-bound publication-delay sample (the true publication
+    // time may be earlier); repeated cron checks do not create duplicate samples.
+    $catalogueCheckedAt = gmdate('c');
+    $latencyHistoryPath = dirname(__DIR__) . '/storage/eumetsat-observation-latency.json';
+    $latencyHistory = [];
+    $latencyHandle = fopen($latencyHistoryPath, 'c+');
+    if ($latencyHandle !== false && flock($latencyHandle, LOCK_EX)) {
+        rewind($latencyHandle);
+        $existingLatencyJson = stream_get_contents($latencyHandle);
+        $decodedLatency = is_string($existingLatencyJson) ? json_decode($existingLatencyJson, true) : null;
+        if (is_array($decodedLatency)) $latencyHistory = $decodedLatency;
+        $seen = is_array($latencyHistory['seen'] ?? null) ? $latencyHistory['seen'] : [];
+        $samples = is_array($latencyHistory['samples'] ?? null) ? $latencyHistory['samples'] : [];
+        $layerAgeMinutes = [];
+        foreach ($latestByLayer as $layerName => $observationTime) {
+            try {
+                $observationTimestamp = (new DateTimeImmutable((string)$observationTime, new DateTimeZone('UTC')))->getTimestamp();
+                $ageMinutes = max(0, (int)floor((time() - $observationTimestamp) / 60));
+                $layerAgeMinutes[$layerName] = $ageMinutes;
+                $sampleKey = $locationId . '|' . $layerName . '|' . (string)$observationTime;
+                if (!isset($seen[$sampleKey])) {
+                    $seen[$sampleKey] = $catalogueCheckedAt;
+                    $samples[] = [
+                        'location_id' => (int)$locationId,
+                        'layer' => (string)$layerName,
+                        'observation_at' => (string)$observationTime,
+                        'first_detected_at' => $catalogueCheckedAt,
+                        'detection_delay_minutes' => $ageMinutes,
+                        'measurement' => 'upper_bound_from_observation_timestamp_to_first_catalogue_detection',
+                    ];
+                }
+            } catch (Throwable) {
+                $layerAgeMinutes[$layerName] = null;
+            }
+        }
+        // Bound storage while retaining enough samples to compare publication behaviour.
+        if (count($samples) > 200) $samples = array_slice($samples, -200);
+        if (count($seen) > 400) $seen = array_slice($seen, -400, null, true);
+        $latencyHistory = [
+            'updated_at' => $catalogueCheckedAt,
+            'sample_count' => count($samples),
+            'latest_layer_age_minutes' => $layerAgeMinutes,
+            'seen' => $seen,
+            'samples' => $samples,
+        ];
+        $encodedLatency = json_encode($latencyHistory, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        rewind($latencyHandle);
+        ftruncate($latencyHandle, 0);
+        fwrite($latencyHandle, $encodedLatency);
+        fflush($latencyHandle);
+        flock($latencyHandle, LOCK_UN);
+        fclose($latencyHandle);
+    }
+    $prefetchDiagnostics[$locationId] = [
+        'cadence' => $scheduleCadence,
+        'expectedFrameCount' => $expectedFrameCount,
+        'catalogueCheckedAt' => $catalogueCheckedAt,
+        'latestByLayer' => $latestByLayer,
+        'latestLayerAgeMinutes' => $layerAgeMinutes ?? [],
+        'latestCommon' => $diagnostics['latestCommon'] ?? null,
+        'latestCommonAgeMinutes' => $diagnostics['latestCommonAgeMinutes'] ?? null,
+        'selectedFrames' => array_values(array_map(static fn(array $f): string => (string)($f['time'] ?? ''), $schedule['frames'])),
+    ];
     $writePrefetchStatus([
         'status' => 'running', 'started_at' => $prefetchStartedAt,
         'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
