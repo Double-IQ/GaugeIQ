@@ -13,14 +13,19 @@
         const compact = card.classList.contains('is-compact');
         toggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
         toggle.innerHTML = compact
-            ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>'
-            : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>';
+            ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>'
+            : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>';
         toggle.setAttribute('aria-label', (compact ? 'Maximise ' : 'Minimise ') + 'Credits & Data Sources');
         toggle.title = (compact ? 'Maximise ' : 'Minimise ') + 'Credits & Data Sources';
     };
     toggle.addEventListener('click', () => {
+        const viewportTop = toggle.getBoundingClientRect().top;
         card.classList.toggle('is-compact');
         sync();
+        requestAnimationFrame(() => {
+            const adjustment = toggle.getBoundingClientRect().top - viewportTop;
+            if (Math.abs(adjustment) > 0.5) window.scrollBy(0, adjustment);
+        });
         try {
             window.localStorage.setItem(storageKey, card.classList.contains('is-compact') ? 'true' : 'false');
         } catch (error) {
@@ -1849,8 +1854,8 @@ function bindPersistentCompactToggle(toggleId, cardSelector, contentId, storageK
         card.classList.toggle('is-compact', compact);
         content.hidden = compact;
         toggle.innerHTML = compact
-            ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>'
-            : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>';
+            ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>'
+            : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>';
         toggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
         toggle.setAttribute('aria-label', (compact ? 'Maximise ' : 'Minimise ') + sectionName);
         toggle.title = (compact ? 'Maximise ' : 'Minimise ') + sectionName;
@@ -1865,8 +1870,13 @@ function bindPersistentCompactToggle(toggleId, cardSelector, contentId, storageK
     applyState(compact);
 
     toggle.addEventListener('click', () => {
+        const viewportTop = toggle.getBoundingClientRect().top;
         compact = !compact;
         applyState(compact);
+        requestAnimationFrame(() => {
+            const adjustment = toggle.getBoundingClientRect().top - viewportTop;
+            if (Math.abs(adjustment) > 0.5) window.scrollBy(0, adjustment);
+        });
         try {
             window.localStorage.setItem(storageKey, compact ? 'true' : 'false');
         } catch (error) {
@@ -2213,15 +2223,20 @@ updateNetworkDiagnostics();
             const compact = radarCard.classList.contains('is-compact');
             radarCompactToggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
             radarCompactToggle.innerHTML = compact
-                ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>'
-                : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>';
+                ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>'
+                : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>';
             radarCompactToggle.setAttribute('aria-label', (compact ? 'Maximise ' : 'Minimise ') + 'rainfall radar');
             radarCompactToggle.title = (compact ? 'Maximise ' : 'Minimise ') + 'rainfall radar';
             syncRadarMotion();
         };
         radarCompactToggle.addEventListener('click', () => {
+            const viewportTop = radarCompactToggle.getBoundingClientRect().top;
             radarCard.classList.toggle('is-compact');
             syncRadarCompactToggle();
+            requestAnimationFrame(() => {
+                const adjustment = radarCompactToggle.getBoundingClientRect().top - viewportTop;
+                if (Math.abs(adjustment) > 0.5) window.scrollBy(0, adjustment);
+            });
         });
         syncRadarCompactToggle();
     }
