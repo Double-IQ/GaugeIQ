@@ -75,6 +75,13 @@ final class H60BRainIntelligence
             }
         }
 
+        // WMS tiles can contain opaque background, labels or edge pixels.
+        // Reject colours that do not sit close to the calibrated H60B ramp
+        // instead of accidentally interpreting every opaque colour as rain.
+        if ($bestError > 1800.0) {
+            return null;
+        }
+
         return match (true) {
             $estimatedRate <= 1.0 => 'light',
             $estimatedRate <= 2.0 => 'moderate',
@@ -381,7 +388,8 @@ final class H60BRainIntelligence
             $previous = $usable[$index - 1];
             $current = $usable[$index];
             $hours = ($current['timestamp'] - $previous['timestamp']) / 3600.0;
-            if ($hours <= 0.0) {
+            // Do not bridge long outages with a misleading straight-line track.
+            if ($hours <= 0.0 || $hours > 1.5) {
                 continue;
             }
             $distance = self::distanceKm(
