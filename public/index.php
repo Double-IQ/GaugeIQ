@@ -1493,7 +1493,7 @@ if ($current && !empty($current['observed_at'])) {
     
             <div class="mth-graph-readout">
                 <div class="mth-graph-current"><small>CURRENT HEIGHT</small><strong id="mthGraphCurrent">—</strong><span id="mthGraphTrend">WAITING FOR STATION DATA</span></div>
-                <div class="mth-graph-window"><small>FORECAST WINDOW</small><strong id="mthGraphWindow">NEXT 24 HOURS</strong><span id="mthGraphDatum">STATION DATUM</span></div>
+                <div class="mth-graph-window"><small>SEA TEMPERATURE</small><strong id="mthSeaTemperature">— °C</strong><span id="mthSeaTemperatureStatus">MARINE MODEL · WAITING FOR DATA</span></div>
             </div>
             <div class="mth-tide-graph-wrap" id="mthTideGraphWrap">
                 <div class="mth-graph-loading" id="mthGraphMessage" role="status">Waiting for verified local tide-station predictions…</div>
@@ -1502,7 +1502,7 @@ if ($current && !empty($current['observed_at'])) {
             <div class="mth-graph-legend"><span><i class="mth-legend-curve"></i> PREDICTED WATER LEVEL</span><span><i class="mth-legend-now"></i> CURRENT TIME</span><span><i class="mth-legend-extreme"></i> HIGH / LOW WATER</span></div>
             <div class="mth-graph-source"><span id="mthGraphStation">NO VERIFIED STATION DATA</span><strong id="mthGraphDistance">PREDICTION OFFLINE</strong></div>
             <p class="mth-note">Harmonic station prediction in metres relative to the station’s chart datum. Actual water levels can differ due to wind, atmospheric pressure, waves and storm surge. Not for navigation.</p>
-            <p class="mth-note" id="mthTideAttribution" hidden></p>
+            
         </div>
         <section class="wave-buoy-card wave-buoy-embedded" id="waveBuoyScene" aria-labelledby="waveBuoyTitle">
         <div class="wave-buoy-heading">
@@ -1638,6 +1638,7 @@ if ($current && !empty($current['observed_at'])) {
             <div class="chart-block"><h3>Wind speed</h3><canvas id="windChart" height="220"></canvas></div>
         </div>
     </section>
+    <p class="mth-note tide-source-attribution" id="mthTideAttribution" hidden></p>
     <dialog id="notificationRepairDialog" class="notification-repair-dialog" aria-labelledby="notificationRepairTitle">
         <div class="notification-repair-content">
             <button id="notificationRepairClose" class="notification-repair-close" type="button" aria-label="Close">×</button>
