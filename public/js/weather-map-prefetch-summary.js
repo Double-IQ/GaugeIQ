@@ -4,7 +4,6 @@
  const strip=document.getElementById('weatherMapPrefetchStrip');
  const serverStatus=document.getElementById('map-server-status');
  if(!label||!tiles||!strip)return;
-
  const formatBytes=value=>{
   const bytes=Math.max(0,Number(value)||0);
   if(bytes<1024)return bytes.toLocaleString()+' B';
@@ -12,15 +11,48 @@
   if(bytes<1024*1024*1024)return (bytes/(1024*1024)).toFixed(2)+' MB';
   return (bytes/(1024*1024*1024)).toFixed(2)+' GB';
  };
-
- // Refresh the actual upstream tile count while a prefetch is actively running.
+ // Count bytes actually transferred to this browser for satellite-map tiles.
+ // transferSize is zero for browser-cache hits, so cached tiles are not counted
+ // as new downloads to the phone.
+ let phoneDownloadedBytes=0;
+ const countedResources=new Set();
+ const isSatelliteMapResource=entry=>{
+  try{
+   const url=new URL(entry.name,window.location.href);
+   return url.pathname.endsWith('/api/weather-map-observation-tile.php') ||
+    (url.hostname==='tiles.maps.eox.at' && url.pathname.includes('/wmts/'));
+  }catch(_){return false;}
+ };
+ const countResource=entry=>{
+  if(!isSatelliteMapResource(entry))return;
+  const key=entry.name+'|'+entry.startTime;
+  if(countedResources.has(key))return;
+  countedResources.add(key);
+  const transferred=Number(entry.transferSize)||0;
+  if(transferred>0){
+   phoneDownloadedBytes+=transferred;
+   label.textContent='Phone: '+formatBytes(phoneDownloadedBytes);
+  }
+ };
+ performance.getEntriesByType('resource').forEach(countResource);
+ if('PerformanceObserver' in window){
+  try{
+   const observer=new PerformanceObserver(list=>list.getEntries().forEach(countResource));
+   observer.observe({type:'resource',buffered:true});
+  }catch(_){
+   try{
+    const observer=new PerformanceObserver(list=>list.getEntries().forEach(countResource));
+    observer.observe({entryTypes:['resource']});
+   }catch(__){}
+  }
+ }
+ label.textContent='Phone: '+formatBytes(phoneDownloadedBytes);
+ // Tile progress and service health still describe the server prefetch job;
+ // the data figure is measured independently on this phone.
  let pollHandle=null;
  let firstLoad=true;
  async function loadSnapshot(){
-  if(firstLoad){
-   tiles.textContent='Tiles: —/—';
-   label.textContent='Data: —';
-  }
+  if(firstLoad)tiles.textContent='Tiles: —/—';
   try{
    const response=await fetch('api/weather-map-prefetch-status.php',{cache:'no-store'});
    if(!response.ok)throw new Error('HTTP '+response.status);
@@ -30,9 +62,6 @@
    tiles.textContent='Tiles: '+(Number.isFinite(progress)&&Number.isFinite(total)
     ? progress.toLocaleString()+'/'+total.toLocaleString()
     : '—/—');
-   label.textContent='Data: '+formatBytes(data.downloaded_bytes);
-
-   // Recalculate the state on every response so stale colours never persist.
    strip.classList.remove('is-error','is-running');
    const prefetchFailed=data.status==='failed';
    if(serverStatus){
@@ -46,27 +75,18 @@
      serverStatus.textContent=mapState==='online'?'Online':mapState==='offline'?'Observation tiles unavailable':'Loading…';
     }
    }
-   if(data.status==='failed'){
-    strip.classList.add('is-error');
-   }else if(data.status==='running'){
-    strip.classList.add('is-running');
-   }
+   if(data.status==='failed')strip.classList.add('is-error');
+   else if(data.status==='running')strip.classList.add('is-running');
    firstLoad=false;
    if(data.status==='running'){
     if(pollHandle===null)pollHandle=setInterval(loadSnapshot,2500);
-   }else if(pollHandle!==null){
-    clearInterval(pollHandle);
-    pollHandle=null;
-   }
+   }else if(pollHandle!==null){clearInterval(pollHandle);pollHandle=null;}
   }catch(error){
    tiles.textContent='Tiles: —/—';
-   label.textContent='Data: —';
-   strip.classList.remove('is-running');
-   strip.classList.add('is-error');
+   strip.classList.remove('is-running');strip.classList.add('is-error');
    if(serverStatus){serverStatus.dataset.prefetchDelay='true';serverStatus.classList.remove('is-online','is-offline','is-checking','is-loading');serverStatus.classList.add('is-delay');serverStatus.textContent='DELAY';}
    if(pollHandle!==null){clearInterval(pollHandle);pollHandle=null;}
   }
  }
-
  loadSnapshot();
 })();

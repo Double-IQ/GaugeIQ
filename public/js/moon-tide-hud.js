@@ -989,9 +989,14 @@
         $('mthGraphStation').textContent = (station.name || 'VERIFIED TIDE STATION').toString().toUpperCase();
         const distance = Number(payload.distance);
         $('mthGraphDistance').textContent = Number.isFinite(distance) ? distance.toFixed(1) + ' KM FROM LOCATION' : 'NEAREST PREDICTION STATION';
+        // The graph-status badge is optional in the current markup. Its absence
+        // must never prevent the valid curve, current height or event markers
+        // from rendering.
         const state = $('mthGraphState');
-        state.textContent = 'LIVE PREDICTION';
-        state.classList.remove('mth-state-pending');
+        if (state) {
+            state.textContent = 'LIVE PREDICTION';
+            state.classList.remove('mth-state-pending');
+        }
         const windowNode = $('mthGraphWindow');
         const graphWrap = $('mthTideGraphWrap');
         const graphStyle = window.getComputedStyle(graph);
@@ -1008,7 +1013,7 @@
         tideLog('RENDER GEOMETRY', 'graph=' + Math.round(graphRect.width) + 'x' + Math.round(graphRect.height) + '; wrap=' + Math.round(wrapRect.width) + 'x' + Math.round(wrapRect.height) + '; display=' + graphStyle.display + '; inlineDisplay=' + graph.style.getPropertyValue('display') + '; inlinePriority=' + graph.style.getPropertyPriority('display') + '; visibility=' + graphStyle.visibility + '; opacity=' + graphStyle.opacity + '; color=' + graphStyle.color + '; pathBounds=' + pathBounds);
         tideLog('WINDOW GEOMETRY', 'text=' + windowNode.textContent + '; rect=' + Math.round(windowRect.width) + 'x' + Math.round(windowRect.height) + '; display=' + windowStyle.display + '; visibility=' + windowStyle.visibility + '; opacity=' + windowStyle.opacity + '; color=' + windowStyle.color + '; fontSize=' + windowStyle.fontSize);
         tideLog('PARENT GEOMETRY', 'readout=' + Math.round($('mthGraphCurrent').parentElement.parentElement.getBoundingClientRect().width) + 'px; section=' + Math.round(root.querySelector('.mth-tide-graph-section').getBoundingClientRect().width) + 'px');
-        tideLog('GRAPH RENDER COMPLETE', 'state=' + state.textContent + '; graphHidden=' + graph.hidden + '; window=' + $('mthGraphWindow').textContent);
+        tideLog('GRAPH RENDER COMPLETE', 'state=' + (state ? state.textContent : 'status element not present') + '; graphHidden=' + graph.hidden + '; window=' + $('mthGraphWindow').textContent);
     }
     async function loadTidePredictions() {
         const status = $('mthTideStatus');

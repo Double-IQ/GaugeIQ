@@ -270,7 +270,7 @@ if ($current && !empty($current['observed_at'])) {
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-gl.css">
 <script type="module" src="js/weather-map.js?v=<?= htmlspecialchars($weatherMapJsVersion, ENT_QUOTES, 'UTF-8') ?>"></script>
 <script type="module" src="js/wind-anemometer.js?v=20261213-rotor-042"></script>
-<script src="js/weather-map-prefetch-summary.js?v=20261215-delay-status" defer></script>
+<script src="js/weather-map-prefetch-summary.js?v=20261216-phone-download-meter"></script>
 <title>GaugeIQ</title>
 </head>
 <body data-weather-formulas="<?= htmlspecialchars((string)$weatherFormulaJson, ENT_QUOTES, 'UTF-8') ?>" data-monitor-last-success-at="<?= htmlspecialchars((string)($lastMonitorAt ?? ''), ENT_QUOTES, 'UTF-8') ?>" data-location-id="<?= $locationId ?>">
@@ -1699,7 +1699,7 @@ $historyWeatherLatest = (string)($historyWeatherLatestStmt->fetchColumn() ?: '')
 <script src="js/loading-screen.js?v=20261029-loading-screen-restored"></script>
 <script src="js/app.js?v=20261207-radar-compact-no-rain"></script>
 <script src="js/admin-interactions.js?v=20261116-hud-feedback"></script>
-<script src="js/moon-tide-hud.js?v=20261216-bottom-debug-panel"></script>
+<script src="js/moon-tide-hud.js?v=20261216-graph-state-guard"></script>
 <script src="js/data-usage.js?v=20261213-whole-page-usage"></script>
 <script type="module" src="js/wave-buoy.js?v=20261210-buoy-dynamics"></script>
 </body>
