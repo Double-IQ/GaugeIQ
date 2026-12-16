@@ -88,7 +88,7 @@
         let selected = null;
         for (let index = 0; index < Math.min(times.length, values.length); index++) {
             const rawTime = times[index];
-            const timestamp = (typeof rawTime === 'number' || /^\\d+$/.test(String(rawTime)))
+            const timestamp = (typeof rawTime === 'number' || /^\d+$/.test(String(rawTime)))
                 ? Number(rawTime) * 1000 : Date.parse(rawTime);
             const temperature = Number(values[index]);
             if (Number.isFinite(timestamp) && Number.isFinite(temperature) && timestamp <= snapshotTime
