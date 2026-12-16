@@ -24,7 +24,7 @@
         sync();
         requestAnimationFrame(() => {
             const adjustment = toggle.getBoundingClientRect().top - viewportTop;
-            if (Math.abs(adjustment) > 0.5) window.scrollBy(0, adjustment);
+            if (Math.abs(adjustment) > 0.5) window.scrollTo({ top: window.scrollY + adjustment, behavior: 'instant' });
         });
         try {
             window.localStorage.setItem(storageKey, card.classList.contains('is-compact') ? 'true' : 'false');
@@ -1875,7 +1875,7 @@ function bindPersistentCompactToggle(toggleId, cardSelector, contentId, storageK
         applyState(compact);
         requestAnimationFrame(() => {
             const adjustment = toggle.getBoundingClientRect().top - viewportTop;
-            if (Math.abs(adjustment) > 0.5) window.scrollBy(0, adjustment);
+            if (Math.abs(adjustment) > 0.5) window.scrollTo({ top: window.scrollY + adjustment, behavior: 'instant' });
         });
         try {
             window.localStorage.setItem(storageKey, compact ? 'true' : 'false');
@@ -2235,7 +2235,7 @@ updateNetworkDiagnostics();
             syncRadarCompactToggle();
             requestAnimationFrame(() => {
                 const adjustment = radarCompactToggle.getBoundingClientRect().top - viewportTop;
-                if (Math.abs(adjustment) > 0.5) window.scrollBy(0, adjustment);
+                if (Math.abs(adjustment) > 0.5) window.scrollTo({ top: window.scrollY + adjustment, behavior: 'instant' });
             });
         });
         syncRadarCompactToggle();
