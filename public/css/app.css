@@ -1970,16 +1970,14 @@ body.gaugeiq-menu-open{overflow:hidden}
 .weather-change-card .weather-change-reasons>.weather-change-reason{order:0;grid-row:auto}
 .weather-change-card .weather-change-detail-cumulative b{color:var(--text)!important}
 
-/* Collapsible history card */
-.history-toggle{display:block;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
-.history-toggle .section-heading{margin:0;align-items:center;flex-direction:row}
-.history-toggle .section-heading>span:first-child{display:block}
+/* Historical Graphs header and collapse control. */
+.history-toggle{display:flex;width:100%;padding:0;border:0;background:none;color:inherit;text-align:left;cursor:pointer}
+.history-toggle .history-heading{display:block;min-width:0}
 .history-title{display:block;font-size:22px;font-weight:800;line-height:1.25}
-.history-toggle-indicator{flex:0 0 28px;width:28px;height:28px;display:grid;place-items:center;border:1px solid var(--border);border-radius:50%;font-size:20px;line-height:1;color:var(--muted)}
+.history-toggle-indicator{flex:0 0 28px;width:28px;height:28px;display:grid;place-items:center;border:1px solid rgba(117,164,211,.36);border-radius:8px;background:rgba(53,196,235,.08);font-size:20px;line-height:1;color:#8edfff;transition:transform .2s ease}
 .history-toggle[aria-expanded="true"] .history-toggle-indicator{transform:rotate(45deg)}
-.history-toggle:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
+.history-toggle:focus-visible{outline:2px solid #68d2ff;outline-offset:4px;border-radius:6px}
 .history-card #historyContent[hidden]{display:none!important}
-@media(max-width:560px){.history-toggle .section-heading{align-items:center;flex-direction:row}}
 
 /* Keep the Atmospheric Monitor graph selector on its own top row. */
 .climate-graph-selector-top{display:flex;justify-content:flex-end;align-items:flex-start;margin:0 0 10px;position:relative;z-index:7}
@@ -2547,113 +2545,44 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 
 
-/* Historical graphs card: match the Wind HUD glass palette. */
-.history-card{
-  color:#edf6ff;
-  background:radial-gradient(ellipse at 50% -20%,rgba(38,132,201,.18),transparent 54%),linear-gradient(145deg,#10294a 0%,#07172e 52%,#041126 100%);
-  border:1px solid rgba(104,163,218,.34);
-  border-radius:18px;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.09),0 12px 30px rgba(2,8,23,.17);
-  overflow:hidden;
-}
+/* Historical graph controls and chart surfaces. The outer card and header
+   use the shared Moon & Tide dashboard shell and header components. */
+.history-card{overflow:hidden}
 .history-card .history-toggle{border-radius:12px;transition:background .18s ease}
 .history-card .history-toggle:hover{background:rgba(53,196,235,.055)}
 .history-card .history-title{color:#edf6ff;letter-spacing:.01em}
-.history-card #historyStatus{
-  display:inline-flex;
-  align-items:center;
-  gap:8px;
-  margin-top:8px;
-  padding:7px 11px;
-  border:1px solid rgba(53,196,235,.34);
-  border-radius:9px;
-  background:linear-gradient(110deg,rgba(53,196,235,.16),rgba(53,196,235,.055));
-  color:#8edfff;
-  font-size:12px;
-  font-weight:750;
-  letter-spacing:.025em;
-  transition:background .18s ease,border-color .18s ease,transform .18s ease;
-}
-.history-card #historyStatus::after{
-  content:"→";
-  font-size:16px;
-  line-height:12px;
-  transition:transform .18s ease;
-}
-.history-card .history-toggle:hover #historyStatus{
-  border-color:rgba(53,196,235,.62);
-  background:linear-gradient(110deg,rgba(53,196,235,.24),rgba(53,196,235,.09));
-}
-.history-card .history-toggle:hover #historyStatus::after{transform:translateX(3px)}
-.history-card .history-toggle-indicator{
-  width:34px;
-  height:34px;
-  flex-basis:34px;
-  border:1px solid rgba(117,164,211,.36);
-  border-radius:11px;
-  background:linear-gradient(145deg,rgba(53,196,235,.17),rgba(5,18,37,.5));
-  color:#8edfff;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
-  transition:transform .2s ease,background .2s ease,border-color .2s ease;
-}
-.history-card .history-toggle[aria-expanded="true"] .history-toggle-indicator{
-  transform:rotate(45deg);
-  border-color:rgba(255,193,132,.48);
-  color:#ffc184;
-  background:rgba(255,193,132,.1);
-}
 .history-card #historyContent{margin-top:15px}
 .history-card .history-range{
-  width:100%;
-  box-sizing:border-box;
-  padding:4px;
-  gap:5px;
-  border:1px solid rgba(117,164,211,.2);
-  border-radius:11px;
+  width:100%;box-sizing:border-box;padding:4px;gap:5px;
+  border:1px solid rgba(117,164,211,.2);border-radius:11px;
   background:linear-gradient(112deg,rgba(16,39,65,.72),rgba(5,18,37,.62));
 }
 .history-card .history-range-button{
-  min-height:34px;
-  border:1px solid transparent;
-  border-radius:8px;
-  color:#9bb4d1;
-  font-weight:750;
+  min-height:34px;border:1px solid transparent;border-radius:8px;
+  color:#9bb4d1;font-weight:750;
   transition:background .16s ease,color .16s ease,border-color .16s ease;
 }
-.history-card .history-range-button:hover{
-  color:#d9f5ff;
-  background:rgba(53,196,235,.1);
-}
+.history-card .history-range-button:hover{color:#d9f5ff;background:rgba(53,196,235,.1)}
 .history-card .history-range-button.active{
-  color:#06172b;
-  border-color:#35c4eb;
+  color:#06172b;border-color:#35c4eb;
   background:linear-gradient(180deg,#8be4ff,#35c4eb);
   box-shadow:0 2px 10px rgba(53,196,235,.16);
 }
 .history-card .chart-block{
-  margin-top:13px;
-  padding:12px 12px 8px;
-  border:1px solid rgba(117,164,211,.16);
-  border-radius:11px;
+  margin-top:13px;padding:12px 12px 8px;
+  border:1px solid rgba(117,164,211,.16);border-radius:11px;
   background:linear-gradient(112deg,rgba(16,39,65,.72),rgba(5,18,37,.62));
 }
 .history-card .chart-block h3{
-  margin-bottom:8px;
-  color:#b8cce4;
-  font-size:11px;
-  font-weight:800;
-  letter-spacing:.12em;
-  text-transform:uppercase;
+  margin-bottom:8px;color:#b8cce4;font-size:11px;font-weight:800;
+  letter-spacing:.12em;text-transform:uppercase;
 }
 .history-card .muted{color:#9bb4d1}
 @media(max-width:560px){
-  .history-card .history-toggle .section-heading{gap:12px}
   .history-card .history-title{font-size:20px}
-  .history-card #historyStatus{font-size:11px;padding:7px 9px}
   .history-card .history-range-button{padding:7px 5px;font-size:12px}
   .history-card .chart-block{padding:10px 8px 6px}
 }
-
 
 /* Admin dashboard action links */
 .weather-alerts-link .button-link,
@@ -8148,28 +8077,3 @@ body.gaugeiq-menu-open{overflow:hidden}
 /* EUMETSAT prefetch failure is a delay condition, not a full map-offline state. */
 .gaugeiq-weather-map-server-status.is-delay{border-color:rgba(244,114,182,.62);color:#fbcfe8}
 .gaugeiq-weather-map-server-status.is-delay::before{background:#f472b6;box-shadow:0 0 8px #f472b6}
-
-
-/* Moon & Tide diagnostic panel: deliberately placed at the very bottom of the dashboard. */
-.moon-tide-debug-panel{
-  margin:22px 0 18px;padding:0;border:1px solid rgba(105,169,220,.34);
-  border-radius:12px;background:rgba(4,16,35,.94);color:#d9e9fa;
-  font:11px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-}
-.moon-tide-debug-panel details{padding:0 12px 12px}
-.moon-tide-debug-panel summary{
-  display:flex;justify-content:space-between;gap:12px;align-items:center;
-  padding:12px 0;cursor:pointer;color:#9bd8ff;font-weight:800;letter-spacing:.1em;
-}
-.moon-tide-debug-panel summary span:last-child{color:#f5c86b;font-size:9px}
-.moon-tide-debug-note{margin:0 0 8px;color:#8fa9c5;font:10px/1.4 inherit}
-.moon-tide-debug-panel pre{
-  max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;
-  margin:0;padding:10px;border-radius:7px;background:rgba(0,0,0,.28);
-  color:#c9e4ff;font:10px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
-}
-:root[data-theme="light"] .moon-tide-debug-panel{background:#e9eef4;color:#26394d;border-color:#aabbd0}
-:root[data-theme="light"] .moon-tide-debug-panel summary{color:#245b86}
-:root[data-theme="light"] .moon-tide-debug-panel summary span:last-child{color:#805b13}
-:root[data-theme="light"] .moon-tide-debug-note{color:#536b82}
-:root[data-theme="light"] .moon-tide-debug-panel pre{background:#f7f9fc;color:#26394d}
