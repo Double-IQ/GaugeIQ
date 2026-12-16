@@ -1940,6 +1940,7 @@ function bindPersistentCompactToggle(toggleId, cardSelector, contentId, storageK
     applyState(compact);
 
     toggle.addEventListener('click', () => {
+        if (card.dataset.compactTransition === 'true') return;
         const wasCompact = compact;
         const viewportTop = toggle.getBoundingClientRect().top;
         compact = !compact;
