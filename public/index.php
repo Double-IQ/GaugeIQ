@@ -1652,6 +1652,13 @@ if ($current && !empty($current['observed_at'])) {
         </div>
     </dialog>
     <p id="status" class="status"></p>
+    <section id="moonTideDebugPanel" class="moon-tide-debug-panel" aria-labelledby="moonTideDebugTitle">
+        <details open>
+            <summary id="moonTideDebugTitle"><span>MOON &amp; TIDE DIAGNOSTICS</span><span id="moonTideDebugState">COLLECTING</span></summary>
+            <p class="moon-tide-debug-note">Read-only diagnostics for the hourly server snapshot and browser rendering.</p>
+            <pre id="moonTideDebugOutput">Waiting for Moon &amp; Tide diagnostics…</pre>
+        </details>
+    </section>
 </main>
 <?php
 try { $historyTimezone = new DateTimeZone($dashboardTimezone); } catch (Throwable) { $historyTimezone = new DateTimeZone('UTC'); }
