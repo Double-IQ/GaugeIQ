@@ -76,6 +76,37 @@
     }
 
     const now = new Date(serverSnapshot.generatedAt);
+    function renderSeaTemperature() {
+        const valueNode = $('mthSeaTemperature');
+        const statusNode = $('mthSeaTemperatureStatus');
+        if (!valueNode || !statusNode) return;
+        const marine = serverSnapshot.seaTemperature || {};
+        const hourly = marine.hourly || {};
+        const times = Array.isArray(hourly.time) ? hourly.time : [];
+        const values = Array.isArray(hourly.sea_surface_temperature) ? hourly.sea_surface_temperature : [];
+        const snapshotTime = Date.parse(serverSnapshot.generatedAt);
+        let selected = null;
+        for (let index = 0; index < Math.min(times.length, values.length); index++) {
+            const rawTime = times[index];
+            const timestamp = (typeof rawTime === 'number' || /^\d+$/.test(String(rawTime)))
+                ? Number(rawTime) * 1000 : Date.parse(rawTime);
+            const temperature = Number(values[index]);
+            if (Number.isFinite(timestamp) && Number.isFinite(temperature) && timestamp <= snapshotTime
+                && (!selected || timestamp > selected.timestamp)) {
+                selected = { timestamp, temperature };
+            }
+        }
+        if (!selected) {
+            valueNode.textContent = '— °C';
+            statusNode.textContent = marine.error ? 'MODEL DATA UNAVAILABLE' : 'WAITING FOR VALID DATA';
+            return;
+        }
+        valueNode.textContent = selected.temperature.toFixed(1) + ' °C';
+        statusNode.textContent = 'MARINE MODEL · ' + new Intl.DateTimeFormat(undefined, {
+            timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: false
+        }).format(new Date(selected.timestamp)) + ' LOCAL';
+    }
+    renderSeaTemperature();
     // Keep snapshot time for hourly tide/astronomy data, but use the live browser
     // clock as the reference for the interactive Earth–Moon tracker.
     let trackerNow = new Date();
@@ -982,9 +1013,7 @@
         $('mthGraphCurrent').textContent = nearest.level.toFixed(2) + ' M';
         tideLog('CURRENT HEIGHT SET', $('mthGraphCurrent').textContent);
         $('mthGraphTrend').textContent = trend + ' · ' + tideLocalTime(now,false) + ' LOCAL';
-        $('mthGraphWindow').textContent = 'NEXT 24 HOURS';
-        tideLog('FORECAST WINDOW SET', $('mthGraphWindow').textContent);
-        $('mthGraphDatum').textContent = (payload.datum || 'STATION DATUM').toString().toUpperCase();
+
         const station = payload.station || {};
         $('mthGraphStation').textContent = (station.name || 'VERIFIED TIDE STATION').toString().toUpperCase();
         const distance = Number(payload.distance);
@@ -997,7 +1026,7 @@
             state.textContent = 'LIVE PREDICTION';
             state.classList.remove('mth-state-pending');
         }
-        const windowNode = $('mthGraphWindow');
+        const windowNode = $('mthSeaTemperature');
         const graphWrap = $('mthTideGraphWrap');
         const graphStyle = window.getComputedStyle(graph);
         const windowStyle = window.getComputedStyle(windowNode);
@@ -1013,7 +1042,7 @@
         tideLog('RENDER GEOMETRY', 'graph=' + Math.round(graphRect.width) + 'x' + Math.round(graphRect.height) + '; wrap=' + Math.round(wrapRect.width) + 'x' + Math.round(wrapRect.height) + '; display=' + graphStyle.display + '; inlineDisplay=' + graph.style.getPropertyValue('display') + '; inlinePriority=' + graph.style.getPropertyPriority('display') + '; visibility=' + graphStyle.visibility + '; opacity=' + graphStyle.opacity + '; color=' + graphStyle.color + '; pathBounds=' + pathBounds);
         tideLog('WINDOW GEOMETRY', 'text=' + windowNode.textContent + '; rect=' + Math.round(windowRect.width) + 'x' + Math.round(windowRect.height) + '; display=' + windowStyle.display + '; visibility=' + windowStyle.visibility + '; opacity=' + windowStyle.opacity + '; color=' + windowStyle.color + '; fontSize=' + windowStyle.fontSize);
         tideLog('PARENT GEOMETRY', 'readout=' + Math.round($('mthGraphCurrent').parentElement.parentElement.getBoundingClientRect().width) + 'px; section=' + Math.round(root.querySelector('.mth-tide-graph-section').getBoundingClientRect().width) + 'px');
-        tideLog('GRAPH RENDER COMPLETE', 'state=' + (state ? state.textContent : 'status element not present') + '; graphHidden=' + graph.hidden + '; window=' + $('mthGraphWindow').textContent);
+        tideLog('GRAPH RENDER COMPLETE', 'state=' + (state ? state.textContent : 'status element not present') + '; graphHidden=' + graph.hidden + '; seaTemperature=' + $('mthSeaTemperature').textContent);
     }
     async function loadTidePredictions() {
         const status = $('mthTideStatus');

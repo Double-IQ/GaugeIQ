@@ -155,6 +155,19 @@ final class MoonTideSnapshotService
         return $this->tideRequest('https://marine-api.open-meteo.com/v1/marine?' . http_build_query($params));
     }
 
+    private function seaTemperature(float $lat, float $lon): array
+    {
+        $params = [
+            'latitude' => $lat,
+            'longitude' => $lon,
+            'hourly' => 'sea_surface_temperature',
+            'forecast_days' => 1,
+            'timezone' => 'UTC',
+            'timeformat' => 'unixtime',
+        ];
+        return $this->tideRequest('https://marine-api.open-meteo.com/v1/marine?' . http_build_query($params));
+    }
+
     private function tides(float $lat,float $lon,DateTimeImmutable $at): array
     {
         $start=$at->setTimezone(new DateTimeZone('UTC'));
@@ -251,6 +264,7 @@ final class MoonTideSnapshotService
             $hasUsableTimeline = $this->hasUsableTimeline($timelinePayload);
             if ($generatedAt !== false && (time() - $generatedAt) < $maxAgeSeconds
                 && is_array($snapshot['marine']['hourly'] ?? null)
+                && is_array($snapshot['seaTemperature']['hourly'] ?? null)
                 && $hasUsableTimeline) {
                 return $snapshot;
             }
@@ -294,6 +308,16 @@ final class MoonTideSnapshotService
             $payload['marine'] = is_array($previous['marine'] ?? null)
                 ? $previous['marine']
                 : ['error' => $marineError->getMessage()];
+        }
+        try {
+            // Location-specific sea-surface temperature for the Tide readout.
+            $payload['seaTemperature'] = $this->seaTemperature($lat, $lon);
+        } catch (Throwable $seaTemperatureError) {
+            error_log('GaugeIQ hourly sea-temperature refresh failed: ' . $seaTemperatureError->getMessage());
+            $previous = json_decode($this->setting('moon_tide_snapshot_location_' . $locationId), true);
+            $payload['seaTemperature'] = is_array($previous['seaTemperature'] ?? null)
+                ? $previous['seaTemperature']
+                : ['error' => $seaTemperatureError->getMessage()];
         }
         $this->save('moon_tide_snapshot_location_'.$locationId,json_encode($payload,JSON_UNESCAPED_SLASHES|JSON_THROW_ON_ERROR));
         $this->save('moon_tide_snapshot_location_'.$locationId.'_updated_at',$now->format(DATE_ATOM));
