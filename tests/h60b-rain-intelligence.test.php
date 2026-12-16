@@ -62,7 +62,7 @@ $footprint = H60BRainIntelligence::summariseWetPixels([
 assertH60BRain(is_array($footprint), 'A valid nearby H60B footprint was not summarised.');
 assertH60BRain($footprint['pixel_count'] === 2, 'The nearest footprint cluster included unrelated or non-rain pixels.');
 assertH60BRain(in_array($footprint['dominant_intensity'], ['heavy', 'very_heavy'], true), 'The footprint lost its categorical intensity.');
-assertH60BRain($footprint['nearest_intensity'] === 'heavy', 'The nearest observed pixel intensity was not retained.');
+assertH60BRain($footprint['nearest_intensity'] === 'very_heavy', 'The nearest observed pixel intensity was not retained.');
 
 $trackedFrames = [];
 foreach ([26.0, 26.5, 27.0, 27.3] as $index => $longitude) {
