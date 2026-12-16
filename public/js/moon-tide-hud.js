@@ -22,12 +22,12 @@
     };
     const renderDebug = () => {
         if (!debugOutput) return;
-        debugOutput.textContent = debugLines.slice(-80).join('\\n');
+        debugOutput.textContent = debugLines.slice(-80).join('\n');
         if (debugState) debugState.textContent = debugLines.length ? 'LIVE' : 'COLLECTING';
     };
     const tideLog = (label, detail = '') => {
         const stamp = new Date().toISOString();
-        debugLines.push('[' + stamp + '] ' + label + (detail ? '\\n' + debugValue(detail) : ''));
+        debugLines.push('[' + stamp + '] ' + label + (detail ? '\n' + debugValue(detail) : ''));
         renderDebug();
     };
     const addServerDiagnostics = snapshot => {
