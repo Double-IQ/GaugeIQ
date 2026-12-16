@@ -125,6 +125,241 @@ final class H60BRainIntelligence
         ];
     }
 
+    /**
+     * Summarise the nearest observed precipitation footprint from geolocated
+     * H60B pixels. Pixel intensity is categorical; no synthetic mm/h value is
+     * created. The local cluster is anchored to the nearest wet pixel so a
+     * distant storm elsewhere in the image cannot pull the centroid away.
+     *
+     * Each pixel must contain latitude, longitude and an intensity band.
+     */
+    public static function summariseWetPixels(
+        iterable $pixels,
+        float $targetLatitude,
+        float $targetLongitude,
+        float $maximumDistanceKm = 600.0,
+        float $clusterRadiusKm = 80.0
+    ): ?array {
+        if (!is_finite($maximumDistanceKm) || $maximumDistanceKm <= 0.0 ||
+            !is_finite($clusterRadiusKm) || $clusterRadiusKm <= 0.0) {
+            throw new InvalidArgumentException('Rain footprint search distances must be positive and finite.');
+        }
+
+        $nearest = null;
+        $candidates = [];
+        foreach ($pixels as $pixel) {
+            if (!is_array($pixel) ||
+                !is_numeric($pixel['latitude'] ?? null) ||
+                !is_numeric($pixel['longitude'] ?? null)) {
+                continue;
+            }
+            $intensity = (string)($pixel['intensity'] ?? '');
+            if (!in_array($intensity, ['light', 'moderate', 'heavy', 'very_heavy', 'extreme'], true)) {
+                continue;
+            }
+            $latitude = (float)$pixel['latitude'];
+            $longitude = (float)$pixel['longitude'];
+            $distance = self::distanceKm($targetLatitude, $targetLongitude, $latitude, $longitude);
+            if ($distance > $maximumDistanceKm) {
+                continue;
+            }
+            $candidate = [
+                'latitude' => $latitude,
+                'longitude' => $longitude,
+                'distance_km' => $distance,
+                'intensity' => $intensity,
+            ];
+            $candidates[] = $candidate;
+            if ($nearest === null || $distance < $nearest['distance_km']) {
+                $nearest = $candidate;
+            }
+        }
+        if ($nearest === null) {
+            return null;
+        }
+
+        $weights = ['light' => 1, 'moderate' => 2, 'heavy' => 3, 'very_heavy' => 4, 'extreme' => 5];
+        $weightTotal = 0.0;
+        $latitudeTotal = 0.0;
+        $longitudeTotal = 0.0;
+        $intensityCounts = array_fill_keys(array_keys($weights), 0);
+        $clusterCount = 0;
+        foreach ($candidates as $candidate) {
+            $clusterDistance = self::distanceKm(
+                $nearest['latitude'],
+                $nearest['longitude'],
+                $candidate['latitude'],
+                $candidate['longitude']
+            );
+            if ($clusterDistance > $clusterRadiusKm) {
+                continue;
+            }
+            $weight = (float)$weights[$candidate['intensity']];
+            $weightTotal += $weight;
+            $latitudeTotal += $candidate['latitude'] * $weight;
+            $longitudeTotal += $candidate['longitude'] * $weight;
+            $intensityCounts[$candidate['intensity']]++;
+            $clusterCount++;
+        }
+        if ($clusterCount === 0 || $weightTotal <= 0.0) {
+            return null;
+        }
+
+        arsort($intensityCounts);
+        return [
+            'nearest_latitude' => $nearest['latitude'],
+            'nearest_longitude' => $nearest['longitude'],
+            'nearest_distance_km' => round($nearest['distance_km'], 1),
+            'nearest_bearing_degrees' => round(self::bearingDegrees(
+                $targetLatitude,
+                $targetLongitude,
+                $nearest['latitude'],
+                $nearest['longitude']
+            ), 1),
+            'centroid_latitude' => $latitudeTotal / $weightTotal,
+            'centroid_longitude' => $longitudeTotal / $weightTotal,
+            'pixel_count' => $clusterCount,
+            'dominant_intensity' => (string)array_key_first($intensityCounts),
+        ];
+    }
+
+    /**
+     * Track the nearest footprint through chronological observed frames.
+     * Arrival is only estimated when the tracked footprint is moving towards
+     * the configured location with a plausible, sufficiently consistent
+     * velocity. The confidence value reflects observation count and heading
+     * consistency, not a probability of rain.
+     */
+    public static function trackFrames(array $frames, float $targetLatitude, float $targetLongitude): array
+    {
+        $usable = [];
+        foreach ($frames as $frame) {
+            if (!is_array($frame) || !is_array($frame['footprint'] ?? null)) {
+                continue;
+            }
+            $timestamp = strtotime((string)($frame['time'] ?? ''));
+            $footprint = $frame['footprint'];
+            if ($timestamp === false ||
+                !is_numeric($footprint['centroid_latitude'] ?? null) ||
+                !is_numeric($footprint['centroid_longitude'] ?? null)) {
+                continue;
+            }
+            $usable[] = [
+                'timestamp' => $timestamp,
+                'latitude' => (float)$footprint['centroid_latitude'],
+                'longitude' => (float)$footprint['centroid_longitude'],
+            ];
+        }
+        usort($usable, static fn(array $a, array $b): int => $a['timestamp'] <=> $b['timestamp']);
+        if (count($usable) < 2) {
+            return [
+                'status' => 'insufficient_observations',
+                'observations' => count($usable),
+                'confidence' => 'low',
+                'movement_bearing_degrees' => null,
+                'speed_kmh' => null,
+                'closing_speed_kmh' => null,
+                'distance_km' => null,
+                'arrival_minutes' => null,
+            ];
+        }
+
+        $bearings = [];
+        $speeds = [];
+        for ($index = 1; $index < count($usable); $index++) {
+            $previous = $usable[$index - 1];
+            $current = $usable[$index];
+            $hours = ($current['timestamp'] - $previous['timestamp']) / 3600.0;
+            if ($hours <= 0.0) {
+                continue;
+            }
+            $distance = self::distanceKm(
+                $previous['latitude'],
+                $previous['longitude'],
+                $current['latitude'],
+                $current['longitude']
+            );
+            $speeds[] = $distance / $hours;
+            if ($distance > 0.5) {
+                $bearings[] = self::bearingDegrees(
+                    $previous['latitude'],
+                    $previous['longitude'],
+                    $current['latitude'],
+                    $current['longitude']
+                );
+            }
+        }
+        if ($speeds === [] || $bearings === []) {
+            return [
+                'status' => 'stationary_or_unresolved',
+                'observations' => count($usable),
+                'confidence' => 'low',
+                'movement_bearing_degrees' => null,
+                'speed_kmh' => 0.0,
+                'closing_speed_kmh' => null,
+                'distance_km' => round(self::distanceKm(
+                    $usable[count($usable) - 1]['latitude'],
+                    $usable[count($usable) - 1]['longitude'],
+                    $targetLatitude,
+                    $targetLongitude
+                ), 1),
+                'arrival_minutes' => null,
+            ];
+        }
+
+        $sinTotal = 0.0;
+        $cosTotal = 0.0;
+        foreach ($bearings as $bearing) {
+            $sinTotal += sin(deg2rad($bearing));
+            $cosTotal += cos(deg2rad($bearing));
+        }
+        $movementBearing = fmod(rad2deg(atan2($sinTotal, $cosTotal)) + 360.0, 360.0);
+        $directionConsistency = hypot($sinTotal, $cosTotal) / count($bearings);
+        $speed = array_sum($speeds) / count($speeds);
+        $latest = $usable[count($usable) - 1];
+        $distanceToTarget = self::distanceKm(
+            $latest['latitude'],
+            $latest['longitude'],
+            $targetLatitude,
+            $targetLongitude
+        );
+        $bearingToTarget = self::bearingDegrees(
+            $latest['latitude'],
+            $latest['longitude'],
+            $targetLatitude,
+            $targetLongitude
+        );
+        $angleDifference = deg2rad(min(
+            abs($movementBearing - $bearingToTarget),
+            360.0 - abs($movementBearing - $bearingToTarget)
+        ));
+        $closingSpeed = $speed * cos($angleDifference);
+
+        $confidence = 'low';
+        if (count($bearings) >= 3 && $directionConsistency >= 0.85 && $speed >= 5.0 && $speed <= 120.0) {
+            $confidence = 'high';
+        } elseif (count($bearings) >= 2 && $directionConsistency >= 0.65 && $speed >= 3.0 && $speed <= 150.0) {
+            $confidence = 'medium';
+        }
+
+        $arrivalMinutes = null;
+        if ($closingSpeed >= 5.0 && $distanceToTarget <= 600.0 && $confidence !== 'low') {
+            $arrivalMinutes = (int)round(($distanceToTarget / $closingSpeed) * 60.0);
+        }
+
+        return [
+            'status' => $arrivalMinutes === null ? 'movement_detected' : 'approaching',
+            'observations' => count($usable),
+            'confidence' => $confidence,
+            'direction_consistency' => round($directionConsistency, 3),
+            'movement_bearing_degrees' => round($movementBearing, 1),
+            'speed_kmh' => round($speed, 1),
+            'closing_speed_kmh' => round($closingSpeed, 1),
+            'distance_km' => round($distanceToTarget, 1),
+            'arrival_minutes' => $arrivalMinutes,
+        ];
+    }
+
     public static function distanceKm(float $latitudeA, float $longitudeA, float $latitudeB, float $longitudeB): float
     {
         foreach ([$latitudeA, $latitudeB] as $latitude) {
