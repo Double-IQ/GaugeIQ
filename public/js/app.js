@@ -19,8 +19,13 @@
         toggle.title = (compact ? 'Maximise ' : 'Minimise ') + 'Credits & Data Sources';
     };
     toggle.addEventListener('click', () => {
+        const viewportTop = toggle.getBoundingClientRect().top;
         card.classList.toggle('is-compact');
         sync();
+        requestAnimationFrame(() => {
+            const adjustment = toggle.getBoundingClientRect().top - viewportTop;
+            if (Math.abs(adjustment) > 0.5) window.scrollBy(0, adjustment);
+        });
         try {
             window.localStorage.setItem(storageKey, card.classList.contains('is-compact') ? 'true' : 'false');
         } catch (error) {
@@ -1865,8 +1870,13 @@ function bindPersistentCompactToggle(toggleId, cardSelector, contentId, storageK
     applyState(compact);
 
     toggle.addEventListener('click', () => {
+        const viewportTop = toggle.getBoundingClientRect().top;
         compact = !compact;
         applyState(compact);
+        requestAnimationFrame(() => {
+            const adjustment = toggle.getBoundingClientRect().top - viewportTop;
+            if (Math.abs(adjustment) > 0.5) window.scrollBy(0, adjustment);
+        });
         try {
             window.localStorage.setItem(storageKey, compact ? 'true' : 'false');
         } catch (error) {
@@ -2220,8 +2230,13 @@ updateNetworkDiagnostics();
             syncRadarMotion();
         };
         radarCompactToggle.addEventListener('click', () => {
+            const viewportTop = radarCompactToggle.getBoundingClientRect().top;
             radarCard.classList.toggle('is-compact');
             syncRadarCompactToggle();
+            requestAnimationFrame(() => {
+                const adjustment = radarCompactToggle.getBoundingClientRect().top - viewportTop;
+                if (Math.abs(adjustment) > 0.5) window.scrollBy(0, adjustment);
+            });
         });
         syncRadarCompactToggle();
     }
