@@ -53,7 +53,7 @@ jobs:
           ' <<< "$OPEN_PRS")"
 
           CANDIDATES="$(jq -r --arg repo "$REPO" --arg default "$DEFAULT_BRANCH" '
-            [.[][][]
+            [.[][]
               | select(.merged_at != null)
               | select(.head.repo != null and .head.repo.full_name == $repo)
               | select(.head.ref != $default)
@@ -166,6 +166,7 @@ jobs:
           fi
 
           while IFS=
+            echo "Deleting release $tag (published/created $published)"
             gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/$release_id"
             echo "- Deleted release `$tag`; its Git tag was left untouched." >> "$GITHUB_STEP_SUMMARY"
           done <<< "$PLAN"
