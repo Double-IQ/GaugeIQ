@@ -1433,7 +1433,7 @@ if ($current && !empty($current['observed_at'])) {
         <section class="moon-tide-hud-card card gaugeiq-dashboard-card-shell" id="moonHudCard" aria-labelledby="moonTideTitle">
         <div class="mth-header">
             <div><p class="mth-kicker">LUNAR TELEMETRY</p><h2 id="moonTideTitle">MOON</h2><p class="mth-subtitle">LUNAR TELEMETRY <span>·</span> <span data-mth-location><?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></span></p></div>
-            <span class="gaugeiq-weather-map-server-status is-online">SYSTEM ONLINE</span>
+            <span class="gaugeiq-weather-map-server-status is-online">ONLINE</span>
         </div>
         <div id="moonCardContent">
         <div class="mth-section mth-lunar">
@@ -1482,7 +1482,7 @@ if ($current && !empty($current['observed_at'])) {
         data-location-id="<?= (int)$locationId ?>">
         <div class="mth-header">
             <div><p class="mth-kicker">COASTAL TELEMETRY</p><h2 id="tideHudTitle">TIDE</h2><p class="mth-subtitle">LOCAL TIDE MONITOR <span>·</span> <span data-mth-location><?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></span></p></div>
-            <span class="gaugeiq-weather-map-server-status is-online">SYSTEM ONLINE</span>
+            <span class="gaugeiq-weather-map-server-status is-online">ONLINE</span>
         </div>
         <div id="tideCardContent">
         <div class="mth-section mth-tides">
