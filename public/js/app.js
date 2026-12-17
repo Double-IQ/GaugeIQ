@@ -1575,7 +1575,8 @@ async function loadWeatherChange() {
                 ? latestAvailableTime
                 : (Number.isFinite(responseTime) ? responseTime : Date.now()));
         const latestTime = referenceTime;
-        const currentWindowStart = referenceTime - 6 * 60 * 60 * 1000;\n        const currentWviWindowStart = referenceTime - 3 * 60 * 60 * 1000;
+        const currentWindowStart = referenceTime - 6 * 60 * 60 * 1000;
+        const currentWviWindowStart = referenceTime - 3 * 60 * 60 * 1000;
         const inCurrentWindow = item => {
             const timestamp = weatherReadingTimestamp(item);
             return Number.isFinite(timestamp) && timestamp >= currentWindowStart && timestamp <= referenceTime + 300000;
