@@ -120,7 +120,7 @@ GaugeIQ keeps live readings and Open-Meteo historical weather in the server-side
 
 On installation, GaugeIQ makes a best-effort request for the most recent 24 hours of hourly Open-Meteo model values. The scheduled monitor refreshes this separate `Open-Meteo Recent Backfill` dataset about once an hour (using the existing 30-minute cron; only refresh when the previous successful backfill is at least 45 minutes old). On existing installations, the first scheduled run creates it automatically if no recent-backfill success has been recorded.
 
-Weather Volatility Index (WVI) and Conditions Trend first calculate from live monitor readings exactly as before. Only when a live-only calculation cannot produce a result may that meter temporarily retry with recent backfill values in the same six-hour window. Model values retain their actual hourly timestamps, duplicate times prefer live readings, and a visible note identifies when fallback estimates were used. As soon as the live-only calculation can produce a result again, the meter stops using the fallback. These estimates are kept out of ordinary history graphs and do not feed server-side alert baselines. Installation and cron treat this backfill as best-effort, so a provider failure does not interrupt normal live monitoring.
+Weather Volatility Index (WVI) and Conditions Trend first calculate from live monitor readings exactly as before. Only when a live-only calculation cannot produce a result may that meter temporarily retry with recent backfill values in the same three-hour window. Model values retain their actual hourly timestamps, duplicate times prefer live readings, and a visible note identifies when fallback estimates were used. As soon as the live-only calculation can produce a result again, the meter stops using the fallback. These estimates are kept out of ordinary history graphs and do not feed server-side alert baselines. Installation and cron treat this backfill as best-effort, so a provider failure does not interrupt normal live monitoring.
 
 ## Independent monitoring locations
 
@@ -152,7 +152,7 @@ Alerts can be configured independently. Wind monitoring supports speed threshold
 
 ### Weather Volatility Index (WVI) score
 
-The dashboard's **Weather Volatility Index (WVI)** is the weighted weather-change calculation across the latest available observation window (up to six hours): 10 means high volatility, and 0 means little detected volatility. It is an indicator of recent change, not a forecast or probability of rain. Push alerts use the same weighted score and alert when the WVI rises to or above the configured threshold. The intensity bar has been removed, and the individual reason cards stay hidden until **More information** is pressed.
+The dashboard's **Weather Volatility Index (WVI)** is the weighted weather-change calculation across the latest three-hour observation window: 10 means high volatility, and 0 means little detected volatility. It is an indicator of recent change, not a forecast or probability of rain. Push alerts use the same weighted score and alert when the WVI rises to or above the configured threshold. The score is based on cumulative movement across three hours. The card lists only the signals whose movement exceeds their configured trigger, showing the excess above normal directly.
 
 For each available signal, GaugeIQ calculates a severity from 0 to 1, applies its configured weight, and normalizes over signals with valid readings:
 
@@ -160,9 +160,9 @@ For each available signal, GaugeIQ calculates a severity from 0 to 1, applies it
 
 `wviScore = changeScore`
 
-The WVI is rounded to one decimal place and limited to the 0–10 range. Missing readings are excluded rather than treated as zero. Current provisional signal weights and thresholds are documented in the dashboard's **More information** disclosure. These engineering thresholds have not yet been statistically calibrated, so WVI should be interpreted as an indicator of recent change rather than a calibrated risk prediction.
+The WVI is rounded to one decimal place and limited to the 0–10 range. Missing readings are excluded rather than treated as zero. Signal weights and trigger/full-severity thresholds remain configurable through the existing weather-formula settings. These engineering thresholds have not yet been statistically calibrated, so WVI should be interpreted as an indicator of recent change rather than a calibrated risk prediction.
 
-When the reason cards are opened, unchanged/zero-severity signals are hidden. Air pressure, temperature, humidity, wind speed, temperature/dew-point gap, rainfall, and cloud cover use an up arrow for increases and a down arrow for decreases; wind direction uses a two-way arrow and reports its shortest angular shift in degrees. Reason cards omit the observation-window duration to keep them concise.
+The contributing-signal list is visible directly in the card. It omits signals at or below their configured trigger and displays only the positive excess, without exposing the raw cumulative movement or trigger values.
 
 ## Project status
 

@@ -1547,7 +1547,7 @@ if ($current && !empty($current['observed_at'])) {
         </div>
         <div id="wviCardContent" class="wvi-card-content">
         <div class="mth-section">
-            <div class="mth-section-head"><span class="mth-index">01</span><div><strong>VOLATILITY INDEX</strong><small>CUMULATIVE WEATHER MOVEMENT / 6H</small></div><span class="mth-section-state">LIVE CALC</span></div>
+            <div class="mth-section-head"><span class="mth-index">01</span><div><strong>VOLATILITY SCORE</strong><small>CUMULATIVE MOVEMENT / 3H</small></div><span class="mth-section-state">LIVE CALC</span></div>
             <div class="weather-change-metrics">
                 <div class="weather-change-score" id="weatherChangeScore" aria-label="Weather Volatility Index score">—</div>
                 <div class="weather-change-level" id="weatherChangeLevel" role="img" aria-label="WVI level">
@@ -1558,20 +1558,12 @@ if ($current && !empty($current['observed_at'])) {
         </div>
         <div class="mth-section">
             <div class="mth-section-head"><span class="mth-index">02</span><div><strong>VOLATILITY ANALYSIS</strong><small>CONTRIBUTING WEATHER SIGNALS</small></div></div>
-            <button type="button" class="secondary weather-change-reasons-toggle info-icon-button mth-more-toggle" id="weatherChangeReasonsToggle" aria-label="Show Weather Volatility Index reasons" title="More information" aria-controls="weatherChangeReasons" aria-expanded="false">
-                <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <circle cx="12" cy="12" r="9"></circle>
-                    <path d="M12 10.5v6"></path>
-                    <circle cx="12" cy="7.5" r=".8" class="info-icon-dot"></circle>
-                </svg>
-                <span id="weatherChangeReasonsButtonLabel">MORE INFO</span>
-            </button>
-            <div class="weather-change-reasons mth-reasons" id="weatherChangeReasons" aria-live="polite" hidden>
+            <div class="weather-change-reasons mth-reasons" id="weatherChangeReasons" aria-live="polite">
                 <div class="weather-change-summary" id="weatherChangeSummary">Analysing recent conditions…</div>
             </div>
             <details class="algorithm-details mth-algorithm-details">
                 <summary>HOW THE WVI IS CALCULATED</summary>
-                <p>GaugeIQ measures cumulative movement in nine weather signals across the latest six-hour observation window. Each signal is converted to a severity using its configured trigger and full-severity level, then combined using the configured weights to produce a score from 0 to 10. Reversals and repeated changes count towards the result. The local baseline is a separate comparison against previous comparable six-hour windows; it does not form part of the WVI score.</p>
+                <p>GaugeIQ measures cumulative movement in up to nine weather signals over the latest three hours. It adds the absolute movement between consecutive observations, so repeated changes and reversals count even when the first and last readings are similar. Each available signal is compared with its configured three-hour trigger; signals below their trigger have zero severity. Above-trigger severity is scaled to its configured full-severity level, then combined using the signal weights and normalised across signals with valid readings to produce a score from 0 to 10. The contributing list shows only signals above their trigger, with the amount above that trigger. The local baseline compares the current score with previous comparable three-hour windows and does not form part of the WVI score.</p>
             </details>
         </div>
         </div>
