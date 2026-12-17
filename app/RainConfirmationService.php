@@ -80,8 +80,10 @@ final class RainConfirmationService
                 $supporting[] = $name;
             }
         }
-        $score = $availableWeight > 0 ? ($weightedTotal / $availableWeight) * 100.0 : null;
-        $score = $score === null ? null : round($score, 1);
+        // Keep the agreed 40/40/20 denominator fixed. Missing sources
+        // contribute no points but remain explicitly marked unavailable;
+        // never renormalise one source into an apparent 100% consensus.
+        $score = $availableWeight > 0 ? round($weightedTotal, 1) : null;
 
         $recordedRate = $recorded !== null && is_numeric($recorded['rate_mm_per_hour'] ?? null)
             ? (float)$recorded['rate_mm_per_hour'] : null;
