@@ -5,7 +5,7 @@ declare(strict_types=1);
  * Fuses time-aligned rain evidence without treating unlike source values as
  * interchangeable millimetres. ECMWF is model guidance, stored Open-Meteo
  * history is a provider observation estimate (not a physical rain gauge), and
- * H60B is a categorical satellite footprint.
+ * H60B is a native satellite rainfall-rate and quality-index observation.
  */
 final class RainConfirmationService
 {
@@ -127,7 +127,7 @@ final class RainConfirmationService
             'supporting_sources' => $supporting,
             'rain_threshold_mm_per_hour' => self::WET_THRESHOLD_MM_PER_HOUR,
             'sources' => $sources,
-            'interpretation' => 'A weighted evidence score is not a probability of rain. ECMWF is forecast guidance; recorded rainfall is Open-Meteo provider history, not a physical local rain gauge; H60B is a satellite-derived footprint.',
+            'interpretation' => 'A weighted evidence score is not a probability of rain. ECMWF is forecast guidance; recorded rainfall is Open-Meteo provider history, not a physical local rain gauge; H60B is a native satellite-derived rainfall rate and quality index, with nearest-pixel distance retained separately.',
             'evaluated_at' => gmdate('c', $now),
         ];
     }
