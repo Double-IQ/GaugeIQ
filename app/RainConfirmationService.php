@@ -181,40 +181,71 @@ final class RainConfirmationService
 
     private function h60bEvidence(?array $payload, int $now): ?array
     {
-        if ($payload === null) return null;
-        $updated = strtotime((string)($payload['updated_at'] ?? ''));
-        if ($updated === false || $now - $updated > self::MAX_SOURCE_AGE_SECONDS || $updated > $now + 900) return null;
-        $frames = is_array($payload['frames'] ?? null) ? $payload['frames'] : [];
-        usort($frames, static fn(array $a, array $b): int => (strtotime((string)($b['time'] ?? '')) ?: 0) <=> (strtotime((string)($a['time'] ?? '')) ?: 0));
-        $frame = $frames[0] ?? null;
-        if (!is_array($frame)) return null;
-        $frameTime = strtotime((string)($frame['time'] ?? ''));
-        if ($frameTime === false || $now - $frameTime > self::MAX_SOURCE_AGE_SECONDS || $frameTime > $now + 900) return null;
-        $footprint = is_array($frame['footprint'] ?? null) ? $frame['footprint'] : null;
-        if ($footprint === null || !is_numeric($footprint['nearest_distance_km'] ?? null)) {
+        // Rendered WMS RGB pixels are not measurements. Only the native
+        // NetCDF rr/qind path is allowed to contribute H60B evidence.
+        if ($payload === null ||
+            ($payload['numeric_rainfall_available'] ?? false) !== true ||
+            ($payload['measurement_source'] ?? '') !== 'native_netcdf') {
+            return null;
+        }
+
+        $native = is_array($payload['native_observation'] ?? null)
+            ? $payload['native_observation']
+            : null;
+        if ($native === null) return null;
+        $timestamp = strtotime((string)($native['valid_at'] ?? ''));
+        if ($timestamp === false || $now - $timestamp > self::MAX_SOURCE_AGE_SECONDS ||
+            $timestamp > $now + 900) {
+            return null;
+        }
+
+        $nearest = is_array($native['nearest_wet_pixel'] ?? null)
+            ? $native['nearest_wet_pixel']
+            : null;
+        if ($nearest === null) {
             return [
                 'score' => 0.0,
                 'nearest_distance_km' => null,
-                'intensity' => null,
-                'valid_at' => gmdate('c', $frameTime),
-                'source' => 'EUMETSAT H-SAF H60B satellite-derived precipitation footprint',
-                'note' => 'No classified wet footprint was detected in the latest complete frame.',
+                'rainfall_rate_mm_per_hour' => null,
+                'quality_index_percent' => null,
+                'valid_at' => gmdate('c', $timestamp),
+                'source' => 'EUMETSAT H-SAF H60B native NetCDF rr/qind',
+                'note' => 'Native grid is current and contains no measurable wet pixel within the configured search radius.',
             ];
         }
-        $distance = max(0.0, (float)$footprint['nearest_distance_km']);
-        $intensity = (string)($footprint['dominant_intensity'] ?? $footprint['nearest_intensity'] ?? 'light');
-        $base = match ($intensity) {
-            'light' => 20.0, 'moderate' => 40.0, 'heavy' => 65.0, 'very_heavy' => 85.0, 'extreme' => 100.0,
-            default => 0.0,
+
+        $distance = max(0.0, (float)($nearest['distance_km'] ?? 0.0));
+        $rate = max(0.0, (float)($nearest['rainfall_mm_per_hour'] ?? 0.0));
+        $quality = is_numeric($nearest['quality_index_percent'] ?? null)
+            ? max(0.0, min(100.0, (float)$nearest['quality_index_percent']))
+            : null;
+        if ($rate < self::WET_THRESHOLD_MM_PER_HOUR || $quality === null) {
+            return null;
+        }
+
+        $intensity = match (true) {
+            $rate <= 1.0 => 'light',
+            $rate <= 2.0 => 'moderate',
+            $rate <= 5.0 => 'heavy',
+            $rate <= 10.0 => 'very_heavy',
+            default => 'extreme',
         };
-        $proximity = $distance <= 15.0 ? 1.0 : ($distance <= 50.0 ? (50.0 - $distance) / 35.0 : 0.0);
+        $proximity = $distance <= 15.0 ? 1.0 : max(0.0, (50.0 - $distance) / 35.0);
+        // qind is a quality index, not a probability. It reduces the
+        // influence of low-quality pixels without changing their measured rr.
+        $qualityFactor = max(0.25, $quality / 100.0);
+        $score = round(self::rateScore($rate) * $proximity * $qualityFactor, 1);
+
         return [
-            'score' => round($base * $proximity, 1),
-            'nearest_distance_km' => round($distance, 1),
+            'score' => $score,
+            'nearest_distance_km' => round($distance, 2),
             'intensity' => $intensity,
-            'valid_at' => gmdate('c', $frameTime),
-            'source' => 'EUMETSAT H-SAF H60B satellite-derived precipitation footprint',
-            'note' => 'Categorical satellite footprint; no direct local mm/h measurement or pixel quality index is available in this WMS snapshot.',
+            'rainfall_rate_mm_per_hour' => round($rate, 2),
+            'quality_index_percent' => round($quality, 1),
+            'quality_status' => $quality >= 70.0 ? 'high' : ($quality >= 50.0 ? 'moderate' : 'low'),
+            'valid_at' => gmdate('c', $timestamp),
+            'source' => 'EUMETSAT H-SAF H60B native NetCDF rr/qind',
+            'note' => 'Measured native rainfall rate with the nearest pixel quality index and distance retained separately.',
         ];
     }
 
