@@ -117,6 +117,19 @@ foreach ($monitorLocationIds as $nowcastLocationId) {
         error_log('GaugeIQ ECMWF rainfall outlook failed for Location ' . $nowcastLocationId . ': ' . $nowcastError->getMessage());
         fwrite(STDERR, "ECMWF rainfall outlook unavailable for Location {$nowcastLocationId} (monitoring continues): " . $nowcastError->getMessage() . "\n");
     }
+    try {
+        $confirmation = (new RainConfirmationService($pdo, $nowcastLocationId))->refresh();
+        echo sprintf(
+            "Rain confirmation (Location %d): %s, evidence=%s%%, sources=%s.\n",
+            $nowcastLocationId,
+            (string)$confirmation['status'],
+            $confirmation['evidence_score_percent'] === null ? 'n/a' : (string)$confirmation['evidence_score_percent'],
+            implode(',', $confirmation['supporting_sources'])
+        );
+    } catch (Throwable $confirmationError) {
+        error_log('GaugeIQ rain confirmation refresh failed for Location ' . $nowcastLocationId . ': ' . $confirmationError->getMessage());
+        fwrite(STDERR, "Rain confirmation unavailable for Location {$nowcastLocationId} (monitoring continues).\n");
+    }
 }
 function setGaugeIqStatus(PDO $pdo, string $key, string $value): void
 {
