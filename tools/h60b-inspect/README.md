@@ -39,3 +39,17 @@ python3 tools/h60b-inspect/test_h60b_sample.py storage/h60b-test/<downloaded-fil
 ```
 
 Supply matching `--point-lat` and `--point-lon` arguments for additional point samples. The decoder accepts either `.nc.gz` or uncompressed `.nc`. The GeoTIFFs are diagnostic integration inputs, not yet connected to GaugeIQ's live rainfall pipeline. No GaugeIQ database or cache writes are performed.
+
+
+## Automated source inspection
+
+The GitHub Actions workflow `.github/workflows/h60b-inspect.yml` checks the upstream product independently of the styled WMS overlay. It downloads the newest current-month sample, reads native `rr` rainfall and `qind` quality grids, geolocates GaugeIQ East London (`-32.9870, 27.9325`), probes numeric WMS GetFeatureInfo support, and uploads the outputs as the `hsaf-h60b-inspection` artifact (7-day retention).
+
+Configure these repository Actions secrets under **Settings → Secrets and variables → Actions**:
+
+- `HSAF_FTP_USER`
+- `HSAF_FTP_PASSWORD`
+
+The workflow fails early if either secret is missing; credentials are never printed or committed. It supports manual execution from **Actions → H-SAF H60B inspection → Run workflow**, and automatically runs when this diagnostics directory or the workflow changes on `main`.
+
+A zero/missing rainfall value at East London is distinct from a missing feed. Use the surrounding rainfall raster and quality index to establish whether measurable rain exists nearby.
