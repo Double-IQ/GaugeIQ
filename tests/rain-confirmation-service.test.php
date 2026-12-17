@@ -67,4 +67,34 @@ $missing = RainConfirmationService::evaluateEvidence(null, null, null, $now);
 assertRainConfirmation($missing['status'] === 'insufficient_evidence', 'Missing sources must not be treated as dry weather.');
 assertRainConfirmation($missing['weighted_score'] === null, 'Missing evidence must not be assigned a zero score.');
 
+
+ // Rendered WMS RGB snapshots must never enter the numeric H60B evidence slot.
+$pdo = new PDO('sqlite::memory:');
+$service = new RainConfirmationService($pdo);
+$h60bMethod = new ReflectionMethod(RainConfirmationService::class, 'h60bEvidence');
+$h60bMethod->setAccessible(true);
+$wmsOnly = $h60bMethod->invoke($service, [
+    'numeric_rainfall_available' => false,
+    'measurement_source' => 'wms_rendered_image',
+    'frames' => [['time' => gmdate('c', $now), 'footprint' => ['nearest_distance_km' => 1.0]]],
+], $now);
+assertRainConfirmation($wmsOnly === null, 'WMS-rendered RGB data must be excluded from numeric rain confirmation.');
+
+$native = $h60bMethod->invoke($service, [
+    'numeric_rainfall_available' => true,
+    'measurement_source' => 'native_netcdf',
+    'native_observation' => [
+        'valid_at' => gmdate('c', $now),
+        'nearest_wet_pixel' => [
+            'distance_km' => 1.84,
+            'rainfall_mm_per_hour' => 6.6,
+            'quality_index_percent' => 30.0,
+        ],
+    ],
+], $now);
+assertRainConfirmation(is_array($native), 'Native H60B rr/qind must be accepted as satellite evidence.');
+assertRainConfirmation(abs($native['rainfall_rate_mm_per_hour'] - 6.6) < 0.01, 'Native H60B rainfall rate was not retained.');
+assertRainConfirmation(abs($native['quality_index_percent'] - 30.0) < 0.01, 'Native H60B quality index was not retained.');
+assertRainConfirmation($native['score'] >= 20.0, 'A strong nearby native rainfall measurement should support the fusion result.');
+
 echo "Weighted rain-confirmation tests passed.\n";
