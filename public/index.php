@@ -496,6 +496,19 @@ if ($current && !empty($current['observed_at'])) {
     } catch (Throwable $h60bRadarReadError) {
         // Keep the radar shell available; never fall back to presenting model data as live radar.
     }
+    if (!$h60bRadarActive) {
+        // ECMWF remains confirmation guidance only. Never use model frames as the live radar.
+        $rainfallNowcast = [
+            'source' => 'EUMETSAT H-SAF H60B observed precipitation',
+            'status' => 'waiting',
+            'frames' => [],
+            'updated_at' => null,
+            'schema_version' => 3,
+            'rain_footprint_trend' => 'not_assessed',
+            'forecast_consistency' => 'no_signal',
+        ];
+        $nowcastIsStale = true;
+    }
 
     $forecastCondition = static function (?int $code, bool $isDay = true): array {
         $clearIcon = $isDay ? 'clear-day' : 'clear-night';
@@ -1418,7 +1431,7 @@ if ($current && !empty($current['observed_at'])) {
                     </div>
                     <script type="application/json" id="rainfallRadarScanData"><?= json_encode(['current' => $radarCurrentFrame, 'previous' => $h60bRadarActive ? ($nowcastFrames[1] ?? null) : $radarFrame, 'movement_trend' => (string)($rainfallNowcast['rain_footprint_trend'] ?? 'not_assessed')], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
                     <div class="rainfall-radar-legend">
-                        <span><i class="rainfall-legend-low"></i>Lower</span><span><i class="rainfall-legend-mid"></i>Moderate</span><span><i class="rainfall-legend-high"></i>Higher</span>
+                        <span><i class="rainfall-legend-low"></i>Light</span><span><i class="rainfall-legend-mid"></i>Moderate</span><span><i class="rainfall-legend-high"></i>Heavy+</span>
                     </div>
                 </div>
                 <div class="rainfall-radar-readouts">
