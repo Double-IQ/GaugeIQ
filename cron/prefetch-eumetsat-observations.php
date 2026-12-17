@@ -832,6 +832,22 @@ foreach ($locations as $locationId) {
         fwrite(STDERR, "H60B Rain Intelligence unavailable for Location {$locationId} (previous snapshot retained): " . $rainAnalysisError->getMessage() . "\n");
     }
 
+    // Recompute the combined evidence after a fresh H60B generation is published.
+    try {
+        require_once __DIR__ . '/../app/RainConfirmationService.php';
+        $confirmation = (new RainConfirmationService($pdo, (int)$locationId))->refresh();
+        printf(
+            "Weighted rain confirmation Location %s: %s (score=%s%%, sources=%s).\\n",
+            $locationId,
+            (string)$confirmation['status'],
+            $confirmation['evidence_score_percent'] === null ? 'n/a' : (string)$confirmation['evidence_score_percent'],
+            implode(',', $confirmation['supporting_sources'])
+        );
+    } catch (Throwable $confirmationError) {
+        error_log('GaugeIQ weighted rain confirmation failed for Location ' . $locationId . ': ' . $confirmationError->getMessage());
+        fwrite(STDERR, "Weighted rain confirmation unavailable for Location {$locationId}; satellite publication remains valid.\\n");
+    }
+
     $locationProgress['completed_frames'] = count($verifiedPreparedFrames);
     $locationProgress['stage'] = 'verified ' . count($verifiedPreparedFrames) . ' of ' . $expectedFrameCount . ' observed frames (' . ($scheduleCadence === 'approximately-30-minute' ? '30-minute mode' : 'hourly mode') . ')';
     $locationProgress['completed_tiles'] = (int)$locationProgress['total_tiles'];
