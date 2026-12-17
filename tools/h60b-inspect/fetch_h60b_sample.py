@@ -114,7 +114,7 @@ def main() -> int:
                     ftp.retrbinary(f"RETR {chosen}", handle.write, blocksize=1024 * 128)
                 partial.replace(target)
                 break
-        except (OSError, socket.timeout, all_errors) as exc:
+        except all_errors as exc:
             if partial is not None:
                 partial.unlink(missing_ok=True)
             if attempt == 3:
