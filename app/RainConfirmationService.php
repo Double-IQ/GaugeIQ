@@ -73,7 +73,12 @@ final class RainConfirmationService
             if (!$source['available']) continue;
             $availableWeight += self::WEIGHTS[$name];
             $weightedTotal += (float)$source['weighted_points'];
-            if ((float)$source['score'] >= 20.0) $supporting[] = $name;
+            if (in_array($name, ['ecmwf', 'recorded'], true) &&
+                is_numeric($source['rate_mm_per_hour'] ?? null)) {
+                if ((float)$source['rate_mm_per_hour'] >= self::WET_THRESHOLD_MM_PER_HOUR) $supporting[] = $name;
+            } elseif ((float)$source['score'] >= 20.0) {
+                $supporting[] = $name;
+            }
         }
         $score = $availableWeight > 0 ? ($weightedTotal / $availableWeight) * 100.0 : null;
         $score = $score === null ? null : round($score, 1);
@@ -89,13 +94,13 @@ final class RainConfirmationService
         $intensity = 'unconfirmed';
         if ($availableWeight > 0) {
             $status = 'no_rain_signal';
-            if (count($supporting) === 3 && $recordedWet && $score !== null && $score >= 35.0) {
+            if (count($supporting) === 3 && $recordedWet) {
                 $status = 'strong_corroboration';
-            } elseif (count($supporting) >= 2 && $recordedWet && $score !== null && $score >= 35.0) {
+            } elseif (count($supporting) >= 2 && $recordedWet) {
                 $status = 'corroborated_rain';
             } elseif ($recordedWet) {
                 $status = 'rain_recorded';
-            } elseif (count($supporting) >= 2 && $score !== null && $score >= 25.0) {
+            } elseif (count($supporting) >= 2) {
                 // ECMWF plus satellite can suggest rain, but without the
                 // recorded series it is not confirmation that rain fell.
                 $status = 'possible_rain';
