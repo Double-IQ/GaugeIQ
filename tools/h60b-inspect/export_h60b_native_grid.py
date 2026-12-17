@@ -81,7 +81,7 @@ def main() -> int:
             geos = CRS.from_proj4(projection + " +units=m +no_defs")
             transformer = Transformer.from_crs(geos, CRS.from_epsg(4326), always_xy=True)
 
-            rows, cols = np.where(np.isfinite(rr) & (rr >= args.threshold))
+            rows, cols = np.where(np.isfinite(rr) & (rr >= args.threshold) & np.isfinite(qraw) & (qraw >= 0.0))
             if rows.size == 0:
                 records = np.empty(0, dtype=RECORD)
             else:
@@ -124,6 +124,7 @@ def main() -> int:
                 "rainfall_variable": "rr",
                 "rainfall_units": "mm/h",
                 "quality_units": "%",
+                "quality_filter": "qind >= 0; missing qind pixels excluded",
                 "binary_file": gz_path.name,
                 "binary_format": "GIQH60B1 | uint64_le unix_timestamp | uint32_le count | repeated float32_le latitude, longitude, rr_mm_h, qind_percent",
                 "acknowledgement": "H-SAF operated by EUMETSAT (Darmstadt, Germany); H-SAF data used under CC-BY-4.0.",
