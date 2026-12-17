@@ -2,6 +2,8 @@ name: H-SAF H60B inspection
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "9,39 * * * *"
   push:
     branches:
       - main
@@ -58,6 +60,26 @@ jobs:
 
       - name: Run structural, quality and projection checks
         run: python tools/h60b-inspect/test_h60b_sample.py "$H60B_SAMPLE"
+
+      - name: Export native H60B rainfall and quality grid
+        run: python tools/h60b-inspect/export_h60b_native_grid.py "$H60B_SAMPLE" --out storage/h60b-test/native
+
+      - name: Publish latest native grid for GaugeIQ production
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          publish_dir="$(mktemp -d)"
+          git -C "$publish_dir" init
+          git -C "$publish_dir" checkout --orphan h60b-data
+          git -C "$publish_dir" config user.name "GaugeIQ H60B Data Bot"
+          git -C "$publish_dir" config user.email "actions@users.noreply.github.com"
+          cp storage/h60b-test/native/latest.h60b.gz "$publish_dir/latest.h60b.gz"
+          cp storage/h60b-test/native/latest.json "$publish_dir/latest.json"
+          git -C "$publish_dir" add latest.h60b.gz latest.json
+          git -C "$publish_dir" commit -m "Publish native H60B observation"
+          git -C "$publish_dir" remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git -C "$publish_dir" push --force origin HEAD:h60b-data
 
       - name: Upload inspection results
         if: always()
