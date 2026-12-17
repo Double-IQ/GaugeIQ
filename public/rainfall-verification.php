@@ -322,6 +322,7 @@ try {
             <div class="rain-check-stat-card"><small>Assessment</small><div class="rain-check-stat"><?= h((string)($rainConfirmation['status'] ?? 'unavailable')) ?></div></div>
             <div class="rain-check-stat-card"><small>Weighted score /100 · not probability</small><div class="rain-check-stat"><?= is_numeric($rainConfirmation['weighted_score'] ?? null) ? h(number_format((float)$rainConfirmation['weighted_score'], 1) . '%') : '—' ?></div></div>
             <div class="rain-check-stat-card"><small>Intensity</small><div class="rain-check-stat"><?= h((string)($rainConfirmation['intensity'] ?? 'unconfirmed')) ?></div></div>
+            <div class="rain-check-stat-card"><small>Source weight available</small><div class="rain-check-stat"><?= h((string)($rainConfirmation['available_weight_percent'] ?? 0)) ?>%</div></div>
             <div class="rain-check-stat-card"><small>Updated</small><div class="rain-check-stat"><?= h((string)($rainConfirmation['updated_at'] ?? '—')) ?></div></div>
         </div>
         <div class="rain-check-table-wrap"><table class="rain-check-table"><thead><tr><th>Evidence source</th><th>Weight</th><th>Evidence score</th><th>Weighted points</th><th>Rate / detail</th><th>Valid time</th></tr></thead><tbody>
