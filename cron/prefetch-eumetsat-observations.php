@@ -837,7 +837,7 @@ foreach ($locations as $locationId) {
         require_once __DIR__ . '/../app/RainConfirmationService.php';
         $confirmation = (new RainConfirmationService($pdo, (int)$locationId))->refresh();
         printf(
-            "Weighted rain confirmation Location %s: %s (score=%s%%, sources=%s).\n",
+            "Weighted rain confirmation Location %s: %s (weighted score=%s/100, sources=%s).\n",
             $locationId,
             (string)$confirmation['status'],
             $confirmation['weighted_score'] === null ? 'n/a' : (string)$confirmation['weighted_score'],
