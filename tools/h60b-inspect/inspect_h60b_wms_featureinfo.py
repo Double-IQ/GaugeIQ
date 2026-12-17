@@ -6,6 +6,7 @@ This is a read-only integration probe. It does not change GaugeIQ's live radar.
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import re
 import sys
@@ -16,6 +17,10 @@ import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from math import log, tan, pi
 from pathlib import Path
+
+import numpy as np
+from netCDF4 import Dataset
+from pyproj import CRS, Transformer, Geod
 
 BASE = "https://view.eumetsat.int/geoserver/ows"
 LAYER = "msg_fes:h60b"
@@ -45,6 +50,7 @@ def main() -> int:
     parser.add_argument("--latitude", type=float, default=-32.9870)
     parser.add_argument("--longitude", type=float, default=27.9325)
     parser.add_argument("--radius-km", type=float, default=25.0)
+    parser.add_argument("--netcdf", type=Path, default=None, help="H60B NetCDF or .nc.gz file for native wet-pixel comparison")
     parser.add_argument("--out", type=Path, default=Path("storage/h60b-test/wms-feature-info.json"))
     args = parser.parse_args()
 
@@ -113,6 +119,79 @@ def main() -> int:
             "result": "response_received" if text_body and not looks_like_exception else "no_numeric_response_confirmed",
             "note": "A returned band/value must be interpreted and validated before production use."
         }
+
+        # Compare WMS output at actual native wet pixels from the same observation.
+        if args.netcdf:
+            import tempfile
+            source = args.netcdf
+            temp_path = None
+            if source.name.lower().endswith(".gz"):
+                temp = tempfile.NamedTemporaryFile(suffix=".nc", delete=False)
+                temp_path = Path(temp.name)
+                temp.close()
+                with gzip.open(source, "rb") as src, temp_path.open("wb") as dst:
+                    dst.write(src.read())
+                source = temp_path
+            try:
+                with Dataset(str(source), "r") as ds:
+                    ds.set_auto_maskandscale(False)
+                    rr_var = ds.variables["rr"]
+                    rr = np.asarray(rr_var[:], dtype=np.float64)
+                    rr = rr * float(getattr(rr_var, "scale_factor", 1.0)) + float(getattr(rr_var, "add_offset", 0.0))
+                    q = np.asarray(ds.variables["qind"][:], dtype=np.float64)
+                    rr[rr < 0] = np.nan
+                    q[q < 0] = np.nan
+                    height = float(getattr(ds, "satellite_altitude", 35785831.0))
+                    nx = np.asarray(ds.variables["nx"][:], dtype=np.float64) * height
+                    ny = np.asarray(ds.variables["ny"][:], dtype=np.float64) * height
+                    projection = CRS.from_proj4(str(getattr(ds, "gdal_projection")) + " +units=m +no_defs")
+                    forward = Transformer.from_crs(CRS.from_epsg(4326), projection, always_xy=True)
+                    inverse = Transformer.from_crs(projection, CRS.from_epsg(4326), always_xy=True)
+                    tx, ty = forward.transform(args.longitude, args.latitude)
+                    col0, row0 = int(np.argmin(abs(nx-tx))), int(np.argmin(abs(ny-ty)))
+                    rows, cols = np.where(np.isfinite(rr) & (rr >= 0.2) & np.isfinite(q) & (q >= 0))
+                    if len(rows):
+                        lons, lats = inverse.transform(nx[cols], ny[rows])
+                        _, _, distances = Geod(ellps="WGS84").inv(
+                            np.full(len(rows), args.longitude), np.full(len(rows), args.latitude), lons, lats)
+                        candidates = np.where(distances <= args.radius_km * 1000)[0]
+                        candidates = sorted(candidates, key=lambda k: distances[k])[:5]
+                    else:
+                        candidates = []
+                    probes = []
+                    for index in candidates:
+                        lat, lon = float(lats[index]), float(lons[index])
+                        px, py = forward.transform(lon, lat)
+                        radius = 2500.0
+                        bbox = [px-radius, py-radius, px+radius, py+radius]
+                        query = {
+                            "service": "WMS", "version": "1.3.0", "request": "GetFeatureInfo",
+                            "layers": LAYER, "query_layers": LAYER, "styles": "", "crs": "EPSG:3857",
+                            "bbox": ",".join(f"{v:.3f}" for v in bbox),
+                            "width": "101", "height": "101", "i": "50", "j": "50",
+                            "feature_count": "1", "buffer": "4", "info_format": "text/plain",
+                        }
+                        if observation_time:
+                            query["time"] = observation_time
+                        wet_body, wet_type = request(query)
+                        probes.append({
+                            "latitude": lat, "longitude": lon,
+                            "distance_from_target_km": round(float(distances[index])/1000, 2),
+                            "native_rainfall_mm_h": float(rr[rows[index], cols[index]]),
+                            "native_quality_percent": float(q[rows[index], cols[index]]),
+                            "wms_content_type": wet_type,
+                            "wms_response": wet_body.decode("utf-8", "replace").strip()[:1200],
+                        })
+                    result["native_wet_pixel_wms_probes"] = probes
+                    result["native_target_pixel"] = {
+                        "row": row0, "column": col0,
+                        "rainfall_mm_h": float(rr[row0, col0]),
+                        "quality_percent": float(q[row0, col0]),
+                    }
+            finally:
+                if temp_path:
+                    temp_path.unlink(missing_ok=True)
+            result["note"] = "WMS responses at native wet pixels are paired with rr/qind from the same observation; interpret returned bands before changing production classification."
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
