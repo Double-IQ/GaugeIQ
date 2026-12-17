@@ -74,7 +74,7 @@ def main() -> int:
     # NetCDF filename carries its actual observation slot, e.g. _20261217_1300_.
     sample_time = None
     if args.netcdf:
-        match = re.search(r"_(\\d{8})_(\\d{4})_", args.netcdf.name)
+        match = re.search(r"_(\d{8})_(\d{4})_", args.netcdf.name)
         if match:
             sample_time = datetime.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M").replace(tzinfo=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     observation_time = sample_time or latest_advertised_time
