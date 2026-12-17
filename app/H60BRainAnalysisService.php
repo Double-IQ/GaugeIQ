@@ -248,7 +248,7 @@ final class H60BRainAnalysisService
         ]);
         $download = @file_get_contents($url, false, $context);
         if (is_string($download) && strlen($download) > 20 &&
-            substr($download, 0, 2) === "\\x1f\\x8b") {
+            substr($download, 0, 2) === "\x1f\x8b") {
             $temporary = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
             if (file_put_contents($temporary, $download, LOCK_EX) === strlen($download) &&
                 @rename($temporary, $path)) {
