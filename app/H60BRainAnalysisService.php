@@ -239,14 +239,32 @@ final class H60BRainAnalysisService
         }
 
         $url = 'https://raw.githubusercontent.com/Double-IQ/GaugeIQ/h60b-data/latest.h60b.gz';
-        $context = stream_context_create([
-            'http' => [
-                'timeout' => 25,
-                'follow_location' => 1,
-                'user_agent' => 'GaugeIQ-H60B-Native-Grid/1.0',
-            ],
-        ]);
-        $download = @file_get_contents($url, false, $context);
+        $download = false;
+        if (function_exists('curl_init')) {
+            $curl = curl_init($url);
+            curl_setopt_array($curl, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_FOLLOWLOCATION => true,
+                CURLOPT_CONNECTTIMEOUT => 8,
+                CURLOPT_TIMEOUT => 25,
+                CURLOPT_USERAGENT => 'GaugeIQ-H60B-Native-Grid/1.0',
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+            ]);
+            $response = curl_exec($curl);
+            $status = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+            curl_close($curl);
+            if ($status === 200 && is_string($response)) $download = $response;
+        } else {
+            $context = stream_context_create([
+                'http' => [
+                    'timeout' => 25,
+                    'follow_location' => 1,
+                    'user_agent' => 'GaugeIQ-H60B-Native-Grid/1.0',
+                ],
+            ]);
+            $download = @file_get_contents($url, false, $context);
+        }
         if (is_string($download) && strlen($download) > 20 &&
             substr($download, 0, 2) === "\x1f\x8b") {
             $temporary = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
