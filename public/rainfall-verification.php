@@ -320,7 +320,7 @@ try {
     <?php else: ?>
         <div class="rain-check-grid">
             <div class="rain-check-stat-card"><small>Assessment</small><div class="rain-check-stat"><?= h((string)($rainConfirmation['status'] ?? 'unavailable')) ?></div></div>
-            <div class="rain-check-stat-card"><small>Evidence score · not probability</small><div class="rain-check-stat"><?= is_numeric($rainConfirmation['weighted_score'] ?? null) ? h(number_format((float)$rainConfirmation['weighted_score'], 1) . '%') : '—' ?></div></div>
+            <div class="rain-check-stat-card"><small>Weighted score /100 · not probability</small><div class="rain-check-stat"><?= is_numeric($rainConfirmation['weighted_score'] ?? null) ? h(number_format((float)$rainConfirmation['weighted_score'], 1) . '%') : '—' ?></div></div>
             <div class="rain-check-stat-card"><small>Intensity</small><div class="rain-check-stat"><?= h((string)($rainConfirmation['intensity'] ?? 'unconfirmed')) ?></div></div>
             <div class="rain-check-stat-card"><small>Updated</small><div class="rain-check-stat"><?= h((string)($rainConfirmation['updated_at'] ?? '—')) ?></div></div>
         </div>
