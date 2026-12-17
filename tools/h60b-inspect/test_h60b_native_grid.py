@@ -34,6 +34,9 @@ def main() -> int:
     if count == 0:
         raise SystemExit("Native grid unexpectedly contains no measurable wet pixels.")
 
+    records = records[records["qind"] >= 0.0]
+    if len(records) == 0:
+        raise SystemExit("Native grid has no wet pixels with valid qind quality values.")
     lat0 = math.radians(args.latitude)
     lat = np.radians(records["lat"].astype(np.float64))
     lon_delta = np.radians(records["lon"].astype(np.float64) - args.longitude)
