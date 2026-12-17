@@ -120,7 +120,7 @@ foreach ($monitorLocationIds as $nowcastLocationId) {
     try {
         $confirmation = (new RainConfirmationService($pdo, $nowcastLocationId))->refresh();
         echo sprintf(
-            "Rain confirmation (Location %d): %s, evidence=%s%%, sources=%s.\n",
+            "Rain confirmation (Location %d): %s, weighted score=%s/100, sources=%s.\n",
             $nowcastLocationId,
             (string)$confirmation['status'],
             $confirmation['weighted_score'] === null ? 'n/a' : (string)$confirmation['weighted_score'],
