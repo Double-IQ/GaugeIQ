@@ -840,7 +840,7 @@ foreach ($locations as $locationId) {
             "Weighted rain confirmation Location %s: %s (score=%s%%, sources=%s).\n",
             $locationId,
             (string)$confirmation['status'],
-            $confirmation['evidence_score_percent'] === null ? 'n/a' : (string)$confirmation['evidence_score_percent'],
+            $confirmation['weighted_score'] === null ? 'n/a' : (string)$confirmation['weighted_score'],
             implode(',', $confirmation['supporting_sources'])
         );
     } catch (Throwable $confirmationError) {
