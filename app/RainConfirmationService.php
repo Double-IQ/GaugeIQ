@@ -233,7 +233,7 @@ final class RainConfirmationService
         $proximity = $distance <= 15.0 ? 1.0 : max(0.0, (50.0 - $distance) / 35.0);
         // qind is a quality index, not a probability. It reduces the
         // influence of low-quality pixels without changing their measured rr.
-        $qualityFactor = max(0.25, $quality / 100.0);
+        $qualityFactor = $quality / 100.0;
         $score = round(self::rateScore($rate) * $proximity * $qualityFactor, 1);
 
         return [
