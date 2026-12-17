@@ -26,7 +26,7 @@ $h60bOnly = RainConfirmationService::evaluateEvidence(
 );
 assertRainConfirmation($h60bOnly['status'] === 'satellite_signal_only', 'H60B alone must remain a satellite-only signal.');
 assertRainConfirmation($h60bOnly['intensity'] === 'unconfirmed', 'H60B alone must never classify rain intensity.');
-assertRainConfirmation($h60bOnly['evidence_score_percent'] === 20.0, 'A missing ECMWF and recorded source must not cause H60B to be renormalised to 100%.');
+assertRainConfirmation($h60bOnly['weighted_score'] === 20.0, 'A missing ECMWF and recorded source must not cause H60B to be renormalised to 100%.');
 assertRainConfirmation($h60bOnly['available_weight_percent'] === 20, 'H60B-only evidence must report only 20% source coverage.');
 
 $ecmwfAndSatellite = RainConfirmationService::evaluateEvidence(
@@ -65,6 +65,6 @@ assertRainConfirmation($thresholdAgreement['status'] === 'strong_corroboration',
 
 $missing = RainConfirmationService::evaluateEvidence(null, null, null, $now);
 assertRainConfirmation($missing['status'] === 'insufficient_evidence', 'Missing sources must not be treated as dry weather.');
-assertRainConfirmation($missing['evidence_score_percent'] === null, 'Missing evidence must not be assigned a zero score.');
+assertRainConfirmation($missing['weighted_score'] === null, 'Missing evidence must not be assigned a zero score.');
 
 echo "Weighted rain-confirmation tests passed.\n";
