@@ -1414,7 +1414,7 @@ if ($current && !empty($current['observed_at'])) {
         </div>
         <footer class="mth-footer radar-card-footer">
             <span>G-IQ // SAT-01</span>
-            
+            <button type="button" class="mth-compact-toggle radar-compact-toggle" id="weatherMapLayersToggle" aria-expanded="true" aria-controls="weatherMapLayersContent" aria-label="Minimise Understanding the Layers" title="Minimise Understanding the Layers"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
             <span>OBSERVATION GUIDE</span>
         </footer>
     </section>
