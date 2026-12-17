@@ -2390,26 +2390,34 @@ updateNetworkDiagnostics();
             Number.isFinite(nearest) ? Math.round(nearest) + ' km' : '—';
         byId('rainfallRadarNearestAmount').textContent =
             intensity ? intensity.replace('_', ' ') + ' observed footprint' : 'No wet footprint detected';
-        byId('rainfallRadarTrendLabel').textContent = current ? 'OBSERVATION TIME' : 'PREVIOUS FRAME';
-        const movementLabels = {
-            closing: 'Moving closer',
-            receding: 'Moving away',
-            steady: 'Movement detected',
-        };
-        const movementAvailable = Object.prototype.hasOwnProperty.call(movementLabels, scans.movement_trend);
-        const movementValue = movementLabels[scans.movement_trend] || 'Insufficient observations';
+        byId('rainfallRadarTrendLabel').textContent = 'RAIN MOVEMENT';
+        const motion = scans.motion || {};
+        const closingSpeed = Number(motion.closing_speed_kmh);
+        let movementValue = 'Insufficient observations';
+        if (motion.status === 'approaching' && Number.isFinite(Number(motion.arrival_minutes))) {
+            movementValue = 'Approaching · ETA ' + Math.round(Number(motion.arrival_minutes)) + ' min';
+        } else if (Number.isFinite(closingSpeed) && closingSpeed >= 5) {
+            movementValue = 'Moving closer';
+        } else if (Number.isFinite(closingSpeed) && closingSpeed <= -5) {
+            movementValue = 'Moving away';
+        } else if (motion.status === 'stationary_or_unresolved') {
+            movementValue = 'Stationary / unresolved';
+        } else if (motion.status === 'movement_detected') {
+            movementValue = 'Movement detected';
+        }
         const movementElement = byId('rainfallRadarTrendValue');
-        movementElement.textContent = current ? (time || 'Latest available') : (time || movementValue);
-        movementElement.title = current ? 'Latest H60B observation time' : 'Previous H60B observation time';
-        movementElement.setAttribute('aria-label', current ? (time || 'Latest available') : (time || movementValue));
+        movementElement.textContent = movementValue;
+        movementElement.title = 'Observed footprint tracking · ' + (motion.observations || 0) + ' observations · ' + (motion.confidence || 'low') + ' confidence';
+        movementElement.setAttribute('aria-label', movementValue);
         document.querySelectorAll('.rainfall-radar-timeline,.rainfall-radar-consistency').forEach(el => {
             el.hidden = true;
         });
         renderCells(frame);
     }
 
-    scanButton.disabled = !scans.current;
+    scanButton.disabled = !scans.current || !scans.previous;
     if (!scans.current) scanButton.title = 'Waiting for a complete H60B observation set.';
+    else if (!scans.previous) scanButton.title = 'A previous H60B observation is not available yet.';
     scanButton.addEventListener('click', () => {
         if (!scans.previous) return;
         scanMode = scanMode === 'current' ? 'previous' : 'current';
