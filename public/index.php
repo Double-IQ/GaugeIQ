@@ -460,18 +460,30 @@ if ($current && !empty($current['observed_at'])) {
                     ? (float)$footprint['nearest_distance_km'] : null;
                 $bearing = is_array($footprint) && is_numeric($footprint['nearest_bearing_degrees'] ?? null)
                     ? (float)$footprint['nearest_bearing_degrees'] : null;
-                $intensity = is_array($footprint) ? (string)($footprint['nearest_intensity'] ?? '') : '';
-                $hasFootprint = $distance !== null && $bearing !== null &&
+                $intensity = is_array($footprint) ? (string)($footprint['dominant_intensity'] ?? '') : '';
+                $centroidLatitude = is_array($footprint) && is_numeric($footprint['centroid_latitude'] ?? null)
+                    ? (float)$footprint['centroid_latitude'] : null;
+                $centroidLongitude = is_array($footprint) && is_numeric($footprint['centroid_longitude'] ?? null)
+                    ? (float)$footprint['centroid_longitude'] : null;
+                $clusterDistance = $centroidLatitude !== null && $centroidLongitude !== null
+                    ? H60BRainIntelligence::distanceKm($latitude, $longitude, $centroidLatitude, $centroidLongitude)
+                    : null;
+                $clusterBearing = $centroidLatitude !== null && $centroidLongitude !== null
+                    ? H60BRainIntelligence::bearingDegrees($latitude, $longitude, $centroidLatitude, $centroidLongitude)
+                    : null;
+                $hasFootprint = $distance !== null && $bearing !== null && $clusterDistance !== null &&
+                    $clusterBearing !== null &&
                     in_array($intensity, ['light', 'moderate', 'heavy', 'very_heavy', 'extreme'], true);
                 $h60bRadarFrames[] = [
                     'time' => (string)($observedFrame['time'] ?? ''),
                     'nearest_rain_km' => $hasFootprint ? round($distance, 1) : null,
                     'nearest_rain_bearing_degrees' => $hasFootprint ? round($bearing, 1) : null,
-                    'nearest_rain_intensity' => $hasFootprint ? $intensity : null,
-                    'rain_cells' => $hasFootprint && $distance <= 50.0 ? [[
-                        'distance_km' => round($distance, 1),
-                        'bearing_degrees' => round($bearing, 1),
+                    'nearest_rain_intensity' => $hasFootprint ? (string)$footprint['nearest_intensity'] : null,
+                    'rain_cells' => $hasFootprint && $clusterDistance <= 50.0 ? [[
+                        'distance_km' => round($clusterDistance, 1),
+                        'bearing_degrees' => round($clusterBearing, 1),
                         'intensity' => $intensity,
+                        'pixel_count' => (int)($footprint['pixel_count'] ?? 0),
                     ]] : [],
                 ];
             }
