@@ -122,7 +122,7 @@ final class RainConfirmationService
         return [
             'status' => $status,
             'intensity' => $intensity,
-            'evidence_score_percent' => $score,
+            'weighted_score' => $score,
             'available_weight_percent' => $availableWeight,
             'supporting_sources' => $supporting,
             'rain_threshold_mm_per_hour' => self::WET_THRESHOLD_MM_PER_HOUR,
