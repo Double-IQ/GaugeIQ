@@ -1093,14 +1093,17 @@ function weatherFieldPair(readings, field) {
 }
 
 function weatherGradientScore(valid) {
-    // Sum absolute movement between successive timestamped readings so reversals
-    // contribute to volatility even when the first and last values are similar.
+    // Sum absolute movement between successive observations. Reversals count,
+    // and movement is normalised to a three-hour observation window.
     const components = [];
-    const add = (key, label, severity, evidence) => {
-        if (!Number.isFinite(severity)) return;
+    const add = (key, label, magnitude, trigger, maximum, unit, precision, evidence) => {
+        if (!Number.isFinite(magnitude) || !Number.isFinite(trigger) || !Number.isFinite(maximum)) return;
+        const severity = weatherSeverity(magnitude, trigger, maximum);
         components.push({
             key, label, weight: WEATHER_CHANGE_WEIGHTS[key],
-            severity: Math.max(0, Math.min(1, severity)), evidence
+            severity, magnitude, trigger,
+            excess: magnitude - trigger,
+            unit, precision, evidence
         });
     };
     const movement = field => {
@@ -1109,25 +1112,36 @@ function weatherGradientScore(valid) {
         let distance = 0;
         for (let i = 1; i < rows.length; i++) distance += Math.abs(rows[i][field] - rows[i - 1][field]);
         const hours = (rows[rows.length - 1].time - rows[0].time) / 3600000;
-        return hours > 0 ? { distance, hours, scaled: distance * 6 / hours } : null;
+        return hours > 0 ? { distance, hours, scaled: distance * 3 / hours } : null;
     };
 
     const pressure = movement('pressure');
-    if (pressure) add('pressure', 'Air pressure', weatherSeverity(pressure.distance / pressure.hours, weatherFormula('stability_trigger_pressure', 0.3), weatherFormula('stability_max_pressure', 1.5)), 'cumulative movement ' + pressure.distance.toFixed(1) + ' hPa (six-hour equivalent ' + pressure.scaled.toFixed(1) + ' hPa)');
+    if (pressure) {
+        const trigger = weatherFormula('stability_trigger_pressure', 0.3);
+        add('pressure', 'Air pressure', pressure.distance / pressure.hours, trigger,
+            weatherFormula('stability_max_pressure', 1.5), ' hPa/h', 2,
+            'cumulative pressure movement ' + pressure.distance.toFixed(1) + ' hPa');
+    }
+
     const definitions = [
-        ['temperature', 'Temperature', 'temperature', 1, 3, '°C'],
-        ['humidity', 'Humidity', 'humidity', 4, 12, '%'],
-        ['windSpeed', 'Wind speed', 'wind', 8, 20, ' km/h'],
-        ['rainfall', 'Rainfall', 'rain', 0.2, 2, ' mm'],
-        ['cloudCover', 'Cloud cover', 'cloud', 15, 50, '%']
+        ['temperature', 'Temperature', 'temperature', 1, 3, '°C', 1],
+        ['humidity', 'Humidity', 'humidity', 4, 12, '%', 0],
+        ['windSpeed', 'Wind speed', 'wind', 8, 20, ' km/h', 1],
+        ['rainfall', 'Rainfall', 'rain', 0.2, 2, ' mm', 2],
+        ['cloudCover', 'Cloud cover', 'cloud', 15, 50, '%', 0]
     ];
-    definitions.forEach(([key, label, field, trigger, max, unit]) => {
+    definitions.forEach(([key, label, field, fallbackTrigger, fallbackMax, unit, precision]) => {
         const item = movement(field);
-        if (item) add(key, label, weatherSeverity(item.scaled, weatherFormula('stability_trigger_' + ({
-            temperature: 'temperature', humidity: 'humidity', wind: 'wind_speed', rain: 'rainfall', cloud: 'cloud_cover'
-        }[field]), trigger), weatherFormula('stability_max_' + ({
-            temperature: 'temperature', humidity: 'humidity', wind: 'wind_speed', rain: 'rainfall', cloud: 'cloud_cover'
-        }[field]), max)), 'cumulative movement ' + item.distance.toFixed(1) + unit + ' (six-hour equivalent ' + item.scaled.toFixed(1) + unit + ')');
+        if (!item) return;
+        const configKey = {
+            temperature: 'temperature', humidity: 'humidity', wind: 'wind_speed',
+            rain: 'rainfall', cloud: 'cloud_cover'
+        }[field];
+        add(key, label, item.scaled,
+            weatherFormula('stability_trigger_' + configKey, fallbackTrigger),
+            weatherFormula('stability_max_' + configKey, fallbackMax),
+            unit, precision,
+            'cumulative movement ' + item.distance.toFixed(precision) + unit);
     });
 
     const directions = valid.filter(row => Number.isFinite(row.direction));
@@ -1135,7 +1149,10 @@ function weatherGradientScore(valid) {
         let distance = 0;
         for (let i = 1; i < directions.length; i++) distance += weatherCircularDifference(directions[i - 1].direction, directions[i].direction);
         const hours = (directions[directions.length - 1].time - directions[0].time) / 3600000;
-        if (hours > 0) add('windDirection', 'Wind direction', weatherSeverity(distance * 6 / hours, weatherFormula('stability_trigger_wind_direction', 20), weatherFormula('stability_max_wind_direction', 90)), 'cumulative shortest-angle movement ' + Math.round(distance) + '° (six-hour equivalent ' + (distance * 6 / hours).toFixed(1) + '°)');
+        if (hours > 0) add('windDirection', 'Wind direction', distance * 3 / hours,
+            weatherFormula('stability_trigger_wind_direction', 20),
+            weatherFormula('stability_max_wind_direction', 90), '°', 1,
+            'cumulative shortest-angle movement ' + Math.round(distance) + '°');
     }
 
     const spreads = valid.filter(row => Number.isFinite(row.temperature) && Number.isFinite(row.dewPoint))
@@ -1144,7 +1161,10 @@ function weatherGradientScore(valid) {
         let distance = 0;
         for (let i = 1; i < spreads.length; i++) distance += Math.abs(spreads[i].value - spreads[i - 1].value);
         const hours = (spreads[spreads.length - 1].time - spreads[0].time) / 3600000;
-        if (hours > 0) add('dewPointSpread', 'Temperature/dew-point gap', weatherSeverity(distance * 6 / hours, weatherFormula('stability_trigger_dew_point_spread', 1), weatherFormula('stability_max_dew_point_spread', 3)), 'cumulative gap movement ' + distance.toFixed(1) + '°C (six-hour equivalent ' + (distance * 6 / hours).toFixed(1) + '°C)');
+        if (hours > 0) add('dewPointSpread', 'Temperature/dew-point gap', distance * 3 / hours,
+            weatherFormula('stability_trigger_dew_point_spread', 1),
+            weatherFormula('stability_max_dew_point_spread', 3), '°C', 1,
+            'cumulative gap movement ' + distance.toFixed(1) + '°C');
     }
 
     const codes = valid.filter(row => Number.isFinite(row.weatherCode));
@@ -1152,10 +1172,10 @@ function weatherGradientScore(valid) {
         let distance = 0;
         for (let i = 1; i < codes.length; i++) distance += Math.abs(weatherCodeSeverity(codes[i].weatherCode) - weatherCodeSeverity(codes[i - 1].weatherCode));
         const hours = (codes[codes.length - 1].time - codes[0].time) / 3600000;
-        if (hours > 0) {
-            const scaled = distance * 6 / hours;
-            add('weatherCode', 'Reported weather condition', distance > 0 ? Math.max(0.25, weatherSeverity(scaled, weatherFormula('stability_trigger_weather_code', 1), weatherFormula('stability_max_weather_code', 5))) : 0, 'cumulative severity-category movement ' + distance.toFixed(1) + ' (six-hour equivalent ' + scaled.toFixed(1) + ')');
-        }
+        if (hours > 0) add('weatherCode', 'Reported weather condition', distance * 3 / hours,
+            weatherFormula('stability_trigger_weather_code', 1),
+            weatherFormula('stability_max_weather_code', 5), ' severity steps', 1,
+            'cumulative severity-category movement ' + distance.toFixed(1));
     }
 
     if (components.length < weatherFormula('stability_min_signals', 5)) return { score: null, components, coverage: components.length };
@@ -1279,7 +1299,7 @@ function weatherConditionsTrend(readings) {
 }
 
 function weatherLocalBaseline(readings, currentScore, latestTime) {
-    const windowHours = 6;
+    const windowHours = 3;
     const dayMs = 24 * 60 * 60 * 1000;
     const windowMs = windowHours * 60 * 60 * 1000;
     const historicalScores = [];
@@ -1297,7 +1317,7 @@ function weatherLocalBaseline(readings, currentScore, latestTime) {
     if (historicalScores.length < weatherFormula('baseline_min_windows', 5)) {
         return {
             count: historicalScores.length,
-            text: 'Building recent local baseline: ' + historicalScores.length + ' comparable six-hour windows available; at least ' + weatherFormula('baseline_min_windows', 5) + ' are needed.'
+            text: 'Building recent local baseline: ' + historicalScores.length + ' comparable three-hour windows available; at least ' + weatherFormula('baseline_min_windows', 5) + ' are needed.'
         };
     }
 
@@ -1345,7 +1365,7 @@ function validReadingsForWvi(readings, windowEnd) {
     return readings.filter(item => {
         const timestamp = weatherReadingTimestamp(item);
         return Number.isFinite(timestamp) &&
-            timestamp >= windowEnd - 6 * 3600000 &&
+            timestamp >= windowEnd - 3 * 3600000 &&
             timestamp <= windowEnd + 300000;
     });
 }
@@ -1512,7 +1532,7 @@ function updateAtmosphericWvi(result, readings, referenceTime) {
     const graphSvg = graphLine.closest('svg');
     if (graphSvg) {
         graphSvg.setAttribute('aria-label', points.length >= 2
-            ? 'WVI trend over the last 24 hours, based on ' + points.length + ' six-hour rolling scores'
+            ? 'WVI trend over the last 24 hours, based on ' + points.length + ' three-hour rolling scores'
             : 'WVI trend unavailable: insufficient historical readings');
     }
     if (gauge) gauge.setAttribute('aria-label', score === null
@@ -1555,7 +1575,7 @@ async function loadWeatherChange() {
                 ? latestAvailableTime
                 : (Number.isFinite(responseTime) ? responseTime : Date.now()));
         const latestTime = referenceTime;
-        const currentWindowStart = referenceTime - 6 * 60 * 60 * 1000;
+        const currentWindowStart = referenceTime - 6 * 60 * 60 * 1000;\n        const currentWviWindowStart = referenceTime - 3 * 60 * 60 * 1000;
         const inCurrentWindow = item => {
             const timestamp = weatherReadingTimestamp(item);
             return Number.isFinite(timestamp) && timestamp >= currentWindowStart && timestamp <= referenceTime + 300000;
@@ -1685,60 +1705,24 @@ async function loadWeatherChange() {
                 stabilityScoreFill.dataset.level = level;
             }
             const reasonsHtml = result.components
-                .filter(component => Number.isFinite(component.severity) && component.severity > 0)
+                .filter(component => Number.isFinite(component.severity) && component.severity > 0
+                    && Number.isFinite(component.excess) && component.excess > 0)
+                .sort((a, b) => b.contribution - a.contribution)
                 .map(component => {
-                    const pair = component.pair;
-                    const arrow = delta => delta > 0 ? '↑' : '↓';
-                    let description;
-
-                    if (pair && ['pressure', 'humidity', 'windSpeed', 'temperature', 'dewPointSpread', 'rainfall', 'cloudCover'].includes(component.key)) {
-                        const delta = Number(pair.delta);
-                        if (!Number.isFinite(delta) || delta === 0) return '';
-                        const unit = {
-                            pressure: ' hPa',
-                            humidity: '%',
-                            windSpeed: ' km/h',
-                            temperature: '°C',
-                            dewPointSpread: '°C',
-                            rainfall: ' mm',
-                            cloudCover: '%'
-                        }[component.key];
-                        const precision = component.key === 'humidity' || component.key === 'cloudCover' ? 0
-                            : component.key === 'rainfall' ? 2 : 1;
-                        let label = component.label;
-                        if (component.key === 'dewPointSpread') label = 'Temperature/dew-point gap';
-                        description = '<strong>' + label + '</strong>: <span class="weather-change-direction-arrow" aria-label="' +
-                            (delta > 0 ? 'increased' : 'decreased') + '">' + arrow(delta) + '</span> ' +
-                            Math.abs(delta).toFixed(precision) + unit;
-                    } else if (component.key === 'windDirection' && pair) {
-                        const shift = weatherCircularDifference(pair.first, pair.last);
-                        if (shift === 0) return '';
-                        description = '<strong>Wind direction</strong>: <span class="weather-change-direction-arrow" aria-label="direction shifted">↔</span> shifted by ' +
-                            Math.round(shift) + '°';
-                    } else {
-                        const evidence = String(component.evidence || '');
-                        const movementMatch = evidence.match(/^cumulative(?: shortest-angle| severity-category)? movement ([\d.]+)(.*?)(?: \(six-hour equivalent ([\d.]+)(.*?)\))?$/i);
-                        const gapMatch = evidence.match(/^cumulative gap movement ([\d.]+)(.*)$/i);
-                        const match = movementMatch || gapMatch;
-                        if (match) {
-                            const cumulative = match[1] + (match[2] || '');
-                            const equivalent = movementMatch && movementMatch[3]
-                                ? movementMatch[3] + (movementMatch[4] || '')
-                                : '—';
-                            return '<div class="weather-change-reason weather-change-detail">' +
-                                '<strong class="weather-change-detail-title">' + component.label + '</strong>' +
-                                '<div class="weather-change-detail-values">' +
-                                '<span class="weather-change-detail-cumulative"><small>Cumulative</small><b>' + cumulative + '</b></span>' +
-                                '<span class="weather-change-detail-equivalent"><small>6-hour equivalent</small><b>' + equivalent + '</b></span>' +
-                                '</div></div>';
-                        }
-                        description = '<strong>' + component.label + '</strong>: ' + evidence;
-                    }
-
-                    return description ? '<div class="weather-change-reason"><span>' + description + '</span></div>' : '';
+                    const precision = Number.isFinite(component.precision) ? component.precision : 1;
+                    const excess = component.excess.toFixed(precision);
+                    return '<div class="weather-change-reason weather-change-excess"><strong>' +
+                        component.label + '</strong><span class="weather-change-excess-value">+' +
+                        excess + (component.unit || '') + '</span></div>';
                 }).join('');
             reasonsElement.replaceChildren(summaryElement);
-            reasonsElement.insertAdjacentHTML('beforeend', reasonsHtml);
+            if (reasonsHtml) reasonsElement.insertAdjacentHTML('beforeend', reasonsHtml);
+            else {
+                const quiet = document.createElement('div');
+                quiet.className = 'weather-change-reason weather-change-no-excess';
+                quiet.textContent = 'No weather signals are above their normal movement thresholds.';
+                reasonsElement.appendChild(quiet);
+            }
             const stabilityRow = document.querySelector('.temperature-stability-row');
             const thresholdValue = stabilityRow?.dataset.weatherStabilityAlertThreshold;
             const alertThreshold = thresholdValue === undefined || thresholdValue === ''
@@ -1886,20 +1870,6 @@ document.querySelectorAll('.history-range-button').forEach(button => {
         loadHistory(Math.min(720, Number(button.dataset.hours) || 24));
     });
 });
-
-const weatherChangeReasonsToggle = document.getElementById('weatherChangeReasonsToggle');
-const weatherChangeReasonsPanel = document.getElementById('weatherChangeReasons');
-if (weatherChangeReasonsToggle && weatherChangeReasonsPanel) {
-    weatherChangeReasonsToggle.addEventListener('click', () => {
-        const willShow = weatherChangeReasonsPanel.hidden;
-        weatherChangeReasonsPanel.hidden = !willShow;
-        weatherChangeReasonsToggle.setAttribute('aria-expanded', String(willShow));
-        weatherChangeReasonsToggle.setAttribute('aria-label', willShow ? 'Hide Weather Volatility Index reasons' : 'Show Weather Volatility Index reasons');
-        weatherChangeReasonsToggle.title = willShow ? 'Hide information' : 'More information';
-        const label = document.getElementById('weatherChangeReasonsButtonLabel');
-        if (label) label.textContent = willShow ? 'Less information' : 'More information';
-    });
-}
 
 const conditionsTrendReasonsToggle = document.getElementById('conditionsTrendReasonsToggle');
 const conditionsTrendReasonsPanel = document.getElementById('conditionsTrendReasons');
