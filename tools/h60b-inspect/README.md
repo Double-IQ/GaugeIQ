@@ -65,3 +65,16 @@ The automated sample for 15:00 UTC reported:
 - The target WMS response was `RGB = 223,242,190`; this is a rendered colour, not a rainfall rate.
 
 **Implementation decision:** use the H-SAF native NetCDF `rr` and `qind` fields for numeric rain confirmation. Keep the WMS layer for visual display only. A target pixel reading of zero with low surrounding quality must not be reported as a confirmed dry area; nearby native rainfall and quality need to be considered separately.
+
+
+## Production native-grid pipeline
+
+The inspection workflow now runs at :09 and :39 UTC and publishes the newest successfully decoded native observation to the `h60b-data` branch. The branch is intentionally force-updated and contains only the latest compressed grid and its metadata; it is not a historical archive.
+
+- `export_h60b_native_grid.py` decodes native `rr` using the file's scale/offset, preserves the `qind` quality index, geolocates every measurable pixel using the NetCDF geostationary projection, and exports pixels at or above 0.2 mm/h.
+- The compressed binary grid is published as `latest.h60b.gz`; the adjacent `latest.json` identifies its observation time, threshold, units and record format.
+- GaugeIQ's scheduled EUMETSAT prefetch job downloads and caches this grid. `H60BNativeGrid` finds the nearest measurable native pixel for each configured location within 50 km.
+- Rain Confirmation accepts H60B evidence only when `measurement_source=native_netcdf` and `numeric_rainfall_available=true`. It uses the native rainfall rate, pixel distance and qind quality index. Rendered WMS RGB responses are excluded from numeric confirmation.
+- If the native file is delayed or unavailable, GaugeIQ retains the visual WMS diagnostics but marks native numeric rainfall unavailable; it does not silently treat rendered colours as measurements.
+
+The latest-grid branch is public because the H-SAF product is freely redistributable under CC-BY-4.0. GaugeIQ must retain the H-SAF/EUMETSAT acknowledgement wherever native H60B data is presented.
