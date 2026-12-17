@@ -62,7 +62,8 @@ function animateCompactCard(card, content, wasCompact, applyState) {
 
 // Credits card uses the same compact footer control as Rainfall Radar and remembers its state.
 (() => {
-    const card = document.querySelector('.weather-map-credits-card');
+    const creditCards = document.querySelectorAll('.weather-map-credits-card');
+    const card = creditCards.length ? creditCards[creditCards.length - 1] : null;
     const toggle = document.getElementById('weatherMapCreditsToggle');
     if (!card || !toggle) return;
     const storageKey = 'gaugeiq.weatherMapCredits.minimized';

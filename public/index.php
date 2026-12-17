@@ -1399,21 +1399,23 @@ if ($current && !empty($current['observed_at'])) {
         <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles">Tiles: —/—</span><span id="weatherMapPrefetchLabel">Data: —</span></div>
     </section>
 
-    <section class="weather-map-credits-card" aria-labelledby="weatherMapCreditsTitle">
+    <section class="weather-map-credits-card weather-map-layer-guide-card" aria-labelledby="weatherMapLayersTitle">
         <div class="weather-map-credits-heading">
-            <span class="weather-map-credits-kicker">TRANSPARENCY &amp; SOURCES</span>
-            <h2 class="weather-map-credits-title" id="weatherMapCreditsTitle">Credits &amp; Data Sources</h2>
+            <span class="weather-map-credits-kicker">SATELLITE OBSERVATION GUIDE</span>
+            <h2 class="weather-map-credits-title" id="weatherMapLayersTitle">Understanding the Layers</h2>
         </div>
-        <div class="weather-map-credits-content" id="weatherMapCreditsContent">
-            <div class="weather-map-inline-attribution" aria-label="Map and satellite data attribution">
-                <a href="https://cloudless.eox.at/" target="_blank" rel="noopener noreferrer">EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017)</a>
-                · <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">Contains modified EUMETSAT Meteosat data (2026)</a>
+        <div class="weather-map-credits-content" id="weatherMapLayersContent">
+            <div class="weather-map-inline-attribution">
+                <p><strong>Cloud layer</strong><br>Shows observed cloud cover captured by the Meteosat satellite. It is an image of atmospheric conditions as detected at the observation time, not a forecast of where clouds will move.</p>
+                <p><strong>Precipitation layer</strong><br>Shows satellite-derived precipitation estimates. The H60B product uses measurements from the satellite's sensors and a retrieval algorithm to estimate rainfall rate. It is not a direct rain-gauge measurement, and estimates can be uncertain—especially over coastlines, beneath thick cloud, or where the product quality is low.</p>
+                <p><strong>How the satellite view works</strong><br>GaugeIQ retrieves available observation imagery, prepares map tiles for the selected area and displays the timestamped frames in sequence. Each frame represents a real observation; missing observations are not interpolated. Feed delay can occur while the satellite product is processed and published. Cloud appearance and estimated precipitation are separate products and should not be interpreted as the same measurement.</p>
+                <p><strong>Reading the rainfall estimate</strong><br>Precipitation colours represent estimated intensity, not guaranteed rainfall at the ground. Compare the layer with local recorded rainfall and forecast guidance before drawing conclusions. A single pixel or frame is not enough to confirm rainfall at a location.</p>
             </div>
         </div>
         <footer class="mth-footer radar-card-footer">
             <span>G-IQ // SAT-01</span>
-            <button type="button" class="mth-compact-toggle radar-compact-toggle" id="weatherMapCreditsToggle" aria-expanded="true" aria-controls="weatherMapCreditsContent" aria-label="Minimise Credits &amp; Data Sources" title="Minimise Credits &amp; Data Sources"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
-            <span>SATELLITE TELEMETRY</span>
+            
+            <span>OBSERVATION GUIDE</span>
         </footer>
     </section>
 
@@ -1639,7 +1641,7 @@ if ($current && !empty($current['observed_at'])) {
             <div class="chart-block"><h3>Wind speed</h3><canvas id="windChart" height="220"></canvas></div>
         </div>
     </section>
-    <p class="mth-note tide-source-attribution" id="mthTideAttribution" hidden></p>
+
     <dialog id="notificationRepairDialog" class="notification-repair-dialog" aria-labelledby="notificationRepairTitle">
         <div class="notification-repair-content">
             <button id="notificationRepairClose" class="notification-repair-close" type="button" aria-label="Close">×</button>
@@ -1651,6 +1653,25 @@ if ($current && !empty($current['observed_at'])) {
             <button id="notificationRepairButton" type="button">Repair connection</button>
         </div>
     </dialog>
+    <section class="weather-map-credits-card" aria-labelledby="weatherMapCreditsTitle">
+        <div class="weather-map-credits-heading">
+            <span class="weather-map-credits-kicker">TRANSPARENCY &amp; SOURCES</span>
+            <h2 class="weather-map-credits-title" id="weatherMapCreditsTitle">Credits &amp; Data Sources</h2>
+        </div>
+        <div class="weather-map-credits-content" id="weatherMapCreditsContent">
+            <div class="weather-map-inline-attribution" aria-label="Map, satellite and coastal data attribution">
+                <p><strong>Map imagery</strong><br><a href="https://cloudless.eox.at/" target="_blank" rel="noopener noreferrer">EOxCloudless by EOX IT Services GmbH</a> — contains modified Copernicus Sentinel data (2016–2017).</p>
+                <p><strong>Satellite observations</strong><br>Contains modified EUMETSAT Meteosat data (2026). <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">EUMETSAT</a>.</p>
+                <p><strong>Tide predictions</strong><br><span id="mthTideAttribution" class="tide-source-attribution">Attribution supplied with the selected tide-station data.</span></p>
+                <p><strong>Slack-water information</strong><br>Slack-water timing and related coastal information are provided by Slackwater.</p>
+            </div>
+        </div>
+        <footer class="mth-footer radar-card-footer">
+            <span>G-IQ // DATA-01</span>
+            <button type="button" class="mth-compact-toggle radar-compact-toggle" id="weatherMapCreditsToggle" aria-expanded="true" aria-controls="weatherMapCreditsContent" aria-label="Minimise Credits &amp; Data Sources" title="Minimise Credits &amp; Data Sources"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
+            <span>DATA TRANSPARENCY</span>
+        </footer>
+    </section>
     <p id="status" class="status"></p>
 </main>
 <?php
