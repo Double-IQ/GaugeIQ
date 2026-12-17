@@ -78,6 +78,32 @@ final class H60BRainAnalysisService
                 600.0,
                 80.0
             );
+
+            // At zoom 2, a 1024px H60B tile represents roughly 8–10 km per
+            // source pixel around southern Africa. A stride of 2 can skip a
+            // narrow local rain cell, so rescan at native pixel resolution
+            // whenever the coarse pass finds no footprint inside the radar's
+            // 50 km display range.
+            $coarseFootprint = $analysis['footprint'];
+            if (!is_array($coarseFootprint) ||
+                !is_numeric($coarseFootprint['nearest_distance_km'] ?? null) ||
+                (float)$coarseFootprint['nearest_distance_km'] > 50.0) {
+                $fineAnalysis = H60BRainIntelligence::analyseFrameTiles(
+                    $tiles,
+                    $time,
+                    $latitude,
+                    $longitude,
+                    1,
+                    600.0,
+                    80.0
+                );
+                $fineFootprint = $fineAnalysis['footprint'];
+                if (is_array($fineFootprint) &&
+                    (!is_array($coarseFootprint) ||
+                     (float)$fineFootprint['nearest_distance_km'] < (float)$coarseFootprint['nearest_distance_km'])) {
+                    $analysis = $fineAnalysis;
+                }
+            }
             $frames[] = [
                 'time' => $time,
                 'footprint' => $analysis['footprint'],
