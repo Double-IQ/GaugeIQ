@@ -80,7 +80,7 @@ final class H60BNativeGrid
                 $rate = (float)$pixel['rate'];
                 $quality = (float)$pixel['quality'];
                 if (!is_finite($lat) || !is_finite($lon) || !is_finite($rate) ||
-                    $rate < RainConfirmationService::WET_THRESHOLD_MM_PER_HOUR) {
+                    $rate < 0.2) {
                     continue;
                 }
                 foreach ($locations as $id => $point) {
