@@ -173,7 +173,6 @@ if ($ecmwfRequested) {
 }
 
 $confirmationKey = 'rain_confirmation';
-if (isset($_GET['location']) && (int)$_GET['location'] === 2) $confirmationKey = 'rain_confirmation_location_2';
 $confirmationStmt = $pdo->prepare("SELECT value FROM gaugeiq_settings WHERE `key` = ? LIMIT 1");
 $confirmationStmt->execute([$confirmationKey]);
 $confirmationRaw = $confirmationStmt->fetchColumn();
