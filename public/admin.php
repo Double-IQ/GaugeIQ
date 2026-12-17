@@ -125,6 +125,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
     </div>
     <nav class="admin-console-nav" aria-label="Admin navigation">
         <a class="admin-console-link" href="./">Back to GaugeIQ</a>
+        <a class="admin-console-link" href="rainfall-verification.php">Rainfall verification</a>
         <a class="admin-console-link admin-signout" href="logout.php">Sign out</a>
     </nav>
 </header>
