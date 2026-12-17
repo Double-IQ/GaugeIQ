@@ -33,7 +33,7 @@ $ecmwfAndSatellite = RainConfirmationService::evaluateEvidence(
     ['score' => 100.0],
     $now
 );
-assertRainConfirmation($ecmwfAndSatellite['status'] === 'corroborated_rain', 'Two agreeing sources should be identified as corroborated.');
+assertRainConfirmation($ecmwfAndSatellite['status'] === 'possible_rain', 'ECMWF and H60B without recorded rainfall should remain a possible-rain signal, not confirmation.');
 assertRainConfirmation($ecmwfAndSatellite['intensity'] === 'unconfirmed', 'Without recorded rainfall, high intensity must remain unconfirmed.');
 
 $traceRecorded = RainConfirmationService::evaluateEvidence(
