@@ -160,7 +160,7 @@ For each available signal, GaugeIQ calculates a severity from 0 to 1, applies it
 
 `wviScore = changeScore`
 
-The WVI is rounded to one decimal place and limited to the 0–10 range. Missing readings are excluded rather than treated as zero. Current provisional signal weights and thresholds are documented in the dashboard's **More information** disclosure. These engineering thresholds have not yet been statistically calibrated, so WVI should be interpreted as an indicator of recent change rather than a calibrated risk prediction.
+The WVI is rounded to one decimal place and limited to the 0–10 range. Missing readings are excluded rather than treated as zero. Signal weights and trigger/full-severity thresholds remain configurable through the existing weather-formula settings. These engineering thresholds have not yet been statistically calibrated, so WVI should be interpreted as an indicator of recent change rather than a calibrated risk prediction.
 
 The contributing-signal list is visible directly in the card. It omits signals at or below their configured trigger and displays only the positive excess, without exposing the raw cumulative movement or trigger values.
 
