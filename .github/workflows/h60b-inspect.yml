@@ -11,8 +11,12 @@ on:
       - "tools/h60b-inspect/**"
       - ".github/workflows/h60b-inspect.yml"
 
+concurrency:
+  group: hsaf-h60b-native-publish
+  cancel-in-progress: true
+
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   inspect:
