@@ -83,7 +83,7 @@ final class H60BNativeGrid
                     $rate = (float)$values[$offset + 2];
                     $quality = (float)$values[$offset + 3];
                     if (!is_finite($lat) || !is_finite($lon) || !is_finite($rate) ||
-                        $rate < 0.2) {
+                        !is_finite($quality) || $quality < 0.0 || $rate < 0.2) {
                         continue;
                     }
                     foreach ($locations as $id => $point) {
