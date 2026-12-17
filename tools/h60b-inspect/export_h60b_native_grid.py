@@ -46,6 +46,9 @@ def main() -> int:
 
     try:
         with Dataset(str(temporary), "r") as ds:
+            # Decode the file's scale_factor exactly once below; netCDF4's
+            # automatic mask/scale must remain disabled for raw source values.
+            ds.set_auto_maskandscale(False)
             rr_var = ds.variables["rr"]
             rr_raw = np.asarray(rr_var[:], dtype=np.float32)
             rr = rr_raw * np.float32(getattr(rr_var, "scale_factor", 1.0)) + np.float32(getattr(rr_var, "add_offset", 0.0))
