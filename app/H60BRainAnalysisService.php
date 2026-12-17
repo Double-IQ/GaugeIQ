@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/H60BRainIntelligence.php';
+require_once __DIR__ . '/H60BNativeGrid.php';
 require_once __DIR__ . '/WeatherMapRegionSettings.php';
 
 /**
@@ -35,6 +36,86 @@ final class H60BRainAnalysisService
             throw new RuntimeException('GaugeIQ location coordinates are not configured.');
         }
         [$latitude, $longitude] = $coordinates;
+
+        // Prefer the native H-SAF NetCDF rr/qind grid. The WMS image remains
+        // available for map presentation, but rendered RGB pixels are never
+        // accepted as numeric rainfall evidence.
+        $nativeGridPath = $this->nativeGridPath();
+        if ($nativeGridPath !== null) {
+            $nativeResults = H60BNativeGrid::nearestWetPixels(
+                $nativeGridPath,
+                [$locationId => ['latitude' => $latitude, 'longitude' => $longitude]],
+                50.0
+            );
+            $native = $nativeResults[$locationId] ?? null;
+            if (is_array($native)) {
+                $nearest = is_array($native['nearest_wet_pixel'] ?? null)
+                    ? $native['nearest_wet_pixel']
+                    : null;
+                $footprint = null;
+                if ($nearest !== null) {
+                    $rate = (float)$nearest['rainfall_mm_per_hour'];
+                    $intensity = match (true) {
+                        $rate <= 1.0 => 'light',
+                        $rate <= 2.0 => 'moderate',
+                        $rate <= 5.0 => 'heavy',
+                        $rate <= 10.0 => 'very_heavy',
+                        default => 'extreme',
+                    };
+                    $footprint = [
+                        'nearest_distance_km' => (float)$nearest['distance_km'],
+                        'nearest_intensity' => $intensity,
+                        'dominant_intensity' => $intensity,
+                        'nearest_rainfall_mm_per_hour' => $rate,
+                        'nearest_quality_index_percent' => $nearest['quality_index_percent'],
+                        'pixel_count' => (int)$native['wet_pixels_within_radius'],
+                        'centroid_latitude' => (float)$nearest['latitude'],
+                        'centroid_longitude' => (float)$nearest['longitude'],
+                    ];
+                }
+                $observationTime = (string)$native['observation_time'];
+                $frames = [['time' => $observationTime, 'footprint' => $footprint]];
+                $motion = H60BRainIntelligence::trackFrames(
+                    $footprint === null ? [] : $frames,
+                    $latitude,
+                    $longitude
+                );
+                $payload = [
+                    'source' => 'EUMETSAT H-SAF H60B native NetCDF observation',
+                    'method' => 'native rr (mm/h) and qind (%) decoded from H60B NetCDF; nearest wet pixel within 50 km',
+                    'measurement_source' => 'native_netcdf',
+                    'numeric_rainfall_available' => true,
+                    'location_id' => $locationId,
+                    'location' => ['latitude' => $latitude, 'longitude' => $longitude],
+                    'published_at' => $observationTime,
+                    'updated_at' => gmdate('c'),
+                    'frame_count' => 1,
+                    'wet_frame_count' => $footprint === null ? 0 : 1,
+                    'frames' => $frames,
+                    'motion' => $motion,
+                    'native_observation' => [
+                        'valid_at' => $observationTime,
+                        'coverage_radius_km' => 50.0,
+                        'wet_pixel_count_global' => (int)$native['wet_pixel_count_global'],
+                        'wet_pixels_within_radius' => (int)$native['wet_pixels_within_radius'],
+                        'nearest_wet_pixel' => $nearest,
+                        'target_pixel' => null,
+                    ],
+                    'alert_eligible' => false,
+                ];
+                $key = $locationId === 2 ? 'h60b_rain_intelligence_location_2' : 'h60b_rain_intelligence';
+                $this->saveSetting($key, json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+                $this->saveSetting(
+                    $locationId === 2 ? 'h60b_rain_intelligence_updated_at_location_2' : 'h60b_rain_intelligence_updated_at',
+                    (string)$payload['updated_at']
+                );
+                return $payload;
+            }
+        }
+
+        // Native data is not yet available (for example, the upstream FTP
+        // publication is delayed). Keep the WMS-derived visual footprint for
+        // map diagnostics, but mark it explicitly as non-numeric below.
         $bounds = WeatherMapRegionSettings::get($this->pdo, $locationId, $this->config);
         $regionHash = hash('sha256', json_encode($bounds, JSON_THROW_ON_ERROR));
         $preparedDir = rtrim($this->cacheRoot, '/') . '/prepared';
@@ -118,7 +199,9 @@ final class H60BRainAnalysisService
         $wetFrames = count($motionFrames);
         $payload = [
             'source' => 'EUMETSAT H-SAF H60B precipitation observation',
-            'method' => 'original H60B WMS source-palette classification and observed footprint tracking',
+            'method' => 'visual WMS source-palette classification only; not numeric rainfall',
+            'measurement_source' => 'wms_rendered_image',
+            'numeric_rainfall_available' => false,
             'location_id' => $locationId,
             'location' => ['latitude' => $latitude, 'longitude' => $longitude],
             'published_at' => (string)($published['publishedAt'] ?? ''),
@@ -138,6 +221,45 @@ final class H60BRainAnalysisService
         );
 
         return $payload;
+    }
+
+    /**
+     * Download the latest published native H60B grid from the private-to-app
+     * data branch. The branch contains only the latest compressed observation.
+     */
+    private function nativeGridPath(): ?string
+    {
+        $directory = rtrim($this->cacheRoot, '/') . '/native';
+        if (!is_dir($directory) && !@mkdir($directory, 0750, true) && !is_dir($directory)) {
+            return null;
+        }
+        $path = $directory . '/latest.h60b.gz';
+        if (is_file($path) && (int)(filemtime($path) ?: 0) >= time() - 15 * 60) {
+            return $path;
+        }
+
+        $url = 'https://raw.githubusercontent.com/Double-IQ/GaugeIQ/h60b-data/latest.h60b.gz';
+        $context = stream_context_create([
+            'http' => [
+                'timeout' => 25,
+                'follow_location' => 1,
+                'user_agent' => 'GaugeIQ-H60B-Native-Grid/1.0',
+            ],
+        ]);
+        $download = @file_get_contents($url, false, $context);
+        if (is_string($download) && strlen($download) > 20 &&
+            substr($download, 0, 2) === "\\x1f\\x8b") {
+            $temporary = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
+            if (file_put_contents($temporary, $download, LOCK_EX) === strlen($download) &&
+                @rename($temporary, $path)) {
+                return $path;
+            }
+            @unlink($temporary);
+        }
+
+        return is_file($path) && (int)(filemtime($path) ?: 0) >= time() - 3 * 3600
+            ? $path
+            : null;
     }
 
     private function locationCoordinates(int $locationId): ?array
