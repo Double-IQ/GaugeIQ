@@ -28,7 +28,7 @@ final class RainConfirmationService
         $observations = $this->recentRecordedRainfall($now);
 
         $ecmwf = $this->ecmwfEvidence($nowcast, $now);
-        $recorded = $this->recordedEvidence($observations);
+        $recorded = $this->recordedEvidence($observations, $now);
         $satellite = $this->h60bEvidence($h60b, $now);
         $result = self::evaluateEvidence($ecmwf, $recorded, $satellite, $now);
         $result['location_id'] = $this->locationId;
@@ -92,10 +92,12 @@ final class RainConfirmationService
             $status = 'no_rain_signal';
             if (count($supporting) >= 2 && $score !== null && $score >= 35.0) {
                 $status = count($supporting) === 3 ? 'strong_corroboration' : 'corroborated_rain';
-            } elseif ($score !== null && $score >= 25.0) {
-                $status = 'possible_rain';
             } elseif ($recordedWet) {
                 $status = 'rain_recorded';
+            } elseif (count($supporting) >= 2 && $score !== null && $score >= 25.0) {
+                $status = 'possible_rain';
+            } elseif (count($supporting) === 1) {
+                $status = $supporting[0] === 'h60b' ? 'satellite_signal_only' : ($supporting[0] === 'ecmwf' ? 'model_guidance_only' : 'single_source_signal');
             }
         }
 
@@ -137,7 +139,7 @@ final class RainConfirmationService
         ];
     }
 
-    private function recordedEvidence(array $rows): ?array
+    private function recordedEvidence(array $rows, int $now): ?array
     {
         if ($rows === []) return null;
         $total = 0.0;
@@ -151,7 +153,7 @@ final class RainConfirmationService
             $timestamp = strtotime((string)($row['observed_at'] ?? ''));
             if ($timestamp !== false) $latest = $latest === null ? $timestamp : max($latest, $timestamp);
         }
-        if ($count === 0 || $latest === null || time() - $latest > 90 * 60) return null;
+        if ($count === 0 || $latest === null || $now - $latest > 90 * 60) return null;
         // The provider values are interval amounts. A fixed three-hour window
         // avoids turning one isolated interval into an exaggerated hourly rate.
         $rate = $total / 3.0;
