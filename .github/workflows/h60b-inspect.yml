@@ -68,6 +68,9 @@ jobs:
       - name: Export native H60B rainfall and quality grid
         run: python tools/h60b-inspect/export_h60b_native_grid.py "$H60B_SAMPLE" --out storage/h60b-test/native
 
+      - name: Verify native grid values against source wet pixels
+        run: python tools/h60b-inspect/test_h60b_native_grid.py storage/h60b-test/native/latest.h60b.gz storage/h60b-test/wms-feature-info.json --latitude -32.9870 --longitude 27.9325
+
       - name: Publish latest native grid for GaugeIQ production
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
