@@ -169,7 +169,7 @@ def main() -> int:
                     for index in candidates:
                         lat, lon = float(lats[index]), float(lons[index])
                         px, py = forward.transform(lon, lat)
-                        radius = 2500.0
+                        radius = radius_m  # Match the target query scale; avoid zoom-dependent WMS sampling
                         bbox = [px-radius, py-radius, px+radius, py+radius]
                         query = {
                             "service": "WMS", "version": "1.3.0", "request": "GetFeatureInfo",
