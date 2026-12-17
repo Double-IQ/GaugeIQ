@@ -479,7 +479,10 @@ if ($current && !empty($current['observed_at'])) {
                 $h60bRadarActive = true;
                 $h60bRadarMotion = is_array($h60bSnapshot['motion'] ?? null) ? $h60bSnapshot['motion'] : [];
                 $motionStatus = (string)($h60bRadarMotion['status'] ?? '');
-                $rainTrend = $motionStatus === 'approaching' ? 'closing' : ($motionStatus === 'movement_detected' ? 'steady' : 'not_assessed');
+                $closingSpeed = is_numeric($h60bRadarMotion['closing_speed_kmh'] ?? null) ? (float)$h60bRadarMotion['closing_speed_kmh'] : null;
+                $rainTrend = $motionStatus === 'approaching' || ($closingSpeed !== null && $closingSpeed >= 5.0)
+                    ? 'closing'
+                    : (($closingSpeed !== null && $closingSpeed <= -5.0) ? 'receding' : ($motionStatus === 'movement_detected' ? 'steady' : 'not_assessed'));
                 $rainfallNowcast = [
                     'source' => 'EUMETSAT H-SAF H60B observed precipitation',
                     'status' => 'observed',
@@ -1429,7 +1432,7 @@ if ($current && !empty($current['observed_at'])) {
                         </g>
                     </svg>
                     </div>
-                    <script type="application/json" id="rainfallRadarScanData"><?= json_encode(['current' => $radarCurrentFrame, 'previous' => $h60bRadarActive ? ($nowcastFrames[1] ?? null) : $radarFrame, 'movement_trend' => (string)($rainfallNowcast['rain_footprint_trend'] ?? 'not_assessed')], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
+                    <script type="application/json" id="rainfallRadarScanData"><?= json_encode(['current' => $radarCurrentFrame, 'previous' => $h60bRadarActive ? ($nowcastFrames[1] ?? null) : $radarFrame, 'movement_trend' => (string)($rainfallNowcast['rain_footprint_trend'] ?? 'not_assessed'), 'motion' => $h60bRadarMotion], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
                     <div class="rainfall-radar-legend">
                         <span><i class="rainfall-legend-low"></i>Light</span><span><i class="rainfall-legend-mid"></i>Moderate</span><span><i class="rainfall-legend-high"></i>Heavy+</span>
                     </div>
@@ -1450,7 +1453,7 @@ if ($current && !empty($current['observed_at'])) {
                     </div>
                 </div>
                 <?php if ($radarCells === []): ?>
-                    <p class="rainfall-radar-empty"><?= $h60bRadarActive ? 'No classified H60B precipitation footprint within the 50 km radar display range.' : 'Waiting for the next complete H60B observation set.' ?></p>
+                    <p class="rainfall-radar-empty" id="rainfallRadarEmpty"><?= $h60bRadarActive ? 'No classified H60B precipitation footprint within the 50 km radar display range.' : 'Waiting for the next complete H60B observation set.' ?></p>
                 <?php endif; ?>
             <?php if ($showForecastScan): ?>
             <div class="rainfall-radar-timeline">
