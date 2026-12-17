@@ -49,8 +49,13 @@ try {
         exit;
     }
 
-    $updatedAt = strtotime((string)($snapshot['updated_at'] ?? ''));
-    $fresh = $updatedAt !== false && $updatedAt >= time() - 3 * 3600;
+    $freshnessValue = ($snapshot['numeric_rainfall_available'] ?? false) === true
+        ? (string)($snapshot['native_observation']['valid_at'] ?? '')
+        : (string)($snapshot['updated_at'] ?? '');
+    $freshnessTimestamp = strtotime($freshnessValue);
+    $fresh = $freshnessTimestamp !== false &&
+        $freshnessTimestamp >= time() - 3 * 3600 &&
+        $freshnessTimestamp <= time() + 900;
     echo json_encode([
         'source' => $snapshot['source'],
         'measurement_source' => $snapshot['measurement_source'] ?? 'wms_rendered_image',
