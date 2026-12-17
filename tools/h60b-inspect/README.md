@@ -78,3 +78,15 @@ The inspection workflow now runs at :09 and :39 UTC and publishes the newest suc
 - If the native file is delayed or unavailable, GaugeIQ retains the visual WMS diagnostics but marks native numeric rainfall unavailable; it does not silently treat rendered colours as measurements.
 
 The latest-grid branch is public because the H-SAF product is freely redistributable under CC-BY-4.0. GaugeIQ must retain the H-SAF/EUMETSAT acknowledgement wherever native H60B data is presented.
+
+
+### Follow-up sample: 17 December 2026, 16:15 UTC
+
+The retry-enabled workflow successfully fetched the next native sample:
+
+- East London target pixel: **6.6 mm/h**, `qind = 30%`.
+- Nearest native wet pixel: **1.84 km** away, also **6.6 mm/h** with `qind = 30%`.
+- Five nearest wet pixels within 25 km measured **6.5–7.8 mm/h**, all with `qind = 30%`.
+- WMS GetFeatureInfo returned rendered RGB `94,193,191` at the target and `0,0,0` at all five native wet-pixel probes.
+
+This confirms the WMS RGB response cannot be converted into rainfall rates: at the same timestamp it does not reproduce the native rr/qind values, including directly over wet pixels.
