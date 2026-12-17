@@ -43,7 +43,7 @@ Supply matching `--point-lat` and `--point-lon` arguments for additional point s
 
 ## Automated source inspection
 
-The GitHub Actions workflow `.github/workflows/h60b-inspect.yml` checks the upstream product independently of the styled WMS overlay. It downloads the newest current-month sample, reads native `rr` rainfall and `qind` quality grids, geolocates GaugeIQ East London (`-32.9870, 27.9325`), probes numeric WMS GetFeatureInfo support, and uploads the outputs as the `hsaf-h60b-inspection` artifact (7-day retention).
+The GitHub Actions workflow `.github/workflows/h60b-inspect.yml` checks the upstream product independently of the styled WMS overlay. It downloads the newest sample, reads native `rr` rainfall and `qind` quality grids, geolocates GaugeIQ East London (`-32.9870, 27.9325`), compares WMS GetFeatureInfo responses with native wet pixels, and uploads the outputs as the `hsaf-h60b-inspection` artifact (7-day retention). **WMS GetFeatureInfo is not a numeric rainfall feed:** it returns rendered `RED_BAND`, `GREEN_BAND`, and `BLUE_BAND` style values, not native `rr` (mm/h) or `qind` (%).
 
 Configure these repository Actions secrets under **Settings → Secrets and variables → Actions**:
 
@@ -53,3 +53,15 @@ Configure these repository Actions secrets under **Settings → Secrets and vari
 The workflow fails early if either secret is missing; credentials are never printed or committed. It supports manual execution from **Actions → H-SAF H60B inspection → Run workflow**, and automatically runs when this diagnostics directory or the workflow changes on `main`.
 
 A zero/missing rainfall value at East London is distinct from a missing feed. Use the surrounding rainfall raster and quality index to establish whether measurable rain exists nearby.
+
+
+## Verified WMS/native comparison (17 December 2026)
+
+The automated sample for 15:00 UTC reported:
+
+- East London target pixel: `rr = 0.0 mm/h`, `qind = 31%`.
+- Five nearest native wet pixels within 25 km: `0.2–0.4 mm/h`, approximately `19.82–23.97 km` away; all had `qind = 31%`.
+- WMS GetFeatureInfo returned RGB style bands only. It returned `0,0,0` at all five native wet-pixel probe locations, so those responses cannot be interpreted as numeric rainfall or used to validate the native measurements.
+- The target WMS response was `RGB = 223,242,190`; this is a rendered colour, not a rainfall rate.
+
+**Implementation decision:** use the H-SAF native NetCDF `rr` and `qind` fields for numeric rain confirmation. Keep the WMS layer for visual display only. A target pixel reading of zero with low surrounding quality must not be reported as a confirmed dry area; nearby native rainfall and quality need to be considered separately.
