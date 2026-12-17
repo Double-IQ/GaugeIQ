@@ -84,7 +84,6 @@ final class RainConfirmationService
             ? (float)$ecmwf['rate_mm_per_hour'] : null;
         $recordedWet = $recordedRate !== null && $recordedRate >= self::WET_THRESHOLD_MM_PER_HOUR;
         $ecmwfWet = $ecmwfRate !== null && $ecmwfRate >= self::WET_THRESHOLD_MM_PER_HOUR;
-        $h60bWet = $h60b !== null && (float)($h60b['score'] ?? 0) >= 20.0;
 
         $status = 'insufficient_evidence';
         $intensity = 'unconfirmed';
@@ -208,7 +207,7 @@ final class RainConfirmationService
 
     private function recentRecordedRainfall(int $now): array
     {
-        $cutoff = $now - 4 * 3600;
+        $cutoff = $now - 3 * 3600;
         $query = $this->pdo->prepare(
             "SELECT observed_at, rainfall_mm, source FROM gaugeiq_pressure_readings
              WHERE location_id = ? ORDER BY observed_at DESC, id DESC LIMIT 24"
@@ -219,7 +218,7 @@ final class RainConfirmationService
             $timestamp = strtotime((string)($row['observed_at'] ?? ''));
             if ($timestamp === false || $timestamp < $cutoff) continue;
             $source = (string)($row['source'] ?? '');
-            if ($source !== '' && $source !== 'Open-Meteo') continue;
+            if ($source !== '' && !str_starts_with($source, 'Open-Meteo')) continue;
             $rows[] = $row;
         }
         return $rows;
