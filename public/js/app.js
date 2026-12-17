@@ -2344,7 +2344,7 @@ updateNetworkDiagnostics();
             spot.setAttribute('cx', (160 + Math.sin(radians) * 136 * ratio).toFixed(2));
             spot.setAttribute('cy', (160 - Math.cos(radians) * 136 * ratio).toFixed(2));
             spot.setAttribute('r', radius.toFixed(2));
-            spot.setAttribute('fill', ({light:'#36B9D6', moderate:'#45D69D', heavy:'#A6FF00', very_heavy:'#FFD000', extreme:'#FF3030'})[intensity]);
+            spot.setAttribute('fill', ({light:'#00E5FF', moderate:'#A6FF00', heavy:'#FF8C00', very_heavy:'#FFD000', extreme:'#FF3030'})[intensity]);
             spot.setAttribute('fill-opacity', '0.82');
             spot.setAttribute('filter', 'url(#rainfallRadarGlow)');
             spot.style.animationDelay = phase.toFixed(3) + 's';
