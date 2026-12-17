@@ -39,7 +39,7 @@ try {
     $query->execute([$key]);
     $stored = $query->fetchColumn();
     $snapshot = is_string($stored) && $stored !== '' ? json_decode($stored, true) : null;
-    if (!is_array($snapshot) || ($snapshot['source'] ?? '') !== 'EUMETSAT H-SAF H60B precipitation observation') {
+    if (!is_array($snapshot) || !str_starts_with((string)($snapshot['source'] ?? ''), 'EUMETSAT H-SAF H60B')) {
         http_response_code(503);
         echo json_encode([
             'source' => 'EUMETSAT H-SAF H60B',
@@ -53,6 +53,9 @@ try {
     $fresh = $updatedAt !== false && $updatedAt >= time() - 3 * 3600;
     echo json_encode([
         'source' => $snapshot['source'],
+        'measurement_source' => $snapshot['measurement_source'] ?? 'wms_rendered_image',
+        'numeric_rainfall_available' => (bool)($snapshot['numeric_rainfall_available'] ?? false),
+        'native_observation' => $snapshot['native_observation'] ?? null,
         'status' => $fresh ? 'ready' : 'stale',
         'updated_at' => $snapshot['updated_at'] ?? null,
         'published_at' => $snapshot['published_at'] ?? null,
