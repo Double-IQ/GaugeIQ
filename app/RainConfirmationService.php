@@ -89,11 +89,15 @@ final class RainConfirmationService
         $intensity = 'unconfirmed';
         if ($availableWeight > 0) {
             $status = 'no_rain_signal';
-            if (count($supporting) >= 2 && $score !== null && $score >= 35.0) {
-                $status = count($supporting) === 3 ? 'strong_corroboration' : 'corroborated_rain';
+            if (count($supporting) === 3 && $recordedWet && $score !== null && $score >= 35.0) {
+                $status = 'strong_corroboration';
+            } elseif (count($supporting) >= 2 && $recordedWet && $score !== null && $score >= 35.0) {
+                $status = 'corroborated_rain';
             } elseif ($recordedWet) {
                 $status = 'rain_recorded';
             } elseif (count($supporting) >= 2 && $score !== null && $score >= 25.0) {
+                // ECMWF plus satellite can suggest rain, but without the
+                // recorded series it is not confirmation that rain fell.
                 $status = 'possible_rain';
             } elseif (count($supporting) === 1) {
                 $status = $supporting[0] === 'h60b' ? 'satellite_signal_only' : ($supporting[0] === 'ecmwf' ? 'model_guidance_only' : 'single_source_signal');
