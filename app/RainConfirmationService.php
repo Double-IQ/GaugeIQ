@@ -162,13 +162,15 @@ final class RainConfirmationService
             if ($timestamp !== false) $latest = $latest === null ? $timestamp : max($latest, $timestamp);
         }
         if ($count === 0 || $latest === null || $now - $latest > 90 * 60) return null;
-        // The provider values are interval amounts. A fixed three-hour window
-        // avoids turning one isolated interval into an exaggerated hourly rate.
-        $rate = $total / 3.0;
+        // Open-Meteo's current "rain" value represents the preceding hour.
+        // Use only the latest stored value: summing consecutive cron samples
+        // would double-count overlapping one-hour windows.
+        $rate = $total;
         return [
             'score' => self::rateScore($rate),
             'rate_mm_per_hour' => round($rate, 3),
-            'accumulation_mm_3h' => round($total, 3),
+            'accumulation_mm_1h' => round($total, 3),
+            'interval_hours' => 1,
             'sample_count' => $count,
             'latest_observation_at' => gmdate('c', $latest),
             'source' => 'GaugeIQ stored Open-Meteo rainfall history',
@@ -230,7 +232,7 @@ final class RainConfirmationService
             if ($source !== '' && !str_starts_with($source, 'Open-Meteo')) continue;
             $rows[] = $row;
         }
-        return $rows;
+        return $rows === [] ? [] : [$rows[0]];
     }
 
     private function settingJson(string $key): ?array
