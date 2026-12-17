@@ -466,10 +466,10 @@ if ($current && !empty($current['observed_at'])) {
                 $centroidLongitude = is_array($footprint) && is_numeric($footprint['centroid_longitude'] ?? null)
                     ? (float)$footprint['centroid_longitude'] : null;
                 $clusterDistance = $centroidLatitude !== null && $centroidLongitude !== null
-                    ? H60BRainIntelligence::distanceKm($latitude, $longitude, $centroidLatitude, $centroidLongitude)
+                    ? H60BRainIntelligence::distanceKm($dashboardLatitudeFloat, $dashboardLongitudeFloat, $centroidLatitude, $centroidLongitude)
                     : null;
                 $clusterBearing = $centroidLatitude !== null && $centroidLongitude !== null
-                    ? H60BRainIntelligence::bearingDegrees($latitude, $longitude, $centroidLatitude, $centroidLongitude)
+                    ? H60BRainIntelligence::bearingDegrees($dashboardLatitudeFloat, $dashboardLongitudeFloat, $centroidLatitude, $centroidLongitude)
                     : null;
                 $hasFootprint = $distance !== null && $bearing !== null && $clusterDistance !== null &&
                     $clusterBearing !== null &&
