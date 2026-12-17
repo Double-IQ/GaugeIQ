@@ -8067,3 +8067,8 @@ body.gaugeiq-menu-open{overflow:hidden}
 /* EUMETSAT prefetch failure is a delay condition, not a full map-offline state. */
 .gaugeiq-weather-map-server-status.is-delay{border-color:rgba(244,114,182,.62);color:#fbcfe8}
 .gaugeiq-weather-map-server-status.is-delay::before{background:#f472b6;box-shadow:0 0 8px #f472b6}
+
+/* WVI contributing factors: show only the positive amount above each trigger. */
+.weather-change-excess{justify-content:space-between;align-items:center;gap:14px}
+.weather-change-excess-value{flex:0 0 auto;color:#ff8c00;font-weight:800;font-variant-numeric:tabular-nums}
+.weather-change-no-excess{color:var(--muted)}
