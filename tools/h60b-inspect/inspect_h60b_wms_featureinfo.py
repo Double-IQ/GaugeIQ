@@ -70,7 +70,14 @@ def main() -> int:
         if node.tag.rsplit("}", 1)[-1] in ("Dimension", "Extent") and node.attrib.get("name", "").lower() == "time":
             if node.text:
                 time_values.extend(re.findall(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z", node.text))
-    observation_time = sorted(time_values)[-1] if time_values else None
+    latest_advertised_time = sorted(time_values)[-1] if time_values else None
+    # NetCDF filename carries its actual observation slot, e.g. _20261217_1300_.
+    sample_time = None
+    if args.netcdf:
+        match = re.search(r"_(\\d{8})_(\\d{4})_", args.netcdf.name)
+        if match:
+            sample_time = datetime.strptime(match.group(1) + match.group(2), "%Y%m%d%H%M").replace(tzinfo=timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    observation_time = sample_time or latest_advertised_time
 
     request_formats = []
     for node in root.iter():
@@ -112,7 +119,7 @@ def main() -> int:
         result = {
             "source": "EUMETSAT WMS", "layer": LAYER, "queryable": True,
             "capabilities_content_type": caps_type, "get_feature_info_formats": request_formats,
-            "observation_time": observation_time, "latitude": args.latitude,
+            "observation_time": observation_time, "latest_advertised_observation": latest_advertised_time, "native_sample_observation": sample_time, "latitude": args.latitude,
             "longitude": args.longitude, "radius_km": args.radius_km,
             "request_content_type": content_type, "response_bytes": len(body),
             "response_excerpt": text_body[:3000], "is_exception_document": looks_like_exception,
@@ -191,7 +198,7 @@ def main() -> int:
             finally:
                 if temp_path:
                     temp_path.unlink(missing_ok=True)
-            result["note"] = "WMS responses at native wet pixels are paired with rr/qind from the same observation; interpret returned bands before changing production classification."
+            result["note"] = "WMS is queried at the native NetCDF observation timestamp. If that timestamp is not yet published by WMS, treat responses as unavailable and do not compare them with native pixels."
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
