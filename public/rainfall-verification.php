@@ -79,6 +79,99 @@ foreach ($forecastStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
     $forecasts[] = $row;
 }
 
+
+/*
+ * Historical ECMWF IFS HRES single-run backtest.
+ * Runs are fetched only when an administrator explicitly requests them,
+ * keeping ordinary page loads read-only and avoiding unnecessary API calls.
+ */
+$ecmwfRequested = (string)($_GET['ecmwf'] ?? '') === '1';
+$ecmwfRuns = [];
+$ecmwfErrors = [];
+if ($ecmwfRequested) {
+    $dateObject = DateTimeImmutable::createFromFormat('!Y-m-d', $date, $timezone);
+    $runDate = $dateObject ?: new DateTimeImmutable('2026-12-05', $timezone);
+    $runDefinitions = [
+        $runDate->modify('-1 day')->format('Y-m-d') . 'T18:00' => 'Previous evening run',
+        $runDate->format('Y-m-d') . 'T00:00' => 'Overnight run',
+        $runDate->format('Y-m-d') . 'T06:00' => 'Morning run',
+        $runDate->format('Y-m-d') . 'T12:00' => 'Midday run (later guidance)',
+    ];
+
+    foreach ($runDefinitions as $runTime => $runLabel) {
+        $query = http_build_query([
+            'latitude' => (float)$latitude,
+            'longitude' => (float)$longitude,
+            'hourly' => 'precipitation,rain,precipitation_probability',
+            'models' => 'ecmwf_ifs',
+            'run' => $runTime,
+            'forecast_days' => 2,
+            'timezone' => 'Africa/Johannesburg',
+            'timeformat' => 'iso8601',
+        ]);
+        $url = 'https://single-runs-api.open-meteo.com/v1/forecast?' . $query;
+        if (!function_exists('curl_init')) {
+            $ecmwfErrors[$runTime] = 'PHP cURL is not enabled on this server.';
+            continue;
+        }
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => true,
+            CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 12,
+            CURLOPT_USERAGENT => 'GaugeIQ-RainfallVerification/1.0',
+            CURLOPT_HTTPHEADER => ['Accept: application/json'],
+        ]);
+        $body = curl_exec($ch);
+        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $curlError = curl_error($ch);
+        curl_close($ch);
+
+        if (!is_string($body) || $body === '' || $httpCode < 200 || $httpCode >= 300) {
+            $message = $curlError !== '' ? $curlError : 'Open-Meteo returned HTTP ' . $httpCode . '.';
+            $ecmwfErrors[$runTime] = $message;
+            continue;
+        }
+        try {
+            $payload = json_decode($body, true, 512, JSON_THROW_ON_ERROR);
+        } catch (JsonException) {
+            $ecmwfErrors[$runTime] = 'The archived model response was not valid JSON.';
+            continue;
+        }
+        if (!is_array($payload) || !isset($payload['hourly']['time']) || !is_array($payload['hourly']['time'])) {
+            $apiMessage = is_array($payload) ? (string)($payload['reason'] ?? $payload['error'] ?? '') : '';
+            $ecmwfErrors[$runTime] = $apiMessage !== '' ? $apiMessage : 'No hourly forecast data was returned for this run.';
+            continue;
+        }
+
+        $times = $payload['hourly']['time'];
+        $precipitation = $payload['hourly']['precipitation'] ?? [];
+        $rain = $payload['hourly']['rain'] ?? [];
+        $probability = $payload['hourly']['precipitation_probability'] ?? [];
+        $runUtc = new DateTimeImmutable($runTime . ':00', new DateTimeZone('UTC'));
+        foreach ($times as $index => $validTime) {
+            try {
+                $valid = new DateTimeImmutable((string)$validTime, $timezone);
+            } catch (Throwable) {
+                continue;
+            }
+            if ($valid->format('Y-m-d') !== $date || $valid->format('H:i') < '12:00' || $valid->format('H:i') > '18:00') {
+                continue;
+            }
+            $ecmwfRuns[] = [
+                'run_time' => $runTime,
+                'run_label' => $runLabel,
+                'valid_time' => $valid->format('Y-m-d H:i'),
+                'lead_hours' => round(($valid->getTimestamp() - $runUtc->getTimestamp()) / 3600, 1),
+                'precipitation_mm' => $precipitation[$index] ?? null,
+                'rain_mm' => $rain[$index] ?? null,
+                'probability' => $probability[$index] ?? null,
+            ];
+        }
+    }
+}
+
 $frameRows = [];
 try {
     $frameStmt = $pdo->query('SELECT frame_type, frame_time, model_run_time, refreshed_at FROM gaugeiq_weather_map_frames ORDER BY frame_time ASC');
@@ -184,6 +277,33 @@ try {
     </div>
 </section>
 
+
+<section class="admin-panel">
+    <div class="admin-panel-heading"><div><p class="admin-kicker">ARCHIVED ECMWF FORECASTS</p><h2>Historical IFS HRES single runs</h2><p class="admin-muted">Fetch the original archived ECMWF 9 km model runs for the selected date. These are forecasts from individual run initialisation times, not reanalysis.</p></div></div>
+    <form class="rain-check-toolbar" method="get">
+        <input type="hidden" name="date" value="<?= h($date) ?>">
+        <input type="hidden" name="ecmwf" value="1">
+        <button class="rain-check-button" type="submit">Fetch archived ECMWF runs</button>
+    </form>
+    <div class="rain-check-note">Four runs are requested: 18:00 UTC on the previous day, then 00:00, 06:00 and 12:00 UTC on the selected day. The 12:00 run is later guidance and was not available at the start of the 12:00–18:00 East London comparison window. Global model runs usually become available around 4–6 hours after initialisation, so the 06:00 run may also have been published after the window began.</div>
+    <?php if (!$ecmwfRequested): ?>
+        <p class="rain-check-empty">Press “Fetch archived ECMWF runs” to retrieve the historical model data from Open-Meteo.</p>
+    <?php elseif ($ecmwfRuns === [] && $ecmwfErrors === []): ?>
+        <p class="rain-check-empty">The API returned successfully, but no forecast timestamps matched this date and comparison window.</p>
+    <?php else: ?>
+        <?php if ($ecmwfErrors !== []): ?>
+            <div class="rain-check-note"><strong>Some runs could not be retrieved:</strong><ul><?php foreach ($ecmwfErrors as $runTime => $error): ?><li><?= h($runTime) ?> — <?= h($error) ?></li><?php endforeach; ?></ul></div>
+        <?php endif; ?>
+        <?php if ($ecmwfRuns !== []): ?>
+            <div class="rain-check-table-wrap"><table class="rain-check-table"><thead><tr><th>Valid local time</th><th>Model run (UTC)</th><th>Run type</th><th>Lead time</th><th>Total precipitation (mm)</th><th>Rain (mm)</th><th>Probability</th></tr></thead><tbody>
+            <?php foreach ($ecmwfRuns as $row): ?>
+                <tr><td><?= h($row['valid_time']) ?></td><td><?= h($row['run_time']) ?></td><td><?= h($row['run_label']) ?></td><td><?= h(number_format((float)$row['lead_hours'], 1)) ?> h</td><td><?= $row['precipitation_mm'] === null ? '—' : h(number_format((float)$row['precipitation_mm'], 2)) ?></td><td><?= $row['rain_mm'] === null ? '—' : h(number_format((float)$row['rain_mm'], 2)) ?></td><td><?= $row['probability'] === null ? '—' : h(number_format((float)$row['probability'], 0)) . '%' ?></td></tr>
+            <?php endforeach; ?>
+            </tbody></table></div>
+        <?php endif; ?>
+    <?php endif; ?>
+</section>
+
 <section class="admin-panel">
     <div class="admin-panel-heading"><div><p class="admin-kicker">ECMWF MODEL FRAMES</p><h2>Currently retained model frames</h2><p class="admin-muted">This is the current frame cache, not a historical forecast archive.</p></div></div>
     <?php if ($frameRows === []): ?><p class="rain-check-empty">No ECMWF frame metadata is currently available.</p><?php else: ?>
@@ -193,7 +313,7 @@ try {
     <?php endif; ?>
 </section>
 
-<p class="rain-check-intro">This page does not refresh external feeds, alter stored readings, or classify rain as confirmed. It only exposes existing records for comparison.</p>
+<p class="rain-check-intro">Historical ECMWF runs are fetched on demand from Open-Meteo's Single Runs API. This page does not alter stored readings or classify rain as confirmed.</p>
 </main>
 </body>
 </html>
