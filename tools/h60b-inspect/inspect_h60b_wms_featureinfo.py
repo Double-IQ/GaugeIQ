@@ -116,6 +116,14 @@ def main() -> int:
         text_body = body.decode("utf-8", "replace").strip()
         looks_like_exception = ("ServiceException" in text_body or "ExceptionReport" in text_body
                                 or text_body.lstrip().startswith("<"))
+        # GetFeatureInfo exposes the rendered RGB style, not native rr/qind.
+        # A successful HTTP response is not proof of numeric rainfall access.
+        rgb_values = {
+            key: float(value)
+            for key, value in re.findall(r"^(RED|GREEN|BLUE)_BAND\\s*=\\s*([-+0-9.eE]+)\\s*$",
+                                         text_body, flags=re.MULTILINE)
+        }
+        rendered_rgb_only = set(rgb_values) == {"RED", "GREEN", "BLUE"}
         result = {
             "source": "EUMETSAT WMS", "layer": LAYER, "queryable": True,
             "capabilities_content_type": caps_type, "get_feature_info_formats": request_formats,
@@ -123,8 +131,12 @@ def main() -> int:
             "longitude": args.longitude, "radius_km": args.radius_km,
             "request_content_type": content_type, "response_bytes": len(body),
             "response_excerpt": text_body[:3000], "is_exception_document": looks_like_exception,
-            "result": "response_received" if text_body and not looks_like_exception else "no_numeric_response_confirmed",
-            "note": "A returned band/value must be interpreted and validated before production use."
+            "rendered_rgb": rgb_values if rendered_rgb_only else None,
+            "numeric_rainfall_available": False,
+            "result": ("rendered_rgb_only_not_numeric" if rendered_rgb_only else
+                       "response_received_unclassified" if text_body and not looks_like_exception else
+                       "no_numeric_response_confirmed"),
+            "note": "GetFeatureInfo returned rendered RGB style bands, not native rr (mm/h) or qind (%). Do not use these RGB values as rainfall measurements."
         }
 
         # Compare WMS output at actual native wet pixels from the same observation.
@@ -189,6 +201,14 @@ def main() -> int:
                             "wms_content_type": wet_type,
                             "wms_response": wet_body.decode("utf-8", "replace").strip()[:1200],
                         })
+                    for probe in probes:
+                        probe_rgb = {
+                            key: float(value)
+                            for key, value in re.findall(r"^(RED|GREEN|BLUE)_BAND\\s*=\\s*([-+0-9.eE]+)\\s*$",
+                                                         probe["wms_response"], flags=re.MULTILINE)
+                        }
+                        probe["rendered_rgb"] = probe_rgb if set(probe_rgb) == {"RED", "GREEN", "BLUE"} else None
+                        probe["numeric_rainfall_available"] = False
                     result["native_wet_pixel_wms_probes"] = probes
                     result["native_target_pixel"] = {
                         "row": row0, "column": col0,
@@ -198,7 +218,7 @@ def main() -> int:
             finally:
                 if temp_path:
                     temp_path.unlink(missing_ok=True)
-            result["note"] = "WMS is queried at the native NetCDF observation timestamp. If that timestamp is not yet published by WMS, treat responses as unavailable and do not compare them with native pixels."
+            result["note"] = "Native rr/qind values are authoritative for numeric rainfall. This WMS GetFeatureInfo endpoint returns rendered RGB style values, not numeric rainfall; use it only as a visual-layer diagnostic. WMS timestamp publication may also lag the native sample."
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
