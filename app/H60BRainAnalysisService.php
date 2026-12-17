@@ -43,10 +43,12 @@ final class H60BRainAnalysisService
         // accepted as numeric rainfall evidence.
         $nativeGridPath = $this->nativeGridPath();
         if ($nativeGridPath !== null) {
+            // Search out to 600 km for storm-motion tracking. Rain confirmation
+            // separately limits local H60B support to the nearest 50 km.
             $nativeResults = H60BNativeGrid::nearestWetPixels(
                 $nativeGridPath,
                 [$locationId => ['latitude' => $latitude, 'longitude' => $longitude]],
-                50.0
+                600.0
             );
             $native = $nativeResults[$locationId] ?? null;
             if (is_array($native)) {
@@ -75,28 +77,60 @@ final class H60BRainAnalysisService
                     ];
                 }
                 $observationTime = (string)$native['observation_time'];
-                $frames = [['time' => $observationTime, 'footprint' => $footprint]];
-                $motion = H60BRainIntelligence::trackFrames(
-                    $footprint === null ? [] : $frames,
-                    $latitude,
-                    $longitude
+                $currentFrame = ['time' => $observationTime, 'footprint' => $footprint];
+                $key = $locationId === 2 ? 'h60b_rain_intelligence_location_2' : 'h60b_rain_intelligence';
+                $frames = [];
+
+                // Carry forward up to three earlier native observations so
+                // motion is based on real 30-minute samples, never interpolation.
+                if ($footprint !== null) {
+                    $previous = $this->loadSettingJson($key);
+                    if (($previous['measurement_source'] ?? '') === 'native_netcdf' &&
+                        is_array($previous['frames'] ?? null)) {
+                        $currentTimestamp = strtotime($observationTime) ?: 0;
+                        foreach ($previous['frames'] as $previousFrame) {
+                            if (!is_array($previousFrame) || !is_array($previousFrame['footprint'] ?? null)) {
+                                continue;
+                            }
+                            $previousTimestamp = strtotime((string)($previousFrame['time'] ?? ''));
+                            if ($previousTimestamp === false ||
+                                $previousTimestamp >= $currentTimestamp ||
+                                $previousTimestamp < $currentTimestamp - 3 * 3600) {
+                                continue;
+                            }
+                            $frames[] = $previousFrame;
+                        }
+                    }
+                }
+                $frames[] = $currentFrame;
+                usort($frames, static fn(array $a, array $b): int =>
+                    (strtotime((string)($a['time'] ?? '')) ?: 0) <=>
+                    (strtotime((string)($b['time'] ?? '')) ?: 0)
                 );
+                $frames = array_slice($frames, -4);
+                $motionFrames = array_values(array_filter(
+                    $frames,
+                    static fn(array $frame): bool => is_array($frame['footprint'] ?? null)
+                ));
+                $motion = H60BRainIntelligence::trackFrames($motionFrames, $latitude, $longitude);
+                $wetFrameCount = count($motionFrames);
+
                 $payload = [
                     'source' => 'EUMETSAT H-SAF H60B native NetCDF observation',
-                    'method' => 'native rr (mm/h) and qind (%) decoded from H60B NetCDF; nearest wet pixel within 50 km',
+                    'method' => 'native rr (mm/h) and qind (%) decoded from H60B NetCDF; nearest wet pixel within 600 km; local confirmation limited to 50 km',
                     'measurement_source' => 'native_netcdf',
                     'numeric_rainfall_available' => true,
                     'location_id' => $locationId,
                     'location' => ['latitude' => $latitude, 'longitude' => $longitude],
                     'published_at' => $observationTime,
                     'updated_at' => gmdate('c'),
-                    'frame_count' => 1,
-                    'wet_frame_count' => $footprint === null ? 0 : 1,
+                    'frame_count' => count($frames),
+                    'wet_frame_count' => $wetFrameCount,
                     'frames' => $frames,
                     'motion' => $motion,
                     'native_observation' => [
                         'valid_at' => $observationTime,
-                        'coverage_radius_km' => 50.0,
+                        'coverage_radius_km' => 600.0,
                         'wet_pixel_count_global' => (int)$native['wet_pixel_count_global'],
                         'wet_pixels_within_radius' => (int)$native['wet_pixels_within_radius'],
                         'nearest_wet_pixel' => $nearest,
@@ -104,7 +138,6 @@ final class H60BRainAnalysisService
                     ],
                     'alert_eligible' => false,
                 ];
-                $key = $locationId === 2 ? 'h60b_rain_intelligence_location_2' : 'h60b_rain_intelligence';
                 $this->saveSetting($key, json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
                 $this->saveSetting(
                     $locationId === 2 ? 'h60b_rain_intelligence_updated_at_location_2' : 'h60b_rain_intelligence_updated_at',
@@ -222,6 +255,16 @@ final class H60BRainAnalysisService
         );
 
         return $payload;
+    }
+
+    private function loadSettingJson(string $key): ?array
+    {
+        $query = $this->pdo->prepare('SELECT value FROM gaugeiq_settings WHERE `key` = ? LIMIT 1');
+        $query->execute([$key]);
+        $value = $query->fetchColumn();
+        if (!is_string($value) || $value === '') return null;
+        $decoded = json_decode($value, true);
+        return is_array($decoded) ? $decoded : null;
     }
 
     /**
