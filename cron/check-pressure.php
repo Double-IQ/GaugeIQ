@@ -123,7 +123,7 @@ foreach ($monitorLocationIds as $nowcastLocationId) {
             "Rain confirmation (Location %d): %s, evidence=%s%%, sources=%s.\n",
             $nowcastLocationId,
             (string)$confirmation['status'],
-            $confirmation['evidence_score_percent'] === null ? 'n/a' : (string)$confirmation['evidence_score_percent'],
+            $confirmation['weighted_score'] === null ? 'n/a' : (string)$confirmation['weighted_score'],
             implode(',', $confirmation['supporting_sources'])
         );
     } catch (Throwable $confirmationError) {
