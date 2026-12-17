@@ -53,6 +53,14 @@ $lightRecorded = RainConfirmationService::evaluateEvidence(
 assertRainConfirmation($lightRecorded['status'] === 'rain_recorded', 'The exact 0.2 mm/h threshold must count as recorded rain.');
 assertRainConfirmation($lightRecorded['intensity'] === 'light', 'The threshold-level rain classification should remain light.');
 
+$thresholdAgreement = RainConfirmationService::evaluateEvidence(
+    ['score' => 4.0, 'rate_mm_per_hour' => 0.2],
+    ['score' => 4.0, 'rate_mm_per_hour' => 0.2],
+    ['score' => 20.0],
+    $now
+);
+assertRainConfirmation($thresholdAgreement['status'] === 'strong_corroboration', 'Three sources agreeing at the 0.2 mm/h threshold should be strongly corroborated.');
+
 $missing = RainConfirmationService::evaluateEvidence(null, null, null, $now);
 assertRainConfirmation($missing['status'] === 'insufficient_evidence', 'Missing sources must not be treated as dry weather.');
 assertRainConfirmation($missing['evidence_score_percent'] === null, 'Missing evidence must not be assigned a zero score.');
