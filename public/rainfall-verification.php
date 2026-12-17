@@ -172,6 +172,16 @@ if ($ecmwfRequested) {
     }
 }
 
+$confirmationKey = 'rain_confirmation';
+if (isset($_GET['location']) && (int)$_GET['location'] === 2) $confirmationKey = 'rain_confirmation_location_2';
+$confirmationStmt = $pdo->prepare("SELECT value FROM gaugeiq_settings WHERE `key` = ? LIMIT 1");
+$confirmationStmt->execute([$confirmationKey]);
+$confirmationRaw = $confirmationStmt->fetchColumn();
+$rainConfirmation = is_string($confirmationRaw) && $confirmationRaw !== ''
+    ? json_decode($confirmationRaw, true)
+    : null;
+if (!is_array($rainConfirmation)) $rainConfirmation = null;
+
 $frameRows = [];
 try {
     $frameStmt = $pdo->query('SELECT frame_type, frame_time, model_run_time, refreshed_at FROM gaugeiq_weather_map_frames ORDER BY frame_time ASC');
@@ -301,6 +311,40 @@ try {
             <?php endforeach; ?>
             </tbody></table></div>
         <?php endif; ?>
+    <?php endif; ?>
+</section>
+
+<section class="admin-panel">
+    <div class="admin-panel-heading"><div><p class="admin-kicker">WEIGHTED RAIN EVIDENCE</p><h2>Rain confirmation assessment</h2><p class="admin-muted">Diagnostic output from the 40% ECMWF / 40% stored rainfall / 20% H60B evidence model. This does not yet replace the live Rain Radar.</p></div></div>
+    <?php if ($rainConfirmation === null): ?>
+        <p class="rain-check-empty">No weighted assessment has been stored yet. It will appear after the monitoring cron and EUMETSAT observation job have refreshed the evidence engine.</p>
+    <?php else: ?>
+        <div class="rain-check-grid">
+            <div class="rain-check-stat-card"><small>Assessment</small><div class="rain-check-stat"><?= h((string)($rainConfirmation['status'] ?? 'unavailable')) ?></div></div>
+            <div class="rain-check-stat-card"><small>Evidence score · not probability</small><div class="rain-check-stat"><?= is_numeric($rainConfirmation['evidence_score_percent'] ?? null) ? h(number_format((float)$rainConfirmation['evidence_score_percent'], 1) . '%') : '—' ?></div></div>
+            <div class="rain-check-stat-card"><small>Intensity</small><div class="rain-check-stat"><?= h((string)($rainConfirmation['intensity'] ?? 'unconfirmed')) ?></div></div>
+            <div class="rain-check-stat-card"><small>Updated</small><div class="rain-check-stat"><?= h((string)($rainConfirmation['updated_at'] ?? '—')) ?></div></div>
+        </div>
+        <div class="rain-check-table-wrap"><table class="rain-check-table"><thead><tr><th>Evidence source</th><th>Weight</th><th>Evidence score</th><th>Weighted points</th><th>Rate / detail</th><th>Valid time</th></tr></thead><tbody>
+        <?php foreach (['ecmwf' => 'ECMWF guidance', 'recorded' => 'Recorded rainfall', 'h60b' => 'H60B satellite'] as $sourceKey => $sourceLabel): ?>
+            <?php $sourceData = is_array($rainConfirmation['sources'][$sourceKey] ?? null) ? $rainConfirmation['sources'][$sourceKey] : []; ?>
+            <tr>
+                <td><?= h($sourceLabel) ?><?= !empty($sourceData['available']) ? '' : ' · unavailable' ?></td>
+                <td><?= h((string)($sourceData['weight_percent'] ?? '—')) ?>%</td>
+                <td><?= is_numeric($sourceData['score'] ?? null) ? h(number_format((float)$sourceData['score'], 1)) : '—' ?></td>
+                <td><?= is_numeric($sourceData['weighted_points'] ?? null) ? h(number_format((float)$sourceData['weighted_points'], 1)) : '—' ?></td>
+                <td>
+                    <?php if (is_numeric($sourceData['rate_mm_per_hour'] ?? null)): ?>
+                        <?= h(number_format((float)$sourceData['rate_mm_per_hour'], 2)) ?> mm/h
+                    <?php elseif (is_numeric($sourceData['nearest_distance_km'] ?? null)): ?>
+                        <?= h((string)($sourceData['intensity'] ?? 'rain')) ?> · <?= h(number_format((float)$sourceData['nearest_distance_km'], 1)) ?> km
+                    <?php else: ?>—<?php endif; ?>
+                </td>
+                <td><?= h((string)($sourceData['valid_at'] ?? $sourceData['latest_observation_at'] ?? '—')) ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody></table></div>
+        <div class="rain-check-note"><?= h((string)($rainConfirmation['interpretation'] ?? 'Weighted evidence is not a probability of rain.')) ?></div>
     <?php endif; ?>
 </section>
 
