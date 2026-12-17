@@ -6,12 +6,13 @@ require_once __DIR__ . '/H60BNativeGrid.php';
 require_once __DIR__ . '/WeatherMapRegionSettings.php';
 
 /**
- * Builds a location-specific Rain Intelligence snapshot from the exact
- * complete H60B observation set already published to the satellite map.
+ * Builds a location-specific Rain Intelligence snapshot from native H60B
+ * NetCDF rainfall and quality data. The native grid is published by the
+ * scheduled H-SAF inspection workflow and cached outside the public web root.
  *
- * This is intentionally a read-only consumer of the map's raw H60B cache:
- * it never downloads upstream data, changes display tiles, or publishes a
- * partial generation.
+ * If native data is delayed, this service retains a separately labelled WMS
+ * visual-only diagnostic. Rendered WMS RGB values never enter numeric rain
+ * confirmation.
  */
 final class H60BRainAnalysisService
 {
