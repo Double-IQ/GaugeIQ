@@ -72,41 +72,46 @@ final class H60BNativeGrid
                 ];
             }
 
-            for ($index = 0; $index < $count; $index++) {
-                $record = self::readExact($stream, self::RECORD_BYTES);
-                $pixel = unpack('glat/glon/grate/gquality', $record);
-                $lat = (float)$pixel['lat'];
-                $lon = (float)$pixel['lon'];
-                $rate = (float)$pixel['rate'];
-                $quality = (float)$pixel['quality'];
-                if (!is_finite($lat) || !is_finite($lon) || !is_finite($rate) ||
-                    $rate < 0.2) {
-                    continue;
-                }
-                foreach ($locations as $id => $point) {
-                    $box = $bounds[$id];
-                    if ($lat < $box['lat_min'] || $lat > $box['lat_max'] ||
-                        $lon < $box['lon_min'] || $lon > $box['lon_max']) {
+            $processed = 0;
+            while ($processed < $count) {
+                $batchCount = min(4096, $count - $processed);
+                $chunk = self::readExact($stream, $batchCount * self::RECORD_BYTES);
+                $values = unpack('g*', $chunk);
+                for ($offset = 1; $offset <= $batchCount * 4; $offset += 4) {
+                    $lat = (float)$values[$offset];
+                    $lon = (float)$values[$offset + 1];
+                    $rate = (float)$values[$offset + 2];
+                    $quality = (float)$values[$offset + 3];
+                    if (!is_finite($lat) || !is_finite($lon) || !is_finite($rate) ||
+                        $rate < 0.2) {
                         continue;
                     }
-                    $distance = H60BRainIntelligence::distanceKm(
-                        (float)$point['latitude'], (float)$point['longitude'], $lat, $lon
-                    );
-                    if ($distance > $maximumDistanceKm) {
-                        continue;
-                    }
-                    $results[$id]['wet_pixels_within_radius']++;
-                    $current = $results[$id]['nearest_wet_pixel'];
-                    if ($current === null || $distance < $current['distance_km']) {
-                        $results[$id]['nearest_wet_pixel'] = [
-                            'latitude' => round($lat, 5),
-                            'longitude' => round($lon, 5),
-                            'rainfall_mm_per_hour' => round($rate, 2),
-                            'quality_index_percent' => $quality >= 0.0 ? round($quality, 1) : null,
-                            'distance_km' => round($distance, 2),
-                        ];
+                    foreach ($locations as $id => $point) {
+                        $box = $bounds[$id];
+                        if ($lat < $box['lat_min'] || $lat > $box['lat_max'] ||
+                            $lon < $box['lon_min'] || $lon > $box['lon_max']) {
+                            continue;
+                        }
+                        $distance = H60BRainIntelligence::distanceKm(
+                            (float)$point['latitude'], (float)$point['longitude'], $lat, $lon
+                        );
+                        if ($distance > $maximumDistanceKm) {
+                            continue;
+                        }
+                        $results[$id]['wet_pixels_within_radius']++;
+                        $current = $results[$id]['nearest_wet_pixel'];
+                        if ($current === null || $distance < $current['distance_km']) {
+                            $results[$id]['nearest_wet_pixel'] = [
+                                'latitude' => round($lat, 5),
+                                'longitude' => round($lon, 5),
+                                'rainfall_mm_per_hour' => round($rate, 2),
+                                'quality_index_percent' => $quality >= 0.0 ? round($quality, 1) : null,
+                                'distance_km' => round($distance, 2),
+                            ];
+                        }
                     }
                 }
+                $processed += $batchCount;
             }
 
             foreach ($results as &$result) {
