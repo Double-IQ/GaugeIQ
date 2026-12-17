@@ -91,6 +91,7 @@ try {
 // prevents satellite prefetch from delaying ordinary pressure and alert checks.
 
 require_once __DIR__ . '/../app/WeatherMapRainfallNowcastService.php';
+require_once __DIR__ . '/../app/RainConfirmationService.php';
 $secondLocationEnabled = getGaugeIqSetting($pdo, 'second_location_enabled', '0') === '1';
 $monitorLocationIds = $secondLocationEnabled ? [1, 2] : [1];
 foreach ($monitorLocationIds as $nowcastLocationId) {
