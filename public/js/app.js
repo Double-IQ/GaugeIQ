@@ -2263,7 +2263,7 @@ updateNetworkDiagnostics();
     try { scans = JSON.parse(dataNode.textContent || '{}'); } catch { return; }
     const ranges = [50];
     let rangeIndex = 0;
-    let scanMode = 'forecast';
+    let scanMode = 'current';
     const radarCard = document.querySelector('.rainfall-radar-card');
     const radarCompactToggle = document.getElementById('radarCompactToggle');
     if (radarCard && radarCompactToggle) {
@@ -2315,7 +2315,6 @@ updateNetworkDiagnostics();
     // shared heading available to scans rendered after compass activation.
     window.gaugeIQRadarCompassHeading = 0;
     window.gaugeIQRadarEchoDelay = echoDelayForBearing;
-    const amountOf = frame => Number(frame?.local_precipitation_mm_per_hour ?? frame?.local_precipitation_mm);
     const displayTime = value => {
         const date = new Date(value);
         return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString('en-ZA', {hour:'2-digit',minute:'2-digit',timeZone:'Africa/Johannesburg'});
@@ -2329,28 +2328,28 @@ updateNetworkDiagnostics();
         cells.forEach(cell => {
             const distance = Number(cell.distance_km);
             const bearing = Number(cell.bearing_degrees);
-            const amount = Number(cell.precipitation_mm_per_hour ?? cell.precipitation_mm ?? 0);
-            if (!Number.isFinite(distance) || !Number.isFinite(bearing) || !Number.isFinite(amount) || distance > range) return;
+            const intensity = String(cell.intensity || '');
+            const intensityRank = ({light:1, moderate:2, heavy:3, very_heavy:4, extreme:5})[intensity] || 0;
+            if (!Number.isFinite(distance) || !Number.isFinite(bearing) || intensityRank === 0 || distance > range) return;
             const ratio = Math.max(0, Math.min(1, distance / range));
             const radians = bearing * Math.PI / 180;
             const spot = document.createElementNS(svgNs, 'circle');
-            const radius = Math.max(4, Math.min(7, 4 + Math.log10(1 + Math.max(0, amount)) * 2));
-            // Keep each echo on the shared sweep clock. Compass rotates the
-            // weather layer only; it must never re-phase an echo's animation.
+            const radius = 4 + intensityRank * 0.9;
+            // The marker is an observed categorical H60B footprint, not a synthetic rate.
             const phase = echoDelayForBearing(bearing);
             spot.setAttribute('class', 'rainfall-radar-cell rainfall-radar-grid-cell');
             spot.setAttribute('data-bearing', bearing.toFixed(2));
             spot.setAttribute('data-distance', distance.toFixed(1));
-            spot.setAttribute('data-rainfall', amount.toFixed(2));
+            spot.setAttribute('data-intensity', intensity);
             spot.setAttribute('cx', (160 + Math.sin(radians) * 136 * ratio).toFixed(2));
             spot.setAttribute('cy', (160 - Math.cos(radians) * 136 * ratio).toFixed(2));
             spot.setAttribute('r', radius.toFixed(2));
-            spot.setAttribute('fill', amount >= 5 ? '#E7C84B' : (amount >= 1 ? '#45D69D' : '#36B9D6'));
+            spot.setAttribute('fill', ({light:'#36B9D6', moderate:'#45D69D', heavy:'#A6FF00', very_heavy:'#FFD000', extreme:'#FF3030'})[intensity]);
             spot.setAttribute('fill-opacity', '0.82');
             spot.setAttribute('filter', 'url(#rainfallRadarGlow)');
             spot.style.animationDelay = phase.toFixed(3) + 's';
             const title = document.createElementNS(svgNs, 'title');
-            title.textContent = amount.toFixed(2) + ' mm/h at ' + distance.toFixed(1) + ' km';
+            title.textContent = intensity.replace('_', ' ') + ' H60B footprint at ' + distance.toFixed(1) + ' km';
             spot.appendChild(title);
             echoes.appendChild(spot);
             visibleCount++;
@@ -2379,46 +2378,41 @@ updateNetworkDiagnostics();
     function updateScan() {
         const frame = scans[scanMode];
         const current = scanMode === 'current';
-        scanButton.textContent = current ? 'CURRENT SCAN' : 'FORECAST SCAN · +3H';
+        scanButton.textContent = current ? 'LATEST OBSERVATION' : 'PREVIOUS OBSERVATION';
         scanButton.dataset.scanMode = scanMode;
         scanButton.classList.toggle('is-active', current);
         scanButton.setAttribute('aria-pressed', current ? 'true' : 'false');
         const time = displayTime(frame?.time);
-        const local = amountOf(frame);
-        byId('rainfallRadarLocalAmount').innerHTML =
-            (Number.isFinite(local) ? local.toFixed(1) : '—') + ' <small>mm/h</small>';
+        const intensity = String(frame?.nearest_rain_intensity || '');
+        byId('rainfallRadarLocalAmount').textContent = intensity ? intensity.replace('_', ' ').toUpperCase() : '—';
         const nearest = Number(frame?.nearest_rain_km);
-        const nearestAmount = Number(frame?.nearest_rain_precipitation_mm_per_hour);
         byId('rainfallRadarNearestDistance').textContent =
             Number.isFinite(nearest) ? Math.round(nearest) + ' km' : '—';
         byId('rainfallRadarNearestAmount').textContent =
-            Number.isFinite(nearestAmount) ? nearestAmount.toFixed(2) + ' mm/h' : 'No wet cells';
-        byId('rainfallRadarTrendLabel').textContent = current ? 'SCAN TIME' : 'RAIN MOVEMENT';
+            intensity ? intensity.replace('_', ' ') + ' observed footprint' : 'No wet footprint detected';
+        byId('rainfallRadarTrendLabel').textContent = current ? 'OBSERVATION TIME' : 'PREVIOUS FRAME';
         const movementLabels = {
             closing: 'Moving closer',
             receding: 'Moving away',
-            steady: 'Staying steady',
+            steady: 'Movement detected',
         };
         const movementAvailable = Object.prototype.hasOwnProperty.call(movementLabels, scans.movement_trend);
-        const movementValue = movementLabels[scans.movement_trend] || 'ⓘ';
+        const movementValue = movementLabels[scans.movement_trend] || 'Insufficient observations';
         const movementElement = byId('rainfallRadarTrendValue');
-        movementElement.textContent = current ? (time || 'Latest available') : movementValue;
-        movementElement.title = current ? 'Current scan time' : (movementAvailable ? 'Rain movement: ' + movementValue : 'Not enough data to determine rain movement');
-        movementElement.setAttribute('aria-label', current ? (time || 'Latest available') : (movementAvailable ? movementValue : 'Not enough data to determine rain movement'));
+        movementElement.textContent = current ? (time || 'Latest available') : (time || movementValue);
+        movementElement.title = current ? 'Latest H60B observation time' : 'Previous H60B observation time';
+        movementElement.setAttribute('aria-label', current ? (time || 'Latest available') : (time || movementValue));
         document.querySelectorAll('.rainfall-radar-timeline,.rainfall-radar-consistency').forEach(el => {
-            el.hidden = current;
+            el.hidden = true;
         });
         renderCells(frame);
     }
 
     scanButton.disabled = !scans.current;
-    if (!scans.current) scanButton.title = 'Current scan will be available after the next scheduled ECMWF refresh.';
+    if (!scans.current) scanButton.title = 'Waiting for a complete H60B observation set.';
     scanButton.addEventListener('click', () => {
-        if (!scans.current) {
-            scanButton.title = 'Current scan is unavailable until the latest past ECMWF frame has been processed.';
-            return;
-        }
-        scanMode = scanMode === 'forecast' ? 'current' : 'forecast';
+        if (!scans.previous) return;
+        scanMode = scanMode === 'current' ? 'previous' : 'current';
         updateScan();
     });
     // The radar feed and display are intentionally limited to a 50 km radius.
