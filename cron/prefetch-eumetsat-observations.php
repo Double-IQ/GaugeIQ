@@ -837,7 +837,7 @@ foreach ($locations as $locationId) {
         require_once __DIR__ . '/../app/RainConfirmationService.php';
         $confirmation = (new RainConfirmationService($pdo, (int)$locationId))->refresh();
         printf(
-            "Weighted rain confirmation Location %s: %s (score=%s%%, sources=%s).\\n",
+            "Weighted rain confirmation Location %s: %s (score=%s%%, sources=%s).\n",
             $locationId,
             (string)$confirmation['status'],
             $confirmation['evidence_score_percent'] === null ? 'n/a' : (string)$confirmation['evidence_score_percent'],
@@ -845,7 +845,7 @@ foreach ($locations as $locationId) {
         );
     } catch (Throwable $confirmationError) {
         error_log('GaugeIQ weighted rain confirmation failed for Location ' . $locationId . ': ' . $confirmationError->getMessage());
-        fwrite(STDERR, "Weighted rain confirmation unavailable for Location {$locationId}; satellite publication remains valid.\\n");
+        fwrite(STDERR, "Weighted rain confirmation unavailable for Location {$locationId}; satellite publication remains valid.\n");
     }
 
     $locationProgress['completed_frames'] = count($verifiedPreparedFrames);
