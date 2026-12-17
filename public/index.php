@@ -1558,7 +1558,7 @@ if ($current && !empty($current['observed_at'])) {
         </div>
         <div class="mth-section">
             <div class="mth-section-head"><span class="mth-index">02</span><div><strong>VOLATILITY ANALYSIS</strong><small>CONTRIBUTING WEATHER SIGNALS</small></div></div>
-            <div class="weather-change-reasons mth-reasons" id="weatherChangeReasons" aria-live="polite" hidden>
+            <div class="weather-change-reasons mth-reasons" id="weatherChangeReasons" aria-live="polite">
                 <div class="weather-change-summary" id="weatherChangeSummary">Analysing recent conditions…</div>
             </div>
             <details class="algorithm-details mth-algorithm-details">
