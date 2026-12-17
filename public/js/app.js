@@ -2357,8 +2357,8 @@ updateNetworkDiagnostics();
         const empty = byId('rainfallRadarEmpty');
         if (empty) {
             empty.textContent = scanMode === 'current'
-                ? 'No wet grid cells in the latest past ECMWF frame within ' + range + ' km.'
-                : 'No wet grid cells forecast within ' + range + ' km at this step.';
+                ? 'No classified H60B precipitation footprint within ' + range + ' km in the latest observation.'
+                : 'No classified H60B precipitation footprint within ' + range + ' km in the previous observation.';
             empty.hidden = visibleCount > 0;
         }
     }
