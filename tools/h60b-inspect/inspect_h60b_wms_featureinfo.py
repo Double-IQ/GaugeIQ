@@ -120,7 +120,7 @@ def main() -> int:
         # A successful HTTP response is not proof of numeric rainfall access.
         rgb_values = {
             key: float(value)
-            for key, value in re.findall(r"^(RED|GREEN|BLUE)_BAND\\s*=\\s*([-+0-9.eE]+)\\s*$",
+            for key, value in re.findall(r"^(RED|GREEN|BLUE)_BAND\s*=\s*([-+0-9.eE]+)\s*$",
                                          text_body, flags=re.MULTILINE)
         }
         rendered_rgb_only = set(rgb_values) == {"RED", "GREEN", "BLUE"}
@@ -204,7 +204,7 @@ def main() -> int:
                     for probe in probes:
                         probe_rgb = {
                             key: float(value)
-                            for key, value in re.findall(r"^(RED|GREEN|BLUE)_BAND\\s*=\\s*([-+0-9.eE]+)\\s*$",
+                            for key, value in re.findall(r"^(RED|GREEN|BLUE)_BAND\s*=\s*([-+0-9.eE]+)\s*$",
                                                          probe["wms_response"], flags=re.MULTILINE)
                         }
                         probe["rendered_rgb"] = probe_rgb if set(probe_rgb) == {"RED", "GREEN", "BLUE"} else None
@@ -222,7 +222,7 @@ def main() -> int:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result, indent=2))
-    return 0 if result.get("result") in ("response_received", "not_queryable") else 2
+    return 0 if result.get("result") in ("rendered_rgb_only_not_numeric", "response_received_unclassified", "response_received", "not_queryable") else 2
 
 
 if __name__ == "__main__":
