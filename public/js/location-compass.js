@@ -1,6 +1,6 @@
 // Compass/location permission status for the top telemetry card.
-// Request once as soon as GaugeIQ starts; the compass instrument remains grey
-// until the browser grants geolocation permission. Tapping it retries the request.
+// Do not request location on startup. The indicator remains grey until access is
+// granted; tapping it is the only action that requests location permission.
 (() => {
     const indicator = document.getElementById('topCompassStatus');
     if (!indicator) return;
@@ -58,7 +58,4 @@
             permission.addEventListener?.('change', syncPermission);
         }).catch(() => {});
     }
-
-    // Trigger the browser's permission prompt immediately on app startup.
-    requestLocation();
 })();
