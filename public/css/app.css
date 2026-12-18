@@ -331,7 +331,6 @@ button:disabled{ opacity: .55; cursor: default; }
 .temperature-alerts-inline[data-state="disabled"] b{color:#eab308}
 .temperature-alerts-inline[data-state="na"] b{color:#ef4444}
 .temperature-conditions-inline{flex:0 0 auto;margin-left:0;padding:3px 7px;border:1px solid currentColor;border-radius:6px;box-sizing:border-box;font-size:10px;font-weight:700;color:var(--muted);white-space:nowrap}
-.temperature-conditions-inline:has(.conditions-status.steady),.temperature-conditions-inline:has(.conditions-status.improving){border-color:rgba(104,210,255,.82);background:#68d2ff;color:#fff}
 .temperature-conditions-inline .conditions-status{display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:0;font-size:10px;line-height:1.1;font-weight:900;background:transparent}
 .temperature-conditions-inline .conditions-status.steady,.temperature-conditions-inline .conditions-status.improving{color:#fff;border-color:#fff}
 .temperature-conditions-inline .conditions-status.worsening{color:#ffc184;border-color:#ffc184}
@@ -7670,10 +7669,13 @@ body.gaugeiq-menu-open{overflow:hidden}
   color:var(--muted);
 }
 .temperature-conditions-inline .conditions-status.improving{
-  color:#68d2ff;
+  color:#fff;
 }
+.temperature-conditions-inline:has(.conditions-status.steady),
 .temperature-conditions-inline:has(.conditions-status.improving){
-  border-color:rgba(104,210,255,.65);
+  color:#fff;
+  border-color:#1769aa;
+  background:#1769aa;
 }
 .temperature-conditions-inline:has(.conditions-status.worsening){
   border-color:rgba(255,193,132,.75);
@@ -8143,12 +8145,15 @@ body.gaugeiq-menu-open{overflow:hidden}
   background:#64748b!important;
   border-radius:4px;
 }
+:root[data-theme="light"] #weatherConditions:has(.conditions-status.steady),
 :root[data-theme="light"] #weatherConditions:has(.conditions-status.improving){
-  border-color:#16834b;
-  background:#16834b;
+  border-color:#1769aa;
+  background:#1769aa;
 }
+:root[data-theme="light"] #weatherConditions .conditions-status.steady,
 :root[data-theme="light"] #weatherConditions .conditions-status.improving{
-  background:#16834b!important;
+  color:#fff!important;
+  background:transparent!important;
 }
 :root[data-theme="light"] #weatherConditions:has(.conditions-status.worsening){
   border-color:#e87916;
