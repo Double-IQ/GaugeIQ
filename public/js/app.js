@@ -2368,9 +2368,14 @@ updateNetworkDiagnostics();
         });
         const empty = byId('rainfallRadarEmpty');
         if (empty) {
-            empty.textContent = scanMode === 'current'
-                ? 'No classified H60B precipitation footprint within ' + range + ' km in the latest observation.'
-                : 'No classified H60B precipitation footprint within ' + range + ' km in the previous observation.';
+            const nearestWet = Number(frame?.nearest_wet_distance_km ?? frame?.nearest_rain_km);
+            const wetCount = Number(frame?.wet_pixels_within_600km || 0);
+            const scanName = scanMode === 'current' ? 'latest' : 'previous';
+            empty.textContent = Number.isFinite(nearestWet) && nearestWet > range
+                ? 'Nearest classified precipitation is ' + Math.round(nearestWet) + ' km away, outside the ' + range + ' km radar display range.'
+                : (wetCount === 0
+                    ? 'No classified H60B precipitation detected within 600 km in the ' + scanName + ' observation.'
+                    : 'No classified H60B precipitation footprint within the ' + range + ' km radar display range in the ' + scanName + ' observation.');
             empty.hidden = visibleCount > 0;
         }
     }
@@ -2395,13 +2400,19 @@ updateNetworkDiagnostics();
         scanButton.classList.toggle('is-active', current);
         scanButton.setAttribute('aria-pressed', current ? 'true' : 'false');
         const time = displayTime(frame?.time);
-        const intensity = String(frame?.nearest_rain_intensity || '');
+        // H60B reports the nearest classified wet pixel across its 600 km
+        // search radius separately from the 50 km radar display footprint.
+        // Prefer the wider-range summary so JavaScript does not erase the
+        // useful PHP readout whenever the nearest rain is outside the scope.
+        const intensity = String(frame?.nearest_wet_intensity || frame?.nearest_rain_intensity || '');
         byId('rainfallRadarLocalAmount').textContent = intensity ? intensity.replace('_', ' ').toUpperCase() : '—';
-        const nearest = Number(frame?.nearest_rain_km);
+        const nearest = Number(frame?.nearest_wet_distance_km ?? frame?.nearest_rain_km);
         byId('rainfallRadarNearestDistance').textContent =
             Number.isFinite(nearest) ? Math.round(nearest) + ' km' : '—';
         byId('rainfallRadarNearestAmount').textContent =
-            intensity ? intensity.replace('_', ' ') + ' observed footprint' : 'No wet footprint detected';
+            Number.isFinite(nearest) && nearest > 50
+                ? 'outside 50 km display range'
+                : (intensity ? intensity.replace('_', ' ') + ' observed footprint' : 'No wet footprint detected');
         byId('rainfallRadarTrendLabel').textContent = 'RAIN MOVEMENT';
         const motion = scans.motion || {};
         const closingSpeed = Number(motion.closing_speed_kmh);
