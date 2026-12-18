@@ -474,17 +474,42 @@ if ($current && !empty($current['observed_at'])) {
                 $hasFootprint = $distance !== null && $bearing !== null && $clusterDistance !== null &&
                     $clusterBearing !== null &&
                     in_array($intensity, ['light', 'moderate', 'heavy', 'very_heavy', 'extreme'], true);
+                $radarPixels = is_array($footprint['radar_pixels'] ?? null)
+                    ? $footprint['radar_pixels']
+                    : [];
+                $radarCells = [];
+                foreach ($radarPixels as $pixel) {
+                    if (!is_array($pixel) ||
+                        !is_numeric($pixel['latitude'] ?? null) ||
+                        !is_numeric($pixel['longitude'] ?? null) ||
+                        !is_numeric($pixel['distance_km'] ?? null) ||
+                        (float)$pixel['distance_km'] > 50.0) {
+                        continue;
+                    }
+                    $pixelIntensity = (string)($pixel['intensity'] ?? '');
+                    if (!in_array($pixelIntensity, ['light', 'moderate', 'heavy', 'very_heavy', 'extreme'], true)) {
+                        continue;
+                    }
+                    $radarCells[] = [
+                        'distance_km' => round((float)$pixel['distance_km'], 2),
+                        'bearing_degrees' => round(H60BRainIntelligence::bearingDegrees(
+                            $dashboardLatitudeFloat,
+                            $dashboardLongitudeFloat,
+                            (float)$pixel['latitude'],
+                            (float)$pixel['longitude']
+                        ), 2),
+                        'intensity' => $pixelIntensity,
+                        'rainfall_mm_per_hour' => (float)($pixel['rainfall_mm_per_hour'] ?? 0.0),
+                        'quality_index_percent' => (float)($pixel['quality_index_percent'] ?? 0.0),
+                    ];
+                }
+                $nearestWithinRadar = $hasFootprint && $distance <= 50.0;
                 $h60bRadarFrames[] = [
                     'time' => (string)($observedFrame['time'] ?? ''),
-                    'nearest_rain_km' => $hasFootprint ? round($distance, 1) : null,
-                    'nearest_rain_bearing_degrees' => $hasFootprint ? round($bearing, 1) : null,
-                    'nearest_rain_intensity' => $hasFootprint ? (string)$footprint['nearest_intensity'] : null,
-                    'rain_cells' => $hasFootprint && $clusterDistance <= 50.0 ? [[
-                        'distance_km' => round($clusterDistance, 1),
-                        'bearing_degrees' => round($clusterBearing, 1),
-                        'intensity' => $intensity,
-                        'pixel_count' => (int)($footprint['pixel_count'] ?? 0),
-                    ]] : [],
+                    'nearest_rain_km' => $nearestWithinRadar ? round($distance, 1) : null,
+                    'nearest_rain_bearing_degrees' => $nearestWithinRadar ? round($bearing, 1) : null,
+                    'nearest_rain_intensity' => $nearestWithinRadar ? (string)$footprint['nearest_intensity'] : null,
+                    'rain_cells' => $radarCells,
                 ];
             }
             if ($h60bRadarFrames !== []) {
