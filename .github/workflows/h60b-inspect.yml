@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   schedule:
     # Keep native H60B observations refreshed every 10 minutes; frequent retries reduce missed FTP publication windows.
-    - cron: "*/10 * * * *"
+    - cron: "3,13,23,33,43,53 * * * *"
   push:
     branches:
       - main
@@ -14,7 +14,7 @@ on:
 
 concurrency:
   group: hsaf-h60b-native-publish
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: write
