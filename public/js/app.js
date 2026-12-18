@@ -238,7 +238,7 @@ function applyTheme(theme) {
     // colour variants on light surfaces. The SVG animation markup is unchanged.
     document.querySelectorAll('img[src*="weather-icons/"]').forEach(image => {
         const source = image.getAttribute('src') || '';
-        const match = source.match(/^(.*weather-icons\\/)([^/?]+?)(?:-light)?\\.svg(?:\\?[^#]*)?$/);
+        const match = source.match(/^(.*weather-icons[/])([^/?]+?)(?:-light)?[.]svg(?:[?][^#]*)?$/);
         if (!match) return;
         const baseName = image.dataset.weatherIconBase || match[2];
         image.dataset.weatherIconBase = baseName;
