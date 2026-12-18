@@ -3,6 +3,7 @@ name: H-SAF H60B inspection
 on:
   workflow_dispatch:
   schedule:
+    # Keep native H60B observations refreshed every 30 minutes.
     - cron: "9,39 * * * *"
   push:
     branches:
