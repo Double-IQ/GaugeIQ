@@ -8123,10 +8123,15 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 /* Top temperature-card WVI and conditions arrow: state colours in light mode.
    ID/state selectors intentionally outrank the older score-level colour rules. */
-:root[data-theme="light"] #temperatureStabilitySummary.temperature-stability-summary{
+:root[data-theme="light"] .temperature-stability-inline{
   color:#fff!important;
   background:#1769aa!important;
   border-color:#1769aa!important;
+}
+:root[data-theme="light"] #temperatureStabilitySummary.temperature-stability-summary{
+  color:#fff!important;
+  background:transparent!important;
+  border:0!important;
 }
 :root[data-theme="light"] #weatherConditions.temperature-conditions-inline{
   border-color:#aeb7c2;
