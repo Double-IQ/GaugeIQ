@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - main
+      - feature/mtg-lightning-decoder
     paths:
       - "tools/mtg-lightning/**"
       - ".github/workflows/mtg-lightning-tests.yml"
