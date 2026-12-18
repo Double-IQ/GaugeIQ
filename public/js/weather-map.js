@@ -367,10 +367,19 @@ protocolOptions.fileReaderConfig = {
         let animationFrameSourceAdder = null;
         function updateServerStatus(state) {
             if (!serverStatus) return;
+            const satelliteIndicator = document.getElementById('topSatelliteStatus');
+            const syncSatelliteIndicator = (online, message) => {
+                if (!satelliteIndicator) return;
+                satelliteIndicator.classList.toggle('is-on', online);
+                satelliteIndicator.classList.toggle('is-error', !online);
+                satelliteIndicator.setAttribute('aria-label', 'Satellite imagery feed ' + (online ? 'online' : 'offline'));
+                satelliteIndicator.title = message;
+            };
             serverStatus.classList.remove('is-online', 'is-offline', 'is-checking', 'is-loading', 'is-delay');
             if (serverStatus.dataset.prefetchDelay === 'true') {
                 serverStatus.classList.add('is-delay');
                 serverStatus.textContent = 'DELAY';
+                syncSatelliteIndicator(false, 'Satellite imagery feed delayed');
                 return;
             }
             const displayState = state === 'checking' ? 'loading' : state;
@@ -379,6 +388,11 @@ protocolOptions.fileReaderConfig = {
             serverStatus.textContent = displayState === 'online' ? 'Online'
                  : displayState === 'offline' ? 'Observation tiles unavailable'
                 : 'Loading…';
+            if (displayState === 'online') {
+                syncSatelliteIndicator(true, 'Satellite imagery tiles loaded successfully');
+            } else if (displayState === 'offline') {
+                syncSatelliteIndicator(false, 'Satellite imagery tiles unavailable');
+            }
         }
 
         function setStatus(message) {
