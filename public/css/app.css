@@ -5607,6 +5607,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 .rainfall-radar-system-status i{display:block;width:6px;height:6px;border-radius:50%;background:currentColor;box-shadow:0 0 7px currentColor}
 .rainfall-radar-system-status.is-online{color:#42d392;background:rgba(66,211,146,.09);border-color:rgba(66,211,146,.32)}
 .rainfall-radar-system-status.is-no-data{color:#e7b84d;background:rgba(231,184,77,.09);border-color:rgba(231,184,77,.32)}
+.rainfall-radar-system-status.is-warning{color:#f0c65a;background:rgba(240,198,90,.09);border-color:rgba(240,198,90,.34)}
 .rainfall-radar-system-status.is-offline{color:#f07878;background:rgba(240,120,120,.09);border-color:rgba(240,120,120,.32)}
 .rainfall-radar-card .rainfall-nowcast-heading h2,.rainfall-radar-card .rainfall-nowcast-heading .label{color:var(--text);font-size:22px;font-weight:750;letter-spacing:-.02em}
 .rainfall-radar-card .rainfall-nowcast-source{padding:6px 8px;border:1px solid rgba(104,210,255,.25);border-radius:6px;background:rgba(53,196,235,.08);color:#9bd0ff;font-size:9px;font-weight:800;letter-spacing:.1em}
