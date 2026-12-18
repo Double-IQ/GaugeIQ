@@ -720,9 +720,6 @@ if ($current && !empty($current['observed_at'])) {
                         <span class="top-status-indicator <?= $satelliteFeedHealthy ? 'is-on' : 'is-error' ?>" role="img" aria-label="Satellite imagery feed <?= $satelliteFeedHealthy ? 'online' : 'offline' ?>" title="<?= htmlspecialchars($satelliteFeedTitle, ENT_QUOTES) ?>">
                             <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 3-3 3-3-3 3-3Z"/><path d="m5 9 3 3-3 3-3-3 3-3Z"/><path d="m19 9 3 3-3 3-3-3 3-3Z"/><path d="m12 16 3 3-3 3-3-3 3-3Z"/><path d="m8 12 4-4 4 4-4 4-4-4Z"/></svg><span class="top-status-dash"></span>
                         </span>
-                        <button id="topCompassStatus" class="top-status-indicator is-off" type="button" aria-label="Location access not enabled" title="Tap to allow GaugeIQ to access your location">
-                            <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8 4.8-2.2Z"/><path d="M12 2v2M22 12h-2M12 22v-2M2 12h2"/></svg><span class="top-status-dash"></span>
-                        </button>
                     </div>
                     <div class="temperature-stability-label temperature-stability-inline" id="temperatureStabilityLabel"><strong id="temperatureStabilitySummary" class="temperature-stability-summary" aria-label="Weather Volatility Index score unavailable">—</strong></div>
                     <div class="temperature-conditions-inline" id="weatherConditions" aria-label="Conditions trend" role="img" aria-live="polite"><b class="conditions-status steady" aria-label="Steady">→</b></div>
