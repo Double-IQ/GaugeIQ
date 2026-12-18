@@ -540,6 +540,12 @@ if ($current && !empty($current['observed_at'])) {
                     'rain_cells' => $radarCells,
                 ];
             }
+            // Native H60B history is stored oldest-to-newest for motion analysis.
+            // The dashboard scan selector, however, must present the newest sample first.
+            usort($h60bRadarFrames, static fn(array $a, array $b): int =>
+                (strtotime((string)($b['time'] ?? '')) ?: 0) <=>
+                (strtotime((string)($a['time'] ?? '')) ?: 0)
+            );
             if ($h60bRadarFrames !== []) {
                 $h60bRadarActive = true;
                 $h60bRadarMotion = is_array($h60bSnapshot['motion'] ?? null) ? $h60bSnapshot['motion'] : [];
