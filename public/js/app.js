@@ -2368,7 +2368,8 @@ updateNetworkDiagnostics();
         });
         const empty = byId('rainfallRadarEmpty');
         if (empty) {
-            const nearestWet = Number(frame?.nearest_wet_distance_km ?? frame?.nearest_rain_km);
+            const nearestWetValue = frame?.nearest_wet_distance_km ?? frame?.nearest_rain_km;
+        const nearestWet = nearestWetValue === null || nearestWetValue === undefined || nearestWetValue === '' ? NaN : Number(nearestWetValue);
             const wetCount = Number(frame?.wet_pixels_within_600km || 0);
             const scanName = scanMode === 'current' ? 'latest' : 'previous';
             empty.textContent = Number.isFinite(nearestWet) && nearestWet > range
@@ -2406,7 +2407,8 @@ updateNetworkDiagnostics();
         // useful PHP readout whenever the nearest rain is outside the scope.
         const intensity = String(frame?.nearest_wet_intensity || frame?.nearest_rain_intensity || '');
         byId('rainfallRadarLocalAmount').textContent = intensity ? intensity.replace('_', ' ').toUpperCase() : '—';
-        const nearest = Number(frame?.nearest_wet_distance_km ?? frame?.nearest_rain_km);
+        const nearestValue = frame?.nearest_wet_distance_km ?? frame?.nearest_rain_km;
+        const nearest = nearestValue === null || nearestValue === undefined || nearestValue === '' ? NaN : Number(nearestValue);
         byId('rainfallRadarNearestDistance').textContent =
             Number.isFinite(nearest) ? Math.round(nearest) + ' km' : '—';
         byId('rainfallRadarNearestAmount').textContent =
