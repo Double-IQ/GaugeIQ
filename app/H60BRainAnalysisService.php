@@ -74,6 +74,10 @@ final class H60BRainAnalysisService
                         'pixel_count' => (int)$native['wet_pixels_within_radius'],
                         'centroid_latitude' => (float)$nearest['latitude'],
                         'centroid_longitude' => (float)$nearest['longitude'],
+                        // Full local native NetCDF footprint, not just the nearest pixel.
+                        'radar_pixels' => is_array($native['radar_pixels'] ?? null)
+                            ? $native['radar_pixels']
+                            : [],
                     ];
                 }
                 $observationTime = (string)$native['observation_time'];
