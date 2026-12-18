@@ -187,6 +187,15 @@ foreach ($historyLocations as $historyLocation) {
 </header>
 <?php if ($notice): ?><div class="notice" role="status"><?= h($notice) ?></div><?php endif; ?>
 <?php if ($errors): ?><div class="error"><?php foreach ($errors as $error): ?><div><?= h($error) ?></div><?php endforeach; ?></div><?php endif; ?>
+<section class="card location-card" aria-labelledby="locationPermissionTitle">
+    <div class="section-heading">
+        <div>
+            <p class="eyebrow">DEVICE ACCESS</p>
+            <h2 id="locationPermissionTitle">iPhone location permission</h2>
+            <p class="muted">If location access was previously denied, iOS may not show the permission prompt again when you tap the Compass indicator. Enable location access in <strong>Settings → Privacy &amp; Security → Location Services</strong>, then return to GaugeIQ. The Compass indicator will turn green once location access is granted.</p>
+        </div>
+    </div>
+</section>
 <section class="card location-card">
     <div class="section-heading">
         <div>
