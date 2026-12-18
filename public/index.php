@@ -1852,7 +1852,7 @@ $historyWeatherLatest = (string)($historyWeatherLatestStmt->fetchColumn() ?: '')
 <script src="js/local-weather.js?v=20261009-location-refresh"></script>
 <script src="js/openmeteo-history.js?v=20261111-location-history"></script>
 <script src="js/loading-screen.js?v=20261029-loading-screen-restored"></script>
-<script src="js/app.js?v=20261207-radar-compact-no-rain"></script>
+<script src="js/app.js?v=20261218-theme-aware-weather-icons"></script>
 <script src="js/admin-interactions.js?v=20261116-hud-feedback"></script>
 <script src="js/moon-tide-hud.js?v=20261216-graph-state-guard"></script>
 <script src="js/data-usage.js?v=20261213-whole-page-usage"></script>
