@@ -114,14 +114,14 @@ foreach ($monitorLocationIds as $nowcastLocationId) {
             $h60bSnapshot = $h60bAnalysis->refresh($nowcastLocationId);
             $nativeValidAt = (string)($h60bSnapshot['native_observation']['valid_at'] ?? '');
             if (($h60bSnapshot['measurement_source'] ?? '') === 'native_netcdf' && $nativeValidAt !== '') {
-                printf("EUMETSAT H60B native rainfall refreshed (Location %d): observation %s.\\n", $nowcastLocationId, $nativeValidAt);
+                printf("EUMETSAT H60B native rainfall refreshed (Location %d): observation %s.\n", $nowcastLocationId, $nativeValidAt);
             } else {
-                printf("EUMETSAT H60B native rainfall unavailable (Location %d): visual-only fallback retained.\\n", $nowcastLocationId);
+                printf("EUMETSAT H60B native rainfall unavailable (Location %d): visual-only fallback retained.\n", $nowcastLocationId);
             }
         }
     } catch (Throwable $h60bError) {
         error_log('GaugeIQ H60B rainfall refresh failed for Location ' . $nowcastLocationId . ': ' . $h60bError->getMessage());
-        fwrite(STDERR, "EUMETSAT H60B rainfall refresh failed for Location {$nowcastLocationId} (monitoring continues): " . $h60bError->getMessage() . "\\n");
+        fwrite(STDERR, "EUMETSAT H60B rainfall refresh failed for Location {$nowcastLocationId} (monitoring continues): " . $h60bError->getMessage() . "\n");
     }
     try {
         $rainfallNowcast = new WeatherMapRainfallNowcastService($pdo, $config, $nowcastLocationId);
