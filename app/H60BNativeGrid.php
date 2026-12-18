@@ -68,6 +68,7 @@ final class H60BNativeGrid
                 $results[$id] = [
                     'nearest_wet_pixel' => null,
                     'wet_pixels_within_radius' => 0,
+                    'radar_pixels' => [],
                     'coverage_radius_km' => $maximumDistanceKm,
                 ];
             }
@@ -99,6 +100,25 @@ final class H60BNativeGrid
                             continue;
                         }
                         $results[$id]['wet_pixels_within_radius']++;
+                        // Preserve the complete local native precipitation field for the
+                        // Rain Radar. The nearest-pixel summary alone is not a radar image.
+                        if ($distance <= 50.0 && count($results[$id]['radar_pixels']) < 5000) {
+                            $intensity = match (true) {
+                                $rate <= 1.0 => 'light',
+                                $rate <= 2.0 => 'moderate',
+                                $rate <= 5.0 => 'heavy',
+                                $rate <= 10.0 => 'very_heavy',
+                                default => 'extreme',
+                            };
+                            $results[$id]['radar_pixels'][] = [
+                                'latitude' => round($lat, 5),
+                                'longitude' => round($lon, 5),
+                                'rainfall_mm_per_hour' => round($rate, 2),
+                                'quality_index_percent' => round($quality, 1),
+                                'distance_km' => round($distance, 2),
+                                'intensity' => $intensity,
+                            ];
+                        }
                         $current = $results[$id]['nearest_wet_pixel'];
                         if ($current === null || $distance < $current['distance_km']) {
                             $results[$id]['nearest_wet_pixel'] = [
