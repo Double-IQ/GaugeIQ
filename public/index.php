@@ -532,6 +532,9 @@ if ($current && !empty($current['observed_at'])) {
                 $h60bRadarFrames[] = [
                     'time' => (string)($observedFrame['time'] ?? ''),
                     'nearest_rain_km' => $nearestWithinRadar ? round($distance, 1) : null,
+                    'nearest_wet_distance_km' => $hasFootprint ? round($distance, 1) : null,
+                    'nearest_wet_intensity' => $hasFootprint ? (string)$footprint['nearest_intensity'] : null,
+                    'wet_pixels_within_600km' => (int)($observedFrame['wet_pixels_within_radius'] ?? ($footprint['pixel_count'] ?? 0)),
                     'nearest_rain_bearing_degrees' => $nearestWithinRadar ? round($bearing, 1) : null,
                     'nearest_rain_intensity' => $nearestWithinRadar ? (string)$footprint['nearest_intensity'] : null,
                     'rain_cells' => $radarCells,
@@ -1442,8 +1445,20 @@ if ($current && !empty($current['observed_at'])) {
             $radarFrame = $nowcastFrames[0] ?? [];
             $radarCurrentFrame = $radarFrame !== [] ? $radarFrame : null;
             $radarCells = is_array($radarFrame['rain_cells'] ?? null) ? $radarFrame['rain_cells'] : [];
-            $radarNearestKm = is_numeric($radarFrame['nearest_rain_km'] ?? null) ? (float)$radarFrame['nearest_rain_km'] : null;
+            $radarNearestKm = is_numeric($radarFrame['nearest_wet_distance_km'] ?? $radarFrame['nearest_rain_km'] ?? null)
+                ? (float)($radarFrame['nearest_wet_distance_km'] ?? $radarFrame['nearest_rain_km'])
+                : null;
             $radarNearestAmount = null;
+            $radarWetPixelsWithin600 = (int)($radarFrame['wet_pixels_within_600km'] ?? 0);
+            $radarNearestIntensityLabel = is_string($radarFrame['nearest_wet_intensity'] ?? null)
+                ? strtoupper(str_replace('_', ' ', (string)$radarFrame['nearest_wet_intensity']))
+                : ($radarWetPixelsWithin600 > 0 ? 'BEYOND 50 KM' : 'NO WET PIXELS');
+            $radarEmptyMessage = $radarNearestKm !== null && $radarNearestKm > 50.0
+                ? 'Nearest classified precipitation is ' . number_format($radarNearestKm, 0) . ' km away, outside the 50 km radar display range.'
+                : ($radarWetPixelsWithin600 === 0
+                    ? 'No classified H60B precipitation detected within 600 km of this location.'
+                    : 'No classified H60B precipitation footprint within the 50 km radar display range.');
+            $radarObservationAt = strtotime((string)($radarFrame['time'] ?? ''));
             $radarLocalAmount = null;
             $radarHasRainForecast = false;
             $radarHasUsableReadings = true;
@@ -1552,12 +1567,12 @@ if ($current && !empty($current['observed_at'])) {
                 <div class="rainfall-radar-readouts">
                     <div class="rainfall-radar-readout-primary">
                         <span><?= $h60bRadarActive ? 'NEAREST INTENSITY' : 'AT LOCATION' ?></span>
-                        <strong id="rainfallRadarLocalAmount"><?= $h60bRadarActive ? htmlspecialchars(strtoupper((string)($radarFrame['nearest_rain_intensity'] ?? '—')), ENT_QUOTES) : ($radarLocalAmount !== null ? number_format($radarLocalAmount, 1) : '—') ?><?= $h60bRadarActive ? '' : ' <small>' . htmlspecialchars($rainfallDisplayUnit, ENT_QUOTES) . '</small>' ?></strong>
+                        <strong id="rainfallRadarLocalAmount"><?= $h60bRadarActive ? htmlspecialchars($radarNearestIntensityLabel, ENT_QUOTES) : ($radarLocalAmount !== null ? number_format($radarLocalAmount, 1) : '—') ?><?= $h60bRadarActive ? '' : ' <small>' . htmlspecialchars($rainfallDisplayUnit, ENT_QUOTES) . '</small>' ?></strong>
                     </div>
                     <div class="rainfall-radar-readout-primary">
                         <span>NEAREST RAIN</span>
                         <strong id="rainfallRadarNearestDistance"><?= $radarNearestKm === null ? '—' : number_format($radarNearestKm, 0) . ' km' ?></strong>
-                        <small id="rainfallRadarNearestAmount"><?= $h60bRadarActive ? (!empty($radarFrame['nearest_rain_intensity']) ? htmlspecialchars(str_replace('_', ' ', (string)$radarFrame['nearest_rain_intensity']), ENT_QUOTES) . ' observed footprint' : 'No wet footprint detected') : ($radarNearestAmount === null ? 'No wet cells' : number_format($radarNearestAmount, 2) . ' ' . $rainfallDisplayUnit . ' at cell') ?></small>
+                        <small id="rainfallRadarNearestAmount"><?= $h60bRadarActive ? ($radarNearestKm !== null ? ($radarNearestKm > 50.0 ? 'outside 50 km display range' : 'within 50 km display range') : 'none within 600 km') : ($radarNearestAmount === null ? 'No wet cells' : number_format($radarNearestAmount, 2) . ' ' . $rainfallDisplayUnit . ' at cell') ?></small>
                     </div>
                     <div class="rainfall-radar-readout-primary">
                         <span id="rainfallRadarTrendLabel">RAIN MOVEMENT</span>
@@ -1565,7 +1580,7 @@ if ($current && !empty($current['observed_at'])) {
                     </div>
                 </div>
                 <?php if ($radarCells === []): ?>
-                    <p class="rainfall-radar-empty" id="rainfallRadarEmpty"><?= $h60bRadarActive ? 'No classified H60B precipitation footprint within the 50 km radar display range.' : 'Waiting for the next complete H60B observation set.' ?></p>
+                    <p class="rainfall-radar-empty" id="rainfallRadarEmpty"><?= $h60bRadarActive ? htmlspecialchars($radarEmptyMessage, ENT_QUOTES) : 'Waiting for the next complete H60B observation set.' ?></p>
                 <?php endif; ?>
             <?php if ($showForecastScan): ?>
             <div class="rainfall-radar-timeline">
@@ -1594,7 +1609,8 @@ if ($current && !empty($current['observed_at'])) {
             </div>
             <?php endif; ?>
             <p class="rainfall-nowcast-footnote">
-                <?= $nowcastUpdatedAt !== false ? 'Analysis updated ' . htmlspecialchars((new DateTimeImmutable('@' . $nowcastUpdatedAt))->setTimezone(new DateTimeZone($dashboardTimezone))->format('H:i'), ENT_QUOTES) . ' · ' : '' ?>
+                <?= $h60bRadarActive && $radarObservationAt !== false ? 'Observation ' . htmlspecialchars((new DateTimeImmutable('@' . $radarObservationAt))->setTimezone(new DateTimeZone($dashboardTimezone))->format('H:i'), ENT_QUOTES) . ' · ' : '' ?>
+                <?= $nowcastUpdatedAt !== false ? 'Imported ' . htmlspecialchars((new DateTimeImmutable('@' . $nowcastUpdatedAt))->setTimezone(new DateTimeZone($dashboardTimezone))->format('H:i'), ENT_QUOTES) . ' · ' : '' ?>
                 <?= $h60bRadarActive ? 'Observed EUMETSAT H-SAF H60B precipitation · categorical intensity · 50 km display range' : 'Waiting for observed EUMETSAT H-SAF H60B precipitation data' ?>
             </p>
             </div>
