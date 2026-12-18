@@ -14,13 +14,15 @@ def make_sample(path: Path):
         time = group.createVariable("flash_time", "f8", ("flashes",))
         time.units = "seconds since 2000-01-01 00:00:00.0"
         time.calendar = "standard"
-        time[:] = [849307200, 849306600, 849305000]  # 2026-12-18 12:00, 11:50, older
+        time[:] = [850910400, 850909800, 850908400]  # 2026-12-18 12:00, 11:50, older
         lat = group.createVariable("latitude", "i2", ("flashes",), fill_value=-32767)
         lat.scale_factor = np.float32(0.00275)
+        lat.set_auto_scale(False)
         lat.add_offset = np.float32(0)
         lat[:] = np.array([-12000, -11900, -11800], dtype="i2")
         lon = group.createVariable("longitude", "i2", ("flashes",), fill_value=-32767)
         lon.scale_factor = np.float32(0.00275)
+        lon.set_auto_scale(False)
         lon.add_offset = np.float32(0)
         lon[:] = np.array([10000, 10100, 10200], dtype="i2")
         ids = group.createVariable("flash_id", "u4", ("flashes",))
