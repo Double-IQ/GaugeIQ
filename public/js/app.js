@@ -234,6 +234,18 @@ function applyTheme(theme) {
     const dark = theme === 'dark'
         || (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
 
+    // Use the original animated SVGs on dark surfaces and their higher-contrast
+    // colour variants on light surfaces. The SVG animation markup is unchanged.
+    document.querySelectorAll('img[src*="weather-icons/"]').forEach(image => {
+        const source = image.getAttribute('src') || '';
+        const match = source.match(/^(.*weather-icons\\/)([^/?]+?)(?:-light)?\\.svg(?:\\?[^#]*)?$/);
+        if (!match) return;
+        const baseName = image.dataset.weatherIconBase || match[2];
+        image.dataset.weatherIconBase = baseName;
+        const themedSource = `${match[1]}${baseName}${dark ? '' : '-light'}.svg?v=20261218-theme-icons`;
+        if (source !== themedSource) image.setAttribute('src', themedSource);
+    });
+
     if (themeMeta) {
         themeMeta.setAttribute('content', dark ? '#0b1120' : '#f3f4f6');
     }
