@@ -81,7 +81,13 @@ final class H60BRainAnalysisService
                     ];
                 }
                 $observationTime = (string)$native['observation_time'];
-                $currentFrame = ['time' => $observationTime, 'footprint' => $footprint];
+                $currentFrame = [
+                    'time' => $observationTime,
+                    'footprint' => $footprint,
+                    // Keep the observation's local search result even when it is dry.
+                    'wet_pixels_within_radius' => (int)$native['wet_pixels_within_radius'],
+                    'wet_pixel_count_global' => (int)$native['wet_pixel_count_global'],
+                ];
                 $key = $locationId === 2 ? 'h60b_rain_intelligence_location_2' : 'h60b_rain_intelligence';
                 $frames = [];
 
