@@ -1353,7 +1353,7 @@ if ($current && !empty($current['observed_at'])) {
             $cells = is_array($frame['rain_cells'] ?? null) ? $frame['rain_cells'] : [];
             $frame['rain_cells'] = array_values(array_filter($cells, static function ($cell): bool {
                 if (!is_array($cell)) return false;
-                $amount = $cell['precipitation_mm_per_hour'] ?? $cell['precipitation_mm'] ?? null;
+                $amount = $cell['rainfall_mm_per_hour'] ?? $cell['precipitation_mm_per_hour'] ?? $cell['precipitation_mm'] ?? null;
                 return is_numeric($amount) && (float)$amount >= 0.2;
             }));
             foreach (['nearest_rain_precipitation_mm_per_hour', 'nearest_rain_precipitation_mm', 'local_precipitation_mm_per_hour', 'local_precipitation_mm'] as $amountKey) {
