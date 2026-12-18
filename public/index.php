@@ -446,7 +446,7 @@ if ($current && !empty($current['observed_at'])) {
         $h60bSnapshot = is_string($h60bRaw) && $h60bRaw !== '' ? json_decode($h60bRaw, true) : null;
         $h60bUpdated = is_array($h60bSnapshot) ? strtotime((string)($h60bSnapshot['updated_at'] ?? '')) : false;
         if (is_array($h60bSnapshot) &&
-            ($h60bSnapshot['source'] ?? '') === 'EUMETSAT H-SAF H60B precipitation observation' &&
+            str_starts_with((string)($h60bSnapshot['source'] ?? ''), 'EUMETSAT H-SAF H60B') &&
             $h60bUpdated !== false && $h60bUpdated >= time() - 3 * 3600 &&
             is_array($h60bSnapshot['frames'] ?? null)) {
             $observedFrames = array_values(array_filter($h60bSnapshot['frames'], 'is_array'));
