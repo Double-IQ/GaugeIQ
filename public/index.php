@@ -710,10 +710,7 @@ if ($current && !empty($current['observed_at'])) {
                 </div>
 
                 <div class="temperature-stability-row temperature-comfort-alerts-row temperature-comfort-below" data-weather-stability-alert-threshold="<?= $weatherStabilityAlertThreshold !== null ? htmlspecialchars((string)$weatherStabilityAlertThreshold, ENT_QUOTES) : '' ?>">
-                    <div class="top-status-indicators" aria-label="Notifications, scheduled updates, radar, satellite and compass location status">
-                        <button id="topNotificationStatus" class="top-status-indicator top-notification-button is-off" type="button" aria-label="Notifications not enabled on this device" title="Notifications not enabled on this device" aria-haspopup="dialog">
-                            <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="top-status-dash"></span>
-                        </button>
+                    <div class="top-status-indicators" aria-label="Scheduled updates, radar, satellite and compass location status">
                         <span class="top-status-indicator <?= $lastMonitorAt === null ? 'is-off' : ($monitorHealthy ? 'is-on' : 'is-error') ?>" role="img" aria-label="Scheduled data update <?= $lastMonitorAt === null ? 'status unavailable' : ($monitorHealthy ? 'running normally' : 'overdue or failing') ?>" title="Scheduled data update: <?= $lastMonitorAt === null ? 'no successful run recorded' : ($monitorHealthy ? 'last successful run ' . date('d M, H:i', (int)strtotime($lastMonitorAt)) : 'last successful run ' . date('d M, H:i', (int)strtotime($lastMonitorAt)) . ($monitorError !== '' ? ' · latest run reported an error' : ' · overdue')) ?>">
                             <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4.9 19a9 9 0 0 0 14.2-2M4 17v-5h5"/><path d="M19.1 5A9 9 0 0 0 4.9 7"/></svg><span class="top-status-dash"></span>
                         </span>
