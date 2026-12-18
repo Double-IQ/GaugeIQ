@@ -36,6 +36,9 @@ try {
     assertNativeGrid(abs($nearest['rainfall_mm_per_hour'] - 6.6) < 0.01, 'Native rainfall rate was not preserved.');
     assertNativeGrid(abs($nearest['quality_index_percent'] - 30.0) < 0.01, 'Native qind quality was not preserved.');
     assertNativeGrid($nearest['distance_km'] > 1.0 && $nearest['distance_km'] < 3.0, 'Nearest native pixel distance is incorrect.');
+    assertNativeGrid(count($sample['radar_pixels']) === 2, 'Full local native precipitation field was not retained for radar rendering.');
+    assertNativeGrid($sample['radar_pixels'][0]['intensity'] === 'very_heavy', 'Native radar pixel intensity band is incorrect.');
+    assertNativeGrid($sample['radar_pixels'][0]['quality_index_percent'] === 30.0, 'Native radar pixel quality was not retained.');
 } finally {
     @unlink($path);
 }
