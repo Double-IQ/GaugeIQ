@@ -8172,3 +8172,41 @@ body.gaugeiq-menu-open{overflow:hidden}
 :root[data-theme="light"] #weatherConditions .conditions-status.worsening{
   background:#e87916!important;
 }
+
+
+/* Top telemetry row: six system indicators, WVI, then trend, on equal columns. */
+.temperature-stability-row.temperature-comfort-alerts-row{
+  display:grid;
+  grid-template-columns:repeat(8,minmax(0,1fr));
+  align-items:center;
+  gap:0;
+}
+.temperature-stability-row.temperature-comfort-alerts-row .top-status-indicators{display:contents}
+.temperature-stability-row.temperature-comfort-alerts-row .top-status-indicator{
+  justify-self:center;
+  min-width:0;
+  max-width:100%;
+  padding:4px 3px;
+}
+.temperature-stability-row.temperature-comfort-alerts-row .temperature-stability-inline{
+  justify-self:center;
+  width:auto;
+  max-width:100%;
+  min-width:0;
+  padding:3px 4px;
+  text-align:center;
+}
+.temperature-stability-row.temperature-comfort-alerts-row .temperature-conditions-inline{
+  justify-self:center;
+  min-width:0;
+  max-width:100%;
+  margin:0;
+  padding:3px 4px;
+  text-align:center;
+}
+@media(max-width:560px){
+  .temperature-stability-row.temperature-comfort-alerts-row .top-status-indicator{gap:3px;padding:4px 2px}
+  .temperature-stability-row.temperature-comfort-alerts-row .top-status-icon{width:11px;height:11px}
+  .temperature-stability-row.temperature-comfort-alerts-row .temperature-stability-inline,
+  .temperature-stability-row.temperature-comfort-alerts-row .temperature-conditions-inline{padding:3px 2px}
+}
