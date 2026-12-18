@@ -405,6 +405,7 @@ if ($current && !empty($current['observed_at'])) {
 
     $rainfallNowcast = null;
     $nowcastIsStale = true;
+    $ecmwfSourceOnline = false;
     try {
         $nowcastStmt = $pdo->prepare("SELECT value FROM gaugeiq_settings WHERE `key` = ? LIMIT 1");
         $nowcastStmt->execute([$locationId === 2 ? 'weather_map_rainfall_nowcast_location_2' : 'weather_map_rainfall_nowcast']);
@@ -412,7 +413,18 @@ if ($current && !empty($current['observed_at'])) {
         if (is_string($nowcastJson) && $nowcastJson !== '') {
             $decodedNowcast = json_decode($nowcastJson, true);
             $updatedTimestamp = is_array($decodedNowcast) ? strtotime((string)($decodedNowcast['updated_at'] ?? '')) : false;
-            if (is_array($decodedNowcast) && $updatedTimestamp !== false && $updatedTimestamp >= time() - 3 * 3600) {
+            $ecmwfFrame = is_array($decodedNowcast['current_frame'] ?? null) ? $decodedNowcast['current_frame'] : null;
+            $ecmwfFrameTimestamp = $ecmwfFrame !== null ? strtotime((string)($ecmwfFrame['time'] ?? '')) : false;
+            $ecmwfRateAvailable = $ecmwfFrame !== null && is_numeric($ecmwfFrame['local_precipitation_mm_per_hour'] ?? null);
+            $ecmwfSourceOnline = $updatedTimestamp !== false &&
+                $updatedTimestamp >= time() - 3 * 3600 &&
+                $updatedTimestamp <= time() + 900 &&
+                $ecmwfFrameTimestamp !== false &&
+                $ecmwfFrameTimestamp >= time() - 3 * 3600 &&
+                $ecmwfFrameTimestamp <= time() + 900 &&
+                $ecmwfRateAvailable;
+            if (is_array($decodedNowcast) && $updatedTimestamp !== false &&
+                $updatedTimestamp >= time() - 3 * 3600 && $updatedTimestamp <= time() + 900) {
                 // Use only fresh model data for plotted echoes and rainfall amounts.
                 $rainfallNowcast = $decodedNowcast;
                 $nowcastIsStale = false;
@@ -437,6 +449,7 @@ if ($current && !empty($current['observed_at'])) {
     // The live Rain Radar is driven by observed EUMETSAT H60B footprints.
     // ECMWF remains a separate guidance input to the weighted confirmation engine.
     $h60bRadarActive = false;
+    $eumetsatSourceOnline = false;
     $h60bRadarMotion = [];
     try {
         $h60bKey = $locationId === 2 ? 'h60b_rain_intelligence_location_2' : 'h60b_rain_intelligence';
@@ -453,12 +466,14 @@ if ($current && !empty($current['observed_at'])) {
                 ? (string)($h60bSnapshot['native_observation']['valid_at'] ?? '')
                 : (string)($h60bSnapshot['updated_at'] ?? '');
         $h60bUpdated = strtotime($h60bFreshnessValue);
-        if (is_array($h60bSnapshot) &&
+        $eumetsatSourceOnline = is_array($h60bSnapshot) &&
             str_starts_with((string)($h60bSnapshot['source'] ?? ''), 'EUMETSAT H-SAF H60B') &&
             $h60bUpdated !== false &&
             $h60bUpdated >= time() - 3 * 3600 &&
             $h60bUpdated <= time() + 900 &&
-            is_array($h60bSnapshot['frames'] ?? null)) {
+            (($h60bSnapshot['numeric_rainfall_available'] ?? false) !== true ||
+                ($h60bSnapshot['measurement_source'] ?? '') === 'native_netcdf');
+        if ($eumetsatSourceOnline && is_array($h60bSnapshot['frames'] ?? null)) {
             $observedFrames = array_values(array_filter($h60bSnapshot['frames'], 'is_array'));
             usort($observedFrames, static fn(array $a, array $b): int =>
                 (strtotime((string)($b['time'] ?? '')) ?: 0) <=> (strtotime((string)($a['time'] ?? '')) ?: 0)
@@ -1387,6 +1402,22 @@ if ($current && !empty($current['observed_at'])) {
         // Radar echo cells are rendered once by the client from the embedded scan data.
         $radarCellMarkup = '';
 
+        // The single Rain Radar status reports the combined health of both
+        // independent inputs. ECMWF never replaces observed H60B radar data.
+        if ($eumetsatSourceOnline && $ecmwfSourceOnline) {
+            $radarSystemStatus = 'online';
+            $radarSystemStatusLabel = 'ONLINE';
+        } elseif ($eumetsatSourceOnline) {
+            $radarSystemStatus = 'warning';
+            $radarSystemStatusLabel = 'ECMWF';
+        } elseif ($ecmwfSourceOnline) {
+            $radarSystemStatus = 'warning';
+            $radarSystemStatusLabel = 'EUMET';
+        } else {
+            $radarSystemStatus = 'offline';
+            $radarSystemStatusLabel = 'OFFLINE';
+        }
+
         if ($h60bRadarActive) {
             // H60B is categorical observed data: do not invent a local mm/h value.
             $radarFrame = $nowcastFrames[0] ?? [];
@@ -1418,6 +1449,21 @@ if ($current && !empty($current['observed_at'])) {
             };
             $consistency = 'observed';
             $consistencyLabel = 'Observed';
+        }
+        // Reapply the combined source-health label after the H60B radar display
+        // setup, which otherwise marks an active observation as simply ONLINE.
+        if ($eumetsatSourceOnline && $ecmwfSourceOnline) {
+            $radarSystemStatus = 'online';
+            $radarSystemStatusLabel = 'ONLINE';
+        } elseif ($eumetsatSourceOnline) {
+            $radarSystemStatus = 'warning';
+            $radarSystemStatusLabel = 'ECMWF';
+        } elseif ($ecmwfSourceOnline) {
+            $radarSystemStatus = 'warning';
+            $radarSystemStatusLabel = 'EUMET';
+        } else {
+            $radarSystemStatus = 'offline';
+            $radarSystemStatusLabel = 'OFFLINE';
         }
         $frameLeadLabels = ['+3h', '+6h'];
         ?>
