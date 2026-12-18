@@ -8119,3 +8119,35 @@ body.gaugeiq-menu-open{overflow:hidden}
   background:#16834b;
   border-radius:4px;
 }
+
+
+/* Top temperature-card WVI and conditions arrow: state colours in light mode.
+   ID/state selectors intentionally outrank the older score-level colour rules. */
+:root[data-theme="light"] #temperatureStabilitySummary.temperature-stability-summary{
+  color:#fff!important;
+  background:#1769aa!important;
+  border-color:#1769aa!important;
+}
+:root[data-theme="light"] #weatherConditions.temperature-conditions-inline{
+  border-color:#aeb7c2;
+  background:#e1e6ec;
+}
+:root[data-theme="light"] #weatherConditions .conditions-status{
+  color:#fff!important;
+  background:#64748b!important;
+  border-radius:4px;
+}
+:root[data-theme="light"] #weatherConditions:has(.conditions-status.improving){
+  border-color:#16834b;
+  background:#16834b;
+}
+:root[data-theme="light"] #weatherConditions .conditions-status.improving{
+  background:#16834b!important;
+}
+:root[data-theme="light"] #weatherConditions:has(.conditions-status.worsening){
+  border-color:#e87916;
+  background:#e87916;
+}
+:root[data-theme="light"] #weatherConditions .conditions-status.worsening{
+  background:#e87916!important;
+}
