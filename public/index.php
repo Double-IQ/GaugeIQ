@@ -711,7 +711,7 @@ if ($current && !empty($current['observed_at'])) {
 
                 <div class="temperature-stability-row temperature-comfort-alerts-row temperature-comfort-below" data-weather-stability-alert-threshold="<?= $weatherStabilityAlertThreshold !== null ? htmlspecialchars((string)$weatherStabilityAlertThreshold, ENT_QUOTES) : '' ?>">
                     <div class="temperature-stability-label temperature-stability-inline" id="temperatureStabilityLabel"><strong id="temperatureStabilitySummary" class="temperature-stability-summary" aria-label="Weather Volatility Index score unavailable">—</strong></div>
-                    <div class="top-status-indicators" aria-label="Notifications, weather alerts, scheduled updates, radar and satellite feed status">
+                    <div class="top-status-indicators" aria-label="Notifications, weather alerts, scheduled updates, radar, satellite and compass location status">
                         <button id="topNotificationStatus" class="top-status-indicator top-notification-button is-off" type="button" aria-label="Notifications not enabled on this device" title="Notifications not enabled on this device" aria-haspopup="dialog">
                             <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="top-status-dash"></span>
                         </button>
@@ -726,6 +726,9 @@ if ($current && !empty($current['observed_at'])) {
                         </span>
                         <span class="top-status-indicator <?= $satelliteFeedHealthy ? 'is-on' : 'is-error' ?>" role="img" aria-label="Satellite imagery feed <?= $satelliteFeedHealthy ? 'online' : 'offline' ?>" title="<?= htmlspecialchars($satelliteFeedTitle, ENT_QUOTES) ?>">
                             <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 3-3 3-3-3 3-3Z"/><path d="m5 9 3 3-3 3-3-3 3-3Z"/><path d="m19 9 3 3-3 3-3-3 3-3Z"/><path d="m12 16 3 3-3 3-3-3 3-3Z"/><path d="m8 12 4-4 4 4-4 4-4-4Z"/></svg><span class="top-status-dash"></span>
+                        <button id="topCompassStatus" class="top-status-indicator is-off" type="button" aria-label="Location access not enabled" title="Tap to allow GaugeIQ to access your location">
+                            <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2.2 4.8-4.8 2.2 2.2-4.8 4.8-2.2Z"/><path d="M12 2v2M22 12h-2M12 22v-2M2 12h2"/></svg><span class="top-status-dash"></span>
+                        </button>
                         </span>
                     </div>
                     <div class="temperature-conditions-inline" id="weatherConditions" aria-label="Conditions trend" role="img" aria-live="polite"><b class="conditions-status steady" aria-label="Steady">→</b></div>
@@ -1931,6 +1934,7 @@ $historyWeatherLatest = (string)($historyWeatherLatestStmt->fetchColumn() ?: '')
      data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES) ?>"
      data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES) ?>"></div>
 <script src="js/local-weather.js?v=20261009-location-refresh"></script>
+<script defer src="js/location-compass.js?v=20261218-location-permission"></script>
 <script src="js/openmeteo-history.js?v=20261111-location-history"></script>
 <script src="js/loading-screen.js?v=20261029-loading-screen-restored"></script>
 <script src="js/app.js?v=20261218-theme-aware-weather-icons"></script>
