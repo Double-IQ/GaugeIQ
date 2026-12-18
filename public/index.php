@@ -575,6 +575,41 @@ if ($current && !empty($current['observed_at'])) {
         $nowcastIsStale = true;
     }
 
+    // Top-card feed indicators are based on source publication/observation health,
+    // not on whether rain or clouds happen to be present at the selected location.
+    $radarFeedHealthy = $eumetsatSourceOnline;
+    $satelliteFeedHealthy = false;
+    $satelliteFeedTitle = 'Satellite imagery feed unavailable or stale';
+    try {
+        $satelliteStatusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
+        $satellitePrefetchState = is_file($satelliteStatusPath)
+            ? json_decode((string)file_get_contents($satelliteStatusPath), true)
+            : null;
+        $satelliteFinishedAt = is_array($satellitePrefetchState)
+            ? strtotime((string)($satellitePrefetchState['finished_at'] ?? ''))
+            : false;
+        $satelliteDiagnostics = is_array($satellitePrefetchState['diagnostics'] ?? null)
+            ? $satellitePrefetchState['diagnostics']
+            : [];
+        $satelliteCommonAge = $satelliteDiagnostics['latestCommonAgeMinutes'] ?? null;
+        $satelliteFeedHealthy = is_array($satellitePrefetchState) &&
+            ($satellitePrefetchState['status'] ?? '') === 'complete' &&
+            $satelliteFinishedAt !== false &&
+            $satelliteFinishedAt >= time() - 2 * 3600 &&
+            $satelliteFinishedAt <= time() + 900 &&
+            is_numeric($satelliteCommonAge) &&
+            (float)$satelliteCommonAge >= 0 &&
+            (float)$satelliteCommonAge <= 120;
+        if ($satelliteFeedHealthy) {
+            $satelliteFeedTitle = 'Satellite imagery feed healthy; latest common observation ' .
+                number_format((float)$satelliteCommonAge, 0) . ' minutes old';
+        } elseif (is_array($satellitePrefetchState) && ($satellitePrefetchState['status'] ?? '') === 'failed') {
+            $satelliteFeedTitle = 'Satellite imagery prefetch failed';
+        }
+    } catch (Throwable $satelliteStatusError) {
+        // Keep the top card available if the optional imagery status file is unreadable.
+    }
+
     $forecastCondition = static function (?int $code, bool $isDay = true): array {
         $clearIcon = $isDay ? 'clear-day' : 'clear-night';
         $mostlyClearIcon = $isDay ? 'clear-day' : 'clear-night';
@@ -676,7 +711,7 @@ if ($current && !empty($current['observed_at'])) {
 
                 <div class="temperature-stability-row temperature-comfort-alerts-row temperature-comfort-below" data-weather-stability-alert-threshold="<?= $weatherStabilityAlertThreshold !== null ? htmlspecialchars((string)$weatherStabilityAlertThreshold, ENT_QUOTES) : '' ?>">
                     <div class="temperature-stability-label temperature-stability-inline" id="temperatureStabilityLabel"><strong id="temperatureStabilitySummary" class="temperature-stability-summary" aria-label="Weather Volatility Index score unavailable">—</strong></div>
-                    <div class="top-status-indicators" aria-label="Notification, weather alert and scheduled data update status">
+                    <div class="top-status-indicators" aria-label="Notifications, weather alerts, scheduled updates, radar and satellite feed status">
                         <button id="topNotificationStatus" class="top-status-indicator top-notification-button is-off" type="button" aria-label="Notifications not enabled on this device" title="Notifications not enabled on this device" aria-haspopup="dialog">
                             <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="top-status-dash"></span>
                         </button>
@@ -685,6 +720,12 @@ if ($current && !empty($current['observed_at'])) {
                         </span>
                         <span class="top-status-indicator <?= $lastMonitorAt === null ? 'is-off' : ($monitorHealthy ? 'is-on' : 'is-error') ?>" role="img" aria-label="Scheduled data update <?= $lastMonitorAt === null ? 'status unavailable' : ($monitorHealthy ? 'running normally' : 'overdue or failing') ?>" title="Scheduled data update: <?= $lastMonitorAt === null ? 'no successful run recorded' : ($monitorHealthy ? 'last successful run ' . date('d M, H:i', (int)strtotime($lastMonitorAt)) : 'last successful run ' . date('d M, H:i', (int)strtotime($lastMonitorAt)) . ($monitorError !== '' ? ' · latest run reported an error' : ' · overdue')) ?>">
                             <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4.9 19a9 9 0 0 0 14.2-2M4 17v-5h5"/><path d="M19.1 5A9 9 0 0 0 4.9 7"/></svg><span class="top-status-dash"></span>
+                        </span>
+                        <span class="top-status-indicator <?= $radarFeedHealthy ? 'is-on' : 'is-error' ?>" role="img" aria-label="Radar feed <?= $radarFeedHealthy ? 'online' : 'offline' ?>" title="Radar: <?= $radarFeedHealthy ? 'latest native H60B rainfall observation is healthy' : 'native H60B rainfall observation is unavailable or stale' ?>">
+                            <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12 20.5 7.5"/><path d="M12 12 4 7.5"/><path d="M12 12v9"/><path d="M3 12a9 9 0 0 1 18 0"/><path d="M6 12a6 6 0 0 1 12 0"/><circle cx="12" cy="12" r="1.5"/></svg><span class="top-status-dash"></span>
+                        </span>
+                        <span class="top-status-indicator <?= $satelliteFeedHealthy ? 'is-on' : 'is-error' ?>" role="img" aria-label="Satellite imagery feed <?= $satelliteFeedHealthy ? 'online' : 'offline' ?>" title="<?= htmlspecialchars($satelliteFeedTitle, ENT_QUOTES) ?>">
+                            <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 3-3 3-3-3 3-3Z"/><path d="m5 9 3 3-3 3-3-3 3-3Z"/><path d="m19 9 3 3-3 3-3-3 3-3Z"/><path d="m12 16 3 3-3 3-3-3 3-3Z"/><path d="m8 12 4-4 4 4-4 4-4-4Z"/></svg><span class="top-status-dash"></span>
                         </span>
                     </div>
                     <div class="temperature-conditions-inline" id="weatherConditions" aria-label="Conditions trend" role="img" aria-live="polite"><b class="conditions-status steady" aria-label="Steady">→</b></div>
