@@ -91,25 +91,25 @@ final class H60BRainAnalysisService
                 $key = $locationId === 2 ? 'h60b_rain_intelligence_location_2' : 'h60b_rain_intelligence';
                 $frames = [];
 
-                // Carry forward up to three earlier native observations so
-                // motion is based on real 30-minute samples, never interpolation.
-                if ($footprint !== null) {
-                    $previous = $this->loadSettingJson($key);
-                    if (($previous['measurement_source'] ?? '') === 'native_netcdf' &&
-                        is_array($previous['frames'] ?? null)) {
-                        $currentTimestamp = strtotime($observationTime) ?: 0;
-                        foreach ($previous['frames'] as $previousFrame) {
-                            if (!is_array($previousFrame) || !is_array($previousFrame['footprint'] ?? null)) {
-                                continue;
-                            }
-                            $previousTimestamp = strtotime((string)($previousFrame['time'] ?? ''));
-                            if ($previousTimestamp === false ||
-                                $previousTimestamp >= $currentTimestamp ||
-                                $previousTimestamp < $currentTimestamp - 3 * 3600) {
-                                continue;
-                            }
-                            $frames[] = $previousFrame;
+                // Carry forward up to three earlier native observations, including
+                // dry frames. The scan selector needs two real samples even when
+                // either sample contains no rain; motion tracking filters dry frames
+                // separately below and never interpolates missing observations.
+                $previous = $this->loadSettingJson($key);
+                if (($previous['measurement_source'] ?? '') === 'native_netcdf' &&
+                    is_array($previous['frames'] ?? null)) {
+                    $currentTimestamp = strtotime($observationTime) ?: 0;
+                    foreach ($previous['frames'] as $previousFrame) {
+                        if (!is_array($previousFrame)) {
+                            continue;
                         }
+                        $previousTimestamp = strtotime((string)($previousFrame['time'] ?? ''));
+                        if ($previousTimestamp === false ||
+                            $previousTimestamp >= $currentTimestamp ||
+                            $previousTimestamp < $currentTimestamp - 3 * 3600) {
+                            continue;
+                        }
+                        $frames[] = $previousFrame;
                     }
                 }
                 $frames[] = $currentFrame;
