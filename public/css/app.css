@@ -8072,3 +8072,50 @@ body.gaugeiq-menu-open{overflow:hidden}
 .weather-change-excess{justify-content:space-between;align-items:center;gap:14px}
 .weather-change-excess-value{flex:0 0 auto;color:#ff8c00;font-weight:800;font-variant-numeric:tabular-nums}
 .weather-change-no-excess{color:var(--muted)}
+
+
+/* Light-mode status contrast refresh. Visual treatment only: preserve existing
+   indicator dimensions, placement, status classes and interaction behaviour. */
+:root[data-theme="light"] .top-status-indicator.is-on{
+  color:#fff;
+  background:#16834b;
+  border-color:#16834b;
+}
+:root[data-theme="light"] .top-status-indicator.is-on .top-status-icon{
+  color:#fff;
+  opacity:1;
+}
+:root[data-theme="light"] .top-status-indicator.is-on .top-status-dash{
+  background:#fff;
+  opacity:1;
+  box-shadow:none;
+}
+:root[data-theme="light"] .top-status-indicator.is-error{
+  color:#fff;
+  background:#d97706;
+  border-color:#d97706;
+}
+:root[data-theme="light"] .top-status-indicator.is-error .top-status-icon{
+  color:#fff;
+  opacity:1;
+}
+:root[data-theme="light"] .top-status-indicator.is-error .top-status-dash{
+  background:#fff;
+  opacity:1;
+  box-shadow:none;
+}
+:root[data-theme="light"] .temperature-stability-inline .temperature-stability-summary{
+  color:#fff;
+  background:#1769aa;
+  border-radius:4px;
+}
+:root[data-theme="light"] .temperature-stability-inline .top-wvi-trend-symbol[data-trend="worsening"]{
+  color:#fff;
+  background:#e87916;
+  border-radius:4px;
+}
+:root[data-theme="light"] .temperature-stability-inline .top-wvi-trend-symbol[data-trend="improving"]{
+  color:#fff;
+  background:#16834b;
+  border-radius:4px;
+}
