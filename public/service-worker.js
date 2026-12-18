@@ -1,4 +1,4 @@
-const CACHE = 'gaugeiq-v90';
+const CACHE = 'gaugeiq-v91';
 
 self.addEventListener('install', event => {
     event.waitUntil(
@@ -22,6 +22,7 @@ self.addEventListener('install', event => {
             './weather-icons/thunderstorm.svg',
             './css/app.css',
             './js/local-weather.js',
+            './js/location-compass.js',
             './js/loading-screen.js',
             './js/app.js',
             './js/weather-map.js'
