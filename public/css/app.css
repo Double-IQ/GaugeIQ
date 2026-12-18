@@ -7846,6 +7846,12 @@ body.gaugeiq-menu-open{overflow:hidden}
 .rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-system-status.is-online{
   color:var(--mth-green);background:transparent;border-color:rgba(159,202,141,.3);
 }
+.rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-system-status.is-warning{
+  color:#f0c65a;background:rgba(240,198,90,.09);border-color:rgba(240,198,90,.42);
+}
+.rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-system-status.is-warning i{
+  background:#f0c65a;box-shadow:0 0 9px #f0c65a;
+}
 .rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-system-status.is-no-data{
   color:#e7b84d;background:transparent;border-color:rgba(231,184,77,.3);
 }
