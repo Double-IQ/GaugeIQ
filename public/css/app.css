@@ -8174,10 +8174,10 @@ body.gaugeiq-menu-open{overflow:hidden}
 }
 
 
-/* Top telemetry row: six system indicators, WVI, then trend, on equal columns. */
+/* Top telemetry row: three system indicators on the left, Compass/WVI/Trend on the right. */
 .temperature-stability-row.temperature-comfort-alerts-row{
   display:grid;
-  grid-template-columns:repeat(8,minmax(0,1fr));
+  grid-template-columns:repeat(6,minmax(0,1fr));
   align-items:center;
   gap:0;
 }
@@ -8210,3 +8210,29 @@ body.gaugeiq-menu-open{overflow:hidden}
   .temperature-stability-row.temperature-comfort-alerts-row .temperature-stability-inline,
   .temperature-stability-row.temperature-comfort-alerts-row .temperature-conditions-inline{padding:3px 2px}
 }
+
+
+/* Keep all six top-card indicators identical in size to the Conditions Trend capsule. */
+.temperature-stability-row.temperature-comfort-alerts-row .top-status-indicator,
+.temperature-stability-row.temperature-comfort-alerts-row .temperature-stability-inline,
+.temperature-stability-row.temperature-comfort-alerts-row .temperature-conditions-inline{
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  box-sizing:border-box;
+  width:34px;
+  min-width:34px;
+  max-width:34px;
+  height:22px;
+  min-height:22px;
+  max-height:22px;
+  margin:0;
+  padding:0;
+}
+.temperature-stability-row.temperature-comfort-alerts-row .top-status-indicator{
+  flex-direction:row;
+  gap:4px;
+}
+.temperature-stability-row.temperature-comfort-alerts-row .top-status-icon{width:12px;height:12px}
+.temperature-stability-row.temperature-comfort-alerts-row .top-status-dash{width:5px;height:5px;flex:0 0 5px}
+.temperature-stability-row.temperature-comfort-alerts-row .temperature-stability-inline #temperatureStabilitySummary{font-size:10px;line-height:1}
