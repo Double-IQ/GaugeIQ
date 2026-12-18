@@ -444,10 +444,20 @@ if ($current && !empty($current['observed_at'])) {
         $h60bStmt->execute([$h60bKey]);
         $h60bRaw = $h60bStmt->fetchColumn();
         $h60bSnapshot = is_string($h60bRaw) && $h60bRaw !== '' ? json_decode($h60bRaw, true) : null;
-        $h60bUpdated = is_array($h60bSnapshot) ? strtotime((string)($h60bSnapshot['updated_at'] ?? '')) : false;
+        // Match the public Rain Intelligence API: native NetCDF snapshots are
+        // fresh according to the observation valid_at timestamp, not the
+        // database write time. This prevents a ready API being shown OFFLINE
+        // when its native observation is current but updated_at is older.
+        $h60bFreshnessValue = is_array($h60bSnapshot) &&
+            ($h60bSnapshot['numeric_rainfall_available'] ?? false) === true
+                ? (string)($h60bSnapshot['native_observation']['valid_at'] ?? '')
+                : (string)($h60bSnapshot['updated_at'] ?? '');
+        $h60bUpdated = strtotime($h60bFreshnessValue);
         if (is_array($h60bSnapshot) &&
             str_starts_with((string)($h60bSnapshot['source'] ?? ''), 'EUMETSAT H-SAF H60B') &&
-            $h60bUpdated !== false && $h60bUpdated >= time() - 3 * 3600 &&
+            $h60bUpdated !== false &&
+            $h60bUpdated >= time() - 3 * 3600 &&
+            $h60bUpdated <= time() + 900 &&
             is_array($h60bSnapshot['frames'] ?? null)) {
             $observedFrames = array_values(array_filter($h60bSnapshot['frames'], 'is_array'));
             usort($observedFrames, static fn(array $a, array $b): int =>
