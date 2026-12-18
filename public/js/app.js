@@ -2262,8 +2262,8 @@ async function updateNetworkDiagnostics() {
 updateNetworkDiagnostics();
 
 
-// Rain Radar selectors reuse the scheduled ECMWF payload: the current mode
-// uses the most recent past map frame, while forecast mode uses the +3h frame.
+// Rain Radar scans use the latest and immediately preceding real H60B
+// observations. ECMWF forecast frames are not rendered as observed radar echoes.
 (() => {
     const dataNode = document.getElementById('rainfallRadarScanData');
     const echoes = document.getElementById('rainfallRadarEchoes');
