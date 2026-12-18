@@ -14,6 +14,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable
 
+import numpy as np
 from netCDF4 import Dataset, num2date
 
 COLLECTION = "EO:EUM:DAT:0691"
@@ -72,14 +73,14 @@ def decode_files(files: Iterable[Path], now: datetime | None = None) -> list[dic
                         if name in group.variables}
 
             for index, raw_time in enumerate(decoded_times):
-                if raw_time is None:
+                if raw_time is None or np.ma.is_masked(raw_time):
                     continue
                 stamp = _utc(raw_time)
                 if stamp < start or stamp > future_limit:
                     continue
                 lat = latitudes[index]
                 lon = longitudes[index]
-                if getattr(lat, "mask", False) or getattr(lon, "mask", False):
+                if np.ma.is_masked(lat) or np.ma.is_masked(lon):
                     continue
                 latitude, longitude = float(lat), float(lon)
                 if not (math.isfinite(latitude) and math.isfinite(longitude)):
