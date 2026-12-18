@@ -471,8 +471,8 @@ if ($current && !empty($current['observed_at'])) {
             $h60bUpdated !== false &&
             $h60bUpdated >= time() - 3 * 3600 &&
             $h60bUpdated <= time() + 900 &&
-            (($h60bSnapshot['numeric_rainfall_available'] ?? false) !== true ||
-                ($h60bSnapshot['measurement_source'] ?? '') === 'native_netcdf');
+            ($h60bSnapshot['numeric_rainfall_available'] ?? false) === true &&
+            ($h60bSnapshot['measurement_source'] ?? '') === 'native_netcdf';
         if ($eumetsatSourceOnline && is_array($h60bSnapshot['frames'] ?? null)) {
             $observedFrames = array_values(array_filter($h60bSnapshot['frames'], 'is_array'));
             usort($observedFrames, static fn(array $a, array $b): int =>
