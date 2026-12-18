@@ -717,7 +717,7 @@ if ($current && !empty($current['observed_at'])) {
                         <span class="top-status-indicator <?= $radarFeedHealthy ? 'is-on' : 'is-error' ?>" role="img" aria-label="Radar feed <?= $radarFeedHealthy ? 'online' : 'offline' ?>" title="Radar: <?= $radarFeedHealthy ? 'latest native H60B rainfall observation is healthy' : 'native H60B rainfall observation is unavailable or stale' ?>">
                             <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12 20.5 7.5"/><path d="M12 12 4 7.5"/><path d="M12 12v9"/><path d="M3 12a9 9 0 0 1 18 0"/><path d="M6 12a6 6 0 0 1 12 0"/><circle cx="12" cy="12" r="1.5"/></svg><span class="top-status-dash"></span>
                         </span>
-                        <span class="top-status-indicator <?= $satelliteFeedHealthy ? 'is-on' : 'is-error' ?>" role="img" aria-label="Satellite imagery feed <?= $satelliteFeedHealthy ? 'online' : 'offline' ?>" title="<?= htmlspecialchars($satelliteFeedTitle, ENT_QUOTES) ?>">
+                        <span id="topSatelliteStatus" class="top-status-indicator <?= $satelliteFeedHealthy ? 'is-on' : 'is-error' ?>" role="img" aria-label="Satellite imagery feed <?= $satelliteFeedHealthy ? 'online' : 'offline' ?>" title="<?= htmlspecialchars($satelliteFeedTitle, ENT_QUOTES) ?>">
                             <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 3-3 3-3-3 3-3Z"/><path d="m5 9 3 3-3 3-3-3 3-3Z"/><path d="m19 9 3 3-3 3-3-3 3-3Z"/><path d="m12 16 3 3-3 3-3-3 3-3Z"/><path d="m8 12 4-4 4 4-4 4-4-4Z"/></svg><span class="top-status-dash"></span>
                         </span>
                     </div>
