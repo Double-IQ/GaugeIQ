@@ -1402,22 +1402,6 @@ if ($current && !empty($current['observed_at'])) {
         // Radar echo cells are rendered once by the client from the embedded scan data.
         $radarCellMarkup = '';
 
-        // The single Rain Radar status reports the combined health of both
-        // independent inputs. ECMWF never replaces observed H60B radar data.
-        if ($eumetsatSourceOnline && $ecmwfSourceOnline) {
-            $radarSystemStatus = 'online';
-            $radarSystemStatusLabel = 'ONLINE';
-        } elseif ($eumetsatSourceOnline) {
-            $radarSystemStatus = 'warning';
-            $radarSystemStatusLabel = 'ECMWF';
-        } elseif ($ecmwfSourceOnline) {
-            $radarSystemStatus = 'warning';
-            $radarSystemStatusLabel = 'EUMET';
-        } else {
-            $radarSystemStatus = 'offline';
-            $radarSystemStatusLabel = 'OFFLINE';
-        }
-
         if ($h60bRadarActive) {
             // H60B is categorical observed data: do not invent a local mm/h value.
             $radarFrame = $nowcastFrames[0] ?? [];
