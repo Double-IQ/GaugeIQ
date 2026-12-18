@@ -7677,6 +7677,10 @@ body.gaugeiq-menu-open{overflow:hidden}
   border-color:#1769aa;
   background:#1769aa;
 }
+.temperature-conditions-inline:has(.conditions-status.steady) .conditions-status.steady,
+.temperature-conditions-inline:has(.conditions-status.improving) .conditions-status.improving{
+  color:#fff;
+}
 .temperature-conditions-inline:has(.conditions-status.worsening){
   border-color:rgba(255,193,132,.75);
 }
