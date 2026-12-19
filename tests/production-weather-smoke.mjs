@@ -64,7 +64,7 @@ try {
     'Observed lightning overlay controls are present');
   if(await lightningToggle.count()===1 && await lightningHealth.count()===1){
     if(await lightningToggle.getAttribute('aria-pressed')!=='true') await lightningToggle.click();
-    await page.waitForFunction(()=>document.querySelector('#weatherMapLightningHealth')?.textContent?.trim()==='FEED · ONLINE',{timeout:20000});
+    await page.waitForFunction(()=>document.querySelector('#weatherMapLightningHealth')?.textContent?.trim()==='FEED · ONLINE',null,{timeout:20000});
     check((await lightningHealth.textContent()).trim()==='FEED · ONLINE',
       'Lightning overlay independently connects while the satellite map is preparing');
   }
