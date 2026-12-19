@@ -99,13 +99,10 @@ try {
   const dataText = await page.locator('#rainfallRadarScanData').textContent().catch(()=>null);
   let radarData=null; try { radarData=JSON.parse(dataText||'null'); } catch {}
   currentScan=radarData?.current;
-  check(Boolean(currentScan && Number.isFinite(Date.parse(currentScan.time)) &&
-    Array.isArray(currentScan.rain_cells) && radarData?.mode === 'observed' &&
-    Math.abs(Date.parse(currentScan.time) - validAt) <= 30 * 60 * 1000),
-    'Dashboard embeds the latest native H60B observation as the primary radar scan');
-  check(Boolean(currentScan?.rain_cells?.every(cell =>
-    Number.isFinite(Number(cell.rainfall_mm_per_hour)) && Number(cell.rainfall_mm_per_hour) >= 0.2)),
-    'Primary H60B radar excludes every rainfall cell below 0.2 mm/h');
+  check(radarData?.mode === 'forecast',
+    'Primary Rain Radar remains the combined forecast rather than the raw H60B observation');
+  check(Boolean(currentScan && Number.isFinite(Date.parse(currentScan.time)) && Array.isArray(currentScan.rain_cells)),
+    'Dashboard embeds a valid current combined Rain Radar scan');
 
   const radar=page.locator('.rainfall-radar-card');
   if(await radar.evaluate(el=>el.classList.contains('is-compact'))) await page.locator('#radarCompactToggle').click();
