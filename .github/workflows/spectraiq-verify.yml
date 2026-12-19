@@ -1,0 +1,58 @@
+name: SpectraIQ GaugeIQ live verification
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '23 */2 * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'public/index.php'
+      - 'public/js/weather-map.js'
+      - 'public/api/weather-map-frames.php'
+      - 'public/api/weather-map-observation-tile.php'
+      - 'public/api/weather-map-prefetch-status.php'
+      - 'spectraiq/**'
+      - '.github/workflows/spectraiq-verify.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spectraiq-gaugeiq-live
+  cancel-in-progress: false
+
+jobs:
+  verify-live:
+    name: Verify deployed GaugeIQ in Chromium
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Check out GaugeIQ
+        uses: actions/checkout@v4
+      - name: Check out SpectraIQ runner
+        uses: actions/checkout@v4
+        with:
+          repository: Double-IQ/Spectral-IQ
+          ref: main
+          path: .spectraiq
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install SpectraIQ dependencies
+        working-directory: .spectraiq
+        run: npm install --no-audit --no-fund
+      - name: Install Chromium
+        working-directory: .spectraiq
+        run: npx playwright install --with-deps chromium
+      - name: Run live GaugeIQ verification
+        run: node .spectraiq/src/cli.mjs --config spectraiq/gaugeiq.config.json --output spectraiq-evidence
+      - name: Publish screenshots and verification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaugeiq-spectraiq-evidence-${{ github.run_id }}
+          path: spectraiq-evidence/
+          if-no-files-found: warn
+          retention-days: 14
