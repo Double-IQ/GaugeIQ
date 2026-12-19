@@ -14,6 +14,31 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  production-prefetch-diagnostics:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report deployed version and live EUMETSAT prefetch status
+        env:
+          GAUGEIQ_BASE_URL: https://weather.bichet.co.za
+        run: |
+          set -euo pipefail
+          echo "=== Deployed GaugeIQ version ==="
+          UPDATE="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "$GAUGEIQ_BASE_URL/api/update-check.php" || true)"
+          if jq -e . <<< "$UPDATE" >/dev/null 2>&1; then
+            jq '{ok,current_version,latest_version,update_available,package_ready}' <<< "$UPDATE"
+          else
+            echo "Update endpoint unavailable: $UPDATE"
+          fi
+
+          echo "=== Live EUMETSAT prefetch status ==="
+          PREFETCH="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "$GAUGEIQ_BASE_URL/api/weather-map-prefetch-status.php" || true)"
+          if jq -e . <<< "$PREFETCH" >/dev/null 2>&1; then
+            jq '{status,started_at,finished_at,run_type,stage,completed_tiles,total_tiles,recoloured_tiles,recolour_total_tiles,error,diagnostics}' <<< "$PREFETCH"
+          else
+            echo "Prefetch status endpoint unavailable: $PREFETCH"
+          fi
+
   browser-smoke:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
