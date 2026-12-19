@@ -65,7 +65,7 @@ jobs:
               echo "The production satellite frames are using timestamp-matched native H60B NetCDF rainfall."
               exit 0
             fi
-            echo "Waiting for the GaugeIQ release to reach production ($attempt/60)..."
+            echo "Waiting for the GaugeIQ release to reach production ($attempt/240)..."
             sleep 10
           done
           echo "Production has not received the new Rain Radar layout; browser verification cannot be signed off."
