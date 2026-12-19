@@ -3,7 +3,7 @@ name: MTG-LI Lightning Data Publisher
 on:
   workflow_dispatch:
   schedule:
-    - cron: "*/10 * * * *"
+    - cron: "1,11,21,31,41,51 * * * *"
   workflow_run:
     workflows:
       - H-SAF H60B inspection
