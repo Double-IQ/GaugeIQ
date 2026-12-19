@@ -7864,6 +7864,12 @@ body.gaugeiq-menu-open{overflow:hidden}
 .rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-system-status.is-offline i{
   background:#f07878;box-shadow:0 0 9px #f07878;
 }
+.rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-system-status.is-stale{
+  color:#f07878;background:rgba(240,120,120,.09);border-color:rgba(240,120,120,.42);
+}
+.rainfall-radar-card .rainfall-radar-status-stack .rainfall-radar-system-status.is-stale i{
+  background:#f07878;box-shadow:0 0 9px #f07878;
+}
 
 
 /* Match Weather Map server status sizing and typography to the Rain Radar status.
