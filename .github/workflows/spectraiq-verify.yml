@@ -61,9 +61,7 @@ jobs:
             FRAMES="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE_URL/api/weather-map-frames.php?location_id=1" || true)"
             if grep -q 'GAUGEIQ RAIN RADAR' <<< "$PAGE" &&
                grep -q 'INDEPENDENT SOURCE PREDICTIONS' <<< "$PAGE" &&
-               grep -q '"precipitationAvailable":true' <<< "$FRAMES" &&
-               grep -q '"precipitationSource":"H60B native NetCDF"' <<< "$FRAMES" &&
-               grep -q '"precipitationThresholdMmPerHour":0.2' <<< "$FRAMES"; then
+               jq -e '.frames[0].precipitationAvailable == true and .frames[0].precipitationSource == "H60B native NetCDF" and .frames[0].precipitationThresholdMmPerHour == 0.2' <<< "$FRAMES" >/dev/null; then
               echo "The production satellite frames are using timestamp-matched native H60B NetCDF rainfall."
               exit 0
             fi
