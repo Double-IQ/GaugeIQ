@@ -65,9 +65,10 @@
 
         const checkedAt = Date.parse(String(schedule?.refreshedAt || ''));
         checked.textContent = Number.isFinite(checkedAt)
-            ? 'Catalogue checked · ' + new Date(checkedAt).toLocaleTimeString('en-ZA', {
-                timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hour12: false
-            }) + ' SAST'
+            ? (schedule?.sourceMode === 'prepared-cache' ? 'Prepared frames checked · ' : 'Catalogue checked · ') +
+                new Date(checkedAt).toLocaleTimeString('en-ZA', {
+                    timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hour12: false
+                }) + ' SAST'
             : 'Last checked unavailable';
 
         const states = [cloud, rain];
