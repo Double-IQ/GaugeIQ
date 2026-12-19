@@ -103,25 +103,23 @@ def decode_files(files: Iterable[Path], now: datetime | None = None) -> list[dic
                 flash_id = str(int(raw_id[index])) if raw_id is not None else str(index)
                 # Flash IDs are product-scoped; include the source BODY filename.
                 key = f"{path.name}:{flash_id}"
+                # Keep the published payload lean enough for shared-host PHP
+                # memory limits. The map uses only time, coordinates and
+                # radiance; long source filenames and unused event statistics
+                # multiplied memory use when PHP decoded the full global feed.
                 item = {
-                    "id": key,
+                    "id": f"{stamp.strftime('%Y%m%d%H%M%S')}:{flash_id}",
                     "time": stamp.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
                     "latitude": round(latitude, 5),
                     "longitude": round(longitude, 5),
                 }
-                for source_name, output_name in (
-                    ("radiance", "radiance"),
-                    ("number_of_events", "events"),
-                    ("number_of_groups", "groups"),
-                    ("flash_duration", "duration_ms"),
-                ):
-                    values = optional.get(source_name)
-                    if values is not None:
-                        value = values[index]
-                        if not getattr(value, "mask", False):
-                            numeric = float(value)
-                            if math.isfinite(numeric):
-                                item[output_name] = numeric if output_name == "radiance" else int(numeric)
+                values = optional.get("radiance")
+                if values is not None:
+                    value = values[index]
+                    if not getattr(value, "mask", False):
+                        numeric = float(value)
+                        if math.isfinite(numeric):
+                            item["radiance"] = numeric
                 detections[key] = item
 
     result = sorted(detections.values(), key=lambda item: item["time"], reverse=True)
