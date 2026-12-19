@@ -106,6 +106,7 @@ $h60bObservedAt = is_array($h60bSnapshot)
     : '';
 $h60bUpdatedAt = is_array($h60bSnapshot) ? (string)($h60bSnapshot['updated_at'] ?? '') : '';
 $h60bHealth = H60BRainIntelligence::observationHealth($h60bObservedAt);
+$h60bPublisherFallbackConfigured = trim((string)($config['github_actions']['token'] ?? '')) !== '';
 $h60bRefreshScript = realpath(__DIR__ . '/../cron/check-h60b.php') ?: (__DIR__ . '/../cron/check-h60b.php');
 $h60bPhpBinary = is_file('/opt/cpanel/ea-php84/root/usr/bin/php')
     ? '/opt/cpanel/ea-php84/root/usr/bin/php'
@@ -234,6 +235,7 @@ $h60bCronCommand = $h60bPhpBinary . ' -q ' . escapeshellarg($h60bRefreshScript) 
         <div class="admin-metric"><span>Latest native observation</span><strong><?= $h60bObservedAt !== '' && strtotime($h60bObservedAt) !== false ? h(gmdate('H:i', (int)strtotime($h60bObservedAt)) . ' UTC') : 'Not recorded' ?></strong><small><?= $h60bObservedAt !== '' && strtotime($h60bObservedAt) !== false ? h(gmdate('d M Y', (int)strtotime($h60bObservedAt))) : 'Waiting for a native H60B observation' ?></small></div>
         <div class="admin-metric"><span>Snapshot last refreshed</span><strong><?= $h60bUpdatedAt !== '' && strtotime($h60bUpdatedAt) !== false ? h(gmdate('H:i', (int)strtotime($h60bUpdatedAt)) . ' UTC') : 'Not recorded' ?></strong><small><?= $h60bUpdatedAt !== '' && strtotime($h60bUpdatedAt) !== false ? h(gmdate('d M Y', (int)strtotime($h60bUpdatedAt))) : 'Dedicated refresh has not completed' ?></small></div>
         <div class="admin-metric"><span>Observation age</span><strong><?= is_int($h60bHealth['age_seconds']) ? h((string)floor($h60bHealth['age_seconds'] / 60) . ' min') : 'Unknown' ?></strong><small>Measured from the satellite observation, not download time</small></div>
+        <div class="admin-metric"><span>Publisher fallback</span><strong><?= $h60bPublisherFallbackConfigured ? 'Configured' : 'Not configured' ?></strong><small><?= $h60bPublisherFallbackConfigured ? 'GitHub Actions can be dispatched by cron' : 'Set github_actions.token for missed scheduled runs' ?></small></div>
     </div>
     <p class="admin-muted">Add this command as a separate cPanel Cron Job with schedule <code>*/15 * * * *</code>:</p>
     <p class="admin-cron-command"><code><?= h($h60bCronCommand) ?></code></p>
