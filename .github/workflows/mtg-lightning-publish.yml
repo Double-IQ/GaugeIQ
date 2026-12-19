@@ -11,6 +11,13 @@ on:
     paths:
       - ".github/workflows/mtg-lightning-publish.yml"
       - "tools/mtg-lightning/**"
+  workflow_run:
+    workflows:
+      - H-SAF H60B inspection
+    types:
+      - completed
+    branches:
+      - main
 
 permissions:
   contents: write
