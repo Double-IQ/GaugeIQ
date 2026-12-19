@@ -101,6 +101,7 @@ jobs:
           files = list(Path("mtg-li-download").rglob("*BODY*.nc"))
           print("BODY entries:", *(str(p) for p in files), sep="\n")
           PY
+          python tools/mtg-lightning/decode_lightning.py --input-dir mtg-li-download --output mtg-li-sample.json
           cat mtg-li-sample.json
 
       - name: Preserve downloaded sample and decoded output
