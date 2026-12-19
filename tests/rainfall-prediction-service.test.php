@@ -9,8 +9,8 @@ function assertRainPrediction(bool $condition, string $message): void
 }
 
 $now = strtotime('2026-12-19T12:00:00Z');
-$observationTime = '2026-12-19T11:45:00Z';
-$forecastTime = '2026-12-19T12:15:00Z';
+$observationTime = '2026-12-19T12:00:00Z';
+$forecastTime = '2026-12-19T15:00:00Z';
 $targetLat = -33.9000;
 $targetLon = 18.4000;
 $h60b = [[
@@ -29,18 +29,18 @@ $motion = [
     'confidence' => 'high',
     'observations' => 4,
     'movement_bearing_degrees' => 90.0,
-    'speed_kmh' => 20.0,
+    'speed_kmh' => 5.0,
     'closing_speed_kmh' => 10.0,
     'arrival_minutes' => 40,
 ];
 
-// 30 minutes at 20 km/h is a 10 km eastward translation.
+// Three hours at 5 km/h is a 15 km eastward translation.
 $forecast = [[
     'time' => $forecastTime,
     'scan_type' => 'forecast',
     'rain_cells' => [[
         'latitude' => -33.9000,
-        'longitude' => 18.5075,
+        'longitude' => 18.5610,
         'distance_km' => 10.0,
         'bearing_degrees' => 90.0,
         'raw_precipitation_mm' => 0.7,
@@ -51,23 +51,34 @@ $ecmwf = [
     'source' => 'ECMWF IFS',
     'status' => 'rain_nearby',
     'updated_at' => '2026-12-19T11:55:00Z',
-    'frames' => $forecast,
+    'frames' => array_merge($forecast, [[
+        'time' => '2026-12-19T18:00:00Z',
+        'scan_type' => 'forecast',
+        'rain_cells' => [[
+            'latitude' => -33.9000,
+            'longitude' => 18.7220,
+            'distance_km' => 30.0,
+            'bearing_degrees' => 90.0,
+            'raw_precipitation_mm' => 0.9,
+            'precipitation_mm_per_hour' => 0.9,
+        ]],
+    ]]),
     'current_frame' => ['time' => '2026-12-19T11:00:00Z', 'rain_cells' => []],
 ];
 $built = RainfallPredictionService::build($ecmwf, $h60b, $motion, $targetLat, $targetLon, $now);
 
 assertRainPrediction(count($built['ecmwf']['frames']) === 1, 'The independent ECMWF future frame was not retained.');
-assertRainPrediction(count($built['h60b_model']['frames']) === 3, 'The independent H60B model must produce its own +1h/+2h/+3h projections.');
+assertRainPrediction(count($built['h60b_model']['frames']) === 2, 'The independent H60B model must produce +3h/+6h projections.');
 assertRainPrediction(count($built['combined']['frames']) === 1, 'The combined forecast frame was not generated.');
 $projected = $built['h60b_model']['frames'][0]['rain_cells'][0] ?? null;
 assertRainPrediction(is_array($projected), 'The projected H60B pixel is missing.');
 assertRainPrediction(abs((float)$projected['latitude'] - $targetLat) < 0.01, 'Eastward projection unexpectedly changed latitude.');
 assertRainPrediction((float)$projected['longitude'] > $targetLon, 'A 90-degree bearing must move the pixel east.');
-assertRainPrediction(abs((float)$projected['distance_km'] - 20.0) < 1.0, 'The +1h H60B model projection did not travel approximately 20 km.');
+assertRainPrediction(abs((float)$projected['distance_km'] - 15.0) < 1.0, 'The +3h H60B model projection did not travel approximately 15 km.');
 $overlap = $built['combined']['frames'][0]['rain_cells'][0] ?? null;
 assertRainPrediction(is_array($overlap), 'A same-time spatial overlap should appear in the combined output.');
-assertRainPrediction(abs((float)$overlap['projection_lead_hours'] - 0.5) < 0.001, 'Combined projection must use the ECMWF frame valid time.');
-assertRainPrediction(abs((float)$overlap['distance_km'] - 10.0) < 1.0, 'The same-time combined projection did not travel approximately 10 km.');
+assertRainPrediction(abs((float)$overlap['projection_lead_hours'] - 3.0) < 0.001, 'Combined projection must use the three-hour ECMWF frame valid time.');
+assertRainPrediction(abs((float)$overlap['distance_km'] - 15.0) < 1.0, 'The same-time combined projection did not travel approximately 15 km.');
 assertRainPrediction(abs((float)$overlap['h60b_rainfall_mm_per_hour'] - 1.4) < 0.001, 'H60B source rate was not preserved.');
 assertRainPrediction(abs((float)$overlap['ecmwf_precipitation_mm_per_hour'] - 0.7) < 0.001, 'ECMWF source rate was not preserved.');
 assertRainPrediction(!array_key_exists('combined_rainfall_mm_per_hour', $overlap), 'A synthetic blended rain rate must not be created.');
@@ -95,10 +106,10 @@ $invalidTimes = $ecmwf;
 $invalidTimes['frames'] = [
     ['time' => '2026-12-19T11:30:00Z', 'scan_type' => 'forecast', 'rain_cells' => $forecast[0]['rain_cells']],
     ['time' => '2026-12-19T11:40:00Z', 'scan_type' => 'forecast', 'rain_cells' => $forecast[0]['rain_cells']],
-    ['time' => '2026-12-19T16:00:00Z', 'scan_type' => 'forecast', 'rain_cells' => $forecast[0]['rain_cells']],
+    ['time' => '2026-12-19T19:00:00Z', 'scan_type' => 'forecast', 'rain_cells' => $forecast[0]['rain_cells']],
 ];
 $timeFiltered = RainfallPredictionService::build($invalidTimes, $h60b, $motion, $targetLat, $targetLon, $now);
-assertRainPrediction(count($timeFiltered['h60b_model']['frames']) === 3, 'Independent H60B projections must not depend on ECMWF frame times.');
+assertRainPrediction(count($timeFiltered['h60b_model']['frames']) === 2, 'Independent H60B model should retain its +3h/+6h projections when ECMWF frames are unavailable.');
 assertRainPrediction($timeFiltered['combined']['frames'] === [], 'Past and over-window frames must not enter the combined forecast.');
 
 // The independent ECMWF view remains available even when the H60B observation is stale.
