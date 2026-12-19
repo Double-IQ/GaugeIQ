@@ -37,7 +37,7 @@ page.on('response', response => {
   }
 });
 
-let ageSeconds = null, renderedCells = 0, currentScan = null, frames = null;
+let ageSeconds = null, renderedCells = 0, currentScan = null, frames = null, h60bApi = null;
 try {
   const home = await page.goto(base + '/', { waitUntil:'domcontentloaded', timeout:60000 });
   check(home?.status() === 200, 'Production dashboard responds HTTP 200');
@@ -102,9 +102,11 @@ try {
   const h60b = await hResponse.json().catch(()=>null);
   const validAt = Date.parse(h60b?.native_observation?.valid_at || '');
   ageSeconds = Math.floor((Date.now()-validAt)/1000);
+  h60bApi = {httpStatus:hResponse.status(), status:h60b?.status, numericRainfallAvailable:h60b?.numeric_rainfall_available, measurementSource:h60b?.measurement_source, validAt:h60b?.native_observation?.valid_at, updatedAt:h60b?.updated_at, ageSeconds, message:h60b?.message};
   check(hResponse.status()===200 && h60b?.status==='ready' && h60b.numeric_rainfall_available===true &&
     h60b.measurement_source==='native_netcdf' && Number.isFinite(validAt) && ageSeconds>=-900 && ageSeconds<=10800,
-    'Rain Radar API returns fresh native H60B numeric observations');
+    'Rain Radar API returns fresh native H60B numeric observations',
+    'Rain Radar native H60B response is not ready/fresh: '+JSON.stringify(h60bApi));
 
   const dataText = await page.locator('#rainfallRadarScanData').textContent().catch(()=>null);
   let radarData=null; try { radarData=JSON.parse(dataText||'null'); } catch {}
@@ -157,7 +159,7 @@ try {
 
   await page.screenshot({path:path.join(evidenceDir,'dashboard.png'),fullPage:true});
   await fs.writeFile(path.join(evidenceDir,'report.json'),JSON.stringify({
-    base,checkedAt:new Date().toISOString(),checks,failures,ageSeconds,
+    base,checkedAt:new Date().toISOString(),checks,failures,ageSeconds,h60bApi,
     frames:frames?.frames?.map(f=>f.time)||[],tileResponses,browserErrors,failedSameOriginResponses,
     radarCurrent:currentScan?{time:currentScan.time,cellCount:currentScan.rain_cells?.length||0}:null,
     renderedRadarCells:renderedCells
