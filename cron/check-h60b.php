@@ -10,6 +10,7 @@ $config = require __DIR__ . '/../config/local.php';
 require_once __DIR__ . '/../app/Database.php';
 require_once __DIR__ . '/../app/Schema.php';
 require_once __DIR__ . '/../app/H60BRainAnalysisService.php';
+require_once __DIR__ . '/../app/GitHubActionsScheduler.php';
 
 date_default_timezone_set((string)($config['app']['timezone'] ?? 'UTC'));
 set_time_limit(240);
@@ -35,6 +36,17 @@ if (!is_resource($lock) || !flock($lock, LOCK_EX | LOCK_NB)) {
 try {
     $pdo = (new Database($config))->pdo();
     migrateDatabase($pdo);
+
+    // GitHub's native schedule can miss events. Use the same configured
+    // Actions token as the main monitor to keep the H60B publisher moving.
+    // The publisher's workflow_run event then starts the MTG-LI publisher.
+    $githubActionsToken = trim((string)($config['github_actions']['token'] ?? ''));
+    if ($githubActionsToken !== '') {
+        $dispatchResult = (new GitHubActionsScheduler($githubActionsToken))->ensureH60BPublisherRecent();
+        printf("H60B publisher fallback: %s.\n", (string)($dispatchResult['status'] ?? 'unknown'));
+    } else {
+        echo "H60B publisher fallback not configured; relying on GitHub's native schedule.\n";
+    }
 
     $enabled = $pdo->prepare("SELECT value FROM gaugeiq_settings WHERE `key` = ? LIMIT 1");
     $enabled->execute(['second_location_enabled']);
