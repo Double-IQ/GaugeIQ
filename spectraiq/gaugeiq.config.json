@@ -61,11 +61,6 @@
       "path": "/api/h60b-rain-intelligence.php?location_id=1",
       "assertions": [
         {
-          "path": "status",
-          "op": "equals",
-          "value": "ready"
-        },
-        {
           "path": "numeric_rainfall_available",
           "op": "equals",
           "value": true
@@ -79,6 +74,11 @@
           "path": "native_observation.valid_at",
           "op": "maxAgeSeconds",
           "value": 3600
+        },
+        {
+          "path": "status",
+          "op": "equals",
+          "value": "ready"
         }
       ]
     },
@@ -146,6 +146,12 @@
       "selector": "#map-server-status",
       "contains": "ONLINE",
       "timeoutMs": 30000
+    },
+    {
+      "name": "Lightning feed status resolves while overlay is off",
+      "type": "text",
+      "selector": "#weatherMapLightningHealth",
+      "contains": "FEED · ONLINE"
     },
     {
       "name": "Satellite animation advances inside the map viewport",
