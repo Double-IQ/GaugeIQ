@@ -378,6 +378,7 @@ protocolOptions.fileReaderConfig = {
         let lightningRefreshStartedAt = 0;
         let lightningRequestController = null;
         let lightningRequestTimeout = null;
+        let lightningRequestToken = 0;
         let lightningRefreshTimer = null;
         let satelliteAnimationReady = false;
 
@@ -619,12 +620,14 @@ protocolOptions.fileReaderConfig = {
                 lightningRequestTimeout = null;
                 if (lightningRequestController) lightningRequestController.abort();
                 lightningRequestController = null;
+                lightningRequestToken++;
                 lightningRefreshInProgress = false;
             }
             if (lightningRefreshInProgress) return;
 
             lightningRefreshInProgress = true;
             lightningRefreshStartedAt = Date.now();
+            const requestToken = ++lightningRequestToken;
             const controller = new AbortController();
             lightningRequestController = controller;
             updateLightningHealth('checking', 'Checking the observed MTG-LI feed…');
@@ -659,11 +662,13 @@ protocolOptions.fileReaderConfig = {
                         ? 'Lightning request timed out after 15 seconds. The next check will retry.'
                         : (error?.message || 'Observed lightning feed unavailable'));
             } finally {
-                if (lightningRequestTimeout !== null) window.clearTimeout(lightningRequestTimeout);
-                lightningRequestTimeout = null;
-                lightningRequestController = null;
-                lightningRefreshStartedAt = 0;
-                lightningRefreshInProgress = false;
+                if (requestToken === lightningRequestToken) {
+                    if (lightningRequestTimeout !== null) window.clearTimeout(lightningRequestTimeout);
+                    lightningRequestTimeout = null;
+                    lightningRequestController = null;
+                    lightningRefreshStartedAt = 0;
+                    lightningRefreshInProgress = false;
+                }
             }
         }
 
