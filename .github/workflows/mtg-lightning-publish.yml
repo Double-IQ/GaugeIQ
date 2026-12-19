@@ -11,6 +11,13 @@ on:
     paths:
       - ".github/workflows/mtg-lightning-publish.yml"
       - "tools/mtg-lightning/**"
+  workflow_run:
+    workflows:
+      - H-SAF H60B inspection
+    types:
+      - completed
+    branches:
+      - main
 
 permissions:
   contents: write
@@ -21,6 +28,7 @@ concurrency:
 
 jobs:
   publish:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
