@@ -1219,7 +1219,7 @@ protocolOptions.fileReaderConfig = {
                 // Verify tile availability with lightweight HEAD requests. Never
                 // fetch image bodies during a schedule check or map re-entry:
                 // the browser's versioned GET cache supplies already-downloaded PNGs.
-                const probeZoom = Math.max(2, Math.min(4, Math.floor(map.getZoom())));
+                const probeZoom = 2;
                 const probeCount = 2 ** probeZoom;
                 const probeCenter = map.getCenter();
                 const probeLongitude = Math.max(-180, Math.min(180, probeCenter.lng));
