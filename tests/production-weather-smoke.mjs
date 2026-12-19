@@ -24,11 +24,13 @@ page.on('console', message => { if (message.type() === 'error' && !message.text(
 page.on('response', response => {
   const url = new URL(response.url());
   if (url.origin === base && response.status() >= 400 && /weather-map-frames|weather-map-observation-tile|h60b-rain-intelligence|weather-map-proxy/.test(url.pathname)) failedSameOriginResponses.push({status:response.status(),url:response.url()});
-  if (url.pathname.endsWith('/api/weather-map-observation-tile.php')) tileResponses.push({
-    status:response.status(), contentType:response.headers()['content-type'] || '',
-    method:response.request().method(), variable:url.searchParams.get('variable'),
-    z:url.searchParams.get('z'), url:response.url()
-  });
+  if (url.pathname.endsWith('/api/weather-map-observation-tile.php')) {
+    response.text().catch(()=>'').then(body=>tileResponses.push({
+      status:response.status(), contentType:response.headers()['content-type'] || '',
+      method:response.request().method(), variable:url.searchParams.get('variable'),
+      z:url.searchParams.get('z'), url:response.url(), errorBody:response.status()>=400?body.slice(0,300):''
+    }));
+  }
 });
 
 let ageSeconds = null, renderedCells = 0, currentScan = null, frames = null;
@@ -97,8 +99,13 @@ try {
   const dataText = await page.locator('#rainfallRadarScanData').textContent().catch(()=>null);
   let radarData=null; try { radarData=JSON.parse(dataText||'null'); } catch {}
   currentScan=radarData?.current;
-  check(Boolean(currentScan && Number.isFinite(Date.parse(currentScan.time)) && Array.isArray(currentScan.rain_cells)),
-    'Dashboard embeds a valid current H60B radar scan');
+  check(Boolean(currentScan && Number.isFinite(Date.parse(currentScan.time)) &&
+    Array.isArray(currentScan.rain_cells) && radarData?.mode === 'observed' &&
+    Math.abs(Date.parse(currentScan.time) - validAt) <= 30 * 60 * 1000),
+    'Dashboard embeds the latest native H60B observation as the primary radar scan');
+  check(Boolean(currentScan?.rain_cells?.every(cell =>
+    Number.isFinite(Number(cell.rainfall_mm_per_hour)) && Number(cell.rainfall_mm_per_hour) >= 0.2)),
+    'Primary H60B radar excludes every rainfall cell below 0.2 mm/h');
 
   const radar=page.locator('.rainfall-radar-card');
   if(await radar.evaluate(el=>el.classList.contains('is-compact'))) await page.locator('#radarCompactToggle').click();
