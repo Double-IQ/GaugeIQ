@@ -71,6 +71,31 @@ assertRainConfirmation($missing['weighted_score'] === null, 'Missing evidence mu
  // Rendered WMS RGB snapshots must never enter the numeric H60B evidence slot.
 $pdo = new PDO('sqlite::memory:');
 $service = new RainConfirmationService($pdo);
+$recordedMethod = new ReflectionMethod(RainConfirmationService::class, 'recordedEvidence');
+$recordedMethod->setAccessible(true);
+$recordedBelowThreshold = $recordedMethod->invoke($service, [
+    ['rainfall_mm' => 0.1999, 'observed_at' => gmdate('c', $now)],
+], $now);
+assertRainConfirmation(is_array($recordedBelowThreshold), 'A recent recorded rainfall sample should be available for threshold testing.');
+assertRainConfirmation(abs($recordedBelowThreshold['rate_mm_per_hour'] - 0.1999) < 0.000001, 'Recorded rainfall must retain its unrounded rate for threshold decisions.');
+$recordedBelowAssessment = RainConfirmationService::evaluateEvidence(
+    ['score' => 0.0, 'rate_mm_per_hour' => 0.0],
+    $recordedBelowThreshold,
+    ['score' => 0.0],
+    $now
+);
+assertRainConfirmation($recordedBelowAssessment['status'] === 'no_rain_signal', 'A raw recorded rate of 0.1999 mm/h must remain below the wet threshold.');
+$recordedAtThreshold = $recordedMethod->invoke($service, [
+    ['rainfall_mm' => 0.2, 'observed_at' => gmdate('c', $now)],
+], $now);
+$recordedAtThresholdAssessment = RainConfirmationService::evaluateEvidence(
+    ['score' => 0.0, 'rate_mm_per_hour' => 0.0],
+    $recordedAtThreshold,
+    ['score' => 0.0],
+    $now
+);
+assertRainConfirmation($recordedAtThresholdAssessment['status'] === 'rain_recorded', 'A raw recorded rate of exactly 0.2 mm/h must count as rain.');
+
 $h60bMethod = new ReflectionMethod(RainConfirmationService::class, 'h60bEvidence');
 $h60bMethod->setAccessible(true);
 $wmsOnly = $h60bMethod->invoke($service, [
