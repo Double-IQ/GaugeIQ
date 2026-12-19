@@ -2416,8 +2416,14 @@ updateNetworkDiagnostics();
         const nearest = nearestValue === null || nearestValue === undefined || nearestValue === '' ? NaN : Number(nearestValue);
         byId('rainfallRadarNearestDistance').textContent =
             Number.isFinite(nearest) ? Math.round(nearest) + ' km' : '—';
+        const h60bRateValue = frame?.nearest_rain_precipitation_mm_per_hour ?? frame?.rain_cells?.[0]?.h60b_rainfall_mm_per_hour ?? frame?.rain_cells?.[0]?.rainfall_mm_per_hour;
+        const ecmwfRateValue = frame?.rain_cells?.[0]?.ecmwf_precipitation_mm_per_hour;
+        const h60bRate = h60bRateValue === null || h60bRateValue === undefined ? NaN : Number(h60bRateValue);
+        const ecmwfRate = ecmwfRateValue === null || ecmwfRateValue === undefined ? NaN : Number(ecmwfRateValue);
         byId('rainfallRadarNearestAmount').textContent = forecastMode
-            ? (intensity ? 'ECMWF + projected H60B agree' : 'No agreed wet footprint')
+            ? (Number.isFinite(h60bRate) && Number.isFinite(ecmwfRate)
+                ? 'H60B ' + h60bRate.toFixed(2) + ' mm/h · ECMWF ' + ecmwfRate.toFixed(2) + ' mm/h'
+                : 'No agreed wet footprint')
             : (Number.isFinite(nearest) && nearest > 50 ? 'outside 50 km display range' : (intensity ? intensity.replace('_', ' ') + ' observed footprint' : 'No wet footprint detected'));
         byId('rainfallRadarTrendLabel').textContent = forecastMode ? 'PROJECTED RAIN MOVEMENT' : 'RAIN MOVEMENT';
         const motion = scans.motion || {};
