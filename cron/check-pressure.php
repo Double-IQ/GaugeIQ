@@ -125,22 +125,7 @@ foreach ($monitorLocationIds as $nowcastLocationId) {
         fwrite(STDERR, "EUMETSAT H60B rainfall refresh failed for Location {$nowcastLocationId} (monitoring continues): " . $h60bError->getMessage() . "\n");
     }
 
-}
 
-// GitHub's native scheduled events are currently unreliable. When a
-// fine-grained Actions token is configured, use this existing monitor cycle
-// as a fallback dispatcher. A successful H60B run starts MTG-LI via workflow_run;
-// no additional cPanel cron is required.
-$githubActionsToken = trim((string)($config['github_actions']['token'] ?? ''));
-if ($githubActionsToken !== '') {
-    try {
-        $dispatchResult = (new GitHubActionsScheduler($githubActionsToken))->ensureH60BPublisherRecent();
-        printf("Observed-feed publisher fallback: %s.\n", (string)($dispatchResult['status'] ?? 'unknown'));
-    } catch (Throwable $dispatchError) {
-        error_log('GaugeIQ observed-feed publisher dispatch failed: ' . $dispatchError->getMessage());
-        fwrite(STDERR, "Observed-feed publisher dispatch unavailable (last published data retained): " . $dispatchError->getMessage() . "\n");
-    }
-}
     try {
         $rainfallNowcast = new WeatherMapRainfallNowcastService($pdo, $config, $nowcastLocationId);
         $nowcastResult = $rainfallNowcast->refreshIfDue(3600);
@@ -175,6 +160,21 @@ if ($githubActionsToken !== '') {
     } catch (Throwable $confirmationError) {
         error_log('GaugeIQ rain confirmation refresh failed for Location ' . $nowcastLocationId . ': ' . $confirmationError->getMessage());
         fwrite(STDERR, "Rain confirmation unavailable for Location {$nowcastLocationId} (monitoring continues).\n");
+    }
+}
+
+// GitHub's native scheduled events are currently unreliable. When a
+// fine-grained Actions token is configured, use this existing monitor cycle
+// as a fallback dispatcher. A successful H60B run starts MTG-LI via workflow_run;
+// no additional cPanel cron is required.
+$githubActionsToken = trim((string)($config['github_actions']['token'] ?? ''));
+if ($githubActionsToken !== '') {
+    try {
+        $dispatchResult = (new GitHubActionsScheduler($githubActionsToken))->ensureH60BPublisherRecent();
+        printf("Observed-feed publisher fallback: %s.\n", (string)($dispatchResult['status'] ?? 'unknown'));
+    } catch (Throwable $dispatchError) {
+        error_log('GaugeIQ observed-feed publisher dispatch failed: ' . $dispatchError->getMessage());
+        fwrite(STDERR, "Observed-feed publisher dispatch unavailable (last published data retained): " . $dispatchError->getMessage() . "\n");
     }
 }
 function setGaugeIqStatus(PDO $pdo, string $key, string $value): void
