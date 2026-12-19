@@ -2440,6 +2440,12 @@ updateNetworkDiagnostics();
         movementElement.textContent = movementValue;
         movementElement.title = (forecastMode ? 'H60B projected motion · ' : 'Observed footprint tracking · ') + (motion.observations || 0) + ' observations · ' + (motion.confidence || 'low') + ' confidence';
         movementElement.setAttribute('aria-label', movementValue);
+        const confidenceElement = byId('rainfallRadarConfidence');
+        if (confidenceElement) {
+            confidenceElement.textContent = (forecastMode ? 'H60B TRACK · ' : 'OBSERVED TRACK · ')
+                + String(motion.confidence || 'low').toUpperCase() + ' CONFIDENCE · '
+                + Number(motion.observations || 0) + ' OBSERVATIONS';
+        }
         document.querySelectorAll('.rainfall-radar-timeline,.rainfall-radar-consistency').forEach(el => {
             el.hidden = true;
         });
