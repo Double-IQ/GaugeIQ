@@ -34,7 +34,7 @@ def test_decoder_keeps_only_last_30_minutes_and_applies_packed_scaling(tmp_path)
     now = datetime(2026, 12, 18, 12, 5, tzinfo=timezone.utc)
     result = decode_files([source], now)
     assert len(result) == 2
-    assert result[0]["id"] == "sample.nc:11"
+    assert result[0]["id"] == "20261218120000:11"
     assert result[0]["latitude"] == -33.0
     assert result[0]["longitude"] == 27.5
 
