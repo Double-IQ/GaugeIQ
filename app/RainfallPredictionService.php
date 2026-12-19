@@ -80,13 +80,13 @@ final class RainfallPredictionService
                     if ($distance > 50.0) {
                         continue;
                     }
-                    $projected[] = $cell + [
+                    $projected[] = array_merge($cell, [
                         'latitude' => round($point['latitude'], 5),
                         'longitude' => round($point['longitude'], 5),
                         'distance_km' => round($distance, 2),
                         'bearing_degrees' => round(self::bearingDegrees($targetLatitude, $targetLongitude, $point['latitude'], $point['longitude']), 2),
                         'projection_lead_hours' => round($leadHours, 3),
-                    ];
+                    ]);
                 }
 
                 $ecmwfCells = is_array($ecmwfFrame['rain_cells'] ?? null) ? $ecmwfFrame['rain_cells'] : [];
@@ -116,13 +116,13 @@ final class RainfallPredictionService
                     if ($nearestEcmwf === null || $nearestSeparation > self::OVERLAP_TOLERANCE_KM) {
                         continue;
                     }
-                    $overlaps[] = $hCell + [
+                    $overlaps[] = array_merge($hCell, [
                         // Keep the two model rates distinct. rainfall_mm_per_hour
                         // remains the H60B estimate for existing radar rendering.
                         'h60b_rainfall_mm_per_hour' => (float)$hCell['rainfall_mm_per_hour'],
                         'ecmwf_precipitation_mm_per_hour' => (float)($nearestEcmwf['precipitation_mm_per_hour'] ?? $nearestEcmwf['raw_precipitation_mm'] ?? 0.0),
                         'agreement_distance_km' => round($nearestSeparation, 2),
-                    ];
+                    ]);
                 }
 
                 $modelFrames[] = self::summariseFrame($ecmwfFrame['time'], $projected);
