@@ -59,7 +59,7 @@ final class H60BNativeGridArchive
         }
 
         if (!is_string($download) || strlen($download) <= 20 ||
-            substr($download, 0, 2) !== "\x1f\x8b") !== "\\x1f\\x8b") {
+            substr($download, 0, 2) !== "\x1f\x8b") {
             return null;
         }
 
