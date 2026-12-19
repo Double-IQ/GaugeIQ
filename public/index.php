@@ -1632,9 +1632,7 @@ if ($current && !empty($current['observed_at'])) {
                         <strong id="rainfallRadarTrendValue" title="<?= $radarTrend === 'closing' || $radarTrend === 'receding' || $radarTrend === 'steady' ? 'Rain movement detected' : 'Not enough data to determine rain movement' ?>" aria-label="<?= htmlspecialchars($radarTrendLabel === 'ⓘ' ? 'Not enough data to determine rain movement' : $radarTrendLabel, ENT_QUOTES) ?>"><?= htmlspecialchars($radarTrendLabel, ENT_QUOTES) ?></strong>
                     </div>
                 </div>
-                <?php if ($radarCells === []): ?>
-                    <p class="rainfall-radar-empty" id="rainfallRadarEmpty"><?= htmlspecialchars($radarEmptyMessage, ENT_QUOTES) ?></p>
-                <?php endif; ?>
+                <p class="rainfall-radar-empty" id="rainfallRadarEmpty"<?= $radarCells !== [] ? ' hidden' : '' ?>><?= htmlspecialchars($radarEmptyMessage, ENT_QUOTES) ?></p>
             <?php if ($showForecastScan): ?>
             <div class="rainfall-radar-timeline">
                 <div class="rainfall-radar-section-label"><strong>FORECAST SCAN</strong><span>LOCAL TIME</span></div>
