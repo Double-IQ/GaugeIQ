@@ -48,7 +48,15 @@ try {
             $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_close($ch);
             if (!is_string($xml) || $status !== 200 || stripos($xml, '<WMS_Capabilities') === false) {
-                throw new RuntimeException('The live EUMETSAT WMS catalogue could not be refreshed.');
+                // A public map request must not discard a complete, already
+                // published observation set because the upstream catalogue
+                // briefly failed. The scheduled prefetch remains strict: it
+                // must confirm the live catalogue before preparing new tiles.
+                if (defined('GAUGEIQ_EUMETSAT_PREFETCH') || !is_file($capabilitiesPath)) {
+                    throw new RuntimeException('The live EUMETSAT WMS catalogue could not be refreshed.');
+                }
+                error_log('GaugeIQ EUMETSAT catalogue refresh failed; serving the last cached catalogue for prepared observations.');
+                $xml = (string)file_get_contents($capabilitiesPath);
             }
             $tmp = $capabilitiesPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
             if (file_put_contents($tmp, $xml, LOCK_EX) !== strlen($xml) || !rename($tmp, $capabilitiesPath)) {
