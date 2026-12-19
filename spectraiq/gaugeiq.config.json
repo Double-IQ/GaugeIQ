@@ -72,6 +72,46 @@
           "path": "diagnostics.latestCommonAgeMinutes",
           "op": "max",
           "value": 120
+        },
+        {
+          "path": "frames.1.precipitationAvailable",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "path": "frames.1.precipitationSource",
+          "op": "equals",
+          "value": "H60B native NetCDF"
+        },
+        {
+          "path": "frames.1.precipitationThresholdMmPerHour",
+          "op": "equals",
+          "value": 0.2
+        },
+        {
+          "path": "frames.2.precipitationAvailable",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "path": "frames.2.precipitationSource",
+          "op": "equals",
+          "value": "H60B native NetCDF"
+        },
+        {
+          "path": "frames.2.precipitationThresholdMmPerHour",
+          "op": "equals",
+          "value": 0.2
+        },
+        {
+          "path": "frames.3.precipitationAvailable",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "path": "frames.3.precipitationSource",
+          "op": "equals",
+          "value": "H60B native NetCDF"
         }
       ]
     },
