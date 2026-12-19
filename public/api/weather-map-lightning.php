@@ -69,16 +69,18 @@ try {
     }
 
     $cacheFile = $directory . '/latest.json';
-    $cachedPayload = $readLightningCache($cacheFile);
     $cacheAge = is_file($cacheFile) ? max(0, time() - (int)filemtime($cacheFile)) : PHP_INT_MAX;
-    $payload = $cacheAge < 120 ? $cachedPayload : null;
+
+    // Decode the cached 8 MB feed only when it will actually be served. Keeping
+    // an old decoded payload alive while decoding a replacement can multiply
+    // memory use on shared PHP hosting and exhaust its request memory limit.
+    $payload = $cacheAge < 120 ? $readLightningCache($cacheFile) : null;
 
     if ($payload === null) {
         $lock = @fopen($cacheFile . '.lock', 'c');
         if ($lock === false) {
-            if ($cachedPayload !== null) {
-                $payload = $cachedPayload;
-            } else {
+            $payload = $readLightningCache($cacheFile);
+            if ($payload === null) {
                 throw new RuntimeException('Lightning feed refresh is temporarily unavailable.');
             }
         } else {
@@ -90,64 +92,98 @@ try {
             do {
                 $locked = flock($lock, LOCK_EX | LOCK_NB);
                 if ($locked) break;
-                if ($cachedPayload !== null) break;
                 usleep(100000);
             } while (microtime(true) < $lockDeadline);
 
             if (!$locked) {
                 fclose($lock);
-                if ($cachedPayload !== null) {
-                    $payload = $cachedPayload;
-                } else {
+                $payload = $readLightningCache($cacheFile);
+                if ($payload === null) {
                     throw new RuntimeException('Lightning feed refresh is busy; retry shortly.');
                 }
             } else {
                 try {
                     // Another request may have refreshed the file while this
-                    // request was waiting for the lock.
-                    $latest = $readLightningCache($cacheFile);
-                    $latestAge = is_file($cacheFile) ? max(0, time() - (int)filemtime($cacheFile)) : PHP_INT_MAX;
-                    if ($latest !== null && $latestAge < 120) {
-                        $payload = $latest;
-                    } else {
-                        $url = 'https://raw.githubusercontent.com/Double-IQ/GaugeIQ/lightning-data/data/latest.json';
-                        $ch = curl_init($url);
-                        if ($ch === false) throw new RuntimeException('Could not initialise the lightning feed request.');
-                        curl_setopt_array($ch, [
-                            CURLOPT_RETURNTRANSFER => true,
-                            CURLOPT_FOLLOWLOCATION => true,
-                            CURLOPT_CONNECTTIMEOUT => 4,
-                            CURLOPT_TIMEOUT => 9,
-                            CURLOPT_SSL_VERIFYPEER => true,
-                            CURLOPT_SSL_VERIFYHOST => 2,
-                            CURLOPT_USERAGENT => 'GaugeIQ-Lightning/1.1',
-                            CURLOPT_HTTPHEADER => ['Accept: application/json'],
-                        ]);
-                        $body = curl_exec($ch);
-                        $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                        $curlError = curl_error($ch);
-                        curl_close($ch);
+                    // request was waiting for the lock. Decode only if it is fresh.
+                    $latestAge = is_file($cacheFile)
+                        ? max(0, time() - (int)filemtime($cacheFile))
+                        : PHP_INT_MAX;
+                    if ($latestAge < 120) {
+                        $payload = $readLightningCache($cacheFile);
+                    }
 
-                        $freshPayload = is_string($body) && $httpCode === 200 ? json_decode($body, true) : null;
-                        if (!is_array($freshPayload) || !isset($freshPayload['detections'], $freshPayload['generated_at']) ||
-                            !is_array($freshPayload['detections'])) {
-                            if ($cachedPayload !== null) {
-                                $payload = $cachedPayload;
-                            } else {
-                                throw new RuntimeException('The observed lightning feed is temporarily unavailable.' .
-                                    ($curlError !== '' ? ' ' . $curlError : ''));
+                    if ($payload === null) {
+                        $url = 'https://raw.githubusercontent.com/Double-IQ/GaugeIQ/lightning-data/data/latest.json';
+                        $body = false;
+                        $httpCode = 0;
+                        $curlError = '';
+
+                        if (function_exists('curl_init')) {
+                            $ch = curl_init($url);
+                            if ($ch === false) throw new RuntimeException('Could not initialise the lightning feed request.');
+                            curl_setopt_array($ch, [
+                                CURLOPT_RETURNTRANSFER => true,
+                                CURLOPT_FOLLOWLOCATION => true,
+                                CURLOPT_CONNECTTIMEOUT => 4,
+                                CURLOPT_TIMEOUT => 12,
+                                CURLOPT_SSL_VERIFYPEER => true,
+                                CURLOPT_SSL_VERIFYHOST => 2,
+                                CURLOPT_USERAGENT => 'GaugeIQ-Lightning/1.2',
+                                CURLOPT_HTTPHEADER => ['Accept: application/json'],
+                            ]);
+                            $body = curl_exec($ch);
+                            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                            $curlError = curl_error($ch);
+                            curl_close($ch);
+                        } else {
+                            $context = stream_context_create([
+                                'http' => [
+                                    'timeout' => 12,
+                                    'follow_location' => 1,
+                                    'ignore_errors' => true,
+                                    'header' => "Accept: application/json\r\nUser-Agent: GaugeIQ-Lightning/1.2\r\n",
+                                ],
+                            ]);
+                            $body = @file_get_contents($url, false, $context);
+                            foreach (($http_response_header ?? []) as $headerLine) {
+                                if (preg_match('/^HTTP\/\S+\s+(\d{3})/', $headerLine, $match)) {
+                                    $httpCode = (int)$match[1];
+                                }
+                            }
+                            if (!is_string($body)) $curlError = 'The HTTPS stream request failed.';
+                        }
+
+                        $freshPayload = is_string($body) && $httpCode === 200
+                            ? json_decode($body, true)
+                            : null;
+                        $validFreshPayload = is_array($freshPayload) &&
+                            isset($freshPayload['detections'], $freshPayload['generated_at']) &&
+                            is_array($freshPayload['detections']);
+
+                        if (!$validFreshPayload) {
+                            unset($body, $freshPayload);
+                            $payload = $readLightningCache($cacheFile);
+                            if ($payload === null) {
+                                throw new RuntimeException(
+                                    'The observed lightning feed is temporarily unavailable.' .
+                                    ($curlError !== '' ? ' ' . $curlError : '')
+                                );
                             }
                         } else {
+                            // Persist the exact validated upstream JSON. Re-encoding
+                            // the decoded 26k-record array creates another large
+                            // temporary string and is unnecessary.
                             $temporary = $cacheFile . '.tmp.' . getmypid();
-                            $encoded = json_encode($freshPayload, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
-                            if (file_put_contents($temporary, $encoded, LOCK_EX) === false || !rename($temporary, $cacheFile)) {
+                            $written = is_string($body)
+                                ? file_put_contents($temporary, $body, LOCK_EX)
+                                : false;
+                            if ($written === false || $written !== strlen($body) || !rename($temporary, $cacheFile)) {
                                 @unlink($temporary);
                                 // Fresh data is still safe to return even if the
                                 // optional disk cache cannot be updated.
-                                $payload = $freshPayload;
-                            } else {
-                                $payload = $freshPayload;
                             }
+                            $payload = $freshPayload;
+                            unset($body, $freshPayload);
                         }
                     }
                 } finally {
@@ -173,7 +209,7 @@ try {
 
     $detections = WeatherMapLightningFilter::filter($payload['detections'], $bounds, $now);
     [$west, $south, $east, $north] = WeatherMapLightningFilter::expandedBounds($bounds);
-    echo json_encode([
+    $response = [
         'status' => 'ok',
         'feed_status' => $feedStatus,
         'source' => 'EUMETSAT MTG-LI observed lightning flashes',
@@ -186,7 +222,9 @@ try {
         'region_bounds' => [$west, $south, $east, $north],
         'count' => count($detections),
         'detections' => $detections,
-    ], JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+    ];
+    unset($payload, $detections);
+    echo json_encode($response, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
 } catch (Throwable $error) {
     http_response_code(503);
     echo json_encode([
