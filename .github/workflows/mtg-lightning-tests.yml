@@ -5,6 +5,7 @@ on:
     paths:
       - "tools/mtg-lightning/**"
       - ".github/workflows/mtg-lightning-tests.yml"
+      - ".github/workflows/mtg-lightning-connection-check.yml"
   push:
     branches:
       - main
@@ -12,6 +13,7 @@ on:
     paths:
       - "tools/mtg-lightning/**"
       - ".github/workflows/mtg-lightning-tests.yml"
+      - ".github/workflows/mtg-lightning-connection-check.yml"
 
 permissions:
   contents: read
@@ -28,3 +30,44 @@ jobs:
         run: python -m pip install --upgrade pip netCDF4 numpy pytest
       - name: Run decoder tests
         run: python -m pytest -q tools/mtg-lightning/test_decode_lightning.py
+
+  connection-check:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/mtg-lightning-decoder'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EUMDAC_USER: ${{ secrets.EUMDAC_USER }}
+      EUMDAC_PW: ${{ secrets.EUMDAC_PW }}
+      COLLECTION: EO:EUM:DAT:0691
+    steps:
+      - name: Check required credentials are configured
+        shell: bash
+        run: |
+          test -n "$EUMDAC_USER" || { echo "::error::EUMDAC_USER is not configured"; exit 1; }
+          test -n "$EUMDAC_PW" || { echo "::error::EUMDAC_PW is not configured"; exit 1; }
+          echo "Both EUMETSAT credential secrets are present."
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install EUMDAC 4.0
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "eumdac==4.0.0"
+      - name: Authenticate with EUMETSAT Data Access Services
+        run: eumdac auth
+      - name: Search recent MTG-LI products
+        shell: bash
+        run: |
+          END="$(date -u +'%Y-%m-%dT%H:%M:%S')"
+          START="$(date -u -d '30 minutes ago' +'%Y-%m-%dT%H:%M:%S')"
+          echo "Searching collection $COLLECTION from $START to $END (UTC)."
+          eumdac search --help
+          eumdac search -c "$COLLECTION" --start "$START" --end "$END" --limit 5 | tee mtg-li-products.txt
+      - name: Preserve search result for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: mtg-li-product-search
+          path: mtg-li-products.txt
+          if-no-files-found: error
+          retention-days: 3
