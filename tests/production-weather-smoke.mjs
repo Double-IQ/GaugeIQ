@@ -50,11 +50,11 @@ try {
   const deployedScriptPath = await page.locator('script[src*="weather-map.js"]').last().getAttribute('src');
   const deployedScriptResponse = await page.request.get(new URL(deployedScriptPath, base).href, { timeout: 30000 });
   const deployedScript = await deployedScriptResponse.text();
-  const deployedMaxZooms = [...deployedScript.matchAll(/maxzoom:\\s*(\\d+)/g)].map(match => Number(match[1]));
+  const deployedMaxZooms = [...deployedScript.matchAll(/maxzoom:\s*(\d+)/g)].map(match => Number(match[1]));
   check(deployedScriptResponse.status() === 200 && deployedScript.includes('const probeZoom = 2') &&
     deployedMaxZooms.length >= 3 && deployedMaxZooms.every(value => value === 2) &&
-    (deployedScript.match(/tileSize:\\s*512/g) || []).length === 2 &&
-    /getElementById\\(['"]map-animation-toggle['"]\\)\\s*\\|\\|\\s*\\{[^}]*addEventListener\\(\\)\\s*\\{\\}/.test(deployedScript),
+    (deployedScript.match(/tileSize:\s*512/g) || []).length === 2 &&
+    /getElementById\(['"]map-animation-toggle['"]\)\s*\|\|\s*\{[^}]*addEventListener\(\)\s*\{\}/.test(deployedScript),
     'Production is serving the corrected z2-only map script with 512px observed tiles and safe optional controls');
 
   const hResponse = await page.request.get(base+'/api/h60b-rain-intelligence.php?location_id=1',{timeout:30000});
