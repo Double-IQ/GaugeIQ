@@ -1,4 +1,5 @@
 name: MTG-LI Lightning Connection Check
+# Validate the downloaded BODY file against the operational root-dimension schema.
 
 on:
   workflow_dispatch:
