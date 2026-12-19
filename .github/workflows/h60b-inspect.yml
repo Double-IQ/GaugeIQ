@@ -106,12 +106,21 @@ jobs:
           test -s "storage/h60b-test/native/$observation_file" || { echo "::error::Timestamped native H60B grid is missing"; exit 1; }
 
           publish_dir="$(mktemp -d)"
+          archive_preserve="$(mktemp -d)"
           git clone --depth 1 --branch h60b-data "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$publish_dir"
+          if [[ -d "$publish_dir/observations" ]]; then
+            cp -a "$publish_dir/observations/." "$archive_preserve/"
+          fi
           git -C "$publish_dir" checkout --orphan h60b-data-next
+          # Start the orphan data branch clean, then restore the prior rolling
+          # archive before adding newly downloaded observations. Without this,
+          # each fresh H60B update would accidentally discard the older frames.
+          git -C "$publish_dir" clean -fdx
           git -C "$publish_dir" config user.name "GaugeIQ H60B Data Bot"
           git -C "$publish_dir" config user.email "actions@users.noreply.github.com"
 
           mkdir -p "$publish_dir/observations"
+          cp -a "$archive_preserve/." "$publish_dir/observations/"
           for observation_path in storage/h60b-test/native/*.h60b.gz; do
             filename="$(basename "$observation_path")"
             [[ "$filename" == "latest.h60b.gz" ]] && continue
