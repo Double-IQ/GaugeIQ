@@ -124,6 +124,21 @@ final class H60BRainAnalysisService
                 ));
                 $motion = H60BRainIntelligence::trackFrames($motionFrames, $latitude, $longitude);
                 $wetFrameCount = count($motionFrames);
+                // A track from older wet frames is not a current movement signal
+                // when the newest satellite observation is dry. Do not present
+                // stale motion as "Moving away" after the footprint disappears.
+                if ($footprint === null) {
+                    $motion = [
+                        'status' => 'no_current_wet_footprint',
+                        'observations' => $wetFrameCount,
+                        'confidence' => 'low',
+                        'movement_bearing_degrees' => null,
+                        'speed_kmh' => null,
+                        'closing_speed_kmh' => null,
+                        'distance_km' => null,
+                        'arrival_minutes' => null,
+                    ];
+                }
 
                 $payload = [
                     'source' => 'EUMETSAT H-SAF H60B native NetCDF observation',
