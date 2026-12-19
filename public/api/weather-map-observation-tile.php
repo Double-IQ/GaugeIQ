@@ -58,6 +58,23 @@ try {
     $regionDirectory = $cacheRoot . '/' . $regionHash;
     $directory = $regionDirectory . '/' . $date->format('YmdHi') . '/' . $variable . '/' . $z . '/' . $x;
 
+    // Rainfall PNGs are accepted only when their frame marker proves they
+    // were rendered from the exact native NetCDF observation. This also blocks
+    // legacy WMS-colour tiles when an older client still requests them.
+    if ($variable === 'precipitation') {
+        $preparedDirectory = $cacheRoot . '/prepared';
+        $markerPath = $preparedDirectory . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
+        $markerContents = is_file($markerPath) ? file_get_contents($markerPath) : false;
+        $marker = is_string($markerContents) ? json_decode($markerContents, true) : null;
+        if (!is_array($marker) ||
+            ($marker['time'] ?? '') !== $time ||
+            ($marker['rainfallSource'] ?? '') !== 'H60B native NetCDF' ||
+            (float)($marker['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
+            !preg_match('/^[a-f0-9]{64}$/', (string)($marker['nativeGridSha256'] ?? ''))) {
+            observationTileFail(503, 'Native NetCDF rainfall tile is not prepared for this observation frame.');
+        }
+    }
+
     // Legacy animation URLs carry the published generation. Resolve their
     // timestamp through that immutable generation manifest so old clients can
     // finish loading the previous complete animation during publication.
