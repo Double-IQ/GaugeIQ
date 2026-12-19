@@ -38,9 +38,9 @@ final class H60BRainAnalysisService
         }
         [$latitude, $longitude] = $coordinates;
 
-        // Prefer the native H-SAF NetCDF rr/qind grid. The WMS image remains
-        // available for map presentation, but rendered RGB pixels are never
-        // accepted as numeric rainfall evidence.
+        // Prefer the native H-SAF NetCDF rr/qind grid. Satellite View also
+        // renders its rainfall layer from this same native source; WMS imagery
+        // is reserved for cloud presentation and visual-only diagnostics.
         $nativeGridPath = $this->nativeGridPath();
         if ($nativeGridPath !== null) {
             // Search out to 600 km for storm-motion tracking. Rain confirmation
