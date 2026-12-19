@@ -61,9 +61,13 @@
       "path": "/api/h60b-rain-intelligence.php?location_id=1",
       "assertions": [
         {
-          "path": "numeric_rainfall_available",
-          "op": "equals",
-          "value": true
+          "path": "native_observation.valid_at",
+          "op": "maxAgeSeconds",
+          "value": 3600
+        },
+        {
+          "path": "updated_at",
+          "op": "exists"
         },
         {
           "path": "measurement_source",
@@ -71,9 +75,9 @@
           "value": "native_netcdf"
         },
         {
-          "path": "native_observation.valid_at",
-          "op": "maxAgeSeconds",
-          "value": 3600
+          "path": "numeric_rainfall_available",
+          "op": "equals",
+          "value": true
         },
         {
           "path": "status",
