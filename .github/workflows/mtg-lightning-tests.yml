@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "tools/mtg-lightning/**"
+      - "public/js/weather-map.js"
       - ".github/workflows/mtg-lightning-tests.yml"
   push:
     branches:
