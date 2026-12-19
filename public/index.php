@@ -582,6 +582,7 @@ if ($current && !empty($current['observed_at'])) {
     // Top-card feed indicators are based on source publication/observation health,
     // not on whether rain or clouds happen to be present at the selected location.
     $radarFeedHealthy = $eumetsatSourceOnline;
+    $radarFeedStatusLabel = strtoupper((string)$eumetsatObservationHealth['status']);
     $satelliteFeedHealthy = false;
     $satelliteFeedTitle = 'Satellite imagery feed unavailable or stale';
     try {
@@ -718,7 +719,7 @@ if ($current && !empty($current['observed_at'])) {
                         <span class="top-status-indicator <?= $lastMonitorAt === null ? 'is-off' : ($monitorHealthy ? 'is-on' : 'is-error') ?>" role="img" aria-label="Scheduled data update <?= $lastMonitorAt === null ? 'status unavailable' : ($monitorHealthy ? 'running normally' : 'overdue or failing') ?>" title="Scheduled data update: <?= $lastMonitorAt === null ? 'no successful run recorded' : ($monitorHealthy ? 'last successful run ' . date('d M, H:i', (int)strtotime($lastMonitorAt)) : 'last successful run ' . date('d M, H:i', (int)strtotime($lastMonitorAt)) . ($monitorError !== '' ? ' · latest run reported an error' : ' · overdue')) ?>">
                             <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4.9 19a9 9 0 0 0 14.2-2M4 17v-5h5"/><path d="M19.1 5A9 9 0 0 0 4.9 7"/></svg><span class="top-status-dash"></span>
                         </span>
-                        <span class="top-status-indicator <?= $radarFeedHealthy ? 'is-on' : 'is-error' ?>" role="img" aria-label="Radar feed <?= htmlspecialchars(strtolower($radarSystemStatusLabel), ENT_QUOTES) ?>" title="Radar: <?= htmlspecialchars($radarSystemStatusLabel, ENT_QUOTES) ?><?= $eumetsatObservationHealth['age_seconds'] !== null ? ' · observation ' . (int)floor($eumetsatObservationHealth['age_seconds'] / 60) . ' minutes old' : ' · no valid native observation' ?>">
+                        <span class="top-status-indicator <?= $radarFeedHealthy ? 'is-on' : 'is-error' ?>" role="img" aria-label="Radar feed <?= htmlspecialchars(strtolower($radarFeedStatusLabel), ENT_QUOTES) ?>" title="Radar: <?= htmlspecialchars($radarFeedStatusLabel, ENT_QUOTES) ?><?= $eumetsatObservationHealth['age_seconds'] !== null ? ' · observation ' . (int)floor($eumetsatObservationHealth['age_seconds'] / 60) . ' minutes old' : ' · no valid native observation' ?>">
                             <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12 20.5 7.5"/><path d="M12 12 4 7.5"/><path d="M12 12v9"/><path d="M3 12a9 9 0 0 1 18 0"/><path d="M6 12a6 6 0 0 1 12 0"/><circle cx="12" cy="12" r="1.5"/></svg><span class="top-status-dash"></span>
                         </span>
                         <span id="topSatelliteStatus" class="top-status-indicator <?= $satelliteFeedHealthy ? 'is-on' : 'is-error' ?>" role="img" aria-label="Satellite imagery feed <?= $satelliteFeedHealthy ? 'online' : 'offline' ?>" title="<?= htmlspecialchars($satelliteFeedTitle, ENT_QUOTES) ?>">
