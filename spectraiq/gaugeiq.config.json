@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "name": "GaugeIQ production satellite, rainfall radar and lightning verification",
+  "name": "GaugeIQ production satellite, ECMWF Rain Radar and lightning verification",
   "baseUrl": "https://weather.bichet.co.za",
   "timeoutMs": 20000,
   "navigationTimeoutMs": 45000,
@@ -229,53 +229,39 @@
       "contains": "GAUGEIQ RAIN RADAR"
     },
     {
-      "name": "Independent source prediction section is present",
-      "type": "visible",
-      "selector": "section.rainfall-independent-predictions"
-    },
-    {
-      "name": "Independent ECMWF forecast is visible",
-      "type": "visible",
-      "selector": ".rainfall-source-prediction-card[data-source=\"ecmwf\"]"
-    },
-    {
-      "name": "Independent ECMWF panel identifies its source",
+      "name": "Rain Radar identifies ECMWF as its only forecast source",
       "type": "text",
-      "selector": ".rainfall-source-prediction-card[data-source=\"ecmwf\"] .label",
-      "contains": "ECMWF IFS"
+      "selector": ".rainfall-radar-card .rainfall-radar-title .wind-hud-subtitle",
+      "contains": "ECMWF RAINFALL FORECAST"
     },
     {
-      "name": "Independent GaugeIQ-modelled H60B prediction is visible",
-      "type": "visible",
-      "selector": ".rainfall-source-prediction-card[data-source=\"h60b-model\"]"
-    },
-    {
-      "name": "H60B panel identifies the GaugeIQ modelled prediction",
-      "type": "text",
-      "selector": ".rainfall-source-prediction-card[data-source=\"h60b-model\"] .label",
-      "contains": "EUMETSAT H60B"
-    },
-    {
-      "name": "Combined forecast radar scope is visible",
+      "name": "ECMWF forecast radar scope is visible",
       "type": "visible",
       "selector": ".rainfall-radar-card .rainfall-radar-scope"
     },
     {
-      "name": "Combined radar reports agreed intensity",
+      "name": "Radar intensity is a forecast readout",
       "type": "text",
       "selector": ".rainfall-radar-card .rainfall-radar-readout-primary:first-child span",
-      "contains": "AGREED INTENSITY"
+      "contains": "FORECAST INTENSITY"
     },
     {
-      "name": "Combined radar labels projected movement",
+      "name": "Radar trend is forecast-derived",
       "type": "text",
       "selector": "#rainfallRadarTrendLabel",
-      "contains": "PROJECTED RAIN MOVEMENT"
+      "contains": "FORECAST FOOTPRINT TREND"
     },
     {
-      "name": "H60B tracking confidence is visible",
-      "type": "visible",
-      "selector": "#rainfallRadarConfidence"
+      "name": "Radar forecast context identifies ECMWF",
+      "type": "text",
+      "selector": "#rainfallRadarConfidence",
+      "contains": "ECMWF MODEL"
+    },
+    {
+      "name": "Radar scan selector stays in forecast mode",
+      "type": "text",
+      "selector": "#rainfallRadarScanButton",
+      "contains": "FORECAST"
     }
   ]
 }
