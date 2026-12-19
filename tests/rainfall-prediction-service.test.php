@@ -75,6 +75,11 @@ assertRainPrediction(is_array($projected), 'The projected H60B pixel is missing.
 assertRainPrediction(abs((float)$projected['latitude'] - $targetLat) < 0.01, 'Eastward projection unexpectedly changed latitude.');
 assertRainPrediction((float)$projected['longitude'] > $targetLon, 'A 90-degree bearing must move the pixel east.');
 assertRainPrediction(abs((float)$projected['distance_km'] - 15.0) < 1.0, 'The +3h H60B model projection did not travel approximately 15 km.');
+$secondProjection = $built['h60b_model']['frames'][1]['rain_cells'][0] ?? null;
+assertRainPrediction(is_array($secondProjection), 'The six-hour H60B projection is missing.');
+assertRainPrediction(abs((float)$secondProjection['projection_lead_hours'] - 6.0) < 0.001, 'The second H60B model step must be +6h.');
+assertRainPrediction(abs((float)$secondProjection['distance_km'] - 30.0) < 1.0, 'The +6h H60B model projection did not travel approximately 30 km.');
+assertRainPrediction(strtotime($built['h60b_model']['frames'][1]['time']) - strtotime($built['h60b_model']['frames'][0]['time']) === 10800, 'H60B forecast steps must be three hours apart.');
 $overlap = $built['combined']['frames'][0]['rain_cells'][0] ?? null;
 assertRainPrediction(is_array($overlap), 'A same-time spatial overlap should appear in the combined output.');
 assertRainPrediction(abs((float)$overlap['projection_lead_hours'] - 3.0) < 0.001, 'Combined projection must use the three-hour ECMWF frame valid time.');
