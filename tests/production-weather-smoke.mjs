@@ -54,7 +54,7 @@ try {
   check(deployedScriptResponse.status() === 200 && deployedScript.includes('const probeZoom = 2') &&
     deployedMaxZooms.length >= 3 && deployedMaxZooms.every(value => value === 2) &&
     (deployedScript.match(/tileSize:\s*512/g) || []).length === 2 &&
-    /getElementById\(['"]map-animation-toggle['"]\)\s*\|\|\s*\{[^}]*addEventListener\(\)\s*\{\}/.test(deployedScript),
+    deployedScript.includes("const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {}, addEventListener() {} };"),
     'Production is serving the corrected z2-only map script with 512px observed tiles and safe optional controls');
 
   const hResponse = await page.request.get(base+'/api/h60b-rain-intelligence.php?location_id=1',{timeout:30000});
