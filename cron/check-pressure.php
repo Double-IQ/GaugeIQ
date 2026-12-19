@@ -65,12 +65,12 @@ $h60bCacheRoot = rtrim($h60bCacheBase, '/') . '/eumetsat';
 if ($h60bCacheBase !== '' && $h60bCacheBase[0] === '/' &&
     (!is_dir($h60bCacheRoot) && !@mkdir($h60bCacheRoot, 0750, true) && !is_dir($h60bCacheRoot))) {
     error_log('GaugeIQ H60B cache directory is unavailable: ' . $h60bCacheRoot);
-    fwrite(STDERR, "H60B rainfall refresh unavailable: cache directory could not be created.\\n");
+    fwrite(STDERR, "H60B rainfall refresh unavailable: cache directory could not be created.\n");
 }
 $h60bRefreshLock = is_dir($h60bCacheRoot) ? @fopen($h60bCacheRoot . '/h60b-refresh.lock', 'c') : false;
 if (!is_resource($h60bRefreshLock) || !flock($h60bRefreshLock, LOCK_EX | LOCK_NB)) {
     if (is_resource($h60bRefreshLock)) fclose($h60bRefreshLock);
-    echo "H60B refresh skipped: another refresh is already active.\\n";
+    echo "H60B refresh skipped: another refresh is already active.\n";
 } else {
     try {
         foreach ($monitorLocationIds as $h60bLocationId) {
@@ -79,13 +79,13 @@ if (!is_resource($h60bRefreshLock) || !flock($h60bRefreshLock, LOCK_EX | LOCK_NB
                 $h60bSnapshot = $h60bAnalysis->refresh($h60bLocationId);
                 $nativeValidAt = (string)($h60bSnapshot['native_observation']['valid_at'] ?? '');
                 if (($h60bSnapshot['measurement_source'] ?? '') === 'native_netcdf' && $nativeValidAt !== '') {
-                    printf("EUMETSAT H60B native rainfall refreshed (Location %d): observation %s.\\n", $h60bLocationId, $nativeValidAt);
+                    printf("EUMETSAT H60B native rainfall refreshed (Location %d): observation %s.\n", $h60bLocationId, $nativeValidAt);
                 } else {
-                    printf("EUMETSAT H60B native rainfall unavailable (Location %d): no WMS rainfall fallback is used.\\n", $h60bLocationId);
+                    printf("EUMETSAT H60B native rainfall unavailable (Location %d): no WMS rainfall fallback is used.\n", $h60bLocationId);
                 }
             } catch (Throwable $h60bError) {
                 error_log('GaugeIQ H60B rainfall refresh failed for Location ' . $h60bLocationId . ': ' . $h60bError->getMessage());
-                fwrite(STDERR, "EUMETSAT H60B rainfall refresh failed for Location {$h60bLocationId} (monitoring continues): " . $h60bError->getMessage() . "\\n");
+                fwrite(STDERR, "EUMETSAT H60B rainfall refresh failed for Location {$h60bLocationId} (monitoring continues): " . $h60bError->getMessage() . "\n");
             }
         }
     } finally {
