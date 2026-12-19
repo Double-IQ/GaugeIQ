@@ -57,8 +57,9 @@ require_once __DIR__ . '/../app/RainConfirmationService.php';
 $secondLocationEnabled = getGaugeIqSetting($pdo, 'second_location_enabled', '0') === '1';
 $monitorLocationIds = $secondLocationEnabled ? [1, 2] : [1];
 
-// Refresh native H60B before regional satellite prefetch. That work can hold
-// the shared cron lock for several minutes; Rain Radar must not wait behind it.
+// Refresh native H60B before regional satellite prefetch. This shares a lock
+// with cron/check-h60b.php so the dedicated 15-minute job and general monitor
+// cannot race while downloading or writing the same native observation snapshot.
 $h60bCacheBase = (string)($config['weather_map_cache']['directory'] ?? (dirname(__DIR__) . '/storage/weather-map-cache'));
 $h60bCacheRoot = rtrim($h60bCacheBase, '/') . '/eumetsat';
 if ($h60bCacheBase !== '' && $h60bCacheBase[0] === '/' &&
@@ -66,21 +67,30 @@ if ($h60bCacheBase !== '' && $h60bCacheBase[0] === '/' &&
     error_log('GaugeIQ H60B cache directory is unavailable: ' . $h60bCacheRoot);
     fwrite(STDERR, "H60B rainfall refresh unavailable: cache directory could not be created.\n");
 }
-foreach ($monitorLocationIds as $h60bLocationId) {
+$h60bRefreshLock = is_dir($h60bCacheRoot) ? @fopen($h60bCacheRoot . '/h60b-refresh.lock', 'c') : false;
+if (!is_resource($h60bRefreshLock) || !flock($h60bRefreshLock, LOCK_EX | LOCK_NB)) {
+    if (is_resource($h60bRefreshLock)) fclose($h60bRefreshLock);
+    echo "H60B refresh skipped: another refresh is already active.\n";
+} else {
     try {
-        if (is_dir($h60bCacheRoot)) {
-            $h60bAnalysis = new H60BRainAnalysisService($pdo, $config, $h60bCacheRoot);
-            $h60bSnapshot = $h60bAnalysis->refresh($h60bLocationId);
-            $nativeValidAt = (string)($h60bSnapshot['native_observation']['valid_at'] ?? '');
-            if (($h60bSnapshot['measurement_source'] ?? '') === 'native_netcdf' && $nativeValidAt !== '') {
-                printf("EUMETSAT H60B native rainfall refreshed (Location %d): observation %s.\n", $h60bLocationId, $nativeValidAt);
-            } else {
-                printf("EUMETSAT H60B native rainfall unavailable (Location %d): no WMS rainfall fallback is used.\n", $h60bLocationId);
+        foreach ($monitorLocationIds as $h60bLocationId) {
+            try {
+                $h60bAnalysis = new H60BRainAnalysisService($pdo, $config, $h60bCacheRoot);
+                $h60bSnapshot = $h60bAnalysis->refresh($h60bLocationId);
+                $nativeValidAt = (string)($h60bSnapshot['native_observation']['valid_at'] ?? '');
+                if (($h60bSnapshot['measurement_source'] ?? '') === 'native_netcdf' && $nativeValidAt !== '') {
+                    printf("EUMETSAT H60B native rainfall refreshed (Location %d): observation %s.\n", $h60bLocationId, $nativeValidAt);
+                } else {
+                    printf("EUMETSAT H60B native rainfall unavailable (Location %d): no WMS rainfall fallback is used.\n", $h60bLocationId);
+                }
+            } catch (Throwable $h60bError) {
+                error_log('GaugeIQ H60B rainfall refresh failed for Location ' . $h60bLocationId . ': ' . $h60bError->getMessage());
+                fwrite(STDERR, "EUMETSAT H60B rainfall refresh failed for Location {$h60bLocationId} (monitoring continues): " . $h60bError->getMessage() . "\n");
             }
         }
-    } catch (Throwable $h60bError) {
-        error_log('GaugeIQ H60B rainfall refresh failed for Location ' . $h60bLocationId . ': ' . $h60bError->getMessage());
-        fwrite(STDERR, "EUMETSAT H60B rainfall refresh failed for Location {$h60bLocationId} (monitoring continues): " . $h60bError->getMessage() . "\n");
+    } finally {
+        flock($h60bRefreshLock, LOCK_UN);
+        fclose($h60bRefreshLock);
     }
 }
 // Refresh the six rolling ECMWF map-frame references and prefetch their
