@@ -1692,7 +1692,7 @@ protocolOptions.fileReaderConfig = {
             prepareAnimation(true);
         });
 
-        // Check the server's published six-frame satellite animation periodically.
+        // Check the server's published four-frame satellite animation periodically.
         // The server prepares new observations in the background; the phone only
         // stages a replacement after all four published frames are ready.
         let scheduleCheckInProgress = false;
