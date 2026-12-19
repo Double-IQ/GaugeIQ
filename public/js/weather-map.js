@@ -628,12 +628,6 @@ protocolOptions.fileReaderConfig = {
             }
         }
 
-        function expireLightningDetections() {
-            if (!lightningSourceReady) return;
-            const source = map.getSource('gaugeiq-lightning-source');
-            if (source) source.setData(lightningFeatureCollection(lightningDetections));
-        }
-
         if (lightningToggle) {
             lightningToggle.addEventListener('click', () => {
                 lightningEnabled = !lightningEnabled;
