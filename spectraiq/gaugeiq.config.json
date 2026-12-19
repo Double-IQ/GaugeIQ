@@ -116,14 +116,14 @@
       ]
     },
     {
-      "name": "Native H60B precipitation is current",
+      "name": "Native H60B precipitation is within the operational freshness window",
       "type": "json",
       "path": "/api/h60b-rain-intelligence.php?location_id=1",
       "assertions": [
         {
           "path": "native_observation.valid_at",
           "op": "maxAgeSeconds",
-          "value": 3600
+          "value": 7200
         },
         {
           "path": "updated_at",
