@@ -9,23 +9,22 @@ from decode_lightning import decode_files
 
 def make_sample(path: Path):
     with Dataset(path, "w", format="NETCDF4") as root:
-        group = root.createGroup("flashes")
-        group.createDimension("flashes", 3)
-        time = group.createVariable("flash_time", "f8", ("flashes",))
+        root.createDimension("flashes", 3)
+        time = root.createVariable("flash_time", "f8", ("flashes",))
         time.units = "seconds since 2000-01-01 00:00:00.0"
         time.calendar = "standard"
         time[:] = [850910400, 850909800, 850908400]  # 2026-12-18 12:00, 11:50, older
-        lat = group.createVariable("latitude", "i2", ("flashes",), fill_value=-32767)
+        lat = root.createVariable("latitude", "i2", ("flashes",), fill_value=-32767)
         lat.scale_factor = np.float32(0.00275)
         lat.set_auto_scale(False)
         lat.add_offset = np.float32(0)
         lat[:] = np.array([-12000, -11900, -11800], dtype="i2")
-        lon = group.createVariable("longitude", "i2", ("flashes",), fill_value=-32767)
+        lon = root.createVariable("longitude", "i2", ("flashes",), fill_value=-32767)
         lon.scale_factor = np.float32(0.00275)
         lon.set_auto_scale(False)
         lon.add_offset = np.float32(0)
         lon[:] = np.array([10000, 10100, 10200], dtype="i2")
-        ids = group.createVariable("flash_id", "u4", ("flashes",))
+        ids = root.createVariable("flash_id", "u4", ("flashes",))
         ids[:] = [11, 12, 13]
 
 
@@ -40,7 +39,7 @@ def test_decoder_keeps_only_last_30_minutes_and_applies_packed_scaling(tmp_path)
     assert result[0]["longitude"] == 27.5
 
 
-def test_decoder_rejects_missing_flashes_group(tmp_path):
+def test_decoder_rejects_missing_flashes_dimension(tmp_path):
     source = tmp_path / "invalid.nc"
     with Dataset(source, "w", format="NETCDF4"):
         pass
