@@ -365,6 +365,263 @@ protocolOptions.fileReaderConfig = {
         let animationLoadPoll = null;
         let animationLoadError = null;
         let animationFrameSourceAdder = null;
+
+        // MTG-LI detections are an independent overlay and health channel.
+        const lightningToggle = document.getElementById('weatherMapLightningToggle');
+        const lightningHealth = document.getElementById('weatherMapLightningHealth');
+        const lightningStorageKey = 'gaugeiqLightningLayerEnabled';
+        let lightningEnabled = false;
+        try { lightningEnabled = localStorage.getItem(lightningStorageKey) === '1'; } catch (error) {}
+        let lightningSourceReady = false;
+        let lightningDetections = [];
+        let lightningRefreshInProgress = false;
+
+        function updateLightningHealth(state, detail = '') {
+            if (!lightningHealth) return;
+            lightningHealth.classList.remove('is-checking', 'is-online', 'is-delay', 'is-offline');
+            lightningHealth.classList.add('is-' + state);
+            lightningHealth.textContent = state === 'online' ? 'FEED · ONLINE'
+                : state === 'delay' ? 'FEED · DELAY'
+                : state === 'offline' ? 'FEED · OFFLINE' : 'FEED · CHECKING';
+            lightningHealth.title = detail || ('Observed lightning feed ' + state);
+        }
+
+        function applyLightningVisibility() {
+            if (!lightningSourceReady) return;
+            ['gaugeiq-lightning-clusters', 'gaugeiq-lightning-points'].forEach(id => {
+                if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', lightningEnabled ? 'visible' : 'none');
+            });
+        }
+
+        function updateLightningToggle() {
+            if (!lightningToggle) return;
+            lightningToggle.setAttribute('aria-pressed', lightningEnabled ? 'true' : 'false');
+            lightningToggle.setAttribute('aria-label', (lightningEnabled ? 'Hide' : 'Show') + ' observed lightning detections');
+            const state = lightningToggle.querySelector('.gaugeiq-lightning-toggle-state');
+            if (state) state.textContent = lightningEnabled ? 'ON' : 'OFF';
+            applyLightningVisibility();
+        }
+
+        function lightningFeatureCollection(detections) {
+            const now = Date.now();
+            const features = detections.flatMap(item => {
+                const timestamp = Date.parse(String(item.time || ''));
+                const latitude = Number(item.latitude);
+                const longitude = Number(item.longitude);
+                if (!Number.isFinite(timestamp) || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
+                const age = Math.max(0, now - timestamp);
+                if (age > 30 * 60 * 1000 || timestamp > now + 60 * 1000) return [];
+                const ageMinutes = age / 60000;
+                const ageBucket = ageMinutes <= 5 ? '0-5'
+                    : ageMinutes <= 10 ? '5-10'
+                    : ageMinutes <= 20 ? '10-20' : '20-30';
+                return [{
+                    type: 'Feature',
+                    id: String(item.id || (timestamp + ':' + latitude + ':' + longitude)),
+                    properties: {
+                        time: String(item.time),
+                        age_bucket: ageBucket,
+                        radiance: Number(item.radiance || 0)
+                    },
+                    geometry: { type: 'Point', coordinates: [longitude, latitude] }
+                }];
+            });
+            return { type: 'FeatureCollection', features };
+        }
+
+        function ensureLightningTopmost() {
+            ['gaugeiq-lightning-clusters', 'gaugeiq-lightning-points'].forEach(id => {
+                if (map.getLayer(id)) map.moveLayer(id);
+            });
+        }
+
+        function showLightningDetail(feature) {
+            const coordinates = feature.geometry.coordinates.slice();
+            const stamp = new Date(feature.properties.time);
+            const popup = document.createElement('div');
+            const heading = document.createElement('strong');
+            heading.textContent = 'OBSERVED LIGHTNING';
+            const time = document.createElement('div');
+            time.textContent = stamp.toLocaleString('en-ZA', {
+                timeZone: 'Africa/Johannesburg',
+                day: '2-digit', month: 'short', year: 'numeric',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+            }) + ' SAST';
+            const position = document.createElement('div');
+            position.textContent = coordinates[1].toFixed(4) + '°, ' + coordinates[0].toFixed(4) + '°';
+            popup.append(heading, time, position);
+            new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: '240px' })
+                .setLngLat(coordinates).setDOMContent(popup).addTo(map);
+        }
+
+        function addLightningLayers() {
+            const iconCanvas = document.createElement('canvas');
+            iconCanvas.width = 32;
+            iconCanvas.height = 32;
+            const context = iconCanvas.getContext('2d');
+            context.fillStyle = '#ffffff';
+            context.beginPath();
+            context.moveTo(18, 1);
+            context.lineTo(7, 18);
+            context.lineTo(14, 18);
+            context.lineTo(11, 31);
+            context.lineTo(26, 12);
+            context.lineTo(18, 12);
+            context.closePath();
+            context.fill();
+            map.addImage('gaugeiq-lightning-bolt', iconCanvas, { sdf: true });
+
+            map.addSource('gaugeiq-lightning-source', {
+                type: 'geojson',
+                data: lightningFeatureCollection(lightningDetections),
+                cluster: true,
+                clusterRadius: 35,
+                clusterMaxZoom: 4
+            });
+            map.addLayer({
+                id: 'gaugeiq-lightning-clusters',
+                type: 'circle',
+                source: 'gaugeiq-lightning-source',
+                filter: ['has', 'point_count'],
+                paint: {
+                    'circle-color': '#8B35C9',
+                    'circle-radius': ['step', ['get', 'point_count'], 11, 10, 14, 50, 18, 200, 22],
+                    'circle-opacity': 0.88,
+                    'circle-stroke-color': '#E6B8FF',
+                    'circle-stroke-width': 1.2,
+                    'circle-blur': 0.12
+                }
+            });
+            map.addLayer({
+                id: 'gaugeiq-lightning-points',
+                type: 'symbol',
+                source: 'gaugeiq-lightning-source',
+                filter: ['!', ['has', 'point_count']],
+                layout: {
+                    'icon-image': 'gaugeiq-lightning-bolt',
+                    'icon-size': 0.68,
+                    'icon-allow-overlap': true,
+                    'icon-ignore-placement': true,
+                    'icon-rotation-alignment': 'viewport',
+                    'icon-pitch-alignment': 'viewport'
+                },
+                paint: {
+                    'icon-color': ['match', ['get', 'age_bucket'],
+                        '0-5', '#FF38B8',
+                        '5-10', '#E000FF',
+                        '10-20', '#A020F0',
+                        '#7952A8'
+                    ],
+                    'icon-halo-color': ['match', ['get', 'age_bucket'],
+                        '0-5', '#FF38B8',
+                        '5-10', '#E000FF',
+                        '10-20', '#A020F0',
+                        '#7952A8'
+                    ],
+                    'icon-halo-width': 1.4,
+                    'icon-halo-blur': 1.2
+                }
+            });
+            map.on('click', 'gaugeiq-lightning-clusters', event => {
+                const feature = event.features?.[0];
+                if (!feature) return;
+                const coordinates = feature.geometry.coordinates.slice();
+                const source = map.getSource('gaugeiq-lightning-source');
+                const popup = document.createElement('div');
+                const heading = document.createElement('strong');
+                heading.textContent = Number(feature.properties.point_count || 0).toLocaleString('en-ZA') + ' OBSERVED FLASHES';
+                const detail = document.createElement('div');
+                detail.textContent = 'Select a detection to inspect its time and position.';
+                popup.append(heading, detail);
+                const clusterPopup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: '260px' })
+                    .setLngLat(coordinates).setDOMContent(popup).addTo(map);
+                source.getClusterLeaves(Number(feature.properties.cluster_id), 20, 0, (error, leaves) => {
+                    if (error || !Array.isArray(leaves)) {
+                        detail.textContent = 'Individual detections could not be listed right now.';
+                        return;
+                    }
+                    leaves.forEach(leaf => {
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        const stamp = new Date(leaf.properties.time);
+                        button.textContent = stamp.toLocaleTimeString('en-ZA', {
+                            timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit',
+                            second: '2-digit', hourCycle: 'h23'
+                        }) + ' · ' + Number(leaf.geometry.coordinates[1]).toFixed(3) + ', ' +
+                            Number(leaf.geometry.coordinates[0]).toFixed(3);
+                        button.style.display = 'block';
+                        button.style.width = '100%';
+                        button.style.marginTop = '5px';
+                        button.style.padding = '5px 7px';
+                        button.style.border = '1px solid rgba(139,53,201,.35)';
+                        button.style.borderRadius = '4px';
+                        button.style.background = 'rgba(139,53,201,.10)';
+                        button.style.color = 'inherit';
+                        button.style.textAlign = 'left';
+                        button.style.font = 'inherit';
+                        button.style.cursor = 'pointer';
+                        button.addEventListener('click', () => {
+                            clusterPopup.remove();
+                            showLightningDetail(leaf);
+                        });
+                        popup.appendChild(button);
+                    });
+                    if (!leaves.length) detail.textContent = 'No individual detections in this cluster.';
+                    else if (Number(feature.properties.point_count) > leaves.length) {
+                        const more = document.createElement('div');
+                        more.textContent = 'Showing the first ' + leaves.length + ' detections.';
+                        popup.appendChild(more);
+                    }
+                });
+            });
+            map.on('click', 'gaugeiq-lightning-points', event => {
+                const feature = event.features?.[0];
+                if (feature) showLightningDetail(feature);
+            });
+            map.on('mouseenter', 'gaugeiq-lightning-points', () => { map.getCanvas().style.cursor = 'pointer'; });
+            map.on('mouseleave', 'gaugeiq-lightning-points', () => { map.getCanvas().style.cursor = ''; });
+            lightningSourceReady = true;
+            updateLightningToggle();
+            ensureLightningTopmost();
+        }
+
+        async function refreshLightningData() {
+            if (lightningRefreshInProgress || document.visibilityState !== 'visible') return;
+            lightningRefreshInProgress = true;
+            try {
+                const response = await fetch('/api/weather-map-lightning.php?location_id=' +
+                    encodeURIComponent(activeLocationId), { cache: 'no-store' });
+                const payload = await response.json();
+                if (!response.ok || !Array.isArray(payload.detections)) {
+                    throw new Error(payload.message || 'Lightning feed request failed.');
+                }
+                lightningDetections = payload.detections;
+                const source = map.getSource('gaugeiq-lightning-source');
+                if (source) source.setData(lightningFeatureCollection(lightningDetections));
+                updateLightningHealth(payload.feed_status === 'online' ? 'online' : 'delay',
+                    'MTG-LI coverage end: ' + String(payload.source_coverage_end || 'unavailable') +
+                    ' · ' + Number(payload.count || 0) + ' detections in this region');
+            } catch (error) {
+                updateLightningHealth('offline', error?.message || 'Observed lightning feed unavailable');
+            } finally {
+                lightningRefreshInProgress = false;
+            }
+        }
+
+        function expireLightningDetections() {
+            if (!lightningSourceReady) return;
+            const source = map.getSource('gaugeiq-lightning-source');
+            if (source) source.setData(lightningFeatureCollection(lightningDetections));
+        }
+
+        if (lightningToggle) {
+            lightningToggle.addEventListener('click', () => {
+                lightningEnabled = !lightningEnabled;
+                try { localStorage.setItem(lightningStorageKey, lightningEnabled ? '1' : '0'); } catch (error) {}
+                updateLightningToggle();
+            });
+        }
+
         function updateServerStatus(state) {
             if (!serverStatus) return;
             const satelliteIndicator = document.getElementById('topSatelliteStatus');
@@ -813,6 +1070,9 @@ protocolOptions.fileReaderConfig = {
                     throw new Error('The scheduled weather frames do not share the same prepared coverage region.');
                 }
                 applyWeatherRegionBounds(serverRegionBounds.map(Number));
+                // The server region is authoritative; refresh lightning immediately
+                // whenever the selected map footprint is applied or changed.
+                refreshLightningData();
                 map.setMaxBounds([
                     [weatherRegionBounds[0], weatherRegionBounds[1]],
                     [weatherRegionBounds[2], weatherRegionBounds[3]]
@@ -964,7 +1224,8 @@ protocolOptions.fileReaderConfig = {
                         animationLayers.push({ id: layerId, frameId: frame.id, opacity: item.opacity });
                         frame.layerIds.push(layerId);
                     });
-                        };
+                    ensureLightningTopmost();
+                };
 
                 animationFrameSourceAdder = addFrameSources;
                 animationPreparing = false;
@@ -1129,6 +1390,7 @@ protocolOptions.fileReaderConfig = {
                 sourceIds.push(sourceId);
                 layerIds.push(layerId);
             });
+            ensureLightningTopmost();
             return { sourceIds, layerIds };
         }
 
@@ -1325,6 +1587,14 @@ protocolOptions.fileReaderConfig = {
                 paint: { 'raster-opacity': 1, 'raster-fade-duration': 250 }
             });
 
+            addLightningLayers();
+            refreshLightningData();
+            window.setInterval(refreshLightningData, 5 * 60 * 1000);
+            window.setInterval(expireLightningDetections, 60 * 1000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') refreshLightningData();
+            });
+
             // Keep the latest single weather layer visible while the six-frame
             // animation is prepared sequentially. Once every frame is ready,
             // prepareAnimation() starts playback automatically. Sequential loading
@@ -1384,6 +1654,10 @@ protocolOptions.fileReaderConfig = {
         map.on('error', event => {
             const message = event?.error?.message || 'A map resource failed to load.';
             const sourceId = event?.sourceId || event?.source?.id || '';
+            if (String(sourceId).startsWith('gaugeiq-lightning-')) {
+                updateLightningHealth('offline', message);
+                return;
+            }
             if (String(sourceId).startsWith('gaugeiq-animation-source-')) {
                 const frame = animationFrames.find(item => item.sourceIds.includes(sourceId));
                 if (frame) frame.loadError = message;

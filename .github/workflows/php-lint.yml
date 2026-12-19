@@ -50,6 +50,8 @@ jobs:
         run: php -l tests/location-schema-migration.test.php && php tests/location-schema-migration.test.php
       - name: Run secondary location deletion tests
         run: php -l tests/delete-second-location.test.php && php tests/delete-second-location.test.php
+      - name: Run selected-region lightning filter tests
+        run: php -l app/WeatherMapLightningFilter.php && php -l tests/weather-map-lightning-filter.test.php && php tests/weather-map-lightning-filter.test.php
 
       - name: Check updater shell syntax
         run: bash -n cron/update-from-github.sh

@@ -1,0 +1,34 @@
+name: MTG-LI lightning decoder tests
+
+on:
+  pull_request:
+    paths:
+      - "tools/mtg-lightning/**"
+      - "public/js/weather-map.js"
+      - ".github/workflows/mtg-lightning-tests.yml"
+  push:
+    branches:
+      - main
+      - feature/mtg-lightning-decoder
+    paths:
+      - "tools/mtg-lightning/**"
+      - "public/js/weather-map.js"
+      - ".github/workflows/mtg-lightning-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install decoder dependencies
+        run: python -m pip install --upgrade pip netCDF4 numpy pytest
+      - name: Run decoder tests
+        run: python -m pytest -q tools/mtg-lightning/test_decode_lightning.py
+      - name: Check weather-map module syntax
+        run: node --input-type=module --check < public/js/weather-map.js
