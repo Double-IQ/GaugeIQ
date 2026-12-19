@@ -18,7 +18,7 @@ jobs:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
-      - name: Report deployed version and live EUMETSAT prefetch status
+      - name: Report deployed version, EUMETSAT, H60B and lightning status
         env:
           GAUGEIQ_BASE_URL: https://weather.bichet.co.za
         run: |
@@ -37,6 +37,22 @@ jobs:
             jq '{status,started_at,finished_at,run_type,stage,completed_tiles,total_tiles,recoloured_tiles,recolour_total_tiles,error,diagnostics}' <<< "$PREFETCH"
           else
             echo "Prefetch status endpoint unavailable: $PREFETCH"
+          fi
+
+          echo "=== Live native H60B Rain Radar snapshot ==="
+          H60B="$(curl -sS --max-time 30 -H 'Cache-Control: no-cache' "$GAUGEIQ_BASE_URL/api/h60b-rain-intelligence.php?location_id=1" || true)"
+          if jq -e . <<< "$H60B" >/dev/null 2>&1; then
+            jq '{source,status,measurement_source,numeric_rainfall_available,updated_at,published_at,location_id,frame_count,wet_frame_count,native_observation:{valid_at:.native_observation.valid_at,coverage_radius_km:.native_observation.coverage_radius_km,wet_pixel_count_global:.native_observation.wet_pixel_count_global,wet_pixels_within_radius:.native_observation.wet_pixels_within_radius,nearest_wet_pixel:.native_observation.nearest_wet_pixel}}' <<< "$H60B"
+          else
+            echo "H60B API returned non-JSON content: $H60B"
+          fi
+
+          echo "=== Live MTG-LI lightning endpoint ==="
+          LIGHTNING="$(curl -sS --max-time 20 -H 'Cache-Control: no-cache' "$GAUGEIQ_BASE_URL/api/weather-map-lightning.php?location_id=1" || true)"
+          if jq -e . <<< "$LIGHTNING" >/dev/null 2>&1; then
+            jq '{status,feed_status,source,source_coverage_end,source_age_seconds,cache_age_seconds,count,message}' <<< "$LIGHTNING"
+          else
+            echo "Lightning API returned non-JSON content: $LIGHTNING"
           fi
 
   browser-smoke:

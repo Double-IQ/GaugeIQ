@@ -171,6 +171,6 @@ try {
 
 console.log('\n'+checks.length+' checks passed; '+failures.length+' failures.');
 if(failures.length){
-  await fs.writeFile(path.join(evidenceDir,'failure-report.json'),JSON.stringify({checks,failures,tileResponses,browserErrors,failedSameOriginResponses},null,2));
+  await fs.writeFile(path.join(evidenceDir,'failure-report.json'),JSON.stringify({checks,failures,ageSeconds,h60bApi,tileResponses,browserErrors,failedSameOriginResponses},null,2));
   process.exitCode=1;
 }
