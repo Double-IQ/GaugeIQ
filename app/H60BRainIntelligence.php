@@ -49,8 +49,8 @@ final class H60BRainIntelligence
     ];
 
     /**
-     * Classify one opaque source-palette pixel using the same H60B colour
-     * ramp calibration already used by GaugeIQ's precipitation tile styling.
+     * Classify one opaque H60B WMS source-palette pixel for visual-only
+     * diagnostics. Satellite rainfall tiles are rendered from native NetCDF.
      *
      * Returns null for transparent pixels and estimated rates below 0.2 mm/h.
      * Positive rain is returned as one of: light, moderate, heavy, very_heavy, extreme.
