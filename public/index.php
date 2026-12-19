@@ -432,9 +432,7 @@ if ($current && !empty($current['observed_at'])) {
     }
     // Rain Radar is exclusively an ECMWF forecast. EUMETSAT observations
     // are consumed by Satellite View only and never enter forecast calculations.
-    $ecmwfRainfallNowcast = $rainfallNowcast;
-    $ecmwfNowcastIsStale = $nowcastIsStale;
-    $radarFeedHealthy = !$ecmwfNowcastIsStale;
+    $radarFeedHealthy = !$nowcastIsStale;
     $radarFeedStatusLabel = $radarFeedHealthy ? 'ONLINE' : 'DELAY';
     $satelliteFeedHealthy = false;
     $satelliteFeedTitle = 'Satellite imagery feed unavailable or stale';
@@ -1397,7 +1395,8 @@ if ($current && !empty($current['observed_at'])) {
                     $localAmount = is_numeric($nowcastFrame['local_precipitation_mm_per_hour'] ?? $nowcastFrame['local_precipitation_mm'] ?? null) ? max(0.0, (float)($nowcastFrame['local_precipitation_mm_per_hour'] ?? $nowcastFrame['local_precipitation_mm'])) : 0.0;
                     if ($localAmount < 0.2) $localAmount = 0.0;
                     $barWidth = min(100.0, ($localAmount / 10.0) * 100.0);
-                    $leadLabel = $frameLeadLabels[$frameIndex] ?? ('+' . (3 * ($frameIndex + 1)) . 'h');
+                    $leadHours = max(0, (int)round(($frameTimestamp - time()) / 3600));
+                    $leadLabel = '+' . $leadHours . 'h';
                 ?>
                     <div class="rainfall-radar-time-step">
                         <div class="rainfall-radar-time-heading"><strong><?= htmlspecialchars($leadLabel, ENT_QUOTES) ?></strong><span><?= htmlspecialchars((new DateTimeImmutable('@' . $frameTimestamp))->setTimezone(new DateTimeZone($dashboardTimezone))->format('H:i'), ENT_QUOTES) ?></span></div>
