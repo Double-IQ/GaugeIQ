@@ -231,6 +231,28 @@
       "type": "text",
       "selector": ".rainfall-source-prediction-card[data-source=\"h60b-model\"] .label",
       "contains": "EUMETSAT H60B"
+    },
+    {
+      "name": "Combined forecast radar scope is visible",
+      "type": "visible",
+      "selector": ".rainfall-radar-card .rainfall-radar-scope"
+    },
+    {
+      "name": "Combined radar reports agreed intensity",
+      "type": "text",
+      "selector": ".rainfall-radar-card .rainfall-radar-readout-primary:first-child span",
+      "contains": "AGREED INTENSITY"
+    },
+    {
+      "name": "Combined radar labels projected movement",
+      "type": "text",
+      "selector": "#rainfallRadarTrendLabel",
+      "contains": "PROJECTED RAIN MOVEMENT"
+    },
+    {
+      "name": "H60B tracking confidence is visible",
+      "type": "visible",
+      "selector": "#rainfallRadarConfidence"
     }
   ]
 }
