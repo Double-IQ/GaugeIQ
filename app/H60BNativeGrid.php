@@ -280,7 +280,7 @@ final class H60BNativeGrid
                 ob_start();
                 imagepng($image);
                 $png = ob_get_clean();
-                if (!is_string($png) || substr($png, 0, 8) !== "\\x89PNG\\r\\n\\x1a\\n") {
+                if (!is_string($png) || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") {
                     throw new RuntimeException('Native H60B map tile encoding failed.');
                 }
                 $pngs[$key] = $png;
