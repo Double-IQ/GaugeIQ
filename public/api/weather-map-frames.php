@@ -67,6 +67,18 @@ try {
             $markerPath = $preparedDirectory . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
             $markerContents = is_file($markerPath) ? file_get_contents($markerPath) : false;
             $marker = is_string($markerContents) ? json_decode($markerContents, true) : null;
+            $precipitationAvailable = (bool)($marker['precipitationAvailable'] ?? false);
+            $nativeGridSha256 = (string)($marker['nativeGridSha256'] ?? '');
+            $precipitationSource = $marker['precipitationSource'] ?? null;
+            $publishedNativeHash = (string)($publishedFrame['nativeGridSha256'] ?? '');
+            $nativeRainMarkerValid = $precipitationAvailable
+                ? $precipitationSource === 'H60B native NetCDF' &&
+                    ($publishedFrame['precipitationSource'] ?? null) === 'H60B native NetCDF' &&
+                    preg_match('/^[a-f0-9]{64}$/', $nativeGridSha256) === 1 &&
+                    $publishedNativeHash === $nativeGridSha256
+                : $precipitationSource === null &&
+                    ($publishedFrame['precipitationSource'] ?? null) === null &&
+                    $nativeGridSha256 === '' && $publishedNativeHash === '';
             if (!is_array($marker) ||
                 ($marker['time'] ?? null) !== $time ||
                 ($marker['bounds'] ?? null) !== $regionBounds ||
@@ -78,8 +90,8 @@ try {
                 ($publishedFrame['rainfallSource'] ?? '') !== 'H60B native NetCDF' ||
                 (float)($marker['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
                 (float)($publishedFrame['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
-                !preg_match('/^[a-f0-9]{64}$/', (string)($marker['nativeGridSha256'] ?? '')) ||
-                (string)($publishedFrame['nativeGridSha256'] ?? '') !== (string)$marker['nativeGridSha256']) {
+                (bool)($publishedFrame['precipitationAvailable'] ?? false) !== $precipitationAvailable ||
+                !$nativeRainMarkerValid) {
                 throw new RuntimeException('A published EUMETSAT frame is incomplete or its marker is invalid.');
             }
             $timestamps[] = $date->getTimestamp();
@@ -92,7 +104,8 @@ try {
                 'regionBounds' => $regionBounds,
                 'preparedAt' => (string)$marker['preparedAt'],
                 'cloudStyleVersion' => (int)($marker['cloudStyleVersion'] ?? 0),
-                'precipitationSource' => 'H60B native NetCDF',
+                'precipitationSource' => $precipitationSource,
+                'precipitationAvailable' => $precipitationAvailable,
                 'precipitationThresholdMmPerHour' => 0.2,
             ];
         }
