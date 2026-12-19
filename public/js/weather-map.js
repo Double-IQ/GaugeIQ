@@ -380,7 +380,7 @@ protocolOptions.fileReaderConfig = {
         let lightningRequestTimeout = null;
         let lightningRequestToken = 0;
         let lightningRefreshTimer = null;
-        let satelliteAnimationReady = false;
+        let mapStyleReady = false;
 
         function updateLightningHealth(state, detail = '') {
             if (!lightningHealth) return;
@@ -407,9 +407,10 @@ protocolOptions.fileReaderConfig = {
                 if (state) state.textContent = lightningEnabled ? 'ON' : 'OFF';
             }
 
-            // Satellite frames always get first use of the network and map renderer.
-            // Create and fetch the optional overlay only after the first animation is ready.
-            if (lightningEnabled && satelliteAnimationReady) {
+            // Lightning is an independent observed feed. Initialise it as soon as
+            // the base map style is ready; a delayed satellite animation must not
+            // leave the lightning layer stuck on CHECKING.
+            if (lightningEnabled && mapStyleReady) {
                 if (!lightningSourceReady) addLightningLayers();
                 else applyLightningVisibility();
                 refreshLightningData();
@@ -1397,8 +1398,6 @@ protocolOptions.fileReaderConfig = {
                         });
                     }
                     setStatus('');
-                    satelliteAnimationReady = true;
-                    updateLightningToggle();
                     if (autoStart) runAnimation();
                 };
 
@@ -1687,6 +1686,7 @@ protocolOptions.fileReaderConfig = {
         };
 
         map.on('load', () => {
+            mapStyleReady = true;
             // Never restore a globe projection: the coverage is a regional
             // rectangle and must remain a flat Mercator map.
             map.setProjection({ type: 'mercator' });
@@ -1714,6 +1714,9 @@ protocolOptions.fileReaderConfig = {
             // limits cold-cache network/decode bursts on mobile browsers.
             animationToggle.disabled = true;
             prepareAnimation(true);
+            // Start the independent lightning overlay without waiting for the
+            // satellite animation's four prepared observation frames.
+            updateLightningToggle();
         });
 
         // Check the server's published four-frame satellite animation periodically.
