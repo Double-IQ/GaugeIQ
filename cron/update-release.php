@@ -20,10 +20,18 @@ if ($driver !== 'sqlite') {
     exit(0);
 }
 
+require_once $root . '/app/Database.php';
+require_once $root . '/app/AutomaticReleaseUpdates.php';
 require_once $root . '/app/Version.php';
 require_once $root . '/app/GaugeIQUpdater.php';
 
 try {
+    $database = new Database($config);
+    if (!AutomaticReleaseUpdates::enabled($database->pdo())) {
+        fwrite(STDOUT, "Automatic release updates are disabled in GaugeIQ settings; skipped without contacting GitHub.\\n");
+        exit(0);
+    }
+
     $currentVersion = GaugeIQVersion::VERSION;
     $updater = new GaugeIQUpdater($root);
     $release = $updater->latestReleaseInfo();
