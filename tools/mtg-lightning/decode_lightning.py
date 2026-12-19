@@ -148,8 +148,9 @@ def source_coverage(files: Iterable[Path]) -> tuple[str | None, str | None]:
                         values.append(datetime.strptime(str(raw), "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc))
                     except ValueError:
                         continue
-    iso = lambda values: min(values).isoformat(timespec="seconds").replace("+00:00", "Z") if values else None
-    return iso(starts), iso(ends)
+    earliest = min(starts).isoformat(timespec="seconds").replace("+00:00", "Z") if starts else None
+    latest = max(ends).isoformat(timespec="seconds").replace("+00:00", "Z") if ends else None
+    return earliest, latest
 
 
 def main() -> int:
