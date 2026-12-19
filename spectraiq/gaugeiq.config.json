@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "name": "GaugeIQ production satellite verification",
+  "name": "GaugeIQ production satellite and lightning verification",
   "baseUrl": "https://weather.bichet.co.za",
   "timeoutMs": 20000,
   "navigationTimeoutMs": 45000,
