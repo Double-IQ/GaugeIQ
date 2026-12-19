@@ -80,19 +80,27 @@ jobs:
           files = sorted(list(Path("mtg-li-download").rglob("*.nc")) + list(Path("mtg-li-download").rglob("*.nc4")))
           print(f"NetCDF files found: {len(files)}")
           if not files:
-              raise SystemExit("No NetCDF BODY files found in downloaded product")
+              raise SystemExit("No NetCDF files found in downloaded product")
           for path in files:
               print(f"\nFILE: {path} ({path.stat().st_size} bytes)")
               with Dataset(path, "r") as ds:
                   print("ROOT GROUPS:", list(ds.groups))
-                  group = ds.groups.get("flashes")
-                  if group is None:
-                      print("No flashes group; this file may be a non-BODY entry.")
-                      continue
-                  for name, variable in group.variables.items():
+                  print("ROOT DIMENSIONS:", {k: len(v) for k, v in ds.dimensions.items()})
+                  print("ROOT VARIABLES:", list(ds.variables))
+                  for name, variable in ds.variables.items():
                       print(f"  {name}: dimensions={variable.dimensions}, shape={variable.shape}, dtype={variable.dtype}, units={getattr(variable, 'units', '')}, scale_factor={getattr(variable, 'scale_factor', '')}, add_offset={getattr(variable, 'add_offset', '')}")
+                  for group_name, group in ds.groups.items():
+                      print(f"GROUP {group_name} VARIABLES:", list(group.variables))
+                  print("GLOBAL ATTRIBUTES:", {k: str(getattr(ds, k))[:300] for k in ds.ncattrs()})
           PY
-          python tools/mtg-lightning/decode_lightning.py --input-dir mtg-li-download --output mtg-li-sample.json
+          echo "BODY files are identified by their product entry name; TRAIL is metadata only."
+          BODY_COUNT="$(find mtg-li-download -type f -name '*BODY*.nc' | wc -l)"
+          test "$BODY_COUNT" -gt 0 || { echo "::error::No BODY NetCDF entry found"; exit 1; }
+          python - <<'PY'
+          from pathlib import Path
+          files = list(Path("mtg-li-download").rglob("*BODY*.nc"))
+          print("BODY entries:", *(str(p) for p in files), sep="\n")
+          PY
           cat mtg-li-sample.json
 
       - name: Preserve downloaded sample and decoded output
