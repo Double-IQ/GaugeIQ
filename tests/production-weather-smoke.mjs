@@ -95,10 +95,23 @@ try {
   check(hResponse.status()===200 && h60b?.status==='ready' && h60b.numeric_rainfall_available===true &&
     h60b.measurement_source==='native_netcdf' && Number.isFinite(validAt) && ageSeconds>=-900 && ageSeconds<=10800,
     'Rain Radar API returns fresh native H60B numeric observations');
+  console.log('H60B native diagnostics '+JSON.stringify({
+    status:h60b?.status, frame_count:h60b?.frame_count, wet_frame_count:h60b?.wet_frame_count,
+    motion:h60b?.motion,
+    frames:(h60b?.frames||[]).map(frame=>({
+      time:frame.time, nearest_distance_km:frame.footprint?.nearest_distance_km ?? null,
+      nearest_rate:frame.footprint?.nearest_rainfall_mm_per_hour ?? null,
+      radar_cell_count:frame.footprint?.radar_pixels?.length ?? 0
+    }))
+  }));
 
   const dataText = await page.locator('#rainfallRadarScanData').textContent().catch(()=>null);
   let radarData=null; try { radarData=JSON.parse(dataText||'null'); } catch {}
   currentScan=radarData?.current;
+  console.log('Dashboard radar diagnostics '+JSON.stringify({
+    mode:radarData?.mode, status:radarData?.status, current:radarData?.current,
+    previous:radarData?.previous, movement_trend:radarData?.movement_trend, motion:radarData?.motion
+  }));
   check(radarData?.mode === 'forecast',
     'Primary Rain Radar remains the combined forecast rather than the raw H60B observation');
   check(Boolean(currentScan && Number.isFinite(Date.parse(currentScan.time)) && Array.isArray(currentScan.rain_cells)),
@@ -125,6 +138,14 @@ try {
   await page.waitForFunction(()=>{const c=document.querySelector('#map canvas.maplibregl-canvas');return c&&c.width>0&&c.height>0;},null,{timeout:10000});
   check(true,'Satellite map creates a visible MapLibre canvas');
   await page.waitForTimeout(25000);
+  const failedPrecipitationProbe=tileResponses.find(t=>t.status>=400&&t.variable==='precipitation'&&t.method==='HEAD');
+  if(failedPrecipitationProbe){
+    const diagnosticResponse=await page.request.get(failedPrecipitationProbe.url,{timeout:30000}).catch(()=>null);
+    const diagnosticBody=diagnosticResponse?await diagnosticResponse.text().catch(()=>''):'';
+    console.log('PRECIPITATION TILE GET DIAGNOSTIC '+JSON.stringify({
+      status:diagnosticResponse?.status()??null, body:diagnosticBody.slice(0,500), url:failedPrecipitationProbe.url
+    }));
+  }
   const pngTiles=tileResponses.filter(t=>t.status===200&&t.contentType.toLowerCase().includes('image/png')&&t.method==='GET'&&t.z==='2');
   const products=new Set(pngTiles.map(t=>t.variable));
   check(products.has('cloud_cover')&&products.has('precipitation'),'Browser downloads actual cloud and precipitation PNG tiles at zoom 2');
@@ -143,6 +164,15 @@ try {
   await fs.writeFile(path.join(evidenceDir,'report.json'),JSON.stringify({
     base,checkedAt:new Date().toISOString(),checks,failures,ageSeconds,
     frames:frames?.frames?.map(f=>f.time)||[],tileResponses,browserErrors,failedSameOriginResponses,
+    h60bSnapshot:h60b?{
+      status:h60b.status, frame_count:h60b.frame_count, wet_frame_count:h60b.wet_frame_count,
+      motion:h60b.motion, frames:(h60b.frames||[]).map(frame=>({
+        time:frame.time, nearest_distance_km:frame.footprint?.nearest_distance_km??null,
+        nearest_rate:frame.footprint?.nearest_rainfall_mm_per_hour??null,
+        radar_cell_count:frame.footprint?.radar_pixels?.length??0
+      }))
+    }:null,
+    radarMode:radarData?.mode??null, radarStatus:radarData?.status??null,
     radarCurrent:currentScan?{time:currentScan.time,cellCount:currentScan.rain_cells?.length||0}:null,
     renderedRadarCells:renderedCells
   },null,2));
