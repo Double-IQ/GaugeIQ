@@ -50,12 +50,12 @@ jobs:
           set -euo pipefail
           manifest="$(curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/h60b-data/manifest.json" || printf '{"frames":[] }')"
           frame_count="$(jq '.frames | length' <<< "$manifest")"
-          if (( frame_count < 4 )); then
-            echo "count=8" >> "$GITHUB_OUTPUT"
-            echo "Backfilling the recent H60B history ($frame_count frames currently archived)."
+          if (( frame_count < 16 )); then
+            echo "count=20" >> "$GITHUB_OUTPUT"
+            echo "Backfilling enough native H60B history for four hourly fallback frames ($frame_count frames currently archived)."
           else
             echo "count=1" >> "$GITHUB_OUTPUT"
-            echo "Only the newest H60B observation is required."
+            echo "The native H60B archive already covers the full hourly fallback window; only the newest observation is required."
           fi
 
       - name: Download newest H60B observations
@@ -99,8 +99,8 @@ jobs:
           current_source="$(jq -r '.source_file // empty' storage/h60b-test/native/latest.json)"
           published_source="$(curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/h60b-data/latest.json" | jq -r '.source_file // empty' || true)"
           published_frame_count="$(curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/h60b-data/manifest.json" | jq '.frames | length' || echo 0)"
-          if [[ -n "$current_source" && "$current_source" == "$published_source" && "$published_frame_count" -ge 4 ]]; then
-            echo "No newer H60B source observation is available ($current_source); native history is already populated."
+          if [[ -n "$current_source" && "$current_source" == "$published_source" && "$published_frame_count" -ge 16 ]]; then
+            echo "No newer H60B source observation is available ($current_source); native history already covers the hourly fallback window."
             exit 0
           fi
 
@@ -134,7 +134,7 @@ jobs:
           cp storage/h60b-test/native/latest.json "$publish_dir/latest.json"
 
           mapfile -t archived_frames < <(find "$publish_dir/observations" -maxdepth 1 -type f -name '*.h60b.gz' -printf '%f\n' | sort)
-          while (( ${#archived_frames[@]} > 8 )); do
+          while (( ${#archived_frames[@]} > 20 )); do
             rm -f "$publish_dir/observations/${archived_frames[0]}"
             archived_frames=("${archived_frames[@]:1}")
           done
