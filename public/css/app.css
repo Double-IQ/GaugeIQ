@@ -8286,29 +8286,6 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 
 /* Independent source forecasts beneath the combined GaugeIQ assessment. */
-.rainfall-independent-predictions{display:grid;gap:10px;margin:14px 0 18px;min-width:0}
-.rainfall-independent-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 2px}
-.rainfall-independent-heading .label{margin:0;color:var(--text);font-size:12px;font-weight:800;letter-spacing:.1em}
-.rainfall-independent-heading>div>span{display:block;margin-top:4px;color:var(--muted);font-size:10px}
-.rainfall-source-prediction-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
-.rainfall-source-prediction-card{min-width:0;padding:12px;background:var(--card);border:1px solid var(--border);border-radius:12px}
-.rainfall-source-prediction-card>header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:10px}
-.rainfall-source-prediction-card>header .label{margin:0;color:var(--text);font-size:12px;font-weight:800;letter-spacing:.08em}
-.rainfall-source-prediction-card>header span{display:block;margin-top:4px;color:var(--muted);font-size:9px;font-weight:700;letter-spacing:.07em}
-.rainfall-source-state{flex:0 0 auto;color:var(--muted);font-size:9px;letter-spacing:.08em}
-.rainfall-source-prediction-layout{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:10px;align-items:center}
-.rainfall-source-map{min-width:0;display:grid;place-items:center}
-.rainfall-source-scope{display:block;width:100%;max-width:250px;height:auto;overflow:visible}
-.rainfall-source-readouts{display:grid;gap:7px;min-width:0}
-.rainfall-source-readouts>div{padding:7px 8px;border:1px solid var(--border);border-radius:8px;background:var(--card)}
-.rainfall-source-readouts span{display:block;color:var(--muted);font-size:8px;font-weight:750;letter-spacing:.08em}
-.rainfall-source-readouts strong{display:block;margin-top:4px;color:var(--text);font-size:13px;line-height:1.2;overflow-wrap:anywhere}
-.rainfall-source-note{margin:10px 0 0;color:var(--muted);font-size:10px;line-height:1.45}
 @media(max-width:680px){
- .rainfall-source-prediction-grid{grid-template-columns:minmax(0,1fr)}
- .rainfall-source-prediction-layout{grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:8px}
- .rainfall-source-readouts{gap:5px}
- .rainfall-source-readouts>div{padding:6px}
- .rainfall-source-readouts strong{font-size:12px}
 }
 .rainfall-radar-readout-primary>small{display:block;width:100%;max-width:100%;color:var(--muted);font-size:10px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
