@@ -53,7 +53,6 @@ foreach ($moonTideLocations as $moonTideLocationId) {
 require_once __DIR__ . '/../app/H60BRainAnalysisService.php';
 require_once __DIR__ . '/../app/GitHubActionsScheduler.php';
 require_once __DIR__ . '/../app/WeatherMapRainfallNowcastService.php';
-require_once __DIR__ . '/../app/RainConfirmationService.php';
 $secondLocationEnabled = getGaugeIqSetting($pdo, 'second_location_enabled', '0') === '1';
 $monitorLocationIds = $secondLocationEnabled ? [1, 2] : [1];
 
@@ -155,19 +154,6 @@ foreach ($monitorLocationIds as $nowcastLocationId) {
     } catch (Throwable $nowcastError) {
         error_log('GaugeIQ ECMWF rainfall outlook failed for Location ' . $nowcastLocationId . ': ' . $nowcastError->getMessage());
         fwrite(STDERR, "ECMWF rainfall outlook unavailable for Location {$nowcastLocationId} (monitoring continues): " . $nowcastError->getMessage() . "\n");
-    }
-    try {
-        $confirmation = (new RainConfirmationService($pdo, $nowcastLocationId))->refresh();
-        echo sprintf(
-            "Rain confirmation (Location %d): %s, weighted score=%s/100, sources=%s.\n",
-            $nowcastLocationId,
-            (string)$confirmation['status'],
-            $confirmation['weighted_score'] === null ? 'n/a' : (string)$confirmation['weighted_score'],
-            implode(',', $confirmation['supporting_sources'])
-        );
-    } catch (Throwable $confirmationError) {
-        error_log('GaugeIQ rain confirmation refresh failed for Location ' . $nowcastLocationId . ': ' . $confirmationError->getMessage());
-        fwrite(STDERR, "Rain confirmation unavailable for Location {$nowcastLocationId} (monitoring continues).\n");
     }
 }
 
