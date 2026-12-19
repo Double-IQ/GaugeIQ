@@ -22,7 +22,7 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, de
 page.on('pageerror', error => browserErrors.push(error.stack || error.message));
 page.on('console', message => {
   const source = message.location()?.url || '';
-  const unrelatedOperationalFeed = /openmeteo-history-import\\.php|weather-map-lightning\\.php/.test(source);
+  const unrelatedOperationalFeed = /openmeteo-history-import\.php|weather-map-lightning\.php/.test(source);
   if (message.type() === 'error' && !unrelatedOperationalFeed) browserErrors.push(message.text() + ' @ ' + JSON.stringify(message.location()));
 });
 page.on('response', response => {
