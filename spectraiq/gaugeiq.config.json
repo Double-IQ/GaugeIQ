@@ -49,9 +49,9 @@
           "op": "exists"
         },
         {
-          "path": "frames.0.precipitationSource",
+          "path": "frames.3.precipitationAvailable",
           "op": "equals",
-          "value": "H60B native NetCDF"
+          "value": true
         },
         {
           "path": "frames.3.precipitationSource",
