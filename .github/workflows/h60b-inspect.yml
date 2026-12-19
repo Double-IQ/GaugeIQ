@@ -20,7 +20,7 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       HSAF_FTP_USER: ${{ secrets.HSAF_FTP_USER }}
       HSAF_FTP_PASSWORD: ${{ secrets.HSAF_FTP_PASSWORD }}
