@@ -67,9 +67,9 @@ $ecmwf = [
 ];
 $built = RainfallPredictionService::build($ecmwf, $h60b, $motion, $targetLat, $targetLon, $now);
 
-assertRainPrediction(count($built['ecmwf']['frames']) === 1, 'The independent ECMWF future frame was not retained.');
+assertRainPrediction(count($built['ecmwf']['frames']) === 2, 'Both independent ECMWF three-hour forecast steps must be retained.');
 assertRainPrediction(count($built['h60b_model']['frames']) === 2, 'The independent H60B model must produce +3h/+6h projections.');
-assertRainPrediction(count($built['combined']['frames']) === 1, 'The combined forecast frame was not generated.');
+assertRainPrediction(count($built['combined']['frames']) === 2, 'Both combined three-hour forecast steps must be generated.');
 $projected = $built['h60b_model']['frames'][0]['rain_cells'][0] ?? null;
 assertRainPrediction(is_array($projected), 'The projected H60B pixel is missing.');
 assertRainPrediction(abs((float)$projected['latitude'] - $targetLat) < 0.01, 'Eastward projection unexpectedly changed latitude.');
@@ -116,7 +116,7 @@ assertRainPrediction($timeFiltered['combined']['frames'] === [], 'Past and over-
 $staleH60b = $h60b;
 $staleH60b[0]['time'] = '2026-12-19T09:00:00Z';
 $stale = RainfallPredictionService::build($ecmwf, $staleH60b, $motion, $targetLat, $targetLon, $now);
-assertRainPrediction(count($stale['ecmwf']['frames']) === 1, 'ECMWF independent forecast must survive stale H60B.');
+assertRainPrediction(count($stale['ecmwf']['frames']) === 2, 'ECMWF independent forecast must survive stale H60B.');
 assertRainPrediction($stale['h60b_model']['status'] === 'h60b_observation_stale', 'Stale H60B must be identified.');
 assertRainPrediction($stale['combined']['status'] === 'h60b_observation_stale', 'Stale H60B must not produce a combined forecast.');
 
