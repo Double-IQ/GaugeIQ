@@ -91,6 +91,7 @@ try {
 // prevents satellite prefetch from delaying ordinary pressure and alert checks.
 
 require_once __DIR__ . '/../app/H60BRainAnalysisService.php';
+require_once __DIR__ . '/../app/GitHubActionsScheduler.php';
 require_once __DIR__ . '/../app/WeatherMapRainfallNowcastService.php';
 require_once __DIR__ . '/../app/RainConfirmationService.php';
 $secondLocationEnabled = getGaugeIqSetting($pdo, 'second_location_enabled', '0') === '1';
@@ -123,6 +124,23 @@ foreach ($monitorLocationIds as $nowcastLocationId) {
         error_log('GaugeIQ H60B rainfall refresh failed for Location ' . $nowcastLocationId . ': ' . $h60bError->getMessage());
         fwrite(STDERR, "EUMETSAT H60B rainfall refresh failed for Location {$nowcastLocationId} (monitoring continues): " . $h60bError->getMessage() . "\n");
     }
+
+}
+
+// GitHub's native scheduled events are currently unreliable. When a
+// fine-grained Actions token is configured, use this existing monitor cycle
+// as a fallback dispatcher. A successful H60B run starts MTG-LI via workflow_run;
+// no additional cPanel cron is required.
+$githubActionsToken = trim((string)($config['github_actions']['token'] ?? ''));
+if ($githubActionsToken !== '') {
+    try {
+        $dispatchResult = (new GitHubActionsScheduler($githubActionsToken))->ensureH60BPublisherRecent();
+        printf("Observed-feed publisher fallback: %s.\n", (string)($dispatchResult['status'] ?? 'unknown'));
+    } catch (Throwable $dispatchError) {
+        error_log('GaugeIQ observed-feed publisher dispatch failed: ' . $dispatchError->getMessage());
+        fwrite(STDERR, "Observed-feed publisher dispatch unavailable (last published data retained): " . $dispatchError->getMessage() . "\n");
+    }
+}
     try {
         $rainfallNowcast = new WeatherMapRainfallNowcastService($pdo, $config, $nowcastLocationId);
         $nowcastResult = $rainfallNowcast->refreshIfDue(3600);
