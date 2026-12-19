@@ -125,7 +125,7 @@ jobs:
               "quality_filter": "qind >= 0; missing qind pixels excluded",
               "frames": frames,
           }
-          (root / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\\n", encoding="utf-8")
+          (root / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
           PY
 
           git -C "$publish_dir" add -A
