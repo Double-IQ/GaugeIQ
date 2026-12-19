@@ -265,7 +265,7 @@ if ($current && !empty($current['observed_at'])) {
 <link rel="preconnect" href="https://openmeteo.s3.amazonaws.com">
 <link rel="modulepreload" href="https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-gl.mjs" crossorigin>
 <link rel="modulepreload" href="https://unpkg.com/@openmeteo/weather-map-layer@0.3.1/dist/index.mjs" crossorigin>
-<link rel="modulepreload" href="js/weather-map.js?v=<?= htmlspecialchars($weatherMapJsVersion, ENT_QUOTES, 'UTF-8') ?>" crossorigin>
+<link rel="modulepreload" href="js/weather-map.js?v=20261219-lightning-health-independent'UTF-8') ?>" crossorigin>
 <link rel="stylesheet" href="css/app.css?v=20261218-wvi-container-fill">
 <link rel="stylesheet" href="css/admin-interactions.css?v=20261116-hud-feedback">
 <link rel="stylesheet" href="css/wave-buoy.css?v=20261210-interactive">
@@ -1953,7 +1953,7 @@ $historyWeatherLatest = (string)($historyWeatherLatestStmt->fetchColumn() ?: '')
 <script src="js/loading-screen.js?v=20261029-loading-screen-restored"></script>
 <script src="js/app.js?v=20261218-theme-aware-weather-icons"></script>
 <script src="js/admin-interactions.js?v=20261116-hud-feedback"></script>
-<script src="js/moon-tide-hud.js?v=20261216-graph-state-guard"></script>
+<script src="js/moon-tide-hud.js?v=20261219-optional-dom-guards"></script>
 <script src="js/data-usage.js?v=20261213-whole-page-usage"></script>
 <script type="module" src="js/wave-buoy.js?v=20261210-buoy-dynamics"></script>
 </body>
