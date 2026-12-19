@@ -60,7 +60,7 @@ try {
     $status = !$numericRainfallAvailable ? 'not_ready' : ($fresh ? 'ready' : 'stale');
     echo json_encode([
         'source' => $snapshot['source'],
-        'measurement_source' => $snapshot['measurement_source'] ?? 'wms_rendered_image',
+        'measurement_source' => $snapshot['measurement_source'] ?? 'unavailable',
         'numeric_rainfall_available' => (bool)($snapshot['numeric_rainfall_available'] ?? false),
         'native_observation' => $snapshot['native_observation'] ?? null,
         'status' => $status,
