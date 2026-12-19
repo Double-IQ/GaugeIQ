@@ -57,6 +57,17 @@ try {
     Number.isFinite(lightningAgeSeconds) && lightningAgeSeconds >= -120 && lightningAgeSeconds <= 1200,
     'Observed MTG-LI lightning feed has current coverage (20-minute maximum)',
     'MTG-LI lightning feed is unavailable or stale: '+JSON.stringify({status:lightningResponse.status(),feed_status:lightning?.feed_status,source_coverage_end:lightning?.source_coverage_end,source_age_seconds:lightning?.source_age_seconds}));
+
+  const lightningToggle = page.locator('#weatherMapLightningToggle');
+  const lightningHealth = page.locator('#weatherMapLightningHealth');
+  check(await lightningToggle.count()===1 && await lightningHealth.count()===1,
+    'Observed lightning overlay controls are present');
+  if(await lightningToggle.count()===1 && await lightningHealth.count()===1){
+    if(await lightningToggle.getAttribute('aria-pressed')!=='true') await lightningToggle.click();
+    await page.waitForFunction(()=>document.querySelector('#weatherMapLightningHealth')?.textContent?.trim()==='FEED · ONLINE',{timeout:20000});
+    check((await lightningHealth.textContent()).trim()==='FEED · ONLINE',
+      'Lightning overlay independently connects while the satellite map is preparing');
+  }
   const latestFrame = Array.isArray(frames?.frames) ? [...frames.frames].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))[0] : null;
   check(Boolean(latestFrame?.time && Array.isArray(latestFrame.regionBounds) && latestFrame.regionBounds.length===4),
     'Published observation frame includes timestamp and coverage bounds');
