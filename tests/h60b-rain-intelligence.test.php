@@ -10,6 +10,22 @@ function assertH60BRain(bool $condition, string $message): void
     }
 }
 
+$healthNow = strtotime('2026-12-19T05:00:00Z');
+$healthCases = [
+    ['2026-12-19T04:30:00Z', 'online'],
+    ['2026-12-19T04:14:00Z', 'delayed'],
+    ['2026-12-19T03:30:00Z', 'delayed'],
+    ['2026-12-19T03:29:00Z', 'stale'],
+    ['2026-12-19T02:00:00Z', 'stale'],
+    ['2026-12-19T01:59:00Z', 'offline'],
+    ['not-a-timestamp', 'offline'],
+    ['2026-12-19T05:16:00Z', 'offline'],
+];
+foreach ($healthCases as [$validAt, $expectedStatus]) {
+    $health = H60BRainIntelligence::observationHealth($validAt, $healthNow);
+    assertH60BRain($health['status'] === $expectedStatus, 'H60B observation health was incorrect for ' . $validAt . '.');
+}
+
 $paletteCases = [
     [[199, 233, 180], 'moderate'],
     [[127, 205, 187], 'heavy'],
