@@ -5,11 +5,57 @@ final class GaugeIQUpdater
 {
     private string $root;
     private string $storage;
+    private string $githubToken = '';
 
     public function __construct(string $root)
     {
         $this->root = rtrim($root, '/');
         $this->storage = $this->root . '/storage/update';
+
+        // Reuse the configured fine-grained token when available. Contents:read
+        // authenticates release metadata requests; Actions:read/write is used
+        // by the observed-feed scheduler.
+        $configPath = $this->root . '/config/local.php';
+        if (is_file($configPath)) {
+            $config = require $configPath;
+            $this->githubToken = is_array($config)
+                ? trim((string)($config['github_actions']['token'] ?? ''))
+                : '';
+        }
+    }
+
+    private function readReleaseCache(): ?array
+    {
+        $path = $this->storage . '/latest-release.json';
+        if (!is_file($path)) return null;
+        $raw = @file_get_contents($path);
+        if (!is_string($raw)) return null;
+        $cached = json_decode($raw, true);
+        if (!is_array($cached) || !is_numeric($cached['fetched_at'] ?? null) ||
+            !is_array($cached['release'] ?? null)) {
+            return null;
+        }
+        return $cached;
+    }
+
+    private function writeReleaseCache(array $release): void
+    {
+        if (!is_dir($this->storage) && !@mkdir($this->storage, 0750, true) && !is_dir($this->storage)) {
+            return;
+        }
+        $path = $this->storage . '/latest-release.json';
+        $temporary = $path . '.tmp.' . getmypid();
+        try {
+            $encoded = json_encode([
+                'fetched_at' => time(),
+                'release' => $release,
+            ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+            if (file_put_contents($temporary, $encoded, LOCK_EX) === false || !rename($temporary, $path)) {
+                @unlink($temporary);
+            }
+        } catch (Throwable) {
+            @unlink($temporary);
+        }
     }
 
 
@@ -17,12 +63,26 @@ final class GaugeIQUpdater
      * Retrieve the latest published stable GitHub Release and its expected assets.
      * Asset names and URLs are derived from the tag, never accepted from the browser.
      */
-    public function latestReleaseInfo(): array
+    public function latestReleaseInfo(bool $forceRefresh = false): array
     {
+        $cached = $this->readReleaseCache();
+        $cacheAge = is_array($cached) ? max(0, time() - (int)$cached['fetched_at']) : PHP_INT_MAX;
+        if (!$forceRefresh && is_array($cached) && $cacheAge <= 300) {
+            return $cached['release'];
+        }
+
         $url = 'https://api.github.com/repos/Double-IQ/GaugeIQ/releases/latest';
         $body = false;
         $status = 0;
         $errors = [];
+        $requestHeaders = [
+            'Accept: application/vnd.github+json',
+            'X-GitHub-Api-Version: 2022-11-28',
+            'User-Agent: GaugeIQ-Updater',
+        ];
+        if ($this->githubToken !== '') {
+            $requestHeaders[] = 'Authorization: Bearer ' . $this->githubToken;
+        }
 
         // Prefer cURL, but do not make it a hard requirement: some shared
         // hosting plans disable the extension while allowing HTTPS streams.
@@ -35,10 +95,7 @@ final class GaugeIQUpdater
                     CURLOPT_CONNECTTIMEOUT => 8,
                     CURLOPT_TIMEOUT => 20,
                     CURLOPT_USERAGENT => 'GaugeIQ-Updater',
-                    CURLOPT_HTTPHEADER => [
-                        'Accept: application/vnd.github+json',
-                        'X-GitHub-Api-Version: 2022-11-28',
-                    ],
+                    CURLOPT_HTTPHEADER => $requestHeaders,
                 ]);
                 $curlBody = curl_exec($ch);
                 $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -62,9 +119,7 @@ final class GaugeIQUpdater
                     'method' => 'GET',
                     'timeout' => 20,
                     'ignore_errors' => true,
-                    'header' => "Accept: application/vnd.github+json\r\n" .
-                        "X-GitHub-Api-Version: 2022-11-28\r\n" .
-                        "User-Agent: GaugeIQ-Updater\r\n",
+                    'header' => implode("\r\n", $requestHeaders) . "\r\n",
                 ],
                 'ssl' => [
                     'verify_peer' => true,
@@ -88,6 +143,13 @@ final class GaugeIQUpdater
         }
 
         if ($body === false) {
+            // A recent known-good release record keeps the Admin update panel
+            // usable during temporary GitHub API outages. Installation below
+            // always bypasses this fallback and resolves GitHub live.
+            if (!$forceRefresh && is_array($cached) && $cacheAge <= 86400) {
+                error_log('GaugeIQ release check used cached metadata after GitHub request failure: ' . implode(' ', array_unique($errors)));
+                return $cached['release'];
+            }
             throw new RuntimeException(
                 'Unable to check the latest GaugeIQ release. ' . implode(' ', array_unique($errors))
             );
@@ -114,9 +176,7 @@ final class GaugeIQUpdater
         $checksumUrl = null;
 
         foreach ($release['assets'] as $asset) {
-            if (!is_array($asset)) {
-                continue;
-            }
+            if (!is_array($asset)) continue;
             $name = (string)($asset['name'] ?? '');
             $assetUrl = (string)($asset['browser_download_url'] ?? '');
             if ($name === $expectedPackageName && $assetUrl === $expectedBaseUrl . $expectedPackageName) {
@@ -126,7 +186,7 @@ final class GaugeIQUpdater
             }
         }
 
-        return [
+        $result = [
             'latest_version' => $version,
             'release_tag' => $tag,
             'release_url' => (string)($release['html_url'] ?? 'https://github.com/Double-IQ/GaugeIQ/releases'),
@@ -134,6 +194,8 @@ final class GaugeIQUpdater
             'checksum_url' => $checksumUrl,
             'assets_ready' => $packageUrl !== null && $checksumUrl !== null,
         ];
+        $this->writeReleaseCache($result);
+        return $result;
     }
 
     /**
@@ -144,7 +206,7 @@ final class GaugeIQUpdater
     public function installRelease(string $expectedVersion): array
     {
         require_once $this->root . '/app/Version.php';
-        $release = $this->latestReleaseInfo();
+        $release = $this->latestReleaseInfo(true);
         $version = ltrim(trim($expectedVersion), 'v');
 
         if ($version === '') {
