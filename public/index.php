@@ -1525,6 +1525,16 @@ if ($current && !empty($current['observed_at'])) {
         $frameLeadLabels = ['+1h', '+2h', '+3h'];
         $ecmwfSourceFrame = is_array($ecmwfRainfallNowcast['frames'][0] ?? null) ? $ecmwfRainfallNowcast['frames'][0] : [];
         $h60bSourceFrame = is_array($h60bModelNowcast['frames'][0] ?? null) ? $h60bModelNowcast['frames'][0] : [];
+        // Show the ECMWF frame matching the independent H60B model's first
+        // valid time, so both source panels can be compared at one forecast step.
+        if ($h60bSourceFrame !== []) {
+            foreach (($ecmwfRainfallNowcast['frames'] ?? []) as $candidateFrame) {
+                if (is_array($candidateFrame) && (string)($candidateFrame['time'] ?? '') === (string)($h60bSourceFrame['time'] ?? '')) {
+                    $ecmwfSourceFrame = $candidateFrame;
+                    break;
+                }
+            }
+        }
         $renderSourceRadarScope = static function (array $frame, string $label): string {
             $circles = '';
             foreach (($frame['rain_cells'] ?? []) as $cell) {
@@ -1658,7 +1668,7 @@ if ($current && !empty($current['observed_at'])) {
             <?php if ($radarHasRainForecast): ?>
             <div class="rainfall-radar-consistency">
                 <span class="rainfall-radar-consistency-dot" data-consistency="<?= htmlspecialchars($consistency, ENT_QUOTES) ?>"></span>
-                <div><strong>Forecast consistency · <?= htmlspecialchars($consistencyLabel, ENT_QUOTES) ?></strong><small>How the rain signal changes between the two model steps — not a probability.</small></div>
+                <div><strong>Forecast consistency · <?= htmlspecialchars($consistencyLabel, ENT_QUOTES) ?></strong><small>How the rain signal changes between the 3-hour forecast steps — not a probability.</small></div>
             </div>
             <?php endif; ?>
             <p class="rainfall-nowcast-footnote">
@@ -1670,7 +1680,7 @@ if ($current && !empty($current['observed_at'])) {
         </article>
         <section class="rainfall-independent-predictions" aria-labelledby="rainfallIndependentTitle">
             <header class="rainfall-independent-heading">
-                <div><p class="label" id="rainfallIndependentTitle">INDEPENDENT SOURCE PREDICTIONS</p><span>Each source shown separately · no blended source data</span></div>
+                <div><p class="label" id="rainfallIndependentTitle">INDEPENDENT SOURCE PREDICTIONS</p><span>Each source shown separately · aligned to the 3-hour forecast steps</span></div>
             </header>
             <div class="rainfall-source-prediction-grid">
                 <article class="card rainfall-source-prediction-card" data-source="ecmwf">
@@ -1684,7 +1694,7 @@ if ($current && !empty($current['observed_at'])) {
                             <div><span>NEAREST RATE</span><strong><?= is_numeric($ecmwfSourceFrame['nearest_rain_precipitation_mm_per_hour'] ?? null) ? number_format((float)$ecmwfSourceFrame['nearest_rain_precipitation_mm_per_hour'], 2) . ' mm/h' : '—' ?></strong></div>
                         </div>
                     </div>
-                    <p class="rainfall-source-note">ECMWF forecast shown independently. It does not depend on H60B agreement.</p>
+                    <p class="rainfall-source-note">ECMWF forecast shown independently at the same valid time as the H60B model panel.</p>
                 </article>
                 <article class="card rainfall-source-prediction-card" data-source="h60b-model">
                     <header><div><p class="label">EUMETSAT H60B</p><span>GAUGEIQ MODELLED PROJECTION</span></div><strong class="rainfall-source-state"><?= $h60bSourceFrame !== [] ? 'MODELLED' : 'WAITING' ?></strong></header>
@@ -1697,7 +1707,7 @@ if ($current && !empty($current['observed_at'])) {
                             <div><span>NEAREST H60B RATE</span><strong><?= is_numeric($h60bSourceFrame['nearest_rain_precipitation_mm_per_hour'] ?? null) ? number_format((float)$h60bSourceFrame['nearest_rain_precipitation_mm_per_hour'], 2) . ' mm/h' : '—' ?></strong></div>
                         </div>
                     </div>
-                    <p class="rainfall-source-note"><?= htmlspecialchars((string)($h60bModelNowcast['note'] ?? 'GaugeIQ projection of native H60B observations.'), ENT_QUOTES) ?></p>
+                    <p class="rainfall-source-note"><?= htmlspecialchars((string)($h60bModelNowcast['note'] ?? 'GaugeIQ projection of native H60B observations at ECMWF's 3-hour valid-time steps, across a 6-hour forecast horizon.'), ENT_QUOTES) ?></p>
                 </article>
             </div>
         </section>
