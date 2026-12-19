@@ -31,5 +31,5 @@ if [[ ! -x "$PHP_BIN" ]]; then
 fi
 [[ -n "$PHP_BIN" && -x "$PHP_BIN" ]] || fail "PHP CLI was not found. Set GAUGEIQ_PHP_BIN to the cPanel PHP CLI executable."
 
-log "Checking and installing the latest stable GaugeIQ GitHub Release."
+log "Running scheduled GaugeIQ release updater (Admin automatic-update setting is checked before GitHub access)."
 "$PHP_BIN" "$REPO_DIR/cron/update-release.php"
