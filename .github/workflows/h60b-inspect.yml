@@ -70,7 +70,7 @@ jobs:
       - name: Verify native grid values against source wet pixels
         run: python tools/h60b-inspect/test_h60b_native_grid.py storage/h60b-test/native/latest.h60b.gz storage/h60b-test/wms-feature-info.json --latitude -32.9870 --longitude 27.9325
 
-      - name: Publish latest native grid for GaugeIQ production
+      - name: Publish timestamped native H60B observations for map and radar
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -78,19 +78,59 @@ jobs:
           current_source="$(jq -r '.source_file // empty' storage/h60b-test/native/latest.json)"
           published_source="$(curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/h60b-data/latest.json" | jq -r '.source_file // empty' || true)"
           if [[ -n "$current_source" && "$current_source" == "$published_source" ]]; then
-            echo "No newer H60B source observation is available ($current_source); keeping the existing production grid."
+            echo "No newer H60B source observation is available ($current_source); keeping the existing native archive."
             exit 0
           fi
+
+          observation_file="$(jq -r '.observation_binary_file // empty' storage/h60b-test/native/latest.json)"
+          test -n "$observation_file" || { echo "::error::Timestamped native H60B grid filename is missing"; exit 1; }
+          test -s "storage/h60b-test/native/$observation_file" || { echo "::error::Timestamped native H60B grid is missing"; exit 1; }
+
           publish_dir="$(mktemp -d)"
-          git -C "$publish_dir" init
-          git -C "$publish_dir" checkout --orphan h60b-data
+          git clone --depth 1 --branch h60b-data "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$publish_dir"
+          git -C "$publish_dir" checkout --orphan h60b-data-next
           git -C "$publish_dir" config user.name "GaugeIQ H60B Data Bot"
           git -C "$publish_dir" config user.email "actions@users.noreply.github.com"
+
+          mkdir -p "$publish_dir/observations"
+          cp "storage/h60b-test/native/$observation_file" "$publish_dir/observations/$observation_file"
           cp storage/h60b-test/native/latest.h60b.gz "$publish_dir/latest.h60b.gz"
           cp storage/h60b-test/native/latest.json "$publish_dir/latest.json"
-          git -C "$publish_dir" add latest.h60b.gz latest.json
-          git -C "$publish_dir" commit -m "Publish native H60B observation"
-          git -C "$publish_dir" remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+          mapfile -t archived_frames < <(find "$publish_dir/observations" -maxdepth 1 -type f -name '*.h60b.gz' -printf '%f\n' | sort)
+          while (( ${#archived_frames[@]} > 8 )); do
+            rm -f "$publish_dir/observations/${archived_frames[0]}"
+            archived_frames=("${archived_frames[@]:1}")
+          done
+
+          python - "$publish_dir" <<'PY'
+          import json
+          import sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          files = sorted((root / "observations").glob("*.h60b.gz"), reverse=True)
+          frames = []
+          for path in files:
+              stamp = path.name.removesuffix(".h60b.gz")
+              observed = datetime.strptime(stamp, "%Y%m%dT%H%MZ").replace(tzinfo=timezone.utc)
+              frames.append({
+                  "time": observed.isoformat().replace("+00:00", "Z"),
+                  "file": f"observations/{path.name}",
+              })
+          manifest = {
+              "source": "H-SAF H60B native NetCDF",
+              "threshold_mm_per_hour": 0.2,
+              "quality_filter": "qind >= 0; missing qind pixels excluded",
+              "frames": frames,
+          }
+          (root / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\\n", encoding="utf-8")
+          PY
+
+          git -C "$publish_dir" add -A
+          git -C "$publish_dir" commit -m "Publish native H60B observation archive"
+          git -C "$publish_dir" remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git -C "$publish_dir" push --force origin HEAD:h60b-data
 
       - name: Upload inspection results
