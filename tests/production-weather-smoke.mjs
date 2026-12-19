@@ -77,6 +77,7 @@ try {
   const emptyVisible=await page.locator('#rainfallRadarEmpty').isVisible().catch(()=>false);
   check(renderedCells>0 || emptyVisible,'Radar visibly shows echoes or an explicit no-rain/out-of-range message');
 
+  await page.locator('#map').scrollIntoViewIfNeeded();
   await page.locator('#map canvas.maplibregl-canvas').waitFor({state:'visible',timeout:30000});
   await page.waitForFunction(()=>{const c=document.querySelector('#map canvas.maplibregl-canvas');return c&&c.width>0&&c.height>0;},null,{timeout:10000});
   check(true,'Satellite map creates a visible MapLibre canvas');
