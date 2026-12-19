@@ -8,15 +8,45 @@ if (PHP_SAPI !== 'cli') {
     header('X-Content-Type-Options: nosniff');
 }
 
-function readLightningCache(string $file): ?array
-{
+// Keep helper state local to this endpoint; global function declarations can
+// collide with hosting-level auto-prepend files before the endpoint's try/catch.
+$readLightningCache = static function (string $file): ?array {
     if (!is_file($file)) return null;
     $raw = @file_get_contents($file);
     if (!is_string($raw)) return null;
     $value = json_decode($raw, true);
     return is_array($value) && isset($value['detections'], $value['generated_at']) &&
         is_array($value['detections']) ? $value : null;
-}
+};
+
+// PHP engine fatals bypass Throwable. Log their details server-side and return
+// a bounded JSON error so production diagnostics can distinguish them from
+// proxy/server failures without exposing filesystem paths or internals.
+register_shutdown_function(static function (): void {
+    $error = error_get_last();
+    if (!is_array($error) || !in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+        return;
+    }
+    error_log(sprintf(
+        '[GaugeIQ lightning endpoint] Fatal PHP error (%d): %s in %s:%d',
+        (int)$error['type'],
+        (string)$error['message'],
+        (string)$error['file'],
+        (int)$error['line']
+    ));
+    if (!headers_sent()) {
+        http_response_code(500);
+        header('Content-Type: application/json; charset=utf-8');
+        header('Cache-Control: no-store, max-age=0');
+    }
+    echo json_encode([
+        'status' => 'error',
+        'feed_status' => 'unavailable',
+        'count' => 0,
+        'detections' => [],
+        'message' => 'Lightning endpoint encountered a fatal PHP error; server error log contains the diagnostic.',
+    ], JSON_INVALID_UTF8_SUBSTITUTE);
+});
 
 try {
     if (!is_file($configPath)) throw new RuntimeException('GaugeIQ is not installed.');
@@ -39,7 +69,7 @@ try {
     }
 
     $cacheFile = $directory . '/latest.json';
-    $cachedPayload = readLightningCache($cacheFile);
+    $cachedPayload = $readLightningCache($cacheFile);
     $cacheAge = is_file($cacheFile) ? max(0, time() - (int)filemtime($cacheFile)) : PHP_INT_MAX;
     $payload = $cacheAge < 120 ? $cachedPayload : null;
 
@@ -75,7 +105,7 @@ try {
                 try {
                     // Another request may have refreshed the file while this
                     // request was waiting for the lock.
-                    $latest = readLightningCache($cacheFile);
+                    $latest = $readLightningCache($cacheFile);
                     $latestAge = is_file($cacheFile) ? max(0, time() - (int)filemtime($cacheFile)) : PHP_INT_MAX;
                     if ($latest !== null && $latestAge < 120) {
                         $payload = $latest;
