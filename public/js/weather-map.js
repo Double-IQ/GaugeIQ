@@ -940,9 +940,12 @@ protocolOptions.fileReaderConfig = {
                 }
                 const frameTimestamp = typeof frame.time === 'number' ? frame.time : Date.parse(frame.time);
                 if (Number.isFinite(frameTimestamp) && displayedFrameLabel) {
+                    const rainfallLabel = frame.precipitationAvailable === true
+                        ? ' · NETCDF RAIN'
+                        : ' · RAIN DATA UNAVAILABLE';
                     displayedFrameLabel.textContent = 'FRAME · ' + new Date(frameTimestamp).toLocaleTimeString('en-ZA', {
                         timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-                    }) + ' SAST';
+                    }) + ' SAST' + rainfallLabel;
                 }
                 if (mapModeLabel) {
                     const timestamps = animationFrames
