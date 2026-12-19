@@ -23,7 +23,7 @@ $assert(
     'Both prepared EUMETSAT raster sources must use 512px tiles so map zoom 2 requests source z2.'
 );
 $assert(
-    preg_match('/getElementById\(\x27map-animation-toggle\x27\)\s*\|\|\s*\{[^}]*addEventListener\(\)\s*\{\}/', $source) === 1,
+    str_contains($source, "const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {}, addEventListener() {} };"),
     'The optional animation control fallback must safely support event registration.'
 );
 preg_match_all('/maxzoom:\s*(\d+)/', $source, $matches);
