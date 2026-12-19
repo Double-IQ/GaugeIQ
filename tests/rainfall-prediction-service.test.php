@@ -101,7 +101,7 @@ $farEcmwf['frames'][0]['rain_cells'][0]['longitude'] = 19.0;
 $noOverlap = RainfallPredictionService::build($farEcmwf, $h60b, $motion, $targetLat, $targetLon, $now);
 assertRainPrediction($noOverlap['combined']['frames'][0]['rain_cells'] === [], 'Spatially separate forecasts must not be combined.');
 
-// A forecast frame before now, before the H60B observation, or beyond the lead cap is ignored.
+// Past frames and frames beyond the six-hour model horizon are ignored.
 $invalidTimes = $ecmwf;
 $invalidTimes['frames'] = [
     ['time' => '2026-12-19T11:30:00Z', 'scan_type' => 'forecast', 'rain_cells' => $forecast[0]['rain_cells']],
