@@ -10,6 +10,7 @@ $prefetch = file_get_contents(__DIR__ . '/../cron/prefetch-eumetsat-observations
 $frames = file_get_contents(__DIR__ . '/../public/api/weather-map-frames.php');
 $tiles = file_get_contents(__DIR__ . '/../public/api/weather-map-observation-tile.php');
 $archive = file_get_contents(__DIR__ . '/../app/H60BNativeGridArchive.php');
+$analysis = file_get_contents(__DIR__ . '/../app/H60BRainAnalysisService.php');
 
 assertNativeSatellite(is_string($prefetch) && str_contains($prefetch, 'H60BNativeGridArchive::pathForObservation'), 'Satellite prefetch must resolve an exact native NetCDF observation for every frame.');
 assertNativeSatellite(str_contains($prefetch, 'H60BNativeGrid::renderTiles'), 'Satellite precipitation tiles must be rendered from the native H60B grid.');
@@ -25,4 +26,4 @@ assertNativeSatellite(is_string($archive) && str_contains($archive, 'H60B archiv
 
 echo "Native NetCDF satellite integration tests passed.\n";
 
-assertNativeSatellite(!str_contains($archive, 'wms_rendered_image'), 'The native H60B service must not retain WMS as a rainfall measurement fallback.');
+assertNativeSatellite(is_string($analysis) && !str_contains($analysis, 'wms_rendered_image') && !str_contains($analysis, '.png.raw-source.png'), 'The native H60B service must not retain WMS as a rainfall measurement fallback.');
