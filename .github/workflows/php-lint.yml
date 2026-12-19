@@ -78,3 +78,5 @@ jobs:
 
       - name: Validate web manifest JSON
         run: php -r '$manifest = json_decode(file_get_contents("public/manifest.json"), true, 512, JSON_THROW_ON_ERROR); if (!is_array($manifest)) { exit(1); }'
+      - name: Validate SpectraIQ profile JSON
+        run: php -r '$profile = json_decode(file_get_contents("spectraiq/gaugeiq.config.json"), true, 512, JSON_THROW_ON_ERROR); if (!is_array($profile)) { exit(1); }'
