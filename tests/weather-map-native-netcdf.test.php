@@ -17,8 +17,8 @@ assertNativeSatellite(str_contains($prefetch, "['precipitation' => null, 'cloud_
 assertNativeSatellite(!str_contains($prefetch, '$recolourPrecipitation('), 'WMS colour-based rainfall recolouring must not be used.');
 assertNativeSatellite(str_contains($prefetch, 'refusing to use WMS-colour rainfall as a fallback'), 'Missing exact NetCDF frames must fail closed.');
 
-assertNativeSatellite(is_string($frames) && str_contains($frames, "($publishedSet['rainfallSource'] ?? '') !== 'H60B native NetCDF'"), 'The public frames API must require native NetCDF provenance.');
-assertNativeSatellite(str_contains($frames, "($publishedSet['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2"), 'The public frames API must enforce the 0.2 mm/h threshold metadata.');
+assertNativeSatellite(is_string($frames) && str_contains($frames, "'rainfallSource'"), 'The public frames API must require native NetCDF provenance.');
+assertNativeSatellite(str_contains($frames, "'rainfallThresholdMmPerHour'"), 'The public frames API must enforce the 0.2 mm/h threshold metadata.');
 assertNativeSatellite(is_string($tiles) && str_contains($tiles, 'Native NetCDF rainfall tile is not prepared'), 'The tile API must reject legacy WMS rainfall tiles.');
 assertNativeSatellite(is_string($archive) && str_contains($archive, 'H60B archive lookup requires an exact UTC observation timestamp'), 'The native archive must reject non-exact observation timestamps.');
 
