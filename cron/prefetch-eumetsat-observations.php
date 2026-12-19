@@ -93,43 +93,6 @@ register_shutdown_function(static function () use ($statusPath, $prefetchStarted
         ]);
     }
 });
-$recolourPrecipitation = static function (string $png): ?string {
-    if (!function_exists('imagecreatefromstring') || !function_exists('imagepng')) return null;
-    $im = @imagecreatefromstring($png);
-    if ($im === false) return null;
-    $w = imagesx($im); $h = imagesy($im);
-    $colours = [
-        'light' => [0,229,255],
-        'moderate' => [166,255,0],
-        'heavy' => [255,140,0],
-        'very_heavy' => [255,208,0],
-        'extreme' => [255,48,48],
-    ];
-    $out = imagecreatetruecolor($w, $h);
-    imagealphablending($out, false); imagesavealpha($out, true);
-    imagefill($out, 0, 0, imagecolorallocatealpha($out, 0, 0, 0, 127));
-    for ($y = 0; $y < $h; $y++) {
-        for ($x = 0; $x < $w; $x++) {
-            $pixel = imagecolorsforindex($im, imagecolorat($im, $x, $y));
-            $intensity = H60BRainIntelligence::classifySourcePixel(
-                (int)$pixel['red'],
-                (int)$pixel['green'],
-                (int)$pixel['blue'],
-                (int)$pixel['alpha']
-            );
-            // Keep only pixels the Rain Intelligence engine independently
-            // recognises as >=0.2 mm/h H60B precipitation. Opaque labels,
-            // backgrounds and unknown colours must never become fake light rain.
-            if ($intensity === null) continue;
-            [$r, $g, $b] = $colours[$intensity];
-            imagesetpixel($out, $x, $y, imagecolorallocatealpha($out, $r, $g, $b, (int)$pixel['alpha']));
-        }
-    }
-    ob_start(); imagepng($out); $result = ob_get_clean();
-    imagedestroy($im); imagedestroy($out);
-    return is_string($result) ? $result : null;
-};
-
 // Build a cloud-only overlay from the EUMETSAT classification mask and
 // Natural Colour Enhanced RGB. Clear land and sea are both fully transparent;
 // cloud pixels retain their real satellite RGB and share one opacity control.
@@ -544,8 +507,8 @@ foreach ($locations as $locationId) {
     $frameWork = [];
     $recolourWork = [];
 
-    // PASS 1: download every missing/outdated source tile for every selected
-    // frame, sequentially. No GD image processing is allowed in this pass.
+    // PASS 1: download missing cloud-mask and Natural Colour RGB tiles sequentially.
+    // Rainfall comes from the timestamp-matched native NetCDF archive in PASS 2.
     foreach ($schedule['frames'] as $frame) {
         $time = (string)($frame['time'] ?? '');
         $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $time, new DateTimeZone('UTC'));
