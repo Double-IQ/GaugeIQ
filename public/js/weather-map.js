@@ -638,6 +638,7 @@ protocolOptions.fileReaderConfig = {
                         cache: 'no-store',
                         signal: controller.signal
                     });
+                if (requestToken !== lightningRequestToken) return;
                 if (!response.ok) {
                     let message = 'Lightning feed request failed (HTTP ' + response.status + ').';
                     try {
@@ -647,6 +648,7 @@ protocolOptions.fileReaderConfig = {
                     throw new Error(message);
                 }
                 const payload = await response.json();
+                if (requestToken !== lightningRequestToken) return;
                 if (!Array.isArray(payload.detections)) {
                     throw new Error(payload.message || 'Lightning feed returned an invalid response.');
                 }
@@ -657,6 +659,7 @@ protocolOptions.fileReaderConfig = {
                     'MTG-LI coverage end: ' + String(payload.source_coverage_end || 'unavailable') +
                     ' · ' + Number(payload.count || 0) + ' detections in this region');
             } catch (error) {
+                if (requestToken !== lightningRequestToken) return;
                 updateLightningHealth('offline',
                     error?.name === 'AbortError'
                         ? 'Lightning request timed out after 15 seconds. The next check will retry.'
@@ -680,6 +683,7 @@ protocolOptions.fileReaderConfig = {
                 lightningRequestTimeout = null;
                 if (lightningRequestController) lightningRequestController.abort();
                 lightningRequestController = null;
+                lightningRequestToken++;
                 lightningRefreshInProgress = false;
                 lightningRefreshStartedAt = 0;
             }
