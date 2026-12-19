@@ -375,6 +375,10 @@ protocolOptions.fileReaderConfig = {
         let lightningSourceReady = false;
         let lightningDetections = [];
         let lightningRefreshInProgress = false;
+        let lightningRefreshStartedAt = 0;
+        let lightningRequestController = null;
+        let lightningRequestTimeout = null;
+        let lightningRequestToken = 0;
         let lightningRefreshTimer = null;
         let satelliteAnimationReady = false;
 
@@ -606,20 +610,47 @@ protocolOptions.fileReaderConfig = {
         }
 
         async function refreshLightningData() {
-            if (!lightningEnabled || !lightningSourceReady || lightningRefreshInProgress || document.visibilityState !== 'visible') return;
+            if (!lightningEnabled || !lightningSourceReady || document.visibilityState !== 'visible') return;
+
+            // A suspended mobile tab can pause timers while its previous request
+            // is still marked active. On resume, retire that request and start clean.
+            if (lightningRefreshInProgress && lightningRefreshStartedAt &&
+                Date.now() - lightningRefreshStartedAt > 20000) {
+                if (lightningRequestTimeout !== null) window.clearTimeout(lightningRequestTimeout);
+                lightningRequestTimeout = null;
+                if (lightningRequestController) lightningRequestController.abort();
+                lightningRequestController = null;
+                lightningRequestToken++;
+                lightningRefreshInProgress = false;
+            }
+            if (lightningRefreshInProgress) return;
+
             lightningRefreshInProgress = true;
+            lightningRefreshStartedAt = Date.now();
+            const requestToken = ++lightningRequestToken;
             const controller = new AbortController();
-            const timeout = window.setTimeout(() => controller.abort(), 18000);
-            updateLightningHealth('checking', 'Requesting the latest observed lightning data…');
+            lightningRequestController = controller;
+            updateLightningHealth('checking', 'Checking the observed MTG-LI feed…');
+            lightningRequestTimeout = window.setTimeout(() => controller.abort(), 15000);
             try {
                 const response = await fetch('/api/weather-map-lightning.php?location_id=' +
                     encodeURIComponent(activeLocationId), {
                         cache: 'no-store',
                         signal: controller.signal
                     });
+                if (requestToken !== lightningRequestToken) return;
+                if (!response.ok) {
+                    let message = 'Lightning feed request failed (HTTP ' + response.status + ').';
+                    try {
+                        const errorPayload = await response.json();
+                        if (errorPayload.message) message = errorPayload.message;
+                    } catch (error) {}
+                    throw new Error(message);
+                }
                 const payload = await response.json();
-                if (!response.ok || !Array.isArray(payload.detections)) {
-                    throw new Error(payload.message || 'Lightning feed request failed (HTTP ' + response.status + ').');
+                if (requestToken !== lightningRequestToken) return;
+                if (!Array.isArray(payload.detections)) {
+                    throw new Error(payload.message || 'Lightning feed returned an invalid response.');
                 }
                 lightningDetections = payload.detections;
                 const source = map.getSource('gaugeiq-lightning-source');
@@ -628,15 +659,36 @@ protocolOptions.fileReaderConfig = {
                     'MTG-LI coverage end: ' + String(payload.source_coverage_end || 'unavailable') +
                     ' · ' + Number(payload.count || 0) + ' detections in this region');
             } catch (error) {
+                if (requestToken !== lightningRequestToken) return;
                 updateLightningHealth('offline',
                     error?.name === 'AbortError'
-                        ? 'Lightning feed request timed out after 18 seconds.'
+                        ? 'Lightning request timed out after 15 seconds. The next check will retry.'
                         : (error?.message || 'Observed lightning feed unavailable'));
             } finally {
-                window.clearTimeout(timeout);
-                lightningRefreshInProgress = false;
+                if (requestToken === lightningRequestToken) {
+                    if (lightningRequestTimeout !== null) window.clearTimeout(lightningRequestTimeout);
+                    lightningRequestTimeout = null;
+                    lightningRequestController = null;
+                    lightningRefreshStartedAt = 0;
+                    lightningRefreshInProgress = false;
+                }
             }
         }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'visible' || !lightningEnabled || !lightningSourceReady) return;
+            if (lightningRefreshInProgress && lightningRefreshStartedAt &&
+                Date.now() - lightningRefreshStartedAt > 20000) {
+                if (lightningRequestTimeout !== null) window.clearTimeout(lightningRequestTimeout);
+                lightningRequestTimeout = null;
+                if (lightningRequestController) lightningRequestController.abort();
+                lightningRequestController = null;
+                lightningRequestToken++;
+                lightningRefreshInProgress = false;
+                lightningRefreshStartedAt = 0;
+            }
+            refreshLightningData();
+        });
 
         if (lightningToggle) {
             lightningToggle.addEventListener('click', () => {
@@ -1066,7 +1118,7 @@ protocolOptions.fileReaderConfig = {
                 updateEumetsatHealth(schedule);
                 if (token !== animationToken) return;
 
-                if (!Array.isArray(schedule.frames) || ![4, 7].includes(schedule.frames.length)) {
+                if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) {
                     throw new Error('The server has not supplied a complete prepared weather animation.');
                 }
 
@@ -1205,9 +1257,8 @@ protocolOptions.fileReaderConfig = {
                     layerIds: [],
                     sourceIds: []
                 }));
-                // Animate only genuine, synchronised observations supplied
-                // by the server: seven 30-minute frames or four hourly frames.
-                // Do not insert synthetic midpoint frames.
+                // Animate only the four genuine, synchronised observations supplied
+                // by the server. Never create synthetic midpoint frames.
                 animationSequence = [...animationFrames];
                 const addFrameSources = frame => {
                     if (!frame || frame.sourceIds.length) return;
@@ -1258,7 +1309,7 @@ protocolOptions.fileReaderConfig = {
                 const initialNextFrame = () => selectedAnimationFrames()[(animationCurrentFrame + 1) % selectedAnimationFrames().length];
                 // Load one frame at a time. In Combined mode that means only
                 // two new raster sources are introduced per step. This limits
-                // cold-cache network/decode bursts while all six animation
+                // cold-cache network/decode bursts while all four animation
                 // frames are verified before playback begins.
                 const requiredFrames = animationFrames;
                 const isFrameLoaded = frame => isAnimationFrameLoaded(frame);
@@ -1351,6 +1402,27 @@ protocolOptions.fileReaderConfig = {
                             return;
                         }
                         if (!isFrameLoaded(frame)) {
+                            const age = Date.now() - (frame.loadStartedAt || Date.now());
+                            if ((frame.loadError || age > 45000) && (frame.loadAttempts || 0) < 3) {
+                                removeAnimationFrameSources(frame);
+                                frame.networkProgress = {
+                                    started: 0, completed: 0, active: 0, bytes: 0,
+                                    metadataStarted: 0, metadataCompleted: 0,
+                                    rangeStarted: 0, rangeCompleted: 0, failed: 0,
+                                    onUpdate: () => updateFrameProgress(frame, index)
+                                };
+                                animationNetworkProgress = frame.networkProgress;
+                                setStatus('Retrying weather frame ' + (index + 1) + '/' + requiredFrames.length + '…');
+                                addFrameSources(frame);
+                                updateFrameProgress(frame, index);
+                                return;
+                            }
+                            if ((frame.loadError || age > 45000) && (frame.loadAttempts || 0) >= 3) {
+                                clearInterval(poll);
+                                if (animationLoadPoll === poll) animationLoadPoll = null;
+                                failPreparation('Weather frame ' + (index + 1) + ' could not be loaded after three attempts.');
+                                return;
+                            }
                             updateFrameProgress(frame, index);
                             return;
                         }
@@ -1380,7 +1452,7 @@ protocolOptions.fileReaderConfig = {
             if (!response.ok) throw new Error('Observed EUMETSAT weather frames could not be loaded.');
             const schedule = await response.json();
             const frames = Array.isArray(schedule.frames) ? schedule.frames : [];
-            if (![4, 7].includes(frames.length)) throw new Error('The server has not supplied a complete observed weather animation.');
+            if (frames.length !== 4) throw new Error('The server has not supplied a complete observed weather animation.');
             const currentFrame = frames.slice().sort((a, b) => Date.parse(b.time) - Date.parse(a.time))[0];
             if (!currentFrame || !Number.isFinite(Date.parse(currentFrame.time))) throw new Error('No usable EUMETSAT observation was found.');
             return variables.map(item => {
@@ -1620,9 +1692,9 @@ protocolOptions.fileReaderConfig = {
             prepareAnimation(true);
         });
 
-        // Check the server's published six-frame satellite animation periodically.
+        // Check the server's published four-frame satellite animation periodically.
         // The server prepares new observations in the background; the phone only
-        // stages a replacement after all six published frames are ready.
+        // stages a replacement after all four published frames are ready.
         let scheduleCheckInProgress = false;
         const checkForNewObservationFrames = async () => {
             if (scheduleCheckInProgress || animationPreparing ||
@@ -1637,7 +1709,7 @@ protocolOptions.fileReaderConfig = {
                 }
                 const schedule = await response.json();
                 updateEumetsatHealth(schedule);
-                if (!Array.isArray(schedule.frames) || ![4, 7].includes(schedule.frames.length)) return;
+                if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) return;
                 // A phone should fetch animation tiles only when the server publishes
                 // a frame timestamp that this phone has not already loaded.
                 // Marker rebuilds or styling metadata changes for the same
