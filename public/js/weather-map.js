@@ -375,6 +375,8 @@ protocolOptions.fileReaderConfig = {
         let lightningSourceReady = false;
         let lightningDetections = [];
         let lightningRefreshInProgress = false;
+        let lightningRefreshTimer = null;
+        let satelliteAnimationReady = false;
 
         function updateLightningHealth(state, detail = '') {
             if (!lightningHealth) return;
@@ -394,12 +396,29 @@ protocolOptions.fileReaderConfig = {
         }
 
         function updateLightningToggle() {
-            if (!lightningToggle) return;
-            lightningToggle.setAttribute('aria-pressed', lightningEnabled ? 'true' : 'false');
-            lightningToggle.setAttribute('aria-label', (lightningEnabled ? 'Hide' : 'Show') + ' observed lightning detections');
-            const state = lightningToggle.querySelector('.gaugeiq-lightning-toggle-state');
-            if (state) state.textContent = lightningEnabled ? 'ON' : 'OFF';
-            applyLightningVisibility();
+            if (lightningToggle) {
+                lightningToggle.setAttribute('aria-pressed', lightningEnabled ? 'true' : 'false');
+                lightningToggle.setAttribute('aria-label', (lightningEnabled ? 'Hide' : 'Show') + ' observed lightning detections');
+                const state = lightningToggle.querySelector('.gaugeiq-lightning-toggle-state');
+                if (state) state.textContent = lightningEnabled ? 'ON' : 'OFF';
+            }
+
+            // Satellite frames always get first use of the network and map renderer.
+            // Create and fetch the optional overlay only after the first animation is ready.
+            if (lightningEnabled && satelliteAnimationReady) {
+                if (!lightningSourceReady) addLightningLayers();
+                else applyLightningVisibility();
+                refreshLightningData();
+                if (lightningRefreshTimer === null) {
+                    lightningRefreshTimer = window.setInterval(refreshLightningData, 5 * 60 * 1000);
+                }
+            } else {
+                applyLightningVisibility();
+                if (!lightningEnabled && lightningRefreshTimer !== null) {
+                    clearInterval(lightningRefreshTimer);
+                    lightningRefreshTimer = null;
+                }
+            }
         }
 
         function lightningFeatureCollection(detections) {
@@ -430,6 +449,7 @@ protocolOptions.fileReaderConfig = {
         }
 
         function ensureLightningTopmost() {
+            if (!lightningEnabled || !lightningSourceReady) return;
             ['gaugeiq-lightning-clusters', 'gaugeiq-lightning-points'].forEach(id => {
                 if (map.getLayer(id)) map.moveLayer(id);
             });
@@ -586,7 +606,7 @@ protocolOptions.fileReaderConfig = {
         }
 
         async function refreshLightningData() {
-            if (lightningRefreshInProgress || document.visibilityState !== 'visible') return;
+            if (!lightningEnabled || !lightningSourceReady || lightningRefreshInProgress || document.visibilityState !== 'visible') return;
             lightningRefreshInProgress = true;
             try {
                 const response = await fetch('/api/weather-map-lightning.php?location_id=' +
@@ -606,12 +626,6 @@ protocolOptions.fileReaderConfig = {
             } finally {
                 lightningRefreshInProgress = false;
             }
-        }
-
-        function expireLightningDetections() {
-            if (!lightningSourceReady) return;
-            const source = map.getSource('gaugeiq-lightning-source');
-            if (source) source.setData(lightningFeatureCollection(lightningDetections));
         }
 
         if (lightningToggle) {
@@ -1070,9 +1084,8 @@ protocolOptions.fileReaderConfig = {
                     throw new Error('The scheduled weather frames do not share the same prepared coverage region.');
                 }
                 applyWeatherRegionBounds(serverRegionBounds.map(Number));
-                // The server region is authoritative; refresh lightning immediately
-                // whenever the selected map footprint is applied or changed.
-                refreshLightningData();
+                // The server region is authoritative for satellite coverage. The
+                // optional lightning feed is fetched only while its overlay is enabled.
                 map.setMaxBounds([
                     [weatherRegionBounds[0], weatherRegionBounds[1]],
                     [weatherRegionBounds[2], weatherRegionBounds[3]]
@@ -1299,6 +1312,8 @@ protocolOptions.fileReaderConfig = {
                         });
                     }
                     setStatus('');
+                    satelliteAnimationReady = true;
+                    updateLightningToggle();
                     if (autoStart) runAnimation();
                 };
 
@@ -1585,14 +1600,6 @@ protocolOptions.fileReaderConfig = {
                 type: 'raster',
                 source: 'gaugeiq-satellite-basemap-2016',
                 paint: { 'raster-opacity': 1, 'raster-fade-duration': 250 }
-            });
-
-            addLightningLayers();
-            refreshLightningData();
-            window.setInterval(refreshLightningData, 5 * 60 * 1000);
-            window.setInterval(expireLightningDetections, 60 * 1000);
-            document.addEventListener('visibilitychange', () => {
-                if (document.visibilityState === 'visible') refreshLightningData();
             });
 
             // Keep the latest single weather layer visible while the six-frame
