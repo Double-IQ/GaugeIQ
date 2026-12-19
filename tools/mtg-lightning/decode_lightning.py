@@ -130,6 +130,28 @@ def decode_files(files: Iterable[Path], now: datetime | None = None) -> list[dic
     return result
 
 
+def source_coverage(files: Iterable[Path]) -> tuple[str | None, str | None]:
+    candidates = sorted(Path(p) for p in files)
+    body_named = [p for p in candidates if "BODY" in p.name.upper()]
+    if body_named:
+        candidates = body_named
+    starts: list[datetime] = []
+    ends: list[datetime] = []
+    for path in candidates:
+        if not path.is_file() or path.suffix.lower() not in {".nc", ".nc4"}:
+            continue
+        with Dataset(path, "r") as dataset:
+            for attribute, values in (("time_coverage_start", starts), ("time_coverage_end", ends)):
+                raw = getattr(dataset, attribute, None)
+                if raw:
+                    try:
+                        values.append(datetime.strptime(str(raw), "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc))
+                    except ValueError:
+                        continue
+    iso = lambda values: min(values).isoformat(timespec="seconds").replace("+00:00", "Z") if values else None
+    return iso(starts), iso(ends)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input-dir", required=True, type=Path)
@@ -140,11 +162,14 @@ def main() -> int:
     now = datetime.fromisoformat(args.now_utc.replace("Z", "+00:00")) if args.now_utc else datetime.now(timezone.utc)
     files = list(args.input_dir.rglob("*.nc")) + list(args.input_dir.rglob("*.nc4"))
     detections = decode_files(files, now)
+    coverage_start, coverage_end = source_coverage(files)
     payload = {
         "schema_version": 1,
         "source": "EUMETSAT MTG-LI Level 2 Lightning Flashes",
         "collection": COLLECTION,
         "generated_at": _utc(now).isoformat(timespec="seconds").replace("+00:00", "Z"),
+        "source_coverage_start": coverage_start,
+        "source_coverage_end": coverage_end,
         "window_minutes": WINDOW_MINUTES,
         "count": len(detections),
         "detections": detections,
