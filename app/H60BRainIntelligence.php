@@ -12,6 +12,31 @@ declare(strict_types=1);
  */
 final class H60BRainIntelligence
 {
+    /**
+     * Classify the age of the actual native H60B observation, not the time
+     * GaugeIQ last downloaded or stored it. H60B is expected on a 30-minute
+     * cadence; allow a 15-minute delivery margin before reporting a delay.
+     *
+     * ONLINE: <=45 minutes; DELAYED: 46-90; STALE: 91-180; OFFLINE: >180
+     * minutes, invalid timestamps, or timestamps more than 15 minutes ahead.
+     */
+    public static function observationHealth(string $validAt, ?int $now = null): array
+    {
+        $timestamp = strtotime($validAt);
+        $now ??= time();
+        if ($timestamp === false || $timestamp > $now + 900) {
+            return ['status' => 'offline', 'age_seconds' => null];
+        }
+        $age = max(0, $now - $timestamp);
+        $status = match (true) {
+            $age <= 45 * 60 => 'online',
+            $age <= 90 * 60 => 'delayed',
+            $age <= 180 * 60 => 'stale',
+            default => 'offline',
+        };
+        return ['status' => $status, 'age_seconds' => $age];
+    }
+
     private const SOURCE_PALETTE = [
         [0.0, [255, 255, 204]],
         [2.0, [199, 233, 180]],
