@@ -367,6 +367,7 @@ protocolOptions.fileReaderConfig = {
         let animationFrameSourceAdder = null;
         let latestObservationTimestamp = 0;
         let mapTileState = 'checking';
+        let observationFreshnessTimer = null;
 
         // MTG-LI detections are an independent overlay and health channel.
         const lightningToggle = document.getElementById('weatherMapLightningToggle');
@@ -926,8 +927,15 @@ protocolOptions.fileReaderConfig = {
                         ? Math.floor(delayMinutes / 60) + 'h ' + (delayMinutes % 60) + 'm'
                         : delayMinutes + ' min';
                     if (feedDelayLabel) feedDelayLabel.textContent = 'FEED DELAY · ' + delayText;
-                    // Re-evaluate the toolbar badge against the newest observation,
-                    // never the older frame currently selected for animation.
+                    // Re-evaluate against the newest observation, never the older
+                    // frame selected for animation, and schedule the exact two-hour
+                    // transition even while playback is paused.
+                    if (observationFreshnessTimer !== null) window.clearTimeout(observationFreshnessTimer);
+                    const remainingFreshMs = Math.max(0, latestFrameTimestamp + (2 * 60 * 60 * 1000) - Date.now());
+                    observationFreshnessTimer = window.setTimeout(() => {
+                        observationFreshnessTimer = null;
+                        if (mapTileState === 'online') updateServerStatus('online');
+                    }, remainingFreshMs + 50);
                     if (mapTileState === 'online') updateServerStatus('online');
                 }
                 const frameTimestamp = typeof frame.time === 'number' ? frame.time : Date.parse(frame.time);
