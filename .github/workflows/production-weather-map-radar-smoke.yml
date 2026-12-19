@@ -12,6 +12,8 @@ on:
       - 'public/js/weather-map.js'
       - 'public/js/app.js'
       - 'public/index.php'
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
