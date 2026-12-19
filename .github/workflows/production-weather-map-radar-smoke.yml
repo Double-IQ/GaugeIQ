@@ -4,8 +4,6 @@ on:
   workflow_run:
     workflows: ["Publish production release from main"]
     types: [completed]
-  schedule:
-    - cron: '*/15 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -38,18 +36,7 @@ jobs:
         env:
           GAUGEIQ_BASE_URL: https://weather.bichet.co.za
         run: |
-          for attempt in $(seq 1 9); do
-            echo "Production browser verification attempt ${attempt}/9"
-            if node tests/production-weather-smoke.mjs; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 9 ]; then
-              echo "Production has not completed deployment or a check is still failing; retrying in five minutes."
-              sleep 300
-            fi
-          done
-          echo "::error::Production weather map and Rain Radar did not pass verification after 40 minutes."
-          exit 1
+          node tests/production-weather-smoke.mjs
 
       - name: Save browser evidence
         if: always()
