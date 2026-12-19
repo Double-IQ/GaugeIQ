@@ -14,6 +14,7 @@ $tiles = file_get_contents(__DIR__ . '/../public/api/weather-map-observation-til
 $archive = file_get_contents(__DIR__ . '/../app/H60BNativeGridArchive.php');
 $analysis = file_get_contents(__DIR__ . '/../app/H60BRainAnalysisService.php');
 $publisher = file_get_contents(__DIR__ . '/../.github/workflows/h60b-inspect.yml');
+$fetcher = file_get_contents(__DIR__ . '/../tools/h60b-inspect/fetch_h60b_sample.py');
 
 assertNativeSatellite(is_string($prefetch) && str_contains($prefetch, 'H60BNativeGridArchive::pathForObservation'), 'Satellite prefetch must attempt an exact native NetCDF observation for each frame.');
 assertNativeSatellite(str_contains($prefetch, 'H60BNativeGrid::renderTiles'), 'Satellite precipitation tiles must be rendered from the native H60B grid.');
@@ -31,6 +32,7 @@ assertNativeSatellite(is_string($archive) && str_contains($archive, 'H60B archiv
 assertNativeSatellite(str_contains($archive, 'public static function pruneCache'), 'The local native NetCDF archive cache must support bounded retention.');
 assertNativeSatellite(str_contains($prefetch, 'H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 20)'), 'The prefetcher must prune old local NetCDF grids after completing all regions.');
 assertNativeSatellite(is_string($publisher) && str_contains($publisher, 'frame_count < 16') && str_contains($publisher, 'echo "count=20"') && str_contains($publisher, '"$published_frame_count" -ge 16') && str_contains($publisher, '> 20'), 'The published native H60B archive must retain enough 15-minute frames for four hourly fallback observations.');
+assertNativeSatellite(is_string($fetcher) && str_contains($fetcher, 'args.count > 32') && str_contains($fetcher, 'between 1 and 32'), 'The H60B FTP downloader must accept the full 20-observation backfill.');
 
 $cacheRoot = sys_get_temp_dir() . '/gaugeiq-native-cache-' . bin2hex(random_bytes(5));
 $observationDirectory = $cacheRoot . '/native/observations';
