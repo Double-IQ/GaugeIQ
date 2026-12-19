@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: gaugeiq-production-weather-smoke
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   browser-smoke:
