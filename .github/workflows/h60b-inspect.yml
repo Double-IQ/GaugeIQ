@@ -10,6 +10,9 @@ on:
       - main
     paths:
       - "tools/h60b-inspect/**"
+      - "app/H60BRainAnalysisService.php"
+      - "app/H60BNativeGrid.php"
+      - "app/H60BRainIntelligence.php"
       - ".github/workflows/h60b-inspect.yml"
 
 concurrency:
