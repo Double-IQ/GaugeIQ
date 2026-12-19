@@ -43,6 +43,20 @@ try {
     frames?.sourceMode==='prepared-cache' && Array.isArray(frames.frames) && frames.frames.length===4 &&
     frames.frames.every(frame=>frame.type==='past' && frame.serverProxy===true),
     'Four complete prepared EUMETSAT observation frames are published');
+  const mapAgeMinutes = Number(frames?.diagnostics?.latestCommonAgeMinutes);
+  check(Number.isFinite(mapAgeMinutes) && mapAgeMinutes >= 0 && mapAgeMinutes <= 60,
+    'Latest common EUMETSAT map observation is no more than 60 minutes old',
+    'EUMETSAT map observation is stale or its actual observation age is unavailable: '+String(frames?.diagnostics?.latestCommonAgeMinutes));
+
+  const lightningResponse = await page.request.get(base+'/api/weather-map-lightning.php?location_id=1',{timeout:30000});
+  const lightning = await lightningResponse.json().catch(()=>null);
+  const lightningCoverageTime = Date.parse(lightning?.source_coverage_end || '');
+  const lightningAgeSeconds = Number(lightning?.source_age_seconds);
+  check(lightningResponse.status()===200 && lightning?.feed_status==='online' &&
+    Array.isArray(lightning?.detections) && Number.isFinite(lightningCoverageTime) &&
+    Number.isFinite(lightningAgeSeconds) && lightningAgeSeconds >= -120 && lightningAgeSeconds <= 1200,
+    'Observed MTG-LI lightning feed has current coverage (20-minute maximum)',
+    'MTG-LI lightning feed is unavailable or stale: '+JSON.stringify({status:lightningResponse.status(),feed_status:lightning?.feed_status,source_coverage_end:lightning?.source_coverage_end,source_age_seconds:lightning?.source_age_seconds}));
   const latestFrame = Array.isArray(frames?.frames) ? [...frames.frames].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))[0] : null;
   check(Boolean(latestFrame?.time && Array.isArray(latestFrame.regionBounds) && latestFrame.regionBounds.length===4),
     'Published observation frame includes timestamp and coverage bounds');
