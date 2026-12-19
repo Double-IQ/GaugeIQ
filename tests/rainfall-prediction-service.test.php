@@ -96,7 +96,7 @@ $invalidTimes['frames'] = [
     ['time' => '2026-12-19T16:00:00Z', 'scan_type' => 'forecast', 'rain_cells' => $forecast[0]['rain_cells']],
 ];
 $timeFiltered = RainfallPredictionService::build($invalidTimes, $h60b, $motion, $targetLat, $targetLon, $now);
-assertRainPrediction($timeFiltered['h60b_model']['frames'] === [], 'Past and over-window frames must not be projected.');
+assertRainPrediction(count($timeFiltered['h60b_model']['frames']) === 3, 'Independent H60B projections must not depend on ECMWF frame times.');
 assertRainPrediction($timeFiltered['combined']['frames'] === [], 'Past and over-window frames must not enter the combined forecast.');
 
 // The independent ECMWF view remains available even when the H60B observation is stale.
