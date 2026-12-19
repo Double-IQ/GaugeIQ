@@ -30,14 +30,18 @@ def _utc(value: datetime) -> datetime:
     return value.astimezone(timezone.utc)
 
 
-def _read_flash_group(dataset: Dataset):
+def _read_flash_variables(dataset: Dataset):
+    # Operational MTG-LI BODY files expose "flashes" as a root dimension,
+    # not as a NetCDF group. Keep group support for older/test fixtures.
     group = dataset.groups.get("flashes")
-    if group is None:
-        raise ValueError("NetCDF file has no 'flashes' group")
-    missing = [name for name in REQUIRED_VARIABLES if name not in group.variables]
+    variables = group.variables if group is not None else dataset.variables
+    dimensions = group.dimensions if group is not None else dataset.dimensions
+    if "flashes" not in dimensions:
+        raise ValueError("NetCDF BODY file has no 'flashes' dimension")
+    missing = [name for name in REQUIRED_VARIABLES if name not in variables]
     if missing:
-        raise ValueError("Missing required flashes variables: " + ", ".join(missing))
-    return group
+        raise ValueError("Missing required flash variables: " + ", ".join(missing))
+    return variables
 
 
 def decode_files(files: Iterable[Path], now: datetime | None = None) -> list[dict]:
@@ -46,14 +50,21 @@ def decode_files(files: Iterable[Path], now: datetime | None = None) -> list[dic
     future_limit = now + timedelta(seconds=MAX_FUTURE_SECONDS)
     detections: dict[str, dict] = {}
 
-    for path in sorted(Path(p) for p in files):
+    candidates = sorted(Path(p) for p in files)
+    # EUMETSAT distributes BODY detection chunks and a TRAIL statistics file.
+    # Decode BODY only; generic filenames remain accepted for local fixtures.
+    body_named = [p for p in candidates if "BODY" in p.name.upper()]
+    if body_named:
+        candidates = body_named
+
+    for path in candidates:
         if not path.is_file() or path.suffix.lower() not in {".nc", ".nc4"}:
             continue
         with Dataset(path, "r") as dataset:
-            group = _read_flash_group(dataset)
-            times = group.variables["flash_time"]
-            latitudes = group.variables["latitude"]
-            longitudes = group.variables["longitude"]
+            variables = _read_flash_variables(dataset)
+            times = variables["flash_time"]
+            latitudes = variables["latitude"]
+            longitudes = variables["longitude"]
             count = len(times)
             if len(latitudes) != count or len(longitudes) != count:
                 raise ValueError(f"Inconsistent flash variable lengths in {path.name}")
@@ -69,8 +80,8 @@ def decode_files(files: Iterable[Path], now: datetime | None = None) -> list[dic
             )
             optional_names = ("flash_id", "radiance", "number_of_events",
                               "number_of_groups", "flash_duration")
-            optional = {name: group.variables[name][:] for name in optional_names
-                        if name in group.variables}
+            optional = {name: variables[name][:] for name in optional_names
+                        if name in variables}
 
             for index, raw_time in enumerate(decoded_times):
                 if raw_time is None or np.ma.is_masked(raw_time):
