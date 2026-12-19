@@ -55,8 +55,14 @@ try {
         if (!is_array($payload) || !isset($payload['detections'], $payload['generated_at'])) {
             $url = 'https://raw.githubusercontent.com/Double-IQ/GaugeIQ/lightning-data/data/latest.json';
             $ch = curl_init($url);
-            if ($ch === false) throw new RuntimeException('Could not initialise the lightning feed request.');
-            curl_setopt_array($ch, [
+            if ($ch === false) {
+                if (is_array($stalePayload)) {
+                    $payload = $stalePayload;
+                } else {
+                    throw new RuntimeException('Could not initialise the lightning feed request.');
+                }
+            }
+            if ($ch !== false) curl_setopt_array($ch, [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_FOLLOWLOCATION => true,
                 CURLOPT_CONNECTTIMEOUT => 5,
@@ -66,10 +72,10 @@ try {
                 CURLOPT_USERAGENT => 'GaugeIQ-Lightning/1.0',
                 CURLOPT_HTTPHEADER => ['Accept: application/json'],
             ]);
-            $body = curl_exec($ch);
-            $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $curlError = curl_error($ch);
-            curl_close($ch);
+            $body = $ch !== false ? curl_exec($ch) : false;
+            $httpCode = $ch !== false ? (int)curl_getinfo($ch, CURLINFO_HTTP_CODE) : 0;
+            $curlError = $ch !== false ? curl_error($ch) : '';
+            if ($ch !== false) curl_close($ch);
 
             if (!is_string($body) || $httpCode !== 200) {
                 if (is_array($stalePayload)) {
@@ -78,8 +84,8 @@ try {
                     throw new RuntimeException('The observed lightning feed is temporarily unavailable.' . ($curlError !== '' ? ' ' . $curlError : ''));
                 }
             }
-            $freshPayload = is_string($body) && $httpCode === 200 ? json_decode($body, true) : null;
-            if ($freshPayload !== null) {
+            if (is_string($body) && $httpCode === 200) {
+                $freshPayload = json_decode($body, true);
                 if (!is_array($freshPayload) || !isset($freshPayload['detections'], $freshPayload['generated_at']) ||
                     !is_array($freshPayload['detections'])) {
                     if (is_array($stalePayload)) {
