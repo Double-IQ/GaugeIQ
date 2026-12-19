@@ -26,6 +26,89 @@
       "expectedStatus": 200
     },
     {
+      "name": "Prepared EUMETSAT observations are current",
+      "type": "json",
+      "path": "/api/weather-map-frames.php?location_id=1",
+      "assertions": [
+        {
+          "path": "source",
+          "op": "equals",
+          "value": "EUMETSAT"
+        },
+        {
+          "path": "frames.length",
+          "op": "equals",
+          "value": 4
+        },
+        {
+          "path": "frames.0.time",
+          "op": "exists"
+        },
+        {
+          "path": "frames.3.time",
+          "op": "exists"
+        },
+        {
+          "path": "diagnostics.latestCommonAgeMinutes",
+          "op": "max",
+          "value": 60
+        }
+      ]
+    },
+    {
+      "name": "Native H60B precipitation is current",
+      "type": "json",
+      "path": "/api/h60b-rain-intelligence.php?location_id=1",
+      "assertions": [
+        {
+          "path": "status",
+          "op": "equals",
+          "value": "ready"
+        },
+        {
+          "path": "numeric_rainfall_available",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "path": "measurement_source",
+          "op": "equals",
+          "value": "native_netcdf"
+        },
+        {
+          "path": "native_observation.valid_at",
+          "op": "maxAgeSeconds",
+          "value": 3600
+        }
+      ]
+    },
+    {
+      "name": "Observed MTG-LI lightning coverage is current",
+      "type": "json",
+      "path": "/api/weather-map-lightning.php?location_id=1",
+      "assertions": [
+        {
+          "path": "status",
+          "op": "equals",
+          "value": "ok"
+        },
+        {
+          "path": "feed_status",
+          "op": "equals",
+          "value": "online"
+        },
+        {
+          "path": "source_coverage_end",
+          "op": "maxAgeSeconds",
+          "value": 1200
+        },
+        {
+          "path": "detections",
+          "op": "exists"
+        }
+      ]
+    },
+    {
       "name": "EUMETSAT prefetch status API responds",
       "type": "http",
       "path": "/api/weather-map-prefetch-status.php",

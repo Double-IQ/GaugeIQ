@@ -2,8 +2,13 @@ name: SpectraIQ GaugeIQ on-demand verification
 
 on:
   workflow_dispatch:
-  # Deliberately no schedule, push, or pull-request trigger.
-  # Run only when a specific investigation requires browser evidence.
+  push:
+    branches: [main]
+    paths:
+      - 'spectraiq/**'
+      - '.github/workflows/spectraiq-verify.yml'
+  # No schedule or pull-request trigger. The browser suite runs only when its
+  # diagnostic profile changes or is explicitly dispatched.
 
 permissions:
   contents: read
