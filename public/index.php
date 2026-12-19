@@ -1394,6 +1394,7 @@ if ($current && !empty($current['observed_at'])) {
         $radarCells = is_array($radarFrame['rain_cells'] ?? null) ? $radarFrame['rain_cells'] : [];
         $radarNearestKm = is_numeric($radarFrame['nearest_rain_km'] ?? null) ? (float)$radarFrame['nearest_rain_km'] : null;
         $radarNearestAmount = is_numeric($radarFrame['nearest_rain_precipitation_mm_per_hour'] ?? $radarFrame['nearest_rain_precipitation_mm'] ?? null) ? (float)($radarFrame['nearest_rain_precipitation_mm_per_hour'] ?? $radarFrame['nearest_rain_precipitation_mm']) : null;
+        $radarNearestEcmwfAmount = is_numeric($radarFrame['rain_cells'][0]['ecmwf_precipitation_mm_per_hour'] ?? null) ? (float)$radarFrame['rain_cells'][0]['ecmwf_precipitation_mm_per_hour'] : null;
         $radarLocalAmount = !$nowcastIsStale && is_numeric($radarFrame['local_precipitation_mm_per_hour'] ?? $radarFrame['local_precipitation_mm'] ?? null) ? max(0.0, (float)($radarFrame['local_precipitation_mm_per_hour'] ?? $radarFrame['local_precipitation_mm'])) : null;
         if ($radarLocalAmount !== null && $radarLocalAmount < 0.2) $radarLocalAmount = null;
         $radarLocalHasRain = $radarLocalAmount !== null && $radarLocalAmount > 0.0;
@@ -1625,11 +1626,12 @@ if ($current && !empty($current['observed_at'])) {
                     <div class="rainfall-radar-readout-primary">
                         <span>NEAREST RAIN</span>
                         <strong id="rainfallRadarNearestDistance"><?= $radarNearestKm === null ? '—' : number_format($radarNearestKm, 0) . ' km' ?></strong>
-                        <small id="rainfallRadarNearestAmount"><?= $radarNearestAmount === null ? 'No agreed wet cells' : 'H60B + ECMWF · H60B ' . number_format($radarNearestAmount, 2) . ' mm/h' ?></small>
+                        <small id="rainfallRadarNearestAmount"><?= $radarNearestAmount === null || $radarNearestEcmwfAmount === null ? 'No agreed wet cells' : 'H60B ' . number_format($radarNearestAmount, 2) . ' mm/h · ECMWF ' . number_format($radarNearestEcmwfAmount, 2) . ' mm/h' ?></small>
                     </div>
                     <div class="rainfall-radar-readout-primary">
                         <span id="rainfallRadarTrendLabel">PROJECTED RAIN MOVEMENT</span>
                         <strong id="rainfallRadarTrendValue" title="<?= $radarTrend === 'closing' || $radarTrend === 'receding' || $radarTrend === 'steady' ? 'Rain movement detected' : 'Not enough data to determine rain movement' ?>" aria-label="<?= htmlspecialchars($radarTrendLabel === 'ⓘ' ? 'Not enough data to determine rain movement' : $radarTrendLabel, ENT_QUOTES) ?>"><?= htmlspecialchars($radarTrendLabel, ENT_QUOTES) ?></strong>
+                        <small id="rainfallRadarConfidence">H60B TRACK · <?= strtoupper((string)($h60bRadarMotion['confidence'] ?? 'low')) ?> CONFIDENCE · <?= (int)($h60bRadarMotion['observations'] ?? 0) ?> OBSERVATIONS</small>
                     </div>
                 </div>
                 <p class="rainfall-radar-empty" id="rainfallRadarEmpty"<?= $radarCells !== [] ? ' hidden' : '' ?>><?= htmlspecialchars($radarEmptyMessage, ENT_QUOTES) ?></p>
