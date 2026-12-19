@@ -49,6 +49,26 @@
           "op": "exists"
         },
         {
+          "path": "frames.0.precipitationSource",
+          "op": "equals",
+          "value": "H60B native NetCDF"
+        },
+        {
+          "path": "frames.3.precipitationSource",
+          "op": "equals",
+          "value": "H60B native NetCDF"
+        },
+        {
+          "path": "frames.0.precipitationThresholdMmPerHour",
+          "op": "equals",
+          "value": 0.2
+        },
+        {
+          "path": "frames.3.precipitationThresholdMmPerHour",
+          "op": "equals",
+          "value": 0.2
+        },
+        {
           "path": "diagnostics.latestCommonAgeMinutes",
           "op": "max",
           "value": 120
