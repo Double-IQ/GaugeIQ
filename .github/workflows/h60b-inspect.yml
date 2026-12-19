@@ -3,8 +3,9 @@ name: H-SAF H60B inspection
 on:
   workflow_dispatch:
   schedule:
-    # A 30-minute cadence is sufficient; offset from the hour to avoid the busiest scheduler boundary.
-    - cron: "7,37 * * * *"
+    # Poll every 15 minutes so a delayed or dropped GitHub schedule does not leave
+    # the observation feed waiting for the next half-hour boundary.
+    - cron: "7,22,37,52 * * * *"
   push:
     branches:
       - main
@@ -80,6 +81,12 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
+          current_source="$(jq -r '.source_file // empty' storage/h60b-test/native/latest.json)"
+          published_source="$(curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/h60b-data/latest.json" | jq -r '.source_file // empty' || true)"
+          if [[ -n "$current_source" && "$current_source" == "$published_source" ]]; then
+            echo "No newer H60B source observation is available ($current_source); keeping the existing production grid."
+            exit 0
+          fi
           publish_dir="$(mktemp -d)"
           git -C "$publish_dir" init
           git -C "$publish_dir" checkout --orphan h60b-data
