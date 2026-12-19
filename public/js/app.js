@@ -2423,7 +2423,11 @@ updateNetworkDiagnostics();
         const motion = scans.motion || {};
         const closingSpeed = Number(motion.closing_speed_kmh);
         let movementValue = forecastMode ? 'Insufficient H60B movement data' : 'Insufficient observations';
-        if (motion.status === 'approaching' && Number.isFinite(Number(motion.arrival_minutes))) {
+        if (forecastMode && scans.status !== 'agreement') {
+            movementValue = scans.status === 'h60b_observation_stale'
+                ? 'H60B observation stale'
+                : (scans.status === 'insufficient_h60b_motion' ? 'Insufficient H60B movement data' : 'No agreed rain footprint');
+        } else if (motion.status === 'approaching' && Number.isFinite(Number(motion.arrival_minutes))) {
             movementValue = 'Approaching · ETA ' + Math.round(Number(motion.arrival_minutes)) + ' min';
         } else if (motion.status === 'no_current_wet_footprint') {
             movementValue = 'No active wet footprint';
