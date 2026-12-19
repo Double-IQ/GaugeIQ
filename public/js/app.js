@@ -2421,9 +2421,11 @@ updateNetworkDiagnostics();
         let movementValue = 'Insufficient observations';
         if (motion.status === 'approaching' && Number.isFinite(Number(motion.arrival_minutes))) {
             movementValue = 'Approaching · ETA ' + Math.round(Number(motion.arrival_minutes)) + ' min';
-        } else if (Number.isFinite(closingSpeed) && closingSpeed >= 5) {
+        } else if (motion.status === 'no_current_wet_footprint') {
+            movementValue = 'No active wet footprint';
+        } else if (['medium', 'high'].includes(String(motion.confidence || 'low')) && Number(motion.observations) >= 3 && Number.isFinite(closingSpeed) && closingSpeed >= 5) {
             movementValue = 'Moving closer';
-        } else if (Number.isFinite(closingSpeed) && closingSpeed <= -5) {
+        } else if (['medium', 'high'].includes(String(motion.confidence || 'low')) && Number(motion.observations) >= 3 && Number.isFinite(closingSpeed) && closingSpeed <= -5) {
             movementValue = 'Moving away';
         } else if (motion.status === 'stationary_or_unresolved') {
             movementValue = 'Stationary / unresolved';
