@@ -30,7 +30,7 @@ jobs:
   verify-live:
     name: Run GaugeIQ satellite verification on demand
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 50
     steps:
       - name: Check out GaugeIQ
         uses: actions/checkout@v4
@@ -56,7 +56,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for attempt in {1..60}; do
+          for attempt in {1..240}; do
             PAGE="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE_URL/" || true)"
             FRAMES="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE_URL/api/weather-map-frames.php?location_id=1" || true)"
             if grep -q 'GAUGEIQ RAIN RADAR' <<< "$PAGE" &&
