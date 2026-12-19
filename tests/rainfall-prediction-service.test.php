@@ -65,6 +65,7 @@ $ecmwf = [
     ]]),
     'current_frame' => ['time' => '2026-12-19T11:00:00Z', 'rain_cells' => []],
 ];
+$originalEcmwfFrames = $ecmwf['frames'];
 $built = RainfallPredictionService::build($ecmwf, $h60b, $motion, $targetLat, $targetLon, $now);
 
 assertRainPrediction(count($built['ecmwf']['frames']) === 2, 'Both independent ECMWF three-hour forecast steps must be retained.');
@@ -89,7 +90,7 @@ assertRainPrediction(abs((float)$overlap['ecmwf_precipitation_mm_per_hour'] - 0.
 assertRainPrediction(!array_key_exists('combined_rainfall_mm_per_hour', $overlap), 'A synthetic blended rain rate must not be created.');
 assertRainPrediction($built['combined']['status'] === 'agreement', 'Valid space/time overlap should set combined agreement status.');
 assertRainPrediction($built['ecmwf']['current_frame'] === $ecmwf['current_frame'], 'The source ECMWF current frame was mutated.');
-assertRainPrediction($ecmwf['frames'] === $forecast, 'The original ECMWF source frames were mutated.');
+assertRainPrediction($ecmwf['frames'] === $originalEcmwfFrames, 'The original ECMWF source frames were mutated.');
 assertRainPrediction(!array_key_exists('recorded_rain', $built['combined']), 'Recorded rainfall must not be a predictor input or vote.');
 
 // Reliable-looking ECMWF data cannot create a GaugeIQ point without a reliable H60B track.
