@@ -92,7 +92,7 @@ assertRainPrediction($noOverlap['combined']['frames'][0]['rain_cells'] === [], '
 $invalidTimes = $ecmwf;
 $invalidTimes['frames'] = [
     ['time' => '2026-12-19T11:30:00Z', 'scan_type' => 'forecast', 'rain_cells' => $forecast[0]['rain_cells']],
-    ['time' => '2026-12-19T13:00:00Z', 'scan_type' => 'forecast', 'rain_cells' => $forecast[0]['rain_cells']],
+    ['time' => '2026-12-19T11:40:00Z', 'scan_type' => 'forecast', 'rain_cells' => $forecast[0]['rain_cells']],
     ['time' => '2026-12-19T16:00:00Z', 'scan_type' => 'forecast', 'rain_cells' => $forecast[0]['rain_cells']],
 ];
 $timeFiltered = RainfallPredictionService::build($invalidTimes, $h60b, $motion, $targetLat, $targetLon, $now);
