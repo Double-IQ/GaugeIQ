@@ -1,0 +1,97 @@
+name: Production weather map and rain radar smoke test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/production-weather-map-radar-smoke.yml'
+      - 'public/api/weather-map-frames.php'
+      - 'public/api/weather-map-observation-tile.php'
+      - 'public/api/h60b-rain-intelligence.php'
+      - 'public/js/weather-map.js'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gaugeiq-production-weather-smoke
+  cancel-in-progress: false
+
+jobs:
+  production-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Verify deployed weather map and Rain Radar
+        shell: bash
+        run: |
+          set -euo pipefail
+          BASE="https://weather.bichet.co.za"
+          PASS=0
+          LAST_ERROR=""
+
+          for attempt in $(seq 1 9); do
+            echo "Production verification attempt ${attempt}/9"
+            if bash -c '
+              set -euo pipefail
+              base="$1"
+              work="$(mktemp -d)"
+              trap "rm -rf \"$work\"" EXIT
+
+              home_code="$(curl --silent --show-error --location --max-time 30 -o "$work/home.html" -w "%{http_code}" "$base/")"
+              test "$home_code" = "200"
+              grep -qi "GaugeIQ" "$work/home.html"
+
+              frames_code="$(curl --silent --show-error --location --max-time 30 -o "$work/frames.json" -w "%{http_code}" "$base/api/weather-map-frames.php?location_id=1")"
+              test "$frames_code" = "200"
+              jq -e ".source == \"EUMETSAT\" and .sourceMode == \"prepared-cache\" and (.frames | length) == 4 and (.frames[0].time | type == \"string\")" "$work/frames.json" >/dev/null
+              frame_time="$(jq -r ".frames[-1].time" "$work/frames.json")"
+
+              h60b_code="$(curl --silent --show-error --location --max-time 30 -o "$work/h60b.json" -w "%{http_code}" "$base/api/h60b-rain-intelligence.php?location_id=1")"
+              test "$h60b_code" = "200"
+              jq -e ".status == \"ready\" and .numeric_rainfall_available == true and .measurement_source == \"native_netcdf\" and (.native_observation.valid_at | type == \"string\")" "$work/h60b.json" >/dev/null
+              valid_at="$(jq -r ".native_observation.valid_at" "$work/h60b.json")"
+              valid_epoch="$(date -u -d "$valid_at" +%s)"
+              now_epoch="$(date -u +%s)"
+              age=$((now_epoch - valid_epoch))
+              test "$age" -ge -900
+              test "$age" -le 10800
+
+              # East London is the configured primary test location. Its centre
+              # lies in XYZ tile 2/2/2; both observed layers must return real PNGs.
+              for variable in cloud_cover precipitation; do
+                tile_code="$(curl --silent --show-error --location --max-time 30 -o "$work/$variable.png" -w "%{http_code}" "$base/api/weather-map-observation-tile.php?time=$frame_time&location_id=1&variable=$variable&z=2&x=2&y=2")"
+                test "$tile_code" = "200"
+                file "$work/$variable.png" | grep -q "PNG image data"
+              done
+
+              # A zoom-3 tile must be rejected; no higher-zoom raster request is allowed.
+              zoom3_code="$(curl --silent --show-error --location --max-time 30 -o "$work/zoom3.txt" -w "%{http_code}" "$base/api/weather-map-observation-tile.php?time=$frame_time&location_id=1&variable=precipitation&z=3&x=4&y=4")"
+              test "$zoom3_code" = "400"
+
+              js_code="$(curl --silent --show-error --location --max-time 30 -o "$work/weather-map.js" -w "%{http_code}" "$base/js/weather-map.js")"
+              test "$js_code" = "200"
+              test "$(grep -o "maxzoom: 2" "$work/weather-map.js" | wc -l)" -ge 3
+              grep -q "const probeZoom = 2" "$work/weather-map.js"
+
+              echo "PASS: homepage HTTP 200"
+              echo "PASS: four prepared EUMETSAT observation frames"
+              echo "PASS: H60B native numeric rainfall is ready and fresh (${age}s old)"
+              echo "PASS: cloud and precipitation PNG tiles load at zoom 2"
+              echo "PASS: zoom 3 is rejected with HTTP 400"
+              echo "PASS: deployed map JavaScript caps all raster sources at zoom 2"
+            ' _ "$BASE"; then
+              PASS=1
+              break
+            else
+              LAST_ERROR="One or more production checks failed on attempt ${attempt}."
+              echo "$LAST_ERROR"
+              if [ "$attempt" -lt 9 ]; then sleep 300; fi
+            fi
+          done
+
+          if [ "$PASS" -ne 1 ]; then
+            echo "::error::Production weather map/Rain Radar verification failed after retries. $LAST_ERROR"
+            exit 1
+          fi
