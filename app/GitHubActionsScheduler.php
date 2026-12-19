@@ -79,14 +79,15 @@ final class GitHubActionsScheduler
                 $headers[] = 'Content-Type: application/json';
                 $body = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
             }
-            curl_setopt_array($handle, [
+            $options = [
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_CUSTOMREQUEST => $method,
                 CURLOPT_CONNECTTIMEOUT => 6,
                 CURLOPT_TIMEOUT => 15,
                 CURLOPT_HTTPHEADER => $headers,
-                CURLOPT_POSTFIELDS => $body,
-            ]);
+            ];
+            if ($body !== null) $options[CURLOPT_POSTFIELDS] = $body;
+            curl_setopt_array($handle, $options);
             $result = curl_exec($handle);
             $status = (int)curl_getinfo($handle, CURLINFO_HTTP_CODE);
             $error = curl_error($handle);
