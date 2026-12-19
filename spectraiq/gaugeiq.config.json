@@ -119,6 +119,23 @@
       "expectedStatus": 200
     },
     {
+      "name": "EUMETSAT server prefetch completed recently",
+      "type": "json",
+      "path": "/api/weather-map-prefetch-status.php",
+      "assertions": [
+        {
+          "path": "status",
+          "op": "equals",
+          "value": "complete"
+        },
+        {
+          "path": "finished_at",
+          "op": "maxAgeSeconds",
+          "value": 3600
+        }
+      ]
+    },
+    {
       "name": "Satellite map section is present",
       "type": "visible",
       "selector": "#weatherMapView"
