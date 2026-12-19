@@ -14,7 +14,7 @@ permissions:
 jobs:
   connection-check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       EUMDAC_USER: ${{ secrets.EUMDAC_USER }}
       EUMDAC_PW: ${{ secrets.EUMDAC_PW }}
@@ -27,15 +27,18 @@ jobs:
           test -n "$EUMDAC_PW" || { echo "::error::EUMDAC_PW is not configured"; exit 1; }
           echo "Both EUMETSAT credential secrets are present."
 
+      - name: Check out decoder
+        uses: actions/checkout@v4
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Install EUMDAC 4.0
+      - name: Install EUMDAC and NetCDF dependencies
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "eumdac==4.0.0"
+          python -m pip install "eumdac==4.0.0" netCDF4 numpy
 
       - name: Authenticate with EUMETSAT Data Access Services
         run: eumdac auth
@@ -46,13 +49,59 @@ jobs:
           END="$(date -u +'%Y-%m-%dT%H:%M:%S')"
           START="$(date -u -d '30 minutes ago' +'%Y-%m-%dT%H:%M:%S')"
           echo "Searching collection $COLLECTION from $START to $END (UTC)."
-          eumdac search --help
-          eumdac search -c "$COLLECTION" --start "$START" --end "$END" --limit 5 | tee mtg-li-products.txt
+          eumdac search -c "$COLLECTION" --start "$START" --end "$END" --sort sensing --desc --limit 5 | tee mtg-li-products.txt
+          PRODUCT_ID="$(head -n 1 mtg-li-products.txt | cut -d, -f1)"
+          test -n "$PRODUCT_ID" || { echo "::error::No recent MTG-LI product found"; exit 1; }
+          echo "Selected latest product: $PRODUCT_ID"
+          echo "PRODUCT_ID=$PRODUCT_ID" >> "$GITHUB_ENV"
 
-      - name: Preserve search result for inspection
+      - name: Inspect download command
+        run: eumdac download --help
+
+      - name: Download one real MTG-LI product
+        shell: bash
+        run: |
+          mkdir -p mtg-li-download
+          eumdac download -c "$COLLECTION" -p "$PRODUCT_ID" -o mtg-li-download
+          echo "Downloaded product files:"
+          find mtg-li-download -maxdepth 3 -type f -printf '%p (%s bytes)\n'
+
+      - name: Extract product archive and inspect NetCDF structure
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq unzip
+          find mtg-li-download -type f -iname '*.zip' -print0 | while IFS= read -r -d '' archive; do
+            unzip -o "$archive" -d mtg-li-download/unpacked
+          done
+          python - <<'PY'
+          from pathlib import Path
+          from netCDF4 import Dataset
+          files = sorted(list(Path("mtg-li-download").rglob("*.nc")) + list(Path("mtg-li-download").rglob("*.nc4")))
+          print(f"NetCDF files found: {len(files)}")
+          if not files:
+              raise SystemExit("No NetCDF BODY files found in downloaded product")
+          for path in files:
+              print(f"\nFILE: {path} ({path.stat().st_size} bytes)")
+              with Dataset(path, "r") as ds:
+                  print("ROOT GROUPS:", list(ds.groups))
+                  group = ds.groups.get("flashes")
+                  if group is None:
+                      print("No flashes group; this file may be a non-BODY entry.")
+                      continue
+                  for name, variable in group.variables.items():
+                      print(f"  {name}: dimensions={variable.dimensions}, shape={variable.shape}, dtype={variable.dtype}, units={getattr(variable, 'units', '')}, scale_factor={getattr(variable, 'scale_factor', '')}, add_offset={getattr(variable, 'add_offset', '')}")
+          PY
+          python tools/mtg-lightning/decode_lightning.py --input-dir mtg-li-download --output mtg-li-sample.json
+          cat mtg-li-sample.json
+
+      - name: Preserve downloaded sample and decoded output
         uses: actions/upload-artifact@v4
         with:
-          name: mtg-li-product-search
-          path: mtg-li-products.txt
+          name: mtg-li-real-product-sample
+          path: |
+            mtg-li-products.txt
+            mtg-li-download/
+            mtg-li-sample.json
           if-no-files-found: error
           retention-days: 3
