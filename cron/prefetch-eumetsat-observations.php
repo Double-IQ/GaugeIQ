@@ -223,7 +223,7 @@ $makeTransparentRainTile = static function (int $size): string {
     imagepng($image);
     $png = ob_get_clean();
     imagedestroy($image);
-    if (!is_string($png) || substr($png, 0, 8) !== "\\x89PNG\\r\\n\\x1a\\n") {
+    if (!is_string($png) || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") {
         throw new RuntimeException('Could not encode a transparent rainfall tile.');
     }
     return $png;
