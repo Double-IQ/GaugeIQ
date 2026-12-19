@@ -22,7 +22,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: curl, mbstring, openssl, pdo_sqlite, pdo_mysql, zip
+          extensions: curl, gd, mbstring, openssl, pdo_sqlite, pdo_mysql, zip
 
       - name: Lint PHP files
         run: find app public cron bin database api -type f -name '*.php' -print0 | xargs -0 -n1 php -l
