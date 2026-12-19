@@ -1303,7 +1303,7 @@ protocolOptions.fileReaderConfig = {
                                 tileSize: 256,
                                 bounds: weatherRegionBounds,
                                 minzoom: 2,
-                                maxzoom: 4
+                                maxzoom: 2
                             };
                             frame.usingPreparedTiles = true;
                         map.addSource(sourceId, sourceOptions);
@@ -1500,7 +1500,7 @@ protocolOptions.fileReaderConfig = {
                     tileSize: 256,
                     bounds: weatherRegionBounds,
                     minzoom: 2,
-                    maxzoom: 8
+                    maxzoom: 2
                 });
                 map.addLayer({
                     id: layerId,
@@ -1698,7 +1698,7 @@ protocolOptions.fileReaderConfig = {
                 type: 'raster',
                 tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],
                 tileSize: 256,
-                maxzoom: 14,
+                maxzoom: 2,
                 attribution: 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)'
             });
             map.addLayer({
