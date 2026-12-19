@@ -57,15 +57,17 @@ $ecmwf = [
 $built = RainfallPredictionService::build($ecmwf, $h60b, $motion, $targetLat, $targetLon, $now);
 
 assertRainPrediction(count($built['ecmwf']['frames']) === 1, 'The independent ECMWF future frame was not retained.');
-assertRainPrediction(count($built['h60b_model']['frames']) === 1, 'The H60B projection was not generated.');
+assertRainPrediction(count($built['h60b_model']['frames']) === 3, 'The independent H60B model must produce its own +1h/+2h/+3h projections.');
 assertRainPrediction(count($built['combined']['frames']) === 1, 'The combined forecast frame was not generated.');
 $projected = $built['h60b_model']['frames'][0]['rain_cells'][0] ?? null;
 assertRainPrediction(is_array($projected), 'The projected H60B pixel is missing.');
 assertRainPrediction(abs((float)$projected['latitude'] - $targetLat) < 0.01, 'Eastward projection unexpectedly changed latitude.');
 assertRainPrediction((float)$projected['longitude'] > $targetLon, 'A 90-degree bearing must move the pixel east.');
-assertRainPrediction(abs((float)$projected['distance_km'] - 10.0) < 1.0, 'Projected H60B pixel did not travel approximately 10 km.');
+assertRainPrediction(abs((float)$projected['distance_km'] - 20.0) < 1.0, 'The +1h H60B model projection did not travel approximately 20 km.');
 $overlap = $built['combined']['frames'][0]['rain_cells'][0] ?? null;
 assertRainPrediction(is_array($overlap), 'A same-time spatial overlap should appear in the combined output.');
+assertRainPrediction(abs((float)$overlap['projection_lead_hours'] - 0.5) < 0.001, 'Combined projection must use the ECMWF frame valid time.');
+assertRainPrediction(abs((float)$overlap['distance_km'] - 10.0) < 1.0, 'The same-time combined projection did not travel approximately 10 km.');
 assertRainPrediction(abs((float)$overlap['h60b_rainfall_mm_per_hour'] - 1.4) < 0.001, 'H60B source rate was not preserved.');
 assertRainPrediction(abs((float)$overlap['ecmwf_precipitation_mm_per_hour'] - 0.7) < 0.001, 'ECMWF source rate was not preserved.');
 assertRainPrediction(!array_key_exists('combined_rainfall_mm_per_hour', $overlap), 'A synthetic blended rain rate must not be created.');
