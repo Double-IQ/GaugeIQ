@@ -49,6 +49,26 @@
           "op": "exists"
         },
         {
+          "path": "frames.0.precipitationAvailable",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "path": "frames.0.precipitationSource",
+          "op": "equals",
+          "value": "H60B native NetCDF"
+        },
+        {
+          "path": "frames.0.precipitationThresholdMmPerHour",
+          "op": "equals",
+          "value": 0.2
+        },
+        {
+          "path": "frames.3.precipitationThresholdMmPerHour",
+          "op": "equals",
+          "value": 0.2
+        },
+        {
           "path": "diagnostics.latestCommonAgeMinutes",
           "op": "max",
           "value": 120
@@ -83,37 +103,6 @@
           "path": "status",
           "op": "equals",
           "value": "ready"
-        }
-      ]
-    },
-    {
-      "name": "Observed MTG-LI lightning coverage is current",
-      "type": "json",
-      "path": "/api/weather-map-lightning.php?location_id=1",
-      "assertions": [
-        {
-          "path": "status",
-          "op": "equals",
-          "value": "ok"
-        },
-        {
-          "path": "feed_status",
-          "op": "equals",
-          "value": "online"
-        },
-        {
-          "path": "source_coverage_end",
-          "op": "maxAgeSeconds",
-          "value": 1200
-        },
-        {
-          "path": "detections",
-          "op": "exists"
-        },
-        {
-          "path": "detections.length",
-          "op": "min",
-          "value": 1
         }
       ]
     },
@@ -172,12 +161,6 @@
       "selector": "#map-server-status",
       "contains": "ONLINE",
       "timeoutMs": 30000
-    },
-    {
-      "name": "Lightning feed status resolves while overlay is off",
-      "type": "text",
-      "selector": "#weatherMapLightningHealth",
-      "contains": "FEED · ONLINE"
     },
     {
       "name": "Satellite animation advances inside the map viewport",

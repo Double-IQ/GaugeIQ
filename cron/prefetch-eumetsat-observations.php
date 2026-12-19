@@ -14,6 +14,8 @@ $config = require __DIR__ . '/../config/local.php';
 require_once __DIR__ . '/../app/Database.php';
 require_once __DIR__ . '/../app/WeatherMapRegionSettings.php';
 require_once __DIR__ . '/../app/H60BRainIntelligence.php';
+require_once __DIR__ . '/../app/H60BNativeGrid.php';
+require_once __DIR__ . '/../app/H60BNativeGridArchive.php';
 
 $pdo = (new Database($config))->pdo();
 $locations = ['1'];
@@ -91,43 +93,6 @@ register_shutdown_function(static function () use ($statusPath, $prefetchStarted
         ]);
     }
 });
-$recolourPrecipitation = static function (string $png): ?string {
-    if (!function_exists('imagecreatefromstring') || !function_exists('imagepng')) return null;
-    $im = @imagecreatefromstring($png);
-    if ($im === false) return null;
-    $w = imagesx($im); $h = imagesy($im);
-    $colours = [
-        'light' => [0,229,255],
-        'moderate' => [166,255,0],
-        'heavy' => [255,140,0],
-        'very_heavy' => [255,208,0],
-        'extreme' => [255,48,48],
-    ];
-    $out = imagecreatetruecolor($w, $h);
-    imagealphablending($out, false); imagesavealpha($out, true);
-    imagefill($out, 0, 0, imagecolorallocatealpha($out, 0, 0, 0, 127));
-    for ($y = 0; $y < $h; $y++) {
-        for ($x = 0; $x < $w; $x++) {
-            $pixel = imagecolorsforindex($im, imagecolorat($im, $x, $y));
-            $intensity = H60BRainIntelligence::classifySourcePixel(
-                (int)$pixel['red'],
-                (int)$pixel['green'],
-                (int)$pixel['blue'],
-                (int)$pixel['alpha']
-            );
-            // Keep only pixels the Rain Intelligence engine independently
-            // recognises as >=0.2 mm/h H60B precipitation. Opaque labels,
-            // backgrounds and unknown colours must never become fake light rain.
-            if ($intensity === null) continue;
-            [$r, $g, $b] = $colours[$intensity];
-            imagesetpixel($out, $x, $y, imagecolorallocatealpha($out, $r, $g, $b, (int)$pixel['alpha']));
-        }
-    }
-    ob_start(); imagepng($out); $result = ob_get_clean();
-    imagedestroy($im); imagedestroy($out);
-    return is_string($result) ? $result : null;
-};
-
 // Build a cloud-only overlay from the EUMETSAT classification mask and
 // Natural Colour Enhanced RGB. Clear land and sea are both fully transparent;
 // cloud pixels retain their real satellite RGB and share one opacity control.
@@ -248,6 +213,22 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
     return is_string($result) && substr($result, 0, 8) === "\x89PNG\r\n\x1a\n" ? $result : null;
 };
 
+$makeTransparentRainTile = static function (int $size): string {
+    $image = imagecreatetruecolor($size, $size);
+    if ($image === false) throw new RuntimeException('Could not allocate a transparent native-rain tile.');
+    imagealphablending($image, false);
+    imagesavealpha($image, true);
+    imagefill($image, 0, 0, imagecolorallocatealpha($image, 0, 0, 0, 127));
+    ob_start();
+    imagepng($image);
+    $png = ob_get_clean();
+    imagedestroy($image);
+    if (!is_string($png) || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+        throw new RuntimeException('Could not encode a transparent rainfall tile.');
+    }
+    return $png;
+};
+
 // Fetch Natural Colour Enhanced RGB on the exact same Web Mercator tile bounds
 // as the cloud mask. A missing RGB tile is a preparation failure, never a fake mask.
 $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y) use (&$downloadedTileRequests, &$downloadedBytes): ?string {
@@ -344,6 +325,21 @@ foreach ($locations as $locationId) {
         count($schedule['frames']) !== $expectedFrameCount) {
         $reason = is_array($schedule) ? trim((string)($schedule['error'] ?? '')) : '';
         throw new RuntimeException('The EUMETSAT API did not return the expected complete observed frame set for Location ' . $locationId . '.' . ($reason !== '' ? ' ' . $reason : ''));
+    }
+    // Rainfall for every published satellite frame must come from the exact
+    // timestamped native NetCDF observation. Never substitute WMS RGB or a
+    // nearby/stale NetCDF frame when the exact observation is unavailable.
+    $nativeGridPathsByTime = [];
+    $nativeGridFingerprintsByTime = [];
+    foreach ($schedule['frames'] as $nativeFrame) {
+        $nativeTime = (string)($nativeFrame['time'] ?? '');
+        $nativePath = H60BNativeGridArchive::pathForObservation($nativeTime, $prefetchCacheRoot);
+        $fingerprint = is_string($nativePath) ? hash_file('sha256', $nativePath) : '';
+        if (!is_string($fingerprint)) {
+            throw new RuntimeException('Could not fingerprint the native H60B NetCDF observation ' . $nativeTime . '.');
+        }
+        $nativeGridPathsByTime[$nativeTime] = $nativePath;
+        $nativeGridFingerprintsByTime[$nativeTime] = $fingerprint;
     }
     $diagnostics = is_array($schedule['diagnostics'] ?? null) ? $schedule['diagnostics'] : [];
     $latestByLayer = is_array($diagnostics['latestByLayer'] ?? null) ? $diagnostics['latestByLayer'] : [];
@@ -521,8 +517,8 @@ foreach ($locations as $locationId) {
     $frameWork = [];
     $recolourWork = [];
 
-    // PASS 1: download every missing/outdated source tile for every selected
-    // frame, sequentially. No GD image processing is allowed in this pass.
+    // PASS 1: download missing cloud-mask and Natural Colour RGB tiles sequentially.
+    // Rainfall comes from the timestamp-matched native NetCDF archive in PASS 2.
     foreach ($schedule['frames'] as $frame) {
         $time = (string)($frame['time'] ?? '');
         $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $time, new DateTimeZone('UTC'));
@@ -535,7 +531,7 @@ foreach ($locations as $locationId) {
             'cloud_satellite_complete' => true,
         ];
 
-        foreach (['precipitation' => 'msg_fes:h60b', 'cloud_cover' => 'msg_fes:clm'] as $variable => $layer) {
+        foreach (['precipitation' => null, 'cloud_cover' => 'msg_fes:clm'] as $variable => $layer) {
             foreach ($tileCoverage as $coverage) {
                 $z = (int)$coverage['zoom'];
                 $count = 1 << $z;
@@ -558,12 +554,10 @@ foreach ($locations as $locationId) {
                         }
                         $path = $directory . '/' . $y . '.png';
                         $cloudColourMarker = $path . '.cloud-colour-v12';
-                        $precipitationColourMarker = $path . '.precip-colour-v2';
+                        $precipitationColourMarker = $path . '.precip-netcdf-v1';
+                        $nativeFingerprint = (string)($nativeGridFingerprintsByTime[$time] ?? '');
                         $expectedTilePixels = $variable === 'precipitation' ? 1024 : 512;
                         $cachedImageSize = is_file($path) ? @getimagesize($path) : false;
-                        $cachedRawImageSize = $variable === 'precipitation' && is_file($path . '.raw-source.png')
-                            ? @getimagesize($path . '.raw-source.png')
-                            : false;
                         $cachedTileReady = is_file($path) && filesize($path) > 8 &&
                             file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
                             is_array($cachedImageSize) &&
@@ -572,12 +566,8 @@ foreach ($locations as $locationId) {
                             ($variable !== 'cloud_cover' || is_file($cloudColourMarker)) &&
                             ($variable !== 'precipitation' || (
                                 is_file($precipitationColourMarker) &&
-                                is_file($path . '.raw-source.png') &&
-                                (int)(filesize($path . '.raw-source.png') ?: 0) > 8 &&
-                                file_get_contents($path . '.raw-source.png', false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
-                                is_array($cachedRawImageSize) &&
-                                (int)$cachedRawImageSize[0] === 1024 &&
-                                (int)$cachedRawImageSize[1] === 1024
+                                trim((string)@file_get_contents($precipitationColourMarker)) ===
+                                    ($nativeFingerprint !== '' ? 'netcdf-v1:' . $nativeFingerprint : 'netcdf-unavailable-v1')
                             ));
 
                         if (!$cachedTileReady) {
@@ -592,7 +582,7 @@ foreach ($locations as $locationId) {
                                 return is_array($size) && (int)$size[0] === $pixels && (int)$size[1] === $pixels;
                             };
 
-                            if (!$rawValid($rawPath, $expectedTilePixels)) {
+                            if ($variable === 'cloud_cover' && !$rawValid($rawPath, $expectedTilePixels)) {
                                 $world = 20037508.342789244;
                                 $span = (2.0 * $world) / $count;
                                 $minX = -$world + $x * $span;
@@ -661,6 +651,8 @@ foreach ($locations as $locationId) {
                             $recolourWork[] = [
                                 'time' => $time, 'variable' => $variable, 'path' => $path,
                                 'raw_path' => $rawPath, 'satellite_raw_path' => $satelliteRawPath,
+                                'native_grid_path' => $nativeGridPathsByTime[$time],
+                                'native_grid_fingerprint' => $nativeGridFingerprintsByTime[$time],
                                 'time_string' => $time, 'z' => $z, 'x' => $x, 'y' => $y,
                             ];
                             $frameWork[$time]['content_changed'] = true;
@@ -687,20 +679,49 @@ foreach ($locations as $locationId) {
     $locationProgress['recoloured_tiles'] = 0;
     $publishTileProgress();
 
+    $nativeRenderedTilesByTime = [];
     foreach ($recolourWork as $work) {
         $time = $work['time'];
         $variable = $work['variable'];
         $path = $work['path'];
         $z = (int)$work['z']; $x = (int)$work['x']; $y = (int)$work['y'];
-        $rawPng = is_file($work['raw_path']) ? file_get_contents($work['raw_path']) : false;
-        if (!is_string($rawPng) || substr($rawPng, 0, 8) !== "\x89PNG\r\n\x1a\n") {
-            throw new RuntimeException('Staged raw source PNG is missing or invalid for ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
-        }
-
         if ($variable === 'precipitation') {
-            $recoloured = $recolourPrecipitation($rawPng);
-            if ($recoloured === null) throw new RuntimeException('H60B precipitation recolouring failed for tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
+            $nativeTileKey = $z . '/' . $x . '/' . $y;
+            if (is_string($work['native_grid_path'] ?? null)) {
+                if (!isset($nativeRenderedTilesByTime[$time])) {
+                    $requestedNativeTiles = [];
+                    foreach ($tileCoverage as $coverage) {
+                        for ($tileX = (int)$coverage['xMin']; $tileX <= (int)$coverage['xMax']; $tileX++) {
+                            for ($tileY = (int)$coverage['yMin']; $tileY <= (int)$coverage['yMax']; $tileY++) {
+                                $requestedNativeTiles[] = [
+                                    'z' => (int)$coverage['zoom'],
+                                    'x' => $tileX,
+                                    'y' => $tileY,
+                                ];
+                            }
+                        }
+                    }
+                    $nativeRenderedTilesByTime[$time] = H60BNativeGrid::renderTiles(
+                        (string)$work['native_grid_path'],
+                        $requestedNativeTiles,
+                        2,
+                        1024
+                    );
+                }
+                $recoloured = $nativeRenderedTilesByTime[$time][$nativeTileKey] ?? null;
+            } else {
+                // Keep the cloud animation available, but do not mislabel a
+                // missing native rainfall observation as a dry frame.
+                $recoloured = $makeTransparentRainTile(1024);
+            }
+            if (!is_string($recoloured) || substr($recoloured, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+                throw new RuntimeException('Native H60B NetCDF renderer did not produce tile ' . $time . ' ' . $nativeTileKey . '.');
+            }
         } else {
+            $rawPng = is_file($work['raw_path']) ? file_get_contents($work['raw_path']) : false;
+            if (!is_string($rawPng) || substr($rawPng, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+                throw new RuntimeException('Staged raw cloud source PNG is missing or invalid for ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
+            }
             $satellitePng = is_file($work['satellite_raw_path']) ? file_get_contents($work['satellite_raw_path']) : false;
             if (!is_string($satellitePng) || substr($satellitePng, 0, 8) !== "\x89PNG\r\n\x1a\n") {
                 throw new RuntimeException('Staged Natural Colour RGB PNG is missing or invalid for cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
@@ -717,13 +738,14 @@ foreach ($locations as $locationId) {
             throw new RuntimeException('Could not atomically store recoloured EUMETSAT observation tile.');
         }
         if ($variable === 'precipitation') {
-            file_put_contents($path . '.precip-colour-v2', 'v2', LOCK_EX);
+            file_put_contents($path . '.precip-netcdf-v1', 'netcdf-v1:' . (string)$work['native_grid_fingerprint'], LOCK_EX);
+            @unlink($path . '.precip-colour-v2');
         } else {
             file_put_contents($path . '.cloud-colour-v12', 'v12', LOCK_EX);
         }
-        // Retain original H60B precipitation pixels for Rain Intelligence.
-        // Cloud source and satellite RGB are still disposable after recolouring.
-        if ($variable !== 'precipitation') @unlink($work['raw_path']);
+        // Native NetCDF is the rainfall source for both map and radar; raw WMS
+        // precipitation images are never retained or consumed as rainfall data.
+        @unlink($work['raw_path']);
         @unlink($work['satellite_raw_path']);
         $locationProgress['frame'] = $time;
         $locationProgress['layer'] = $variable;
@@ -772,12 +794,17 @@ foreach ($locations as $locationId) {
         $publishTileProgress();
         $cloudStyleVersion = $cloudSatelliteComplete ? 12 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
+        $nativeFingerprint = (string)($nativeGridFingerprintsByTime[$time] ?? '');
         $previousMarkerMatches = is_array($previousMarker) &&
             ($previousMarker['time'] ?? '') === $time &&
             ($previousMarker['bounds'] ?? null) === $bounds &&
             (int)($previousMarker['minZoom'] ?? 0) === 2 &&
             (int)($previousMarker['maxZoom'] ?? 0) === 2 &&
             (int)($previousMarker['cloudStyleVersion'] ?? 0) === $cloudStyleVersion &&
+            ($previousMarker['rainfallSource'] ?? '') === 'H60B native NetCDF' &&
+            (float)($previousMarker['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2 &&
+            (bool)($previousMarker['precipitationAvailable'] ?? false) === ($nativeFingerprint !== '') &&
+            ($previousMarker['nativeGridSha256'] ?? '') === $nativeFingerprint &&
             !empty($previousMarker['preparedAt']);
         $preparedAt = !$frameContentChanged && $previousMarkerMatches
             ? (string)$previousMarker['preparedAt']
@@ -785,6 +812,11 @@ foreach ($locations as $locationId) {
         $markerData = [
             'time' => $time, 'bounds' => $bounds, 'preparedAt' => $preparedAt,
             'minZoom' => 2, 'maxZoom' => 2, 'cloudStyleVersion' => $cloudStyleVersion,
+            'rainfallSource' => 'H60B native NetCDF',
+            'rainfallThresholdMmPerHour' => 0.2,
+            'precipitationAvailable' => $nativeFingerprint !== '',
+            'precipitationSource' => $nativeFingerprint !== '' ? 'H60B native NetCDF' : null,
+            'nativeGridSha256' => $nativeFingerprint,
         ];
         $tmp = $marker . '.' . bin2hex(random_bytes(5)) . '.tmp';
         $encoded = json_encode($markerData, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -810,13 +842,22 @@ foreach ($locations as $locationId) {
             ($verifiedData['time'] ?? null) !== $verifiedTime ||
             ($verifiedData['bounds'] ?? null) !== $bounds ||
             (int)($verifiedData['minZoom'] ?? 0) !== 2 ||
-            (int)($verifiedData['maxZoom'] ?? 0) !== 2) {
+            (int)($verifiedData['maxZoom'] ?? 0) !== 2 ||
+            ($verifiedData['rainfallSource'] ?? '') !== 'H60B native NetCDF' ||
+            (float)($verifiedData['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
+            (bool)($verifiedData['precipitationAvailable'] ?? false) !== ((string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '') !== '') ||
+            ($verifiedData['nativeGridSha256'] ?? '') !== (string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '')) {
             throw new RuntimeException('Location ' . $locationId . ' is missing a valid prepared marker for observed frame ' . $verifiedTime . '.');
         }
         $verifiedPreparedFrames[] = $verifiedTime;
         $verifiedEndpointFrames[] = [
             'time' => $verifiedTime,
             'preparedAt' => (string)($verifiedData['preparedAt'] ?? ''),
+            'rainfallSource' => (string)$verifiedData['rainfallSource'],
+            'rainfallThresholdMmPerHour' => 0.2,
+            'precipitationAvailable' => (bool)$verifiedData['precipitationAvailable'],
+            'precipitationSource' => $verifiedData['precipitationSource'] ?? null,
+            'nativeGridSha256' => (string)$verifiedData['nativeGridSha256'],
         ];
     }
     $prefetchDiagnostics[$locationId]['preparedFrameCount'] = count($verifiedPreparedFrames);
@@ -835,6 +876,8 @@ foreach ($locations as $locationId) {
         'maxZoom' => 2,
         'cadence' => $scheduleCadence,
         'expectedFrameCount' => $expectedFrameCount,
+        'rainfallSource' => 'H60B native NetCDF',
+        'rainfallThresholdMmPerHour' => 0.2,
         'frames' => $verifiedEndpointFrames,
         'publishedAt' => gmdate('c'),
     ];

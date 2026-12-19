@@ -6,6 +6,7 @@ import gzip
 import json
 import re
 import struct
+import shutil
 from pathlib import Path
 
 import numpy as np
@@ -101,17 +102,20 @@ def main() -> int:
                     -1.0
                 ).astype(np.float32)
 
+            observation_name = observed.strftime("%Y%m%dT%H%MZ") + ".h60b.gz"
+            observation_path = args.out / observation_name
             raw_path = args.out / "latest.h60b"
             gz_path = args.out / "latest.h60b.gz"
             with raw_path.open("wb") as output:
                 output.write(MAGIC)
                 output.write(struct.pack("<QI", epoch, len(records)))
                 output.write(records.tobytes(order="C"))
-            with raw_path.open("rb") as source, gz_path.open("wb") as raw_gz:
+            with raw_path.open("rb") as source, observation_path.open("wb") as raw_gz:
                 with gzip.GzipFile(fileobj=raw_gz, mode="wb", compresslevel=6, mtime=0) as compressed:
                     while chunk := source.read(1024 * 1024):
                         compressed.write(chunk)
             raw_path.unlink(missing_ok=True)
+            shutil.copyfile(observation_path, gz_path)
 
             metadata = {
                 "source": "H-SAF H60B native NetCDF",
@@ -126,6 +130,7 @@ def main() -> int:
                 "quality_units": "%",
                 "quality_filter": "qind >= 0; missing qind pixels excluded",
                 "binary_file": gz_path.name,
+                "observation_binary_file": observation_path.name,
                 "binary_format": "GIQH60B1 | uint64_le unix_timestamp | uint32_le count | repeated float32_le latitude, longitude, rr_mm_h, qind_percent",
                 "acknowledgement": "H-SAF operated by EUMETSAT (Darmstadt, Germany); H-SAF data used under CC-BY-4.0.",
             }

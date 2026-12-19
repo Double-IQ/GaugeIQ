@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - "ops/observed-feed-refresh.txt"
+      - "app/H60BNativeGridArchive.php"
+      - "tools/h60b-inspect/**"
+      - ".github/workflows/h60b-inspect.yml"
   schedule:
     # Poll every 15 minutes, offset from the hour to avoid the busiest scheduler boundary.
     - cron: "8,23,38,53 * * * *"
@@ -20,7 +23,7 @@ permissions:
 jobs:
   inspect:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       HSAF_FTP_USER: ${{ secrets.HSAF_FTP_USER }}
       HSAF_FTP_PASSWORD: ${{ secrets.HSAF_FTP_PASSWORD }}
@@ -41,12 +44,26 @@ jobs:
           test -n "$HSAF_FTP_USER" || { echo "::error::Repository secret HSAF_FTP_USER is missing"; exit 1; }
           test -n "$HSAF_FTP_PASSWORD" || { echo "::error::Repository secret HSAF_FTP_PASSWORD is missing"; exit 1; }
 
-      - name: Download latest H60B sample
-        run: python tools/h60b-inspect/fetch_h60b_sample.py --out storage/h60b-test
+      - name: Determine whether native H60B history needs backfilling
+        id: archive
+        run: |
+          set -euo pipefail
+          manifest="$(curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/h60b-data/manifest.json" || printf '{"frames":[] }')"
+          frame_count="$(jq '.frames | length' <<< "$manifest")"
+          if (( frame_count < 4 )); then
+            echo "count=8" >> "$GITHUB_OUTPUT"
+            echo "Backfilling the recent H60B history ($frame_count frames currently archived)."
+          else
+            echo "count=1" >> "$GITHUB_OUTPUT"
+            echo "Only the newest H60B observation is required."
+          fi
+
+      - name: Download newest H60B observations
+        run: python tools/h60b-inspect/fetch_h60b_sample.py --out storage/h60b-test --count "${{ steps.archive.outputs.count }}"
 
       - name: Inspect gzip and NetCDF container
         run: |
-          sample="$(find storage/h60b-test -maxdepth 1 -type f -name '*.nc.gz' -print -quit)"
+          sample="$(find storage/h60b-test -maxdepth 1 -type f -name '*.nc.gz' -print | sort | tail -n1)"
           test -n "$sample" || { echo "::error::No downloaded H60B sample found"; exit 1; }
           echo "H60B_SAMPLE=$sample" >> "$GITHUB_ENV"
           python tools/h60b-inspect/inspect_h60b_gzip.py "$sample"
@@ -64,33 +81,92 @@ jobs:
       - name: Run structural, quality and projection checks
         run: python tools/h60b-inspect/test_h60b_sample.py "$H60B_SAMPLE"
 
-      - name: Export native H60B rainfall and quality grid
-        run: python tools/h60b-inspect/export_h60b_native_grid.py "$H60B_SAMPLE" --out storage/h60b-test/native
+      - name: Export timestamped native H60B rainfall and quality grids
+        run: |
+          set -euo pipefail
+          while IFS= read -r sample; do
+            python tools/h60b-inspect/export_h60b_native_grid.py "$sample" --out storage/h60b-test/native
+          done < <(find storage/h60b-test -maxdepth 1 -type f -name '*.nc.gz' -print | sort)
 
       - name: Verify native grid values against source wet pixels
         run: python tools/h60b-inspect/test_h60b_native_grid.py storage/h60b-test/native/latest.h60b.gz storage/h60b-test/wms-feature-info.json --latitude -32.9870 --longitude 27.9325
 
-      - name: Publish latest native grid for GaugeIQ production
+      - name: Publish timestamped native H60B observations for map and radar
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           current_source="$(jq -r '.source_file // empty' storage/h60b-test/native/latest.json)"
           published_source="$(curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/h60b-data/latest.json" | jq -r '.source_file // empty' || true)"
-          if [[ -n "$current_source" && "$current_source" == "$published_source" ]]; then
-            echo "No newer H60B source observation is available ($current_source); keeping the existing production grid."
+          published_frame_count="$(curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/h60b-data/manifest.json" | jq '.frames | length' || echo 0)"
+          if [[ -n "$current_source" && "$current_source" == "$published_source" && "$published_frame_count" -ge 4 ]]; then
+            echo "No newer H60B source observation is available ($current_source); native history is already populated."
             exit 0
           fi
+
+          observation_file="$(jq -r '.observation_binary_file // empty' storage/h60b-test/native/latest.json)"
+          test -n "$observation_file" || { echo "::error::Timestamped native H60B grid filename is missing"; exit 1; }
+          test -s "storage/h60b-test/native/$observation_file" || { echo "::error::Timestamped native H60B grid is missing"; exit 1; }
+
           publish_dir="$(mktemp -d)"
-          git -C "$publish_dir" init
-          git -C "$publish_dir" checkout --orphan h60b-data
+          archive_preserve="$(mktemp -d)"
+          git clone --depth 1 --branch h60b-data "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$publish_dir"
+          if [[ -d "$publish_dir/observations" ]]; then
+            cp -a "$publish_dir/observations/." "$archive_preserve/"
+          fi
+          git -C "$publish_dir" checkout --orphan h60b-data-next
+          # Start the orphan data branch clean, then restore the prior rolling
+          # archive before adding newly downloaded observations. Without this,
+          # each fresh H60B update would accidentally discard the older frames.
+          git -C "$publish_dir" clean -fdx
           git -C "$publish_dir" config user.name "GaugeIQ H60B Data Bot"
           git -C "$publish_dir" config user.email "actions@users.noreply.github.com"
+
+          mkdir -p "$publish_dir/observations"
+          cp -a "$archive_preserve/." "$publish_dir/observations/"
+          for observation_path in storage/h60b-test/native/*.h60b.gz; do
+            filename="$(basename "$observation_path")"
+            [[ "$filename" == "latest.h60b.gz" ]] && continue
+            cp "$observation_path" "$publish_dir/observations/$filename"
+          done
+          test -s "$publish_dir/observations/$observation_file" || { echo "::error::The newest timestamped H60B grid was not archived"; exit 1; }
           cp storage/h60b-test/native/latest.h60b.gz "$publish_dir/latest.h60b.gz"
           cp storage/h60b-test/native/latest.json "$publish_dir/latest.json"
-          git -C "$publish_dir" add latest.h60b.gz latest.json
-          git -C "$publish_dir" commit -m "Publish native H60B observation"
-          git -C "$publish_dir" remote add origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+
+          mapfile -t archived_frames < <(find "$publish_dir/observations" -maxdepth 1 -type f -name '*.h60b.gz' -printf '%f\n' | sort)
+          while (( ${#archived_frames[@]} > 8 )); do
+            rm -f "$publish_dir/observations/${archived_frames[0]}"
+            archived_frames=("${archived_frames[@]:1}")
+          done
+
+          python - "$publish_dir" <<'PY'
+          import json
+          import sys
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          root = Path(sys.argv[1])
+          files = sorted((root / "observations").glob("*.h60b.gz"), reverse=True)
+          frames = []
+          for path in files:
+              stamp = path.name.removesuffix(".h60b.gz")
+              observed = datetime.strptime(stamp, "%Y%m%dT%H%MZ").replace(tzinfo=timezone.utc)
+              frames.append({
+                  "time": observed.isoformat().replace("+00:00", "Z"),
+                  "file": f"observations/{path.name}",
+              })
+          manifest = {
+              "source": "H-SAF H60B native NetCDF",
+              "threshold_mm_per_hour": 0.2,
+              "quality_filter": "qind >= 0; missing qind pixels excluded",
+              "frames": frames,
+          }
+          (root / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          PY
+
+          git -C "$publish_dir" add -A
+          git -C "$publish_dir" commit -m "Publish native H60B observation archive"
+          git -C "$publish_dir" remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git -C "$publish_dir" push --force origin HEAD:h60b-data
 
       - name: Upload inspection results

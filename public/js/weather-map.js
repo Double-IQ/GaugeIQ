@@ -940,9 +940,12 @@ protocolOptions.fileReaderConfig = {
                 }
                 const frameTimestamp = typeof frame.time === 'number' ? frame.time : Date.parse(frame.time);
                 if (Number.isFinite(frameTimestamp) && displayedFrameLabel) {
+                    const rainfallLabel = frame.precipitationAvailable === true
+                        ? ' · NETCDF DATA'
+                        : ' · RAIN DATA UNAVAILABLE';
                     displayedFrameLabel.textContent = 'FRAME · ' + new Date(frameTimestamp).toLocaleTimeString('en-ZA', {
                         timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
-                    }) + ' SAST';
+                    }) + ' SAST' + rainfallLabel;
                 }
                 if (mapModeLabel) {
                     const timestamps = animationFrames
@@ -1234,6 +1237,9 @@ protocolOptions.fileReaderConfig = {
                 });
 
                 const variables = weatherVariables('precipitation_cloud_cover');
+                const variablesForFrame = frame => variables.filter(item =>
+                    item.variable !== 'precipitation' || frame.precipitationAvailable !== false
+                );
                 const buildPreparedTileUrl = (frame, item, z = 0, x = 0, y = 0) => {
                     const tileUrl = new URL('/api/weather-map-observation-tile.php', window.location.origin);
                     tileUrl.searchParams.set('time', frame.frameTime);
@@ -1294,7 +1300,7 @@ protocolOptions.fileReaderConfig = {
 
                 for (const frame of pastFrames) {
                     let failure = null;
-                    for (const item of variables) {
+                    for (const item of variablesForFrame(frame)) {
                         try {
                             const probeUrl = buildPreparedTileUrl(frame, item, probeZoom, probeX, probeY);
                             await verifyPreparedTile(probeUrl);
@@ -1318,7 +1324,7 @@ protocolOptions.fileReaderConfig = {
                 animationSequence = [...animationFrames];
                 const addFrameSources = frame => {
                     if (!frame || frame.sourceIds.length) return;
-                    variables.forEach((item, variableIndex) => {
+                    variablesForFrame(frame).forEach((item, variableIndex) => {
                         frame.loadAttempts = (frame.loadAttempts || 0) + (variableIndex === 0 ? 1 : 0);
                         frame.loadStartedAt = Date.now();
                         frame.loadError = null;

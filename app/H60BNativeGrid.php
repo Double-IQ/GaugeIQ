@@ -145,6 +145,158 @@ final class H60BNativeGrid
         }
     }
 
+
+    /**
+     * Render exact native NetCDF rainfall values into prepared Web Mercator PNG tiles.
+     * No WMS colours or interpolation are used. Only finite rr >= 0.2 mm/h
+     * with a valid non-negative qind value can paint a pixel.
+     *
+     * @param array<int, array{z:int,x:int,y:int}> $tiles
+     * @return array<string, string> PNG bytes keyed by "z/x/y"
+     */
+    public static function renderTiles(
+        string $gzipPath,
+        array $tiles,
+        int $zoom = 2,
+        int $size = 1024
+    ): array {
+        if (!function_exists('imagecreatetruecolor') || !function_exists('imagepng') ||
+            !function_exists('imagesetpixel') || !function_exists('imagecolorat')) {
+            throw new RuntimeException('PHP GD is required to render native H60B map tiles.');
+        }
+        if (!is_file($gzipPath) || !is_readable($gzipPath)) {
+            throw new RuntimeException('Native H60B grid is unavailable for map rendering.');
+        }
+        if ($zoom < 0 || $zoom > 20 || $size < 64 || $size > 2048) {
+            throw new InvalidArgumentException('Native H60B tile dimensions are unsupported.');
+        }
+
+        $tileCount = 1 << $zoom;
+        $images = [];
+        $colours = [
+            'light' => [0, 229, 255],
+            'moderate' => [166, 255, 0],
+            'heavy' => [255, 140, 0],
+            'very_heavy' => [255, 208, 0],
+            'extreme' => [255, 48, 48],
+        ];
+        $colourRanks = [];
+        foreach ($colours as $rank => $rgb) {
+            $colourRanks[($rgb[0] << 16) | ($rgb[1] << 8) | $rgb[2]] = match ($rank) {
+                'light' => 1, 'moderate' => 2, 'heavy' => 3,
+                'very_heavy' => 4, 'extreme' => 5,
+            };
+        }
+
+        foreach ($tiles as $tile) {
+            $z = (int)($tile['z'] ?? -1);
+            $x = (int)($tile['x'] ?? -1);
+            $y = (int)($tile['y'] ?? -1);
+            if ($z !== $zoom || $x < 0 || $x >= $tileCount || $y < 0 || $y >= $tileCount) {
+                throw new InvalidArgumentException('Native H60B tile coordinates are invalid.');
+            }
+            $key = $z . '/' . $x . '/' . $y;
+            if (isset($images[$key])) continue;
+            $image = imagecreatetruecolor($size, $size);
+            if ($image === false) throw new RuntimeException('Could not allocate a native H60B map tile.');
+            imagealphablending($image, false);
+            imagesavealpha($image, true);
+            imagefill($image, 0, 0, imagecolorallocatealpha($image, 0, 0, 0, 127));
+            $images[$key] = $image;
+        }
+
+        $stream = @gzopen($gzipPath, 'rb');
+        if ($stream === false) {
+            foreach ($images as $image) imagedestroy($image);
+            throw new RuntimeException('Could not open the native H60B grid for map rendering.');
+        }
+
+        try {
+            $header = self::readExact($stream, 20);
+            if (substr($header, 0, 8) !== self::MAGIC) {
+                throw new RuntimeException('Native H60B grid header is invalid.');
+            }
+            $headerValues = unpack('Ptimestamp/Vcount', substr($header, 8));
+            $timestamp = (int)($headerValues['timestamp'] ?? 0);
+            $count = (int)($headerValues['count'] ?? -1);
+            if ($timestamp <= 0 || $count < 0 || $count > 20000000) {
+                throw new RuntimeException('Native H60B grid header values are invalid.');
+            }
+
+            $worldPixels = $tileCount * $size;
+            $processed = 0;
+            while ($processed < $count) {
+                $batchCount = min(4096, $count - $processed);
+                $chunk = self::readExact($stream, $batchCount * self::RECORD_BYTES);
+                $values = unpack('g*', $chunk);
+                for ($offset = 1; $offset <= $batchCount * 4; $offset += 4) {
+                    $lat = (float)$values[$offset];
+                    $lon = (float)$values[$offset + 1];
+                    $rate = (float)$values[$offset + 2];
+                    $quality = (float)$values[$offset + 3];
+                    if (!is_finite($lat) || !is_finite($lon) || !is_finite($rate) ||
+                        !is_finite($quality) || $rate < 0.2 || $quality < 0.0 ||
+                        $lat < -85.05112878 || $lat > 85.05112878 ||
+                        $lon < -180.0 || $lon > 180.0) {
+                        continue;
+                    }
+
+                    $sinLatitude = sin(deg2rad($lat));
+                    $globalX = (($lon + 180.0) / 360.0) * $worldPixels;
+                    $globalY = (0.5 - log((1.0 + $sinLatitude) / (1.0 - $sinLatitude)) /
+                        (4.0 * M_PI)) * $worldPixels;
+                    if (!is_finite($globalX) || !is_finite($globalY) ||
+                        $globalX < 0.0 || $globalX >= $worldPixels ||
+                        $globalY < 0.0 || $globalY >= $worldPixels) {
+                        continue;
+                    }
+                    $tileX = (int)floor($globalX / $size);
+                    $tileY = (int)floor($globalY / $size);
+                    $key = $zoom . '/' . $tileX . '/' . $tileY;
+                    if (!isset($images[$key])) continue;
+                    $pixelX = max(0, min($size - 1, (int)floor($globalX - $tileX * $size)));
+                    $pixelY = max(0, min($size - 1, (int)floor($globalY - $tileY * $size)));
+
+                    $intensity = match (true) {
+                        $rate <= 1.0 => 'light',
+                        $rate <= 2.0 => 'moderate',
+                        $rate <= 5.0 => 'heavy',
+                        $rate <= 10.0 => 'very_heavy',
+                        default => 'extreme',
+                    };
+                    $rgb = $colours[$intensity];
+                    $packed = ($rgb[0] << 16) | ($rgb[1] << 8) | $rgb[2];
+                    $existing = imagecolorat($images[$key], $pixelX, $pixelY);
+                    $existingRgb = $existing & 0xFFFFFF;
+                    if (($colourRanks[$existingRgb] ?? 0) >= $colourRanks[$packed]) continue;
+                    $colour = imagecolorallocatealpha($images[$key], $rgb[0], $rgb[1], $rgb[2], 0);
+                    imagesetpixel($images[$key], $pixelX, $pixelY, $colour);
+                }
+                $processed += $batchCount;
+            }
+
+            $pngs = [];
+            foreach ($images as $key => $image) {
+                ob_start();
+                imagepng($image);
+                $png = ob_get_clean();
+                if (!is_string($png) || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+                    throw new RuntimeException('Native H60B map tile encoding failed.');
+                }
+                $pngs[$key] = $png;
+                imagedestroy($image);
+            }
+            return $pngs;
+        } catch (Throwable $error) {
+            foreach ($images as $image) {
+                if ($image instanceof GdImage) @imagedestroy($image);
+            }
+            throw $error;
+        } finally {
+            gzclose($stream);
+        }
+    }
+
     private static function readExact($stream, int $length): string
     {
         $data = '';

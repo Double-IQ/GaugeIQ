@@ -86,7 +86,11 @@ def main() -> int:
     parser.add_argument("--host", default=HOST)
     parser.add_argument("--remote-dir", default=None,
                         help="optional exact FTP directory; otherwise discover the H60B data folder")
+    parser.add_argument("--count", type=int, default=1,
+                        help="download this many newest observations (1-12), oldest first")
     args = parser.parse_args()
+    if args.count < 1 or args.count > 12:
+        parser.error("--count must be between 1 and 12")
 
     user = os.environ.get("HSAF_FTP_USER")
     password = os.environ.get("HSAF_FTP_PASSWORD")
@@ -95,6 +99,7 @@ def main() -> int:
 
     args.out.mkdir(parents=True, exist_ok=True)
     partial = None
+    saved: list[Path] = []
     for attempt in range(1, 4):
         try:
             with FTP(timeout=75) as ftp:
@@ -103,16 +108,21 @@ def main() -> int:
                 ftp.set_pasv(True)
                 remote_path, names = locate_product_directory(ftp, args.remote_dir)
                 print(f"Using H-SAF directory: {remote_path}")
-                samples = [n for n in names if n.lower().endswith(".nc.gz")]
+                samples = sorted(n for n in names if n.lower().endswith(".nc.gz"))
                 if not samples:
                     raise RuntimeError(f"No .nc.gz samples found in {remote_path}; visible entries: {', '.join(names[:40])}")
-                chosen = sorted(samples)[-1]
-                target = args.out / Path(chosen).name
-                partial = target.with_suffix(target.suffix + ".part")
-                print(f"Downloading {chosen} -> {target} (attempt {attempt}/3)")
-                with partial.open("wb") as handle:
-                    ftp.retrbinary(f"RETR {chosen}", handle.write, blocksize=1024 * 128)
-                partial.replace(target)
+                chosen_samples = samples[-args.count:]
+                for chosen in chosen_samples:
+                    target = args.out / Path(chosen).name
+                    partial = target.with_suffix(target.suffix + ".part")
+                    if target.is_file() and target.stat().st_size > 0:
+                        saved.append(target)
+                        continue
+                    print(f"Downloading {chosen} -> {target} (attempt {attempt}/3)")
+                    with partial.open("wb") as handle:
+                        ftp.retrbinary(f"RETR {chosen}", handle.write, blocksize=1024 * 128)
+                    partial.replace(target)
+                    saved.append(target)
                 break
         except all_errors as exc:
             if partial is not None:
@@ -124,7 +134,10 @@ def main() -> int:
             delay = attempt * 15
             print(f"H-SAF FTP attempt {attempt} failed ({type(exc).__name__}: {exc}); retrying in {delay}s")
             time.sleep(delay)
-    print(f"Saved: {target} ({target.stat().st_size:,} bytes)")
+    if not saved:
+        raise RuntimeError("H-SAF FTP returned no native observations.")
+    for path in saved:
+        print(f"Saved: {path} ({path.stat().st_size:,} bytes)")
     return 0
 
 
