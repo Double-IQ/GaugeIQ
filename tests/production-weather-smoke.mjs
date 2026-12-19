@@ -99,6 +99,8 @@ try {
   const dataText = await page.locator('#rainfallRadarScanData').textContent().catch(()=>null);
   let radarData=null; try { radarData=JSON.parse(dataText||'null'); } catch {}
   currentScan=radarData?.current;
+  check(radarData?.mode === 'forecast',
+    'Primary Rain Radar remains the combined forecast rather than the raw H60B observation');
   check(Boolean(currentScan && Number.isFinite(Date.parse(currentScan.time)) && Array.isArray(currentScan.rain_cells)),
     'Dashboard embeds a valid current combined Rain Radar scan');
 
