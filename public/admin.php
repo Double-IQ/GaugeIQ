@@ -5,6 +5,7 @@ require __DIR__ . '/../app/Database.php';
 require __DIR__ . '/../app/Schema.php';
 require __DIR__ . '/../app/AdminAuth.php';
 require __DIR__ . '/../app/Version.php';
+require_once __DIR__ . '/../app/H60BRainIntelligence.php';
 
 $config = require __DIR__ . '/../config/local.php';
 date_default_timezone_set('Africa/Johannesburg');
@@ -93,6 +94,24 @@ $monitorAge = $lastMonitorAt ? time() - (int)strtotime($lastMonitorAt) : null;
 $monitorHealthy = $monitorAge !== null && $monitorAge <= ($monitorCronMinutes * 60 * 1.5);
 $cronScript = realpath(__DIR__ . '/../cron/check-pressure.php') ?: (__DIR__ . '/../cron/check-pressure.php');
 $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
+
+// Show the actual native H60B observation and expose its independent refresh job.
+// The dashboard itself remains read-only; this job owns the database snapshot.
+$h60bSnapshotRaw = gaugeSetting($pdo, 'h60b_rain_intelligence');
+$h60bSnapshot = is_string($h60bSnapshotRaw) && $h60bSnapshotRaw !== ''
+    ? json_decode($h60bSnapshotRaw, true)
+    : null;
+$h60bObservedAt = is_array($h60bSnapshot)
+    ? (string)($h60bSnapshot['native_observation']['valid_at'] ?? '')
+    : '';
+$h60bUpdatedAt = is_array($h60bSnapshot) ? (string)($h60bSnapshot['updated_at'] ?? '') : '';
+$h60bHealth = H60BRainIntelligence::observationHealth($h60bObservedAt);
+$h60bRefreshScript = realpath(__DIR__ . '/../cron/check-h60b.php') ?: (__DIR__ . '/../cron/check-h60b.php');
+$h60bPhpBinary = is_file('/opt/cpanel/ea-php84/root/usr/bin/php')
+    ? '/opt/cpanel/ea-php84/root/usr/bin/php'
+    : '/usr/local/bin/php';
+$h60bCronCommand = $h60bPhpBinary . ' -q ' . escapeshellarg($h60bRefreshScript) .
+    ' >> ' . escapeshellarg(dirname(__DIR__) . '/h60b-cron.log') . ' 2>&1';
 ?>
 <!doctype html>
 <html lang="en">
@@ -200,6 +219,25 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
         <?php if ($secondMonitorError): ?><p class="admin-monitor-warning"><?= htmlspecialchars($secondMonitorError, ENT_QUOTES) ?></p><?php endif; ?>
     </div>
     <?php endif; ?>
+</section>
+
+<section class="admin-panel admin-monitor-panel" aria-labelledby="h60bRefreshTitle">
+    <div class="admin-panel-heading">
+        <div>
+            <p class="admin-kicker">NATIVE PRECIPITATION DATA</p>
+            <h2 id="h60bRefreshTitle">H60B Rain Radar refresh</h2>
+            <p class="admin-muted">This dedicated job refreshes the native NetCDF rainfall snapshot independently of the general weather monitor. Schedule it every 15 minutes so Rain Radar follows the H60B publisher.</p>
+        </div>
+        <span class="admin-status-pill <?= $h60bHealth['status'] === 'online' ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= h(strtoupper($h60bHealth['status'])) ?></span>
+    </div>
+    <div class="admin-metrics-grid">
+        <div class="admin-metric"><span>Latest native observation</span><strong><?= $h60bObservedAt !== '' && strtotime($h60bObservedAt) !== false ? h(gmdate('H:i', (int)strtotime($h60bObservedAt)) . ' UTC') : 'Not recorded' ?></strong><small><?= $h60bObservedAt !== '' && strtotime($h60bObservedAt) !== false ? h(gmdate('d M Y', (int)strtotime($h60bObservedAt))) : 'Waiting for a native H60B observation' ?></small></div>
+        <div class="admin-metric"><span>Snapshot last refreshed</span><strong><?= $h60bUpdatedAt !== '' && strtotime($h60bUpdatedAt) !== false ? h(gmdate('H:i', (int)strtotime($h60bUpdatedAt)) . ' UTC') : 'Not recorded' ?></strong><small><?= $h60bUpdatedAt !== '' && strtotime($h60bUpdatedAt) !== false ? h(gmdate('d M Y', (int)strtotime($h60bUpdatedAt))) : 'Dedicated refresh has not completed' ?></small></div>
+        <div class="admin-metric"><span>Observation age</span><strong><?= is_int($h60bHealth['age_seconds']) ? h((string)floor($h60bHealth['age_seconds'] / 60) . ' min') : 'Unknown' ?></strong><small>Measured from the satellite observation, not download time</small></div>
+    </div>
+    <p class="admin-muted">Add this command as a separate cPanel Cron Job with schedule <code>*/15 * * * *</code>:</p>
+    <p class="admin-cron-command"><code><?= h($h60bCronCommand) ?></code></p>
+    <p class="admin-muted">The job uses a shared lock with the main monitor, so the two refresh paths cannot write the H60B snapshot simultaneously. Log: <code>h60b-cron.log</code> in the GaugeIQ project folder.</p>
 </section>
 
     <section class="eumetsat-health-card" id="eumetsatHealth" aria-labelledby="eumetsatHealthTitle" aria-live="polite">
