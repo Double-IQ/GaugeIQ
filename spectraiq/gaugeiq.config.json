@@ -1,0 +1,83 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "GaugeIQ production satellite verification",
+  "baseUrl": "https://weather.bichet.co.za",
+  "timeoutMs": 20000,
+  "navigationTimeoutMs": 45000,
+  "failOnConsoleError": false,
+  "failOnPageError": true,
+  "failOnBadResponse": false,
+  "capture": {
+    "fullPage": false,
+    "onFailure": true,
+    "onSuccess": true
+  },
+  "checks": [
+    {
+      "name": "Dashboard responds",
+      "type": "http",
+      "path": "/",
+      "expectedStatus": 200
+    },
+    {
+      "name": "Prepared EUMETSAT frames API responds",
+      "type": "http",
+      "path": "/api/weather-map-frames.php",
+      "expectedStatus": 200
+    },
+    {
+      "name": "EUMETSAT prefetch status API responds",
+      "type": "http",
+      "path": "/api/weather-map-prefetch-status.php",
+      "expectedStatus": 200
+    },
+    {
+      "name": "Satellite map section is present",
+      "type": "visible",
+      "selector": "#weatherMapView"
+    },
+    {
+      "name": "Map renderer is visible",
+      "type": "visible",
+      "selector": "#map canvas",
+      "timeoutMs": 30000
+    },
+    {
+      "name": "Map server status is visible",
+      "type": "visible",
+      "selector": "#map-server-status"
+    },
+    {
+      "name": "Satellite feed delay indicator is present",
+      "type": "visible",
+      "selector": "#weatherMapFeedDelay"
+    },
+    {
+      "name": "Allow map and observation layers to initialise",
+      "type": "wait",
+      "ms": 10000
+    },
+    {
+      "name": "Map server reports online",
+      "type": "text",
+      "selector": "#map-server-status",
+      "contains": "ONLINE",
+      "timeoutMs": 30000
+    },
+    {
+      "name": "Satellite animation advances inside the map viewport",
+      "type": "motion",
+      "selector": "#map canvas",
+      "expected": "continuous",
+      "expectedUpdateMs": 30000,
+      "durationMs": 30000,
+      "retainedScreenshots": 5,
+      "sampleIntervalMs": 2000,
+      "pixelThreshold": 24,
+      "changedRatioThreshold": 0.002,
+      "video": true,
+      "videoDurationMs": 30000,
+      "maxTimerDelayMs": 30000
+    }
+  ]
+}
