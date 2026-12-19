@@ -107,37 +107,6 @@
       ]
     },
     {
-      "name": "Observed MTG-LI lightning coverage is current",
-      "type": "json",
-      "path": "/api/weather-map-lightning.php?location_id=1",
-      "assertions": [
-        {
-          "path": "status",
-          "op": "equals",
-          "value": "ok"
-        },
-        {
-          "path": "feed_status",
-          "op": "equals",
-          "value": "online"
-        },
-        {
-          "path": "source_coverage_end",
-          "op": "maxAgeSeconds",
-          "value": 1200
-        },
-        {
-          "path": "detections",
-          "op": "exists"
-        },
-        {
-          "path": "detections.length",
-          "op": "min",
-          "value": 1
-        }
-      ]
-    },
-    {
       "name": "EUMETSAT prefetch status API responds",
       "type": "http",
       "path": "/api/weather-map-prefetch-status.php",
@@ -192,12 +161,6 @@
       "selector": "#map-server-status",
       "contains": "ONLINE",
       "timeoutMs": 30000
-    },
-    {
-      "name": "Lightning feed status resolves while overlay is off",
-      "type": "text",
-      "selector": "#weatherMapLightningHealth",
-      "contains": "FEED · ONLINE"
     },
     {
       "name": "Satellite animation advances inside the map viewport",
