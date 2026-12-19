@@ -1591,6 +1591,9 @@ protocolOptions.fileReaderConfig = {
             refreshLightningData();
             window.setInterval(refreshLightningData, 5 * 60 * 1000);
             window.setInterval(expireLightningDetections, 60 * 1000);
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') refreshLightningData();
+            });
 
             // Keep the latest single weather layer visible while the six-frame
             // animation is prepared sequentially. Once every frame is ready,
