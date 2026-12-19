@@ -35,8 +35,8 @@ assertNativeSatellite(str_contains($prefetch, 'H60BNativeGridArchive::pruneCache
 assertNativeSatellite(is_string($fetcher) && str_contains($fetcher, 'args.count > 20'), 'The H-SAF fetcher must support the full native history backfill.');
 assertNativeSatellite(is_string($publisher) && str_contains($publisher, 'archived_frames[@]} > 20'), 'The published H60B archive must retain the same 20-frame history.');
 assertNativeSatellite(str_contains($publisher, 'frame_count < 8'), 'The publisher should only repeat a bulk history backfill when fewer than eight recent observations remain.');
-assertNativeSatellite(str_contains($publisher, 'frame_count < 16') && str_contains($publisher, 'count=4'), 'The publisher should incrementally catch up the hourly fallback window before switching to single-frame updates.');
-assertNativeSatellite(is_string($publisher) && str_contains($publisher, 'frame_count < 16') && str_contains($publisher, 'echo "count=20"') && str_contains($publisher, '"$published_frame_count" -ge 16') && str_contains($publisher, '> 20'), 'The published native H60B archive must retain enough 15-minute frames for four hourly fallback observations.');
+assertNativeSatellite(str_contains($publisher, 'count=4') && str_contains($publisher, 'Refreshing the four newest observations'), 'Every rolling H60B publisher run must refresh four recent NetCDF frames so no 15-minute timestamps are skipped.');
+assertNativeSatellite(is_string($publisher) && str_contains($publisher, 'frame_count < 8') && str_contains($publisher, 'echo "count=20"') && str_contains($publisher, '"$published_frame_count" -ge 16') && str_contains($publisher, '> 20'), 'The published native H60B archive must bootstrap and retain enough 15-minute frames for four hourly fallback observations.');
 
 $cacheRoot = sys_get_temp_dir() . '/gaugeiq-native-cache-' . bin2hex(random_bytes(5));
 $observationDirectory = $cacheRoot . '/native/observations';
