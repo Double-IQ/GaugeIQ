@@ -1,0 +1,125 @@
+import { chromium } from 'playwright';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+
+const base = (process.env.GAUGEIQ_BASE_URL || 'https://weather.bichet.co.za').replace(/\/$/, '');
+const evidenceDir = path.resolve('artifacts/production-smoke');
+await fs.mkdir(evidenceDir, { recursive: true });
+
+const failures = [];
+const checks = [];
+const tileResponses = [];
+const browserErrors = [];
+const failedSameOriginResponses = [];
+const check = (condition, pass, fail = pass) => {
+  if (condition) { checks.push(pass); console.log('PASS ' + pass); }
+  else { failures.push(fail); console.error('FAIL ' + fail); }
+};
+
+const browser = await chromium.launch({ headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+page.on('pageerror', error => browserErrors.push(error.stack || error.message));
+page.on('console', message => { if (message.type() === 'error' && !message.text().includes('openmeteo-history-import.php')) browserErrors.push(message.text() + ' @ ' + JSON.stringify(message.location())); });
+page.on('response', response => {
+  const url = new URL(response.url());
+  if (url.origin === base && response.status() >= 400 && /weather-map-frames|weather-map-observation-tile|h60b-rain-intelligence|weather-map-proxy/.test(url.pathname)) failedSameOriginResponses.push({status:response.status(),url:response.url()});
+  if (url.pathname.endsWith('/api/weather-map-observation-tile.php')) tileResponses.push({
+    status:response.status(), contentType:response.headers()['content-type'] || '',
+    method:response.request().method(), variable:url.searchParams.get('variable'),
+    z:url.searchParams.get('z'), url:response.url()
+  });
+});
+
+let ageSeconds = null, renderedCells = 0, currentScan = null, frames = null;
+try {
+  const home = await page.goto(base + '/', { waitUntil:'domcontentloaded', timeout:60000 });
+  check(home?.status() === 200, 'Production dashboard responds HTTP 200');
+  await page.locator('#map').waitFor({state:'visible',timeout:30000});
+  await page.locator('.rainfall-radar-card').waitFor({state:'visible',timeout:30000});
+
+  const framesResponse = await page.request.get(base + '/api/weather-map-frames.php?location_id=1',{timeout:30000});
+  frames = await framesResponse.json().catch(()=>null);
+  check(framesResponse.status()===200 && frames?.source==='EUMETSAT' &&
+    frames?.sourceMode==='prepared-cache' && Array.isArray(frames.frames) && frames.frames.length===4 &&
+    frames.frames.every(frame=>frame.type==='past' && frame.serverProxy===true),
+    'Four complete prepared EUMETSAT observation frames are published');
+  const latestFrame = Array.isArray(frames?.frames) ? [...frames.frames].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))[0] : null;
+  check(Boolean(latestFrame?.time && Array.isArray(latestFrame.regionBounds) && latestFrame.regionBounds.length===4),
+    'Published observation frame includes timestamp and coverage bounds');
+
+  const deployedScriptPath = await page.locator('script[src*="weather-map.js"]').last().getAttribute('src');
+  const deployedScriptResponse = await page.request.get(new URL(deployedScriptPath, base).href, { timeout: 30000 });
+  const deployedScript = await deployedScriptResponse.text();
+  const deployedMaxZooms = [...deployedScript.matchAll(/maxzoom:\s*(\d+)/g)].map(match => Number(match[1]));
+  check(deployedScriptResponse.status() === 200 && deployedScript.includes('const probeZoom = 2') &&
+    deployedMaxZooms.length >= 3 && deployedMaxZooms.every(value => value === 2) &&
+    (deployedScript.match(/tileSize:\s*512/g) || []).length === 2 &&
+    /getElementById\(['"]map-animation-toggle['"]\)\s*\|\|\s*\{[^}]*addEventListener\(\)\s*\{\}/.test(deployedScript),
+    'Production is serving the corrected z2-only map script with 512px observed tiles and safe optional controls');
+
+  const hResponse = await page.request.get(base+'/api/h60b-rain-intelligence.php?location_id=1',{timeout:30000});
+  const h60b = await hResponse.json().catch(()=>null);
+  const validAt = Date.parse(h60b?.native_observation?.valid_at || '');
+  ageSeconds = Math.floor((Date.now()-validAt)/1000);
+  check(hResponse.status()===200 && h60b?.status==='ready' && h60b.numeric_rainfall_available===true &&
+    h60b.measurement_source==='native_netcdf' && Number.isFinite(validAt) && ageSeconds>=-900 && ageSeconds<=10800,
+    'Rain Radar API returns fresh native H60B numeric observations');
+
+  const dataText = await page.locator('#rainfallRadarScanData').textContent().catch(()=>null);
+  let radarData=null; try { radarData=JSON.parse(dataText||'null'); } catch {}
+  currentScan=radarData?.current;
+  check(Boolean(currentScan && Number.isFinite(Date.parse(currentScan.time)) && Array.isArray(currentScan.rain_cells)),
+    'Dashboard embeds a valid current H60B radar scan');
+
+  const radar=page.locator('.rainfall-radar-card');
+  if(await radar.evaluate(el=>el.classList.contains('is-compact'))) await page.locator('#radarCompactToggle').click();
+  await page.locator('.rainfall-radar-scope').waitFor({state:'visible',timeout:10000});
+  await page.locator('.rainfall-radar-sweep').waitFor({state:'attached',timeout:10000});
+  const range=page.locator('#rainfallRadarRangeButton');
+  check(await range.isDisabled() && (await range.textContent()).trim()==='50 KM',
+    'Rain Radar initialises at its fixed 50 km display range');
+  const expected=(currentScan?.rain_cells||[]).filter(cell=>
+    Number.isFinite(Number(cell.distance_km)) && Number(cell.distance_km)<=50 &&
+    ['light','moderate','heavy','very_heavy','extreme'].includes(String(cell.intensity))).length;
+  await page.waitForFunction(n=>document.querySelectorAll('#rainfallRadarEchoes .rainfall-radar-cell').length===n,expected,{timeout:10000});
+  renderedCells=await page.locator('#rainfallRadarEchoes .rainfall-radar-cell').count();
+  check(renderedCells===expected,'Radar renders the current H60B scan cells ('+renderedCells+')');
+  const emptyVisible=await page.locator('#rainfallRadarEmpty').isVisible().catch(()=>false);
+  check(renderedCells>0 || emptyVisible,'Radar visibly shows echoes or an explicit no-rain/out-of-range message');
+
+  await page.locator('#map').scrollIntoViewIfNeeded();
+  await page.locator('#map canvas.maplibregl-canvas').waitFor({state:'visible',timeout:30000});
+  await page.waitForFunction(()=>{const c=document.querySelector('#map canvas.maplibregl-canvas');return c&&c.width>0&&c.height>0;},null,{timeout:10000});
+  check(true,'Satellite map creates a visible MapLibre canvas');
+  await page.waitForTimeout(25000);
+  const pngTiles=tileResponses.filter(t=>t.status===200&&t.contentType.toLowerCase().includes('image/png')&&t.method==='GET'&&t.z==='2');
+  const products=new Set(pngTiles.map(t=>t.variable));
+  check(products.has('cloud_cover')&&products.has('precipitation'),'Browser downloads actual cloud and precipitation PNG tiles at zoom 2');
+  check(tileResponses.every(t=>t.z==='2'),'Browser never requests observation tiles above zoom 2');
+
+  if(latestFrame?.time){
+    const u=new URL(base+'/api/weather-map-observation-tile.php');
+    for(const [k,v] of Object.entries({time:latestFrame.time,location_id:'1',variable:'precipitation',z:'3',x:'4',y:'4'}))u.searchParams.set(k,v);
+    const rejected=await page.request.get(u.href,{timeout:30000});
+    check(rejected.status()===400,'Server rejects zoom-3 observation tile requests');
+  }
+  check(browserErrors.length===0,'No browser JavaScript/console errors',browserErrors.slice(0,8).join(' | ')||'Unexpected browser errors');
+  check(failedSameOriginResponses.length===0,'No failed same-origin page requests',JSON.stringify(failedSameOriginResponses.slice(0,8)));
+
+  await page.screenshot({path:path.join(evidenceDir,'dashboard.png'),fullPage:true});
+  await fs.writeFile(path.join(evidenceDir,'report.json'),JSON.stringify({
+    base,checkedAt:new Date().toISOString(),checks,failures,ageSeconds,
+    frames:frames?.frames?.map(f=>f.time)||[],tileResponses,browserErrors,failedSameOriginResponses,
+    radarCurrent:currentScan?{time:currentScan.time,cellCount:currentScan.rain_cells?.length||0}:null,
+    renderedRadarCells:renderedCells
+  },null,2));
+} catch(error) {
+  failures.push(error.stack||String(error)); console.error(error);
+  try{await page.screenshot({path:path.join(evidenceDir,'failure.png'),fullPage:true});}catch{}
+} finally { await browser.close(); }
+
+console.log('\n'+checks.length+' checks passed; '+failures.length+' failures.');
+if(failures.length){
+  await fs.writeFile(path.join(evidenceDir,'failure-report.json'),JSON.stringify({checks,failures,tileResponses,browserErrors,failedSameOriginResponses},null,2));
+  process.exitCode=1;
+}

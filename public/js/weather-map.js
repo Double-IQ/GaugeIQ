@@ -228,7 +228,7 @@ protocolOptions.fileReaderConfig = {
         const mapElement = document.getElementById('map');
         const status = document.getElementById('map-status');
         const serverStatus = document.getElementById('map-server-status');
-        const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {} };
+        const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {}, addEventListener() {} };
         const frameTimeLabel = document.getElementById('map-frame-time');
         const feedDelayLabel = document.getElementById('weatherMapFeedDelay');
         const mapModeLabel = document.getElementById('weatherMapMode');
@@ -1300,7 +1300,7 @@ protocolOptions.fileReaderConfig = {
                             sourceOptions = {
                                 type: 'raster',
                                 tiles: [tileUrl.href + '&z={z}&x={x}&y={y}'],
-                                tileSize: 256,
+                                tileSize: 512,
                                 bounds: weatherRegionBounds,
                                 minzoom: 2,
                                 maxzoom: 2
@@ -1497,7 +1497,7 @@ protocolOptions.fileReaderConfig = {
                 map.addSource(sourceId, {
                     type: 'raster',
                     tiles: [urls[index] + '&z={z}&x={x}&y={y}'],
-                    tileSize: 256,
+                    tileSize: 512,
                     bounds: weatherRegionBounds,
                     minzoom: 2,
                     maxzoom: 2

@@ -1,0 +1,61 @@
+name: Production weather map and rain radar browser test
+
+on:
+  workflow_run:
+    workflows: ["Publish production release from main"]
+    types: [completed]
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: gaugeiq-production-weather-smoke
+  cancel-in-progress: false
+
+jobs:
+  browser-smoke:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out GaugeIQ
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
+      - name: Test live production map and Rain Radar
+        env:
+          GAUGEIQ_BASE_URL: https://weather.bichet.co.za
+        run: |
+          for attempt in $(seq 1 9); do
+            echo "Production browser verification attempt ${attempt}/9"
+            if node tests/production-weather-smoke.mjs; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 9 ]; then
+              echo "Production has not completed deployment or a check is still failing; retrying in five minutes."
+              sleep 300
+            fi
+          done
+          echo "::error::Production weather map and Rain Radar did not pass verification after 40 minutes."
+          exit 1
+
+      - name: Save browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaugeiq-production-browser-evidence
+          path: artifacts/production-smoke/
+          if-no-files-found: warn
+          retention-days: 14
