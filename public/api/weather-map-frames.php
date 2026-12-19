@@ -30,6 +30,85 @@ try {
     if ($cacheRoot === '' || $cacheRoot[0] !== '/') throw new RuntimeException('Invalid weather-map cache directory.');
     $directory = rtrim($cacheRoot, '/') . '/eumetsat';
     if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) throw new RuntimeException('EUMETSAT cache directory is unavailable.');
+
+    // Public browsers consume only the atomically published, fully prepared
+    // frame set. They must not depend on a live WMS catalogue request: the
+    // prefetch worker owns catalogue discovery and only publishes after every
+    // PNG tile has been downloaded, processed and verified.
+    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
+        $preparedDirectory = $directory . '/prepared';
+        $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
+        $publishedSetPath = $preparedDirectory . '/published-set-' . $regionHash . '.json';
+        $publishedSetContents = is_file($publishedSetPath) ? file_get_contents($publishedSetPath) : false;
+        $publishedSet = is_string($publishedSetContents) ? json_decode($publishedSetContents, true) : null;
+        $publishedFrames = is_array($publishedSet['frames'] ?? null) ? $publishedSet['frames'] : [];
+        $publishedCadence = (string)($publishedSet['cadence'] ?? '');
+        $expectedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly-fallback'], true) ? 4 : 0;
+        if (!is_array($publishedSet) ||
+            ($publishedSet['bounds'] ?? null) !== $regionBounds ||
+            (int)($publishedSet['minZoom'] ?? 0) !== 2 ||
+            (int)($publishedSet['maxZoom'] ?? 0) !== 2 ||
+            $expectedCount !== 4 ||
+            count($publishedFrames) !== 4) {
+            throw new RuntimeException('No complete prepared EUMETSAT observation set is currently published.');
+        }
+
+        $frames = [];
+        $timestamps = [];
+        foreach ($publishedFrames as $slot => $publishedFrame) {
+            if (!is_array($publishedFrame)) throw new RuntimeException('The published EUMETSAT frame set is invalid.');
+            $time = (string)($publishedFrame['time'] ?? '');
+            $date = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $time, new DateTimeZone('UTC'));
+            if (!$date || $date->format('Y-m-d\\TH:i:s\\Z') !== $time) {
+                throw new RuntimeException('The published EUMETSAT frame timestamp is invalid.');
+            }
+            $markerPath = $preparedDirectory . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
+            $markerContents = is_file($markerPath) ? file_get_contents($markerPath) : false;
+            $marker = is_string($markerContents) ? json_decode($markerContents, true) : null;
+            if (!is_array($marker) ||
+                ($marker['time'] ?? null) !== $time ||
+                ($marker['bounds'] ?? null) !== $regionBounds ||
+                (int)($marker['minZoom'] ?? 0) !== 2 ||
+                (int)($marker['maxZoom'] ?? 0) !== 2 ||
+                trim((string)($marker['preparedAt'] ?? '')) === '' ||
+                (string)($publishedFrame['preparedAt'] ?? '') !== (string)$marker['preparedAt']) {
+                throw new RuntimeException('A published EUMETSAT frame is incomplete or its marker is invalid.');
+            }
+            $timestamps[] = $date->getTimestamp();
+            $frames[] = [
+                'slot' => (int)$slot,
+                'type' => 'past',
+                'time' => $time,
+                'source' => 'EUMETSAT MSG satellite observation',
+                'serverProxy' => true,
+                'regionBounds' => $regionBounds,
+                'preparedAt' => (string)$marker['preparedAt'],
+                'cloudStyleVersion' => (int)($marker['cloudStyleVersion'] ?? 0),
+            ];
+        }
+
+        $latestTimestamp = max($timestamps);
+        $latestTime = gmdate('Y-m-d\\TH:i:s\\Z', $latestTimestamp);
+        echo json_encode([
+            'source' => 'EUMETSAT',
+            'sourceMode' => 'prepared-cache',
+            'cadence' => $publishedCadence,
+            'cadenceIntervalMinutes' => $publishedCadence === 'approximately-30-minute' ? 30 : 60,
+            'frames' => $frames,
+            'refreshedAt' => gmdate('Y-m-d\\TH:i:s\\Z'),
+            'diagnostics' => [
+                // The prepared set contains only timestamps shared by all
+                // required products. Reporting that common timestamp for both
+                // feeds is conservative and never overstates freshness.
+                'latestByLayer' => ['msg_fes:clm' => $latestTime, 'msg_fes:h60b' => $latestTime],
+                'latestCommon' => $latestTime,
+                'latestCommonAgeMinutes' => max(0, (int)floor((time() - $latestTimestamp) / 60)),
+            ],
+            'serverProxy' => true,
+        ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        exit;
+    }
+
     $capabilitiesPath = $directory . '/wms-capabilities.xml';
     $capabilitiesLock = fopen($capabilitiesPath . '.lock', 'c');
     if ($capabilitiesLock === false || !flock($capabilitiesLock, LOCK_EX)) throw new RuntimeException('Could not lock the EUMETSAT catalogue cache.');
@@ -48,15 +127,7 @@ try {
             $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
             curl_close($ch);
             if (!is_string($xml) || $status !== 200 || stripos($xml, '<WMS_Capabilities') === false) {
-                // A public map request must not discard a complete, already
-                // published observation set because the upstream catalogue
-                // briefly failed. The scheduled prefetch remains strict: it
-                // must confirm the live catalogue before preparing new tiles.
-                if (defined('GAUGEIQ_EUMETSAT_PREFETCH') || !is_file($capabilitiesPath)) {
-                    throw new RuntimeException('The live EUMETSAT WMS catalogue could not be refreshed.');
-                }
-                error_log('GaugeIQ EUMETSAT catalogue refresh failed; serving the last cached catalogue for prepared observations.');
-                $xml = (string)file_get_contents($capabilitiesPath);
+                throw new RuntimeException('The live EUMETSAT WMS catalogue could not be refreshed.');
             }
             $tmp = $capabilitiesPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
             if (file_put_contents($tmp, $xml, LOCK_EX) !== strlen($xml) || !rename($tmp, $capabilitiesPath)) {
