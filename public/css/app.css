@@ -8311,3 +8311,4 @@ body.gaugeiq-menu-open{overflow:hidden}
  .rainfall-source-readouts>div{padding:6px}
  .rainfall-source-readouts strong{font-size:12px}
 }
+.rainfall-radar-readout-primary>small{display:block;width:100%;max-width:100%;color:var(--muted);font-size:10px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
