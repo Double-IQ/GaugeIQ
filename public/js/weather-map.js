@@ -1795,9 +1795,8 @@ protocolOptions.fileReaderConfig = {
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible') checkForNewObservationFrames();
         });
-        // Keep the animation running during map zoom and movement.
-        // MapLibre can render raster opacity changes while the viewport changes;
-        // pausing playback here made zooming appear to stop the animation.
+        // Keep the animation independent of the fixed map viewport.
+        // The map no longer supports user zoom or pan interactions.
         map.on('error', event => {
             const message = event?.error?.message || 'A map resource failed to load.';
             const sourceId = event?.sourceId || event?.source?.id || '';
