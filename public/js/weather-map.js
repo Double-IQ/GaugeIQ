@@ -414,9 +414,11 @@ protocolOptions.fileReaderConfig = {
                 // Feed health is independent of whether the user displays the
                 // lightning overlay. Keep the hidden source refreshed so the
                 // status badge never remains on CHECKING while the layer is OFF.
+                // Resolve feed health independently of vector-layer creation.
+                // A rendering problem must never leave the feed badge on CHECKING.
+                refreshLightningData();
                 if (!lightningSourceReady) addLightningLayers();
                 else applyLightningVisibility();
-                refreshLightningData();
                 if (lightningRefreshTimer === null) {
                     lightningRefreshTimer = window.setInterval(refreshLightningData, 5 * 60 * 1000);
                 }
@@ -493,7 +495,10 @@ protocolOptions.fileReaderConfig = {
             context.lineTo(18, 12);
             context.closePath();
             context.fill();
-            map.addImage('gaugeiq-lightning-bolt', iconCanvas, { sdf: true });
+            // Pass explicit pixel data to MapLibre. Its canvas-image overload can
+            // misread the backing dimensions on some mobile/browser combinations.
+            map.addImage('gaugeiq-lightning-bolt',
+                context.getImageData(0, 0, iconCanvas.width, iconCanvas.height), { sdf: true });
 
             map.addSource('gaugeiq-lightning-source', {
                 type: 'geojson',
@@ -610,7 +615,7 @@ protocolOptions.fileReaderConfig = {
         }
 
         async function refreshLightningData() {
-            if (!lightningSourceReady || document.visibilityState !== 'visible') return;
+            if (!mapStyleReady || document.visibilityState !== 'visible') return;
 
             // A suspended mobile tab can pause timers while its previous request
             // is still marked active. On resume, retire that request and start clean.
