@@ -1707,7 +1707,7 @@ if ($current && !empty($current['observed_at'])) {
                             <div><span>NEAREST H60B RATE</span><strong><?= is_numeric($h60bSourceFrame['nearest_rain_precipitation_mm_per_hour'] ?? null) ? number_format((float)$h60bSourceFrame['nearest_rain_precipitation_mm_per_hour'], 2) . ' mm/h' : '—' ?></strong></div>
                         </div>
                     </div>
-                    <p class="rainfall-source-note"><?= htmlspecialchars((string)($h60bModelNowcast['note'] ?? 'GaugeIQ projection of native H60B observations at ECMWF's 3-hour valid-time steps, across a 6-hour forecast horizon.'), ENT_QUOTES) ?></p>
+                    <p class="rainfall-source-note"><?= htmlspecialchars((string)($h60bModelNowcast['note'] ?? 'GaugeIQ projection of native H60B observations at the ECMWF 3-hour valid-time steps, across a 6-hour forecast horizon.'), ENT_QUOTES) ?></p>
                 </article>
             </div>
         </section>
