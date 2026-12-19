@@ -7,6 +7,7 @@
     const zone = root.dataset.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
     const validLocation = root.dataset.latitude.trim() !== '' && root.dataset.longitude.trim() !== '' && Number.isFinite(lat) && Number.isFinite(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180;
     const $ = id => document.getElementById(id);
+    const setText = (id, value) => { const node = $(id); if (node) node.textContent = String(value); };
     // Populate the tracker location independently of the 3D marker/WebGL render.
     const orbitLocationReadout = document.getElementById('mthOrbitLocation');
     if (orbitLocationReadout) {
@@ -1091,15 +1092,15 @@
             if (!station.name || !Array.isArray(extremesPayload.extremes)) {
                 if (status) status.textContent = 'INCOMPLETE STATION DATA';
                 if (message) message.textContent = 'The tide provider returned an incomplete station prediction.';
-                $('mthTideStation').textContent = 'INCOMPLETE STATION RESPONSE';
-                $('mthTideDistance').textContent = 'VERIFICATION FAILED';
+                setText('mthTideStation', 'INCOMPLETE STATION RESPONSE');
+                setText('mthTideDistance', 'VERIFICATION FAILED');
                 return;
             }
             if (Number.isFinite(distance) && distance > 150) {
                 if (status) status.textContent = 'NO SUITABLE COASTAL STATION';
                 if (message) message.textContent = 'The nearest prediction station is ' + Math.round(distance) + ' km away. Distant predictions are not presented as local.';
-                $('mthTideStation').textContent = 'STATION OUTSIDE LOCAL RANGE';
-                $('mthTideDistance').textContent = Math.round(distance) + ' KM AWAY';
+                setText('mthTideStation', 'STATION OUTSIDE LOCAL RANGE');
+                setText('mthTideDistance', Math.round(distance) + ' KM AWAY');
                 return;
             }
             const events = extremesPayload.extremes.map(event => ({...event,timestamp:Date.parse(event.time)}))
@@ -1110,8 +1111,8 @@
             if (!nextHigh && !nextLow) {
                 if (status) status.textContent = 'NO UPCOMING TIDE EVENTS';
                 if (message) message.textContent = 'The station did not return upcoming high or low water events.';
-                $('mthTideStation').textContent = station.name.toUpperCase();
-                $('mthTideDistance').textContent = Number.isFinite(distance) ? distance.toFixed(1) + ' KM FROM LOCATION' : 'NEAREST STATION';
+                setText('mthTideStation', station.name.toUpperCase());
+                setText('mthTideDistance', Number.isFinite(distance) ? distance.toFixed(1) + ' KM FROM LOCATION' : 'NEAREST STATION');
                 return;
             }
             const height = event => Number.isFinite(Number(event.level)) ? Number(event.level).toFixed(2) + ' m' : '—';
@@ -1121,8 +1122,8 @@
             $('mthNextLowTime').textContent = nextLow ? tideLocalTime(nextLow.timestamp) : 'NOT AVAILABLE';
             if (status) status.textContent = 'HARMONIC PREDICTIONS AVAILABLE';
             if (message) message.textContent = 'Upcoming high and low water from the nearest supported prediction station. Heights use that station’s chart datum.';
-            $('mthTideStation').textContent = station.name.toUpperCase();
-            $('mthTideDistance').textContent = Number.isFinite(distance) ? distance.toFixed(1) + ' KM FROM LOCATION' : 'NEAREST STATION';
+            setText('mthTideStation', station.name.toUpperCase());
+            setText('mthTideDistance', Number.isFinite(distance) ? distance.toFixed(1) + ' KM FROM LOCATION' : 'NEAREST STATION');
             root.querySelector('.mth-tides .mth-state-pending')?.classList.remove('mth-state-pending');
             const tideState = root.querySelector('.mth-tides .mth-section-state');
             if (tideState && tideState.textContent.includes('DATA LINK')) tideState.textContent = 'STATION LINKED';
@@ -1130,8 +1131,8 @@
             tideLog('EXTREMES HANDLER FAILED', error?.stack || error?.message || String(error));
             if (status) status.textContent = 'TIDE DATA UNAVAILABLE';
             if (message) message.textContent = 'Nearby high/low tide events could not be loaded. ' + (error?.message || 'Please try again later.');
-            $('mthTideStation').textContent = 'NO VERIFIED STATION DATA';
-            $('mthTideDistance').textContent = 'PREDICTION OFFLINE';
+            setText('mthTideStation', 'NO VERIFIED STATION DATA');
+            setText('mthTideDistance', 'PREDICTION OFFLINE');
         });
 
         // Render the 24-hour curve independently of the high/low event readout.
@@ -1160,12 +1161,12 @@
         const message = $('mthTideMessage');
         if (status) if (status) status.textContent = 'TIDE DATA UNAVAILABLE';
         if (message) if (message) message.textContent = 'A verified nearby prediction could not be loaded. ' + (error && error.message ? error.message : 'Please try again later.');
-        $('mthTideStation').textContent = 'NO VERIFIED STATION DATA';
-        $('mthTideDistance').textContent = 'PREDICTION OFFLINE';
+        setText('mthTideStation', 'NO VERIFIED STATION DATA');
+        setText('mthTideDistance', 'PREDICTION OFFLINE');
         setGraphUnavailable('A verified local tide curve could not be loaded. ' + (error && error.message ? error.message : 'Please try again later.'));
     });
 
     const nowSnapshotTimestamp = now.getTime();
     const nowText = new Intl.DateTimeFormat(undefined,{timeZone:zone,day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit',hour12:false});
-    root.querySelector('.mth-live').setAttribute('aria-label','Server snapshot generated ' + nowText.format(now));
+    root.querySelector('.mth-live')?.setAttribute('aria-label','Server snapshot generated ' + nowText.format(now));
 })();
