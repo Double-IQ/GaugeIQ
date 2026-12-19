@@ -117,7 +117,7 @@ foreach ($monitorLocationIds as $nowcastLocationId) {
             if (($h60bSnapshot['measurement_source'] ?? '') === 'native_netcdf' && $nativeValidAt !== '') {
                 printf("EUMETSAT H60B native rainfall refreshed (Location %d): observation %s.\n", $nowcastLocationId, $nativeValidAt);
             } else {
-                printf("EUMETSAT H60B native rainfall unavailable (Location %d): visual-only fallback retained.\n", $nowcastLocationId);
+                printf("EUMETSAT H60B native rainfall unavailable (Location %d): no WMS rainfall fallback is used.\n", $nowcastLocationId);
             }
         }
     } catch (Throwable $h60bError) {
