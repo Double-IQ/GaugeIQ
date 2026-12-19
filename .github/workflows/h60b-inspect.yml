@@ -2,6 +2,10 @@ name: H-SAF H60B inspection
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ops/observed-feed-refresh.txt"
   schedule:
     # Poll every 15 minutes so a delayed or dropped GitHub schedule does not leave
     # the observation feed waiting for the next half-hour boundary.
