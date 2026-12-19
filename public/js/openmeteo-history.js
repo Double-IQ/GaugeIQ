@@ -2,6 +2,7 @@
     'use strict';
 
     document.querySelectorAll('[id^="historicalDatasetStatus"]').forEach(panel => {
+        if (panel.dataset.adminAuthorized !== '1') return;
         const csrf = panel.dataset.csrf || '';
         const start = panel.dataset.start || '';
         const end = panel.dataset.end || '';
