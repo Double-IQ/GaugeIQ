@@ -450,6 +450,7 @@ if ($current && !empty($current['observed_at'])) {
     // ECMWF remains a separate guidance input to the weighted confirmation engine.
     $h60bRadarActive = false;
     $eumetsatSourceOnline = false;
+    $eumetsatObservationHealth = ['status' => 'offline', 'age_seconds' => null];
     $h60bRadarMotion = [];
     try {
         $h60bKey = $locationId === 2 ? 'h60b_rain_intelligence_location_2' : 'h60b_rain_intelligence';
@@ -466,14 +467,17 @@ if ($current && !empty($current['observed_at'])) {
                 ? (string)($h60bSnapshot['native_observation']['valid_at'] ?? '')
                 : (string)($h60bSnapshot['updated_at'] ?? '');
         $h60bUpdated = strtotime($h60bFreshnessValue);
-        $eumetsatSourceOnline = is_array($h60bSnapshot) &&
+        $hasNativeH60B = is_array($h60bSnapshot) &&
             str_starts_with((string)($h60bSnapshot['source'] ?? ''), 'EUMETSAT H-SAF H60B') &&
             $h60bUpdated !== false &&
-            $h60bUpdated >= time() - 3 * 3600 &&
-            $h60bUpdated <= time() + 900 &&
             ($h60bSnapshot['numeric_rainfall_available'] ?? false) === true &&
             ($h60bSnapshot['measurement_source'] ?? '') === 'native_netcdf';
-        if ($eumetsatSourceOnline && is_array($h60bSnapshot['frames'] ?? null)) {
+        if ($hasNativeH60B) {
+            $eumetsatObservationHealth = H60BRainIntelligence::observationHealth($h60bFreshnessValue);
+        }
+        $eumetsatSourceOnline = $hasNativeH60B && $eumetsatObservationHealth['status'] === 'online';
+        $h60bSnapshotUsable = $hasNativeH60B && $eumetsatObservationHealth['status'] !== 'offline';
+        if ($h60bSnapshotUsable && is_array($h60bSnapshot['frames'] ?? null)) {
             $observedFrames = array_values(array_filter($h60bSnapshot['frames'], 'is_array'));
             usort($observedFrames, static fn(array $a, array $b): int =>
                 (strtotime((string)($b['time'] ?? '')) ?: 0) <=> (strtotime((string)($a['time'] ?? '')) ?: 0)
@@ -1492,19 +1496,16 @@ if ($current && !empty($current['observed_at'])) {
         }
         // Reapply the combined source-health label after the H60B radar display
         // setup, which otherwise marks an active observation as simply ONLINE.
-        if ($eumetsatSourceOnline && $ecmwfSourceOnline) {
-            $radarSystemStatus = 'online';
-            $radarSystemStatusLabel = 'ONLINE';
-        } elseif ($eumetsatSourceOnline) {
-            $radarSystemStatus = 'warning';
-            $radarSystemStatusLabel = 'ECMWF';
-        } elseif ($ecmwfSourceOnline) {
-            $radarSystemStatus = 'warning';
-            $radarSystemStatusLabel = 'EUMET';
-        } else {
-            $radarSystemStatus = 'offline';
-            $radarSystemStatusLabel = 'OFFLINE';
-        }
+        // Rain Radar health reflects only the age of its native H60B
+        // observation. ECMWF is guidance for confirmation, never a live-radar
+        // feed dependency and must not mask a delayed or missing H60B update.
+        $radarSystemStatus = match ($eumetsatObservationHealth['status']) {
+            'online' => 'online',
+            'delayed' => 'warning',
+            'stale' => 'stale',
+            default => 'offline',
+        };
+        $radarSystemStatusLabel = strtoupper((string)$eumetsatObservationHealth['status']);
         $frameLeadLabels = ['+3h', '+6h'];
         ?>
         <article class="card wind-hud-card rainfall-nowcast-card rainfall-radar-card<?= $radarInitiallyCompact ? ' is-compact' : '' ?>" data-status="<?= htmlspecialchars($nowcastStatus, ENT_QUOTES) ?>">
@@ -1615,8 +1616,8 @@ if ($current && !empty($current['observed_at'])) {
             </div>
             <?php endif; ?>
             <p class="rainfall-nowcast-footnote">
-                <?= $h60bRadarActive && $radarObservationAt !== false ? 'Observation ' . htmlspecialchars((new DateTimeImmutable('@' . $radarObservationAt))->setTimezone(new DateTimeZone($dashboardTimezone))->format('H:i'), ENT_QUOTES) . ' · ' : '' ?>
-                <?= $nowcastUpdatedAt !== false ? 'Imported ' . htmlspecialchars((new DateTimeImmutable('@' . $nowcastUpdatedAt))->setTimezone(new DateTimeZone($dashboardTimezone))->format('H:i'), ENT_QUOTES) . ' · ' : '' ?>
+                <?= $h60bRadarActive && $radarObservationAt !== false ? 'Observed ' . htmlspecialchars((new DateTimeImmutable('@' . $radarObservationAt))->setTimezone(new DateTimeZone($dashboardTimezone))->format('H:i'), ENT_QUOTES) . ' · ' . (int)floor(((int)($eumetsatObservationHealth['age_seconds'] ?? 0)) / 60) . ' min ago · ' : '' ?>
+                <?= $nowcastUpdatedAt !== false ? 'Processed ' . htmlspecialchars((new DateTimeImmutable('@' . $nowcastUpdatedAt))->setTimezone(new DateTimeZone($dashboardTimezone))->format('H:i'), ENT_QUOTES) . ' · ' : '' ?>
                 <?= $h60bRadarActive ? 'Observed EUMETSAT H-SAF H60B precipitation · categorical intensity · 50 km display range' : 'Waiting for observed EUMETSAT H-SAF H60B precipitation data' ?>
             </p>
             </div>
