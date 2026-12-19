@@ -814,12 +814,16 @@ foreach ($locations as $locationId) {
         $publishTileProgress();
         $cloudStyleVersion = $cloudSatelliteComplete ? 12 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
+        $nativeFingerprint = (string)($nativeGridFingerprintsByTime[$time] ?? '');
         $previousMarkerMatches = is_array($previousMarker) &&
             ($previousMarker['time'] ?? '') === $time &&
             ($previousMarker['bounds'] ?? null) === $bounds &&
             (int)($previousMarker['minZoom'] ?? 0) === 2 &&
             (int)($previousMarker['maxZoom'] ?? 0) === 2 &&
             (int)($previousMarker['cloudStyleVersion'] ?? 0) === $cloudStyleVersion &&
+            ($previousMarker['rainfallSource'] ?? '') === 'H60B native NetCDF' &&
+            (float)($previousMarker['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2 &&
+            ($previousMarker['nativeGridSha256'] ?? '') === $nativeFingerprint &&
             !empty($previousMarker['preparedAt']);
         $preparedAt = !$frameContentChanged && $previousMarkerMatches
             ? (string)$previousMarker['preparedAt']
@@ -827,6 +831,9 @@ foreach ($locations as $locationId) {
         $markerData = [
             'time' => $time, 'bounds' => $bounds, 'preparedAt' => $preparedAt,
             'minZoom' => 2, 'maxZoom' => 2, 'cloudStyleVersion' => $cloudStyleVersion,
+            'rainfallSource' => 'H60B native NetCDF',
+            'rainfallThresholdMmPerHour' => 0.2,
+            'nativeGridSha256' => $nativeFingerprint,
         ];
         $tmp = $marker . '.' . bin2hex(random_bytes(5)) . '.tmp';
         $encoded = json_encode($markerData, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
@@ -852,13 +859,19 @@ foreach ($locations as $locationId) {
             ($verifiedData['time'] ?? null) !== $verifiedTime ||
             ($verifiedData['bounds'] ?? null) !== $bounds ||
             (int)($verifiedData['minZoom'] ?? 0) !== 2 ||
-            (int)($verifiedData['maxZoom'] ?? 0) !== 2) {
+            (int)($verifiedData['maxZoom'] ?? 0) !== 2 ||
+            ($verifiedData['rainfallSource'] ?? '') !== 'H60B native NetCDF' ||
+            (float)($verifiedData['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
+            ($verifiedData['nativeGridSha256'] ?? '') !== (string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '')) {
             throw new RuntimeException('Location ' . $locationId . ' is missing a valid prepared marker for observed frame ' . $verifiedTime . '.');
         }
         $verifiedPreparedFrames[] = $verifiedTime;
         $verifiedEndpointFrames[] = [
             'time' => $verifiedTime,
             'preparedAt' => (string)($verifiedData['preparedAt'] ?? ''),
+            'rainfallSource' => (string)$verifiedData['rainfallSource'],
+            'rainfallThresholdMmPerHour' => 0.2,
+            'nativeGridSha256' => (string)$verifiedData['nativeGridSha256'],
         ];
     }
     $prefetchDiagnostics[$locationId]['preparedFrameCount'] = count($verifiedPreparedFrames);
@@ -877,6 +890,8 @@ foreach ($locations as $locationId) {
         'maxZoom' => 2,
         'cadence' => $scheduleCadence,
         'expectedFrameCount' => $expectedFrameCount,
+        'rainfallSource' => 'H60B native NetCDF',
+        'rainfallThresholdMmPerHour' => 0.2,
         'frames' => $verifiedEndpointFrames,
         'publishedAt' => gmdate('c'),
     ];
