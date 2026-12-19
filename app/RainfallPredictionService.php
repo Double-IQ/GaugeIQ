@@ -11,7 +11,8 @@ final class RainfallPredictionService
 {
     public const WET_THRESHOLD_MM_PER_HOUR = 0.2;
     public const OVERLAP_TOLERANCE_KM = 20.0;
-    public const MAX_LEAD_HOURS = 3.0;
+    public const MIN_LEAD_HOURS = 3.0;
+    public const MAX_LEAD_HOURS = 6.0;
     public const MAX_OBSERVATION_AGE_SECONDS = 5400;
 
     private const INTENSITIES = ['light', 'moderate', 'heavy', 'very_heavy', 'extreme'];
@@ -59,18 +60,38 @@ final class RainfallPredictionService
         if ($observationFresh && $motionReliable && is_array($latest)) {
             $observedCells = self::validH60bCells($latest['rain_cells'] ?? []);
 
-            // The independent H60B model gets its own fixed +1h/+2h/+3h
-            // projections; it does not depend on ECMWF being available.
-            for ($leadHour = 1; $leadHour <= (int)self::MAX_LEAD_HOURS; $leadHour++) {
-                $validAt = $observationTimestamp + ($leadHour * 3600);
-                if ($validAt <= $now) {
+            // Forecast comparisons use ECMWF's actual three-hour valid-time
+            // cadence and the six-hour model horizon, not arbitrary +1h/+2h
+            // snapshots. The independent H60B model remains separately labelled
+            // and is projected at those valid times without using ECMWF rain data.
+            $projectionTimes = [];
+            foreach ($ecmwfFrames as $ecmwfFrame) {
+                $validAt = strtotime((string)$ecmwfFrame['time']);
+                if ($validAt === false || $validAt <= $now || $validAt <= $observationTimestamp) {
                     continue;
                 }
-                $projected = self::projectCells($observedCells, $motion, (float)$leadHour, $targetLatitude, $targetLongitude);
-                $modelFrames[] = self::summariseFrame(gmdate('c', $validAt), $projected);
+                $leadHours = ($validAt - $observationTimestamp) / 3600.0;
+                if ($leadHours >= self::MIN_LEAD_HOURS && $leadHours <= self::MAX_LEAD_HOURS) {
+                    $projectionTimes[$validAt] = $leadHours;
+                }
+            }
+            // Keep the independent H60B forecast useful if ECMWF has no future
+            // frames available; its own projection does not require ECMWF.
+            if ($projectionTimes === []) {
+                foreach ([3.0, 6.0] as $leadHours) {
+                    $validAt = $observationTimestamp + (int)round($leadHours * 3600);
+                    if ($validAt > $now) {
+                        $projectionTimes[$validAt] = $leadHours;
+                    }
+                }
+            }
+            ksort($projectionTimes);
+            foreach ($projectionTimes as $validAt => $leadHours) {
+                $projected = self::projectCells($observedCells, $motion, $leadHours, $targetLatitude, $targetLongitude);
+                $modelFrames[] = self::summariseFrame(gmdate('c', (int)$validAt), $projected);
             }
 
-            // The combined predictor is evaluated only at the actual ECMWF
+            // The combined predictor is evaluated only at ECMWF's actual
             // forecast valid times, never against a neighbouring time step.
             foreach ($ecmwfFrames as $ecmwfFrame) {
                 $validAt = strtotime((string)$ecmwfFrame['time']);
@@ -78,7 +99,7 @@ final class RainfallPredictionService
                     continue;
                 }
                 $leadHours = ($validAt - $observationTimestamp) / 3600.0;
-                if ($leadHours <= 0.0 || $leadHours > self::MAX_LEAD_HOURS) {
+                if ($leadHours < self::MIN_LEAD_HOURS || $leadHours > self::MAX_LEAD_HOURS) {
                     continue;
                 }
                 $projected = self::projectCells($observedCells, $motion, $leadHours, $targetLatitude, $targetLongitude);
