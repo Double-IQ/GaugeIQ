@@ -45,6 +45,23 @@ jobs:
       - name: Install Chromium
         working-directory: .spectraiq
         run: npx playwright install --with-deps chromium
+      - name: Wait for the updated Rain Radar to reach production
+        env:
+          BASE_URL: https://weather.bichet.co.za
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..60}; do
+            PAGE="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE_URL/" || true)"
+            if grep -q 'GAUGEIQ RAIN RADAR' <<< "$PAGE" && grep -q 'INDEPENDENT SOURCE PREDICTIONS' <<< "$PAGE"; then
+              echo "The combined Rain Radar and independent source panels are live."
+              exit 0
+            fi
+            echo "Waiting for the GaugeIQ release to reach production ($attempt/60)..."
+            sleep 10
+          done
+          echo "Production has not received the new Rain Radar layout; browser verification cannot be signed off."
+          exit 1
       - name: Run GaugeIQ satellite verification
         run: node .spectraiq/src/cli.mjs --config spectraiq/gaugeiq.config.json --output spectraiq-evidence
       - name: Publish screenshots and verification report
