@@ -6,15 +6,6 @@ on:
     # Poll every 15 minutes so a delayed or dropped GitHub schedule does not leave
     # the observation feed waiting for the next half-hour boundary.
     - cron: "7,22,37,52 * * * *"
-  push:
-    branches:
-      - main
-    paths:
-      - "tools/h60b-inspect/**"
-      - "app/H60BRainAnalysisService.php"
-      - "app/H60BNativeGrid.php"
-      - "app/H60BRainIntelligence.php"
-      - ".github/workflows/h60b-inspect.yml"
 
 concurrency:
   group: hsaf-h60b-native-publish
