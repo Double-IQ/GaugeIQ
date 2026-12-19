@@ -46,6 +46,10 @@ try {
     frames?.sourceMode==='prepared-cache' && Array.isArray(frames.frames) && frames.frames.length===4 &&
     frames.frames.every(frame=>frame.type==='past' && frame.serverProxy===true),
     'Four complete prepared EUMETSAT observation frames are published');
+  check(Array.isArray(frames?.frames) && frames.frames.length===4 && frames.frames.every(frame=>
+    frame.precipitationAvailable===true && frame.precipitationSource==='H60B native NetCDF' &&
+    Number(frame.precipitationThresholdMmPerHour)===0.2),
+    'All four satellite precipitation frames use timestamp-matched native H60B NetCDF at the 0.2 mm/h threshold');
   const mapAgeMinutes = Number(frames?.diagnostics?.latestCommonAgeMinutes);
   check(Number.isFinite(mapAgeMinutes) && mapAgeMinutes >= 0 && mapAgeMinutes <= 120,
     'Latest common EUMETSAT map observation is no more than 120 minutes old',
