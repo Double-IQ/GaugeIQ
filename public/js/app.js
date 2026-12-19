@@ -2262,8 +2262,7 @@ async function updateNetworkDiagnostics() {
 updateNetworkDiagnostics();
 
 
-// Rain Radar scans use the latest and immediately preceding real H60B
-// observations. ECMWF forecast frames are not rendered as observed radar echoes.
+// The primary Rain Radar renders GaugeIQ's time-matched ECMWF + projected H60B forecast agreement.
 (() => {
     const dataNode = document.getElementById('rainfallRadarScanData');
     const echoes = document.getElementById('rainfallRadarEchoes');
@@ -2361,7 +2360,7 @@ updateNetworkDiagnostics();
             spot.setAttribute('filter', 'url(#rainfallRadarGlow)');
             spot.style.animationDelay = phase.toFixed(3) + 's';
             const title = document.createElementNS(svgNs, 'title');
-            title.textContent = intensity.replace('_', ' ') + ' H60B footprint at ' + distance.toFixed(1) + ' km';
+            title.textContent = intensity.replace('_', ' ') + (scans.mode === 'forecast' ? ' agreed forecast footprint at ' : ' H60B footprint at ') + distance.toFixed(1) + ' km';
             spot.appendChild(title);
             echoes.appendChild(spot);
             visibleCount++;
@@ -2372,11 +2371,11 @@ updateNetworkDiagnostics();
         const nearestWet = nearestWetValue === null || nearestWetValue === undefined || nearestWetValue === '' ? NaN : Number(nearestWetValue);
             const wetCount = Number(frame?.wet_pixels_within_600km || 0);
             const scanName = scanMode === 'current' ? 'latest' : 'previous';
-            empty.textContent = Number.isFinite(nearestWet) && nearestWet > range
-                ? 'Nearest classified precipitation is ' + Math.round(nearestWet) + ' km away, outside the ' + range + ' km radar display range.'
-                : (wetCount === 0
-                    ? 'No classified H60B precipitation detected within 600 km in the ' + scanName + ' observation.'
-                    : 'No classified H60B precipitation footprint within the ' + range + ' km radar display range in the ' + scanName + ' observation.');
+            empty.textContent = scans.mode === 'forecast'
+                ? (visibleCount === 0 ? (scans.summary || 'No same-time spatial overlap between projected H60B and ECMWF forecast cells.') : '')
+                : (Number.isFinite(nearestWet) && nearestWet > range
+                    ? 'Nearest classified precipitation is ' + Math.round(nearestWet) + ' km away, outside the ' + range + ' km radar display range.'
+                    : (wetCount === 0 ? 'No classified H60B precipitation detected within 600 km in the ' + scanName + ' observation.' : 'No classified H60B precipitation footprint within the ' + range + ' km radar display range in the ' + scanName + ' observation.'));
             empty.hidden = visibleCount > 0;
         }
     }
@@ -2396,7 +2395,8 @@ updateNetworkDiagnostics();
     function updateScan() {
         const frame = scans[scanMode];
         const current = scanMode === 'current';
-        scanButton.textContent = current ? 'LATEST OBSERVATION' : 'PREVIOUS OBSERVATION';
+        const forecastMode = scans.mode === 'forecast';
+        scanButton.textContent = forecastMode ? (current ? 'FIRST FORECAST' : 'NEXT FORECAST') : (current ? 'LATEST OBSERVATION' : 'PREVIOUS OBSERVATION');
         scanButton.dataset.scanMode = scanMode;
         scanButton.classList.toggle('is-active', current);
         scanButton.setAttribute('aria-pressed', current ? 'true' : 'false');
@@ -2411,14 +2411,13 @@ updateNetworkDiagnostics();
         const nearest = nearestValue === null || nearestValue === undefined || nearestValue === '' ? NaN : Number(nearestValue);
         byId('rainfallRadarNearestDistance').textContent =
             Number.isFinite(nearest) ? Math.round(nearest) + ' km' : '—';
-        byId('rainfallRadarNearestAmount').textContent =
-            Number.isFinite(nearest) && nearest > 50
-                ? 'outside 50 km display range'
-                : (intensity ? intensity.replace('_', ' ') + ' observed footprint' : 'No wet footprint detected');
-        byId('rainfallRadarTrendLabel').textContent = 'RAIN MOVEMENT';
+        byId('rainfallRadarNearestAmount').textContent = forecastMode
+            ? (intensity ? 'ECMWF + projected H60B agree' : 'No agreed wet footprint')
+            : (Number.isFinite(nearest) && nearest > 50 ? 'outside 50 km display range' : (intensity ? intensity.replace('_', ' ') + ' observed footprint' : 'No wet footprint detected'));
+        byId('rainfallRadarTrendLabel').textContent = forecastMode ? 'PROJECTED RAIN MOVEMENT' : 'RAIN MOVEMENT';
         const motion = scans.motion || {};
         const closingSpeed = Number(motion.closing_speed_kmh);
-        let movementValue = 'Insufficient observations';
+        let movementValue = forecastMode ? 'Insufficient H60B movement data' : 'Insufficient observations';
         if (motion.status === 'approaching' && Number.isFinite(Number(motion.arrival_minutes))) {
             movementValue = 'Approaching · ETA ' + Math.round(Number(motion.arrival_minutes)) + ' min';
         } else if (motion.status === 'no_current_wet_footprint') {
@@ -2434,7 +2433,7 @@ updateNetworkDiagnostics();
         }
         const movementElement = byId('rainfallRadarTrendValue');
         movementElement.textContent = movementValue;
-        movementElement.title = 'Observed footprint tracking · ' + (motion.observations || 0) + ' observations · ' + (motion.confidence || 'low') + ' confidence';
+        movementElement.title = (forecastMode ? 'H60B projected motion · ' : 'Observed footprint tracking · ') + (motion.observations || 0) + ' observations · ' + (motion.confidence || 'low') + ' confidence';
         movementElement.setAttribute('aria-label', movementValue);
         document.querySelectorAll('.rainfall-radar-timeline,.rainfall-radar-consistency').forEach(el => {
             el.hidden = true;
@@ -2442,9 +2441,9 @@ updateNetworkDiagnostics();
         renderCells(frame);
     }
 
-    scanButton.disabled = !scans.current || !scans.previous;
-    if (!scans.current) scanButton.title = 'Waiting for a complete H60B observation set.';
-    else if (!scans.previous) scanButton.title = 'A previous H60B observation is not available yet.';
+    scanButton.disabled = !scans.current;
+    if (!scans.current) scanButton.title = scans.mode === 'forecast' ? 'Waiting for a combined forecast frame.' : 'Waiting for a complete H60B observation set.';
+    else if (!scans.previous) scanButton.title = scans.mode === 'forecast' ? 'Only one combined forecast frame is currently available.' : 'A previous H60B observation is not available yet.';
     scanButton.addEventListener('click', () => {
         if (!scans.previous) return;
         scanMode = scanMode === 'current' ? 'previous' : 'current';
