@@ -1070,6 +1070,9 @@ protocolOptions.fileReaderConfig = {
                     throw new Error('The scheduled weather frames do not share the same prepared coverage region.');
                 }
                 applyWeatherRegionBounds(serverRegionBounds.map(Number));
+                // The server region is authoritative; refresh lightning immediately
+                // whenever the selected map footprint is applied or changed.
+                refreshLightningData();
                 map.setMaxBounds([
                     [weatherRegionBounds[0], weatherRegionBounds[1]],
                     [weatherRegionBounds[2], weatherRegionBounds[3]]
