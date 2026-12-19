@@ -99,8 +99,8 @@ jobs:
           current_source="$(jq -r '.source_file // empty' storage/h60b-test/native/latest.json)"
           published_source="$(curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/h60b-data/latest.json" | jq -r '.source_file // empty' || true)"
           published_frame_count="$(curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/h60b-data/manifest.json" | jq '.frames | length' || echo 0)"
-          if [[ -n "$current_source" && "$current_source" == "$published_source" && "$published_frame_count" -ge 4 ]]; then
-            echo "No newer H60B source observation is available ($current_source); native history is already populated."
+          if [[ -n "$current_source" && "$current_source" == "$published_source" && "$published_frame_count" -ge 16 ]]; then
+            echo "No newer H60B source observation is available ($current_source); native history already covers the hourly fallback window."
             exit 0
           fi
 
