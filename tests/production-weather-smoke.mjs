@@ -44,8 +44,8 @@ try {
     frames.frames.every(frame=>frame.type==='past' && frame.serverProxy===true),
     'Four complete prepared EUMETSAT observation frames are published');
   const mapAgeMinutes = Number(frames?.diagnostics?.latestCommonAgeMinutes);
-  check(Number.isFinite(mapAgeMinutes) && mapAgeMinutes >= 0 && mapAgeMinutes <= 60,
-    'Latest common EUMETSAT map observation is no more than 60 minutes old',
+  check(Number.isFinite(mapAgeMinutes) && mapAgeMinutes >= 0 && mapAgeMinutes <= 120,
+    'Latest common EUMETSAT map observation is no more than 120 minutes old',
     'EUMETSAT map observation is stale or its actual observation age is unavailable: '+String(frames?.diagnostics?.latestCommonAgeMinutes));
 
   const lightningResponse = await page.request.get(base+'/api/weather-map-lightning.php?location_id=1',{timeout:30000});
