@@ -25,3 +25,14 @@ $update->execute(['1', 'automatic_release_updates']);
 assertAutomaticUpdates(AutomaticReleaseUpdates::enabled($pdo), 'Enabled setting must allow scheduled update checks.');
 
 echo "Automatic release update setting tests passed.\n";
+
+// The release installer must invalidate PHP's opcode cache after replacing
+// application files, otherwise shared hosting can keep reporting the old version.
+$updaterSource = (string)file_get_contents(__DIR__ . '/../app/GaugeIQUpdater.php');
+assertAutomaticUpdates(
+    str_contains($updaterSource, '$this->invalidateOpcache();') &&
+    str_contains($updaterSource, 'opcache_reset') &&
+    str_contains($updaterSource, "'/app/Version.php'"),
+    'A successful release install must reset OPcache and target the installed version file.'
+);
+
