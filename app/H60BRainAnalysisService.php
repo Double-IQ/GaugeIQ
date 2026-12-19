@@ -10,9 +10,8 @@ require_once __DIR__ . '/WeatherMapRegionSettings.php';
  * NetCDF rainfall and quality data. The native grid is published by the
  * scheduled H-SAF inspection workflow and cached outside the public web root.
  *
- * If native data is delayed, this service retains a separately labelled WMS
- * visual-only diagnostic. Rendered WMS RGB values never enter numeric rain
- * confirmation.
+ * If native data is delayed, the service reports rainfall as unavailable.
+ * WMS imagery is never treated as a rainfall measurement.
  */
 final class H60BRainAnalysisService
 {
@@ -172,130 +171,44 @@ final class H60BRainAnalysisService
             }
         }
 
-        // Native data is not yet available (for example, the upstream FTP
-        // publication is delayed). Keep the WMS-derived visual footprint for
-        // map diagnostics, but mark it explicitly as non-numeric below.
-        $bounds = WeatherMapRegionSettings::get($this->pdo, $locationId, $this->config);
-        $regionHash = hash('sha256', json_encode($bounds, JSON_THROW_ON_ERROR));
-        $preparedDir = rtrim($this->cacheRoot, '/') . '/prepared';
-        $publishedPath = $preparedDir . '/published-set-' . $regionHash . '.json';
-        $published = is_file($publishedPath)
-            ? json_decode((string)file_get_contents($publishedPath), true)
-            : null;
-        if (!is_array($published) || ($published['bounds'] ?? null) !== $bounds ||
-            !is_array($published['frames'] ?? null) || count($published['frames']) !== 4) {
-            throw new RuntimeException('No complete four-frame EUMETSAT observation set is published for this location.');
-        }
-
-        $coverage = $this->tileCoverage($bounds);
-        $frames = [];
-        foreach ($published['frames'] as $publishedFrame) {
-            $time = (string)($publishedFrame['time'] ?? '');
-            $date = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $time, new DateTimeZone('UTC'));
-            if (!$date || $date->format('Y-m-d\\TH:i:s\\Z') !== $time) {
-                throw new RuntimeException('Published EUMETSAT frame has an invalid observation timestamp.');
-            }
-            $frameDirectory = rtrim($this->cacheRoot, '/') . '/' . $regionHash . '/' . $date->format('YmdHi');
-            $tiles = [];
-            foreach ($coverage as $tile) {
-                $path = $frameDirectory . '/precipitation/' . $tile['zoom'] . '/' . $tile['x'] . '/' . $tile['y'] . '.png.raw-source.png';
-                if (!$this->validPng($path, 1024)) {
-                    throw new RuntimeException('Original H60B source tile is missing or invalid for ' . $time . ' (' . $tile['zoom'] . '/' . $tile['x'] . '/' . $tile['y'] . ').');
-                }
-                $tiles[] = [
-                    'path' => $path,
-                    'zoom' => $tile['zoom'],
-                    'x' => $tile['x'],
-                    'y' => $tile['y'],
-                ];
-            }
-            $analysis = H60BRainIntelligence::analyseFrameTiles(
-                $tiles,
-                $time,
-                $latitude,
-                $longitude,
-                2,
-                600.0,
-                80.0
-            );
-
-            // At zoom 2, a 1024px H60B tile represents roughly 8–10 km per
-            // source pixel around southern Africa. A stride of 2 can skip a
-            // narrow local rain cell, so rescan at native pixel resolution
-            // whenever the coarse pass finds no footprint inside the radar's
-            // 50 km display range.
-            $coarseFootprint = $analysis['footprint'];
-            if (!is_array($coarseFootprint) ||
-                !is_numeric($coarseFootprint['nearest_distance_km'] ?? null) ||
-                (float)$coarseFootprint['nearest_distance_km'] > 50.0) {
-                $fineAnalysis = H60BRainIntelligence::analyseFrameTiles(
-                    $tiles,
-                    $time,
-                    $latitude,
-                    $longitude,
-                    1,
-                    600.0,
-                    80.0
-                );
-                $fineFootprint = $fineAnalysis['footprint'];
-                if (is_array($fineFootprint) &&
-                    (!is_array($coarseFootprint) ||
-                     (float)$fineFootprint['nearest_distance_km'] < (float)$coarseFootprint['nearest_distance_km'])) {
-                    $analysis = $fineAnalysis;
-                }
-            }
-            $frames[] = [
-                'time' => $time,
-                'footprint' => $analysis['footprint'],
-            ];
-        }
-
-        $motionFrames = array_values(array_filter(
-            $frames,
-            static fn(array $frame): bool => is_array($frame['footprint'])
-        ));
-        $motion = H60BRainIntelligence::trackFrames($motionFrames, $latitude, $longitude);
-        $wetFrames = count($motionFrames);
+        // No native NetCDF observation is available. Do not fall back to WMS
+        // colour pixels: they are imagery, not quantitative rainfall data.
+        // Publish an explicit not-ready state so old numeric observations are
+        // not presented as current and no visual estimate enters rain logic.
+        $key = $locationId === 2 ? 'h60b_rain_intelligence_location_2' : 'h60b_rain_intelligence';
         $payload = [
-            'source' => 'EUMETSAT H-SAF H60B precipitation observation',
-            'method' => 'visual WMS source-palette classification only; not numeric rainfall',
-            'measurement_source' => 'wms_rendered_image',
+            'source' => 'EUMETSAT H-SAF H60B native NetCDF',
+            'method' => 'Native rr/qind observation unavailable; no WMS-derived rainfall fallback',
+            'measurement_source' => 'native_netcdf',
             'numeric_rainfall_available' => false,
             'location_id' => $locationId,
             'location' => ['latitude' => $latitude, 'longitude' => $longitude],
-            'published_at' => (string)($published['publishedAt'] ?? ''),
+            'published_at' => null,
             'updated_at' => gmdate('c'),
-            'frame_count' => count($frames),
-            'wet_frame_count' => $wetFrames,
-            'frames' => $frames,
-            'motion' => $motion,
+            'frame_count' => 0,
+            'wet_frame_count' => 0,
+            'frames' => [],
+            'motion' => [
+                'status' => 'native_observation_unavailable',
+                'observations' => 0,
+                'confidence' => 'low',
+                'movement_bearing_degrees' => null,
+                'speed_kmh' => null,
+                'closing_speed_kmh' => null,
+                'distance_km' => null,
+                'arrival_minutes' => null,
+            ],
+            'native_observation' => null,
             'alert_eligible' => false,
         ];
-
-        $key = $locationId === 2 ? 'h60b_rain_intelligence_location_2' : 'h60b_rain_intelligence';
         $this->saveSetting($key, json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
         $this->saveSetting(
             $locationId === 2 ? 'h60b_rain_intelligence_updated_at_location_2' : 'h60b_rain_intelligence_updated_at',
             (string)$payload['updated_at']
         );
-
         return $payload;
     }
 
-    private function loadSettingJson(string $key): ?array
-    {
-        $query = $this->pdo->prepare('SELECT value FROM gaugeiq_settings WHERE `key` = ? LIMIT 1');
-        $query->execute([$key]);
-        $value = $query->fetchColumn();
-        if (!is_string($value) || $value === '') return null;
-        $decoded = json_decode($value, true);
-        return is_array($decoded) ? $decoded : null;
-    }
-
-    /**
-     * Download the latest published native H60B grid from the private-to-app
-     * data branch. The branch contains only the latest compressed observation.
-     */
     private function nativeGridPath(): ?string
     {
         $directory = rtrim($this->cacheRoot, '/') . '/native';
