@@ -521,7 +521,7 @@ foreach ($locations as $locationId) {
             'cloud_satellite_complete' => true,
         ];
 
-        foreach (['precipitation' => 'msg_fes:h60b', 'cloud_cover' => 'msg_fes:clm'] as $variable => $layer) {
+        foreach (['precipitation' => null, 'cloud_cover' => 'msg_fes:clm'] as $variable => $layer) {
             foreach ($tileCoverage as $coverage) {
                 $z = (int)$coverage['zoom'];
                 $count = 1 << $z;
