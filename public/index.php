@@ -546,9 +546,16 @@ if ($current && !empty($current['observed_at'])) {
                 $h60bRadarMotion = is_array($h60bSnapshot['motion'] ?? null) ? $h60bSnapshot['motion'] : [];
                 $motionStatus = (string)($h60bRadarMotion['status'] ?? '');
                 $closingSpeed = is_numeric($h60bRadarMotion['closing_speed_kmh'] ?? null) ? (float)$h60bRadarMotion['closing_speed_kmh'] : null;
-                $rainTrend = $motionStatus === 'approaching' || ($closingSpeed !== null && $closingSpeed >= 5.0)
-                    ? 'closing'
-                    : (($closingSpeed !== null && $closingSpeed <= -5.0) ? 'receding' : ($motionStatus === 'movement_detected' ? 'steady' : 'not_assessed'));
+                $motionConfidence = (string)($h60bRadarMotion['confidence'] ?? 'low');
+                $motionObservations = (int)($h60bRadarMotion['observations'] ?? 0);
+                $reliableMotion = in_array($motionConfidence, ['medium', 'high'], true) && $motionObservations >= 3;
+                $rainTrend = $motionStatus === 'no_current_wet_footprint'
+                    ? 'not_assessed'
+                    : ($reliableMotion && ($motionStatus === 'approaching' || ($closingSpeed !== null && $closingSpeed >= 5.0))
+                        ? 'closing'
+                        : ($reliableMotion && $closingSpeed !== null && $closingSpeed <= -5.0
+                            ? 'receding'
+                            : ($motionStatus === 'movement_detected' ? 'steady' : 'not_assessed')));
                 $rainfallNowcast = [
                     'source' => 'EUMETSAT H-SAF H60B observed precipitation',
                     'status' => 'observed',
