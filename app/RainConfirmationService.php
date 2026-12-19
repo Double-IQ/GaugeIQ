@@ -170,7 +170,10 @@ final class RainConfirmationService
         $rate = $total;
         return [
             'score' => self::rateScore($rate),
-            'rate_mm_per_hour' => round($rate, 3),
+            // Keep the unrounded rate for threshold decisions. Display
+            // formatting belongs in the UI; rounding 0.1999 to 0.200 here
+            // would incorrectly promote sub-threshold rainfall to "wet".
+            'rate_mm_per_hour' => $rate,
             'accumulation_mm_1h' => round($total, 3),
             'interval_hours' => 1,
             'sample_count' => $count,
