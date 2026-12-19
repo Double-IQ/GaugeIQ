@@ -2427,9 +2427,9 @@ updateNetworkDiagnostics();
             movementValue = 'Moving closer';
         } else if (['medium', 'high'].includes(String(motion.confidence || 'low')) && Number(motion.observations) >= 3 && Number.isFinite(closingSpeed) && closingSpeed <= -5) {
             movementValue = 'Moving away';
-        } else if (motion.status === 'stationary_or_unresolved') {
+        } else if (['medium', 'high'].includes(String(motion.confidence || 'low')) && Number(motion.observations) >= 3 && motion.status === 'stationary_or_unresolved') {
             movementValue = 'Stationary / unresolved';
-        } else if (motion.status === 'movement_detected') {
+        } else if (['medium', 'high'].includes(String(motion.confidence || 'low')) && Number(motion.observations) >= 3 && motion.status === 'movement_detected') {
             movementValue = 'Movement detected';
         }
         const movementElement = byId('rainfallRadarTrendValue');
