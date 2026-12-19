@@ -4,13 +4,6 @@ on:
   workflow_dispatch:
   schedule:
     - cron: "*/10 * * * *"
-  push:
-    branches:
-      - main
-      - feature/mtg-lightning-decoder
-    paths:
-      - ".github/workflows/mtg-lightning-publish.yml"
-      - "tools/mtg-lightning/**"
   workflow_run:
     workflows:
       - H-SAF H60B inspection
