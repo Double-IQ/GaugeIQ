@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - "ops/observed-feed-refresh.txt"
+      - "app/H60BNativeGridArchive.php"
+      - "tools/h60b-inspect/**"
+      - ".github/workflows/h60b-inspect.yml"
   schedule:
     # Poll every 15 minutes, offset from the hour to avoid the busiest scheduler boundary.
     - cron: "8,23,38,53 * * * *"
