@@ -1,0 +1,87 @@
+{
+  "source": "H-SAF H60B native NetCDF",
+  "threshold_mm_per_hour": 0.2,
+  "quality_filter": "qind >= 0; missing qind pixels excluded",
+  "frames": [
+    {
+      "time": "2026-12-19T14:45:00Z",
+      "file": "observations/20261219T1445Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T14:30:00Z",
+      "file": "observations/20261219T1430Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T14:15:00Z",
+      "file": "observations/20261219T1415Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T14:00:00Z",
+      "file": "observations/20261219T1400Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T12:30:00Z",
+      "file": "observations/20261219T1230Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T12:15:00Z",
+      "file": "observations/20261219T1215Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T12:00:00Z",
+      "file": "observations/20261219T1200Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T11:45:00Z",
+      "file": "observations/20261219T1145Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T11:30:00Z",
+      "file": "observations/20261219T1130Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T11:15:00Z",
+      "file": "observations/20261219T1115Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T11:00:00Z",
+      "file": "observations/20261219T1100Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T10:45:00Z",
+      "file": "observations/20261219T1045Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T10:30:00Z",
+      "file": "observations/20261219T1030Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T10:15:00Z",
+      "file": "observations/20261219T1015Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T10:00:00Z",
+      "file": "observations/20261219T1000Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T09:45:00Z",
+      "file": "observations/20261219T0945Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T09:30:00Z",
+      "file": "observations/20261219T0930Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T09:15:00Z",
+      "file": "observations/20261219T0915Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T09:00:00Z",
+      "file": "observations/20261219T0900Z.h60b.gz"
+    },
+    {
+      "time": "2026-12-19T08:45:00Z",
+      "file": "observations/20261219T0845Z.h60b.gz"
+    }
+  ]
+}
