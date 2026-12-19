@@ -118,7 +118,7 @@ try {
 
     $detections = WeatherMapLightningFilter::filter(
         $payload['detections'],
-        WeatherMapRegionSettings::get($pdo, $locationId, $config),
+        $bounds,
         $now
     );
     [$west, $south, $east, $north] = WeatherMapLightningFilter::expandedBounds($bounds);
