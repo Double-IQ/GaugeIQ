@@ -48,6 +48,8 @@ try {
             ($publishedSet['bounds'] ?? null) !== $regionBounds ||
             (int)($publishedSet['minZoom'] ?? 0) !== 2 ||
             (int)($publishedSet['maxZoom'] ?? 0) !== 2 ||
+            ($publishedSet['rainfallSource'] ?? '') !== 'H60B native NetCDF' ||
+            (float)($publishedSet['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
             $expectedCount !== 4 ||
             count($publishedFrames) !== 4) {
             throw new RuntimeException('No complete prepared EUMETSAT observation set is currently published.');
@@ -71,7 +73,13 @@ try {
                 (int)($marker['minZoom'] ?? 0) !== 2 ||
                 (int)($marker['maxZoom'] ?? 0) !== 2 ||
                 trim((string)($marker['preparedAt'] ?? '')) === '' ||
-                (string)($publishedFrame['preparedAt'] ?? '') !== (string)$marker['preparedAt']) {
+                (string)($publishedFrame['preparedAt'] ?? '') !== (string)$marker['preparedAt'] ||
+                ($marker['rainfallSource'] ?? '') !== 'H60B native NetCDF' ||
+                ($publishedFrame['rainfallSource'] ?? '') !== 'H60B native NetCDF' ||
+                (float)($marker['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
+                (float)($publishedFrame['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
+                !preg_match('/^[a-f0-9]{64}$/', (string)($marker['nativeGridSha256'] ?? '')) ||
+                (string)($publishedFrame['nativeGridSha256'] ?? '') !== (string)$marker['nativeGridSha256']) {
                 throw new RuntimeException('A published EUMETSAT frame is incomplete or its marker is invalid.');
             }
             $timestamps[] = $date->getTimestamp();
@@ -84,6 +92,8 @@ try {
                 'regionBounds' => $regionBounds,
                 'preparedAt' => (string)$marker['preparedAt'],
                 'cloudStyleVersion' => (int)($marker['cloudStyleVersion'] ?? 0),
+                'precipitationSource' => 'H60B native NetCDF',
+                'precipitationThresholdMmPerHour' => 0.2,
             ];
         }
 
