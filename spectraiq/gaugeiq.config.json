@@ -109,6 +109,11 @@
         {
           "path": "detections",
           "op": "exists"
+        },
+        {
+          "path": "detections.length",
+          "op": "min",
+          "value": 1
         }
       ]
     },
