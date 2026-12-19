@@ -2,16 +2,8 @@ name: SpectraIQ GaugeIQ on-demand verification
 
 on:
   workflow_dispatch:
-    inputs:
-      suite:
-        description: Which GaugeIQ checks to run
-        required: true
-        type: choice
-        default: satellite
-        options:
-          - satellite
-  # Deliberately no schedule or push trigger. SpectraIQ runs only when
-  # explicitly requested for a specific investigation.
+  # Deliberately no schedule, push, or pull-request trigger.
+  # Run only when a specific investigation requires browser evidence.
 
 permissions:
   contents: read
@@ -22,7 +14,7 @@ concurrency:
 
 jobs:
   verify-live:
-    name: Run requested GaugeIQ verification
+    name: Run GaugeIQ satellite verification on demand
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
@@ -44,7 +36,7 @@ jobs:
       - name: Install Chromium
         working-directory: .spectraiq
         run: npx playwright install --with-deps chromium
-      - name: Run requested verification suite
+      - name: Run GaugeIQ satellite verification
         run: node .spectraiq/src/cli.mjs --config spectraiq/gaugeiq.config.json --output spectraiq-evidence
       - name: Publish screenshots and verification report
         if: always()
