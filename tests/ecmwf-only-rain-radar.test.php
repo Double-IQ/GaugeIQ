@@ -24,4 +24,4 @@ assertEcmwfOnlyRadar(!str_contains($monitor, 'RainConfirmationService'), 'The re
 assertEcmwfOnlyRadar(str_contains($h60b, 'native_netcdf'), 'Native H60B observation processing must remain available.');
 assertEcmwfOnlyRadar(str_contains($observationTiles, 'H60B') || str_contains($observationTiles, 'native'), 'Satellite observation tile processing must remain available.');
 
-echo "ECMWF-only Rain Radar separation tests passed.\\n";
+echo "ECMWF-only Rain Radar separation tests passed.\n";
