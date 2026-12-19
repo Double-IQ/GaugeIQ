@@ -44,6 +44,12 @@ return [
         'specific_directions' => [],
     ],
 
+    // Optional fallback token for dispatching the H60B publisher when GitHub
+    // drops scheduled events. Fine-grained token needs Actions read/write.
+    'github_actions' => [
+        'token' => '',
+    ],
+
     'push' => [
         'subject' => 'mailto:admin@example.com',
         'public_key' => '',
