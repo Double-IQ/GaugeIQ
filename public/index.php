@@ -1228,7 +1228,6 @@ if ($current && !empty($current['observed_at'])) {
         $radarNearestAmount = is_numeric($radarFrame['nearest_rain_precipitation_mm_per_hour'] ?? $radarFrame['nearest_rain_precipitation_mm'] ?? null) ? (float)($radarFrame['nearest_rain_precipitation_mm_per_hour'] ?? $radarFrame['nearest_rain_precipitation_mm']) : null;
         $radarLocalAmount = !$nowcastIsStale && is_numeric($radarFrame['local_precipitation_mm_per_hour'] ?? $radarFrame['local_precipitation_mm'] ?? null) ? max(0.0, (float)($radarFrame['local_precipitation_mm_per_hour'] ?? $radarFrame['local_precipitation_mm'])) : null;
         if ($radarLocalAmount !== null && $radarLocalAmount < 0.2) $radarLocalAmount = null;
-        $radarLocalHasRain = $radarLocalAmount !== null && $radarLocalAmount > 0.0;
         $radarHasRainForecast = $radarCells !== [] || ($radarNearestAmount !== null && $radarNearestAmount > 0.0);
         $forecastScanAmounts = [];
         foreach (array_slice($nowcastFrames, 0, 2) as $forecastScanFrame) {
@@ -1240,8 +1239,8 @@ if ($current && !empty($current['observed_at'])) {
         $forecastScanHasData = $forecastScanAmounts !== [];
         $forecastScanHasRain = array_filter($forecastScanAmounts, static fn(float $amount): bool => $amount > 0.0) !== [];
         $radarHasUsableReadings = $radarLocalAmount !== null || $radarNearestAmount !== null || $forecastScanHasData;
-        // Minimise the radar only when fresh, usable observations confirm that
-        // neither the current scan nor any available forecast frame contains rain.
+        // Minimise the radar only when fresh forecast data confirms that neither
+        // the current scan nor any available forecast frame contains rain.
         $radarRainDetectionFrames = $nowcastFrames;
         if (is_array($rainfallNowcast['current_frame'] ?? null) && $rainfallNowcast['current_frame'] !== []) {
             $radarRainDetectionFrames[] = $filterRadarFrameByDisplayThreshold($rainfallNowcast['current_frame']);
@@ -1266,21 +1265,9 @@ if ($current && !empty($current['observed_at'])) {
             }
         }
         $radarInitiallyCompact = !$nowcastIsStale && $radarHasUsableReadings && !$radarHasRainDetected;
-        $radarSystemStatus = $nowcastIsStale ? 'offline' : ($radarHasUsableReadings ? 'online' : 'no-data');
-        $radarSystemStatusLabel = match ($radarSystemStatus) {
-            'online' => 'ONLINE',
-            'no-data' => 'NO DATA',
-            default => 'OFFLINE',
-        };
         $showForecastScan = $forecastScanHasRain;
         $rainfallDisplayUnit = (int)($rainfallNowcast['schema_version'] ?? 1) >= 2 ? 'mm/h' : 'mm';
         $radarTrend = (string)($rainfallNowcast['rain_footprint_trend'] ?? 'not_assessed');
-        $radarTrendLabel = match ($radarTrend) {
-            'closing' => 'Moving closer',
-            'receding' => 'Moving away',
-            'steady' => 'Staying roughly the same',
-            default => 'ⓘ',
-        };
         $consistency = (string)($rainfallNowcast['forecast_consistency'] ?? 'no_signal');
         $consistencyLabel = match ($consistency) {
             'persistent' => 'Persistent',
