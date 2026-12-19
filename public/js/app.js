@@ -2456,7 +2456,7 @@ updateNetworkDiagnostics();
         renderCells(frame);
     }
 
-    scanButton.disabled = !scans.current;
+    scanButton.disabled = !scans.current || !scans.previous;
     if (!scans.current) scanButton.title = scans.mode === 'forecast' ? 'Waiting for a combined forecast frame.' : 'Waiting for a complete H60B observation set.';
     else if (!scans.previous) scanButton.title = scans.mode === 'forecast' ? 'Only one combined forecast frame is currently available.' : 'A previous H60B observation is not available yet.';
     scanButton.addEventListener('click', () => {
