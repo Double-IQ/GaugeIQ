@@ -57,24 +57,24 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
 
-      - name: Wait for native NetCDF satellite frames to reach production
+      - name: Wait for four prepared EUMETSAT observation frames to reach production
         timeout-minutes: 50
         env:
           GAUGEIQ_BASE_URL: https://weather.bichet.co.za
         run: |
           set -euo pipefail
-          for attempt in {1..300}; do
+          for attempt in {1..60}; do
             PAGE="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$GAUGEIQ_BASE_URL/" || true)"
             FRAMES="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$GAUGEIQ_BASE_URL/api/weather-map-frames.php?location_id=1" || true)"
             if grep -q 'GAUGEIQ RAIN RADAR' <<< "$PAGE" &&
-              jq -e '(.frames | length) >= 4 and all(.frames[0:4][]; .precipitationAvailable == true and .precipitationSource == "H60B native NetCDF" and .precipitationThresholdMmPerHour == 0.2)' <<< "$FRAMES" >/dev/null; then
-              echo "Production has four timestamp-matched native H60B NetCDF satellite frames."
+              jq -e '.source == "EUMETSAT" and .sourceMode == "prepared-cache" and (.frames | length) == 4 and all(.frames[0:4][]; .type == "past" and .serverProxy == true)' <<< "$FRAMES" >/dev/null; then
+              echo "Production has four prepared EUMETSAT observation frames; continuing to test native NetCDF and precipitation tiles independently."
               exit 0
             fi
-            echo "Waiting for the cPanel update and native satellite prefetch ($attempt/300)..."
+            echo "Waiting for four prepared EUMETSAT observation frames ($attempt/60)..."
             sleep 10
           done
-          echo "Production did not publish four native NetCDF satellite frames; browser smoke test cannot be signed off."
+          echo "Production did not publish four prepared EUMETSAT observation frames; browser smoke test cannot run."
           exit 1
 
       - name: Test live production map and Rain Radar
