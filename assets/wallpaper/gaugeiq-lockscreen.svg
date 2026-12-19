@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1290" height="2796" viewBox="0 0 1290 2796">
+<defs>
+ <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#030812"/><stop offset=".55" stop-color="#071326"/><stop offset="1" stop-color="#02050c"/></linearGradient>
+ <radialGradient id="a"><stop stop-color="#00b8ff" stop-opacity=".25"/><stop offset="1" stop-color="#00b8ff" stop-opacity="0"/></radialGradient>
+ <pattern id="g" width="54" height="54" patternUnits="userSpaceOnUse"><path d="M54 0H0V54" fill="none" stroke="#1d7396" stroke-opacity=".17"/></pattern>
+ <filter id="glow"><feGaussianBlur stdDeviation="13"/></filter>
+ <clipPath id="m"><rect x="72" y="1080" width="1146" height="1020" rx="28"/></clipPath>
+</defs>
+<rect width="1290" height="2796" fill="url(#bg)"/><circle cx="900" cy="1400" r="700" fill="url(#a)"/>
+<g font-family="Menlo,Consolas,monospace">
+ <text x="76" y="170" fill="#39d9ff" font-size="27" letter-spacing="9">NIGHTSHIFT // NETWORK SYSTEMS</text>
+ <text x="76" y="220" fill="#47748d" font-size="18" letter-spacing="5">SECURE ROUTING INTERFACE  •  BUILD 09.7</text>
+ <g opacity=".55" fill="none" stroke="#16405a"><path d="M76 290H1214"/><path d="M76 306H580"/></g>
+ <!-- Keep this area intentionally quiet for the iOS clock -->
+ <g transform="translate(76 900)" font-size="18" letter-spacing="3">
+  <circle cx="10" cy="0" r="6" fill="#42ffb0"/><text x="32" y="7" fill="#6cabc0">UPLINK ESTABLISHED</text>
+  <text x="1138" y="7" fill="#4c8ba5" text-anchor="end">AES-256</text>
+ </g>
+ <rect x="72" y="1080" width="1146" height="1020" rx="28" fill="#06111e" stroke="#164a68" stroke-width="2"/>
+ <g clip-path="url(#m)">
+  <rect x="72" y="1080" width="1146" height="1020" fill="url(#g)"/>
+  <g fill="none" stroke="#1d4960" stroke-width="2" opacity=".7">
+   <path d="M72 1300L250 1210 410 1240 570 1140 740 1210 900 1130 1070 1220 1250 1160"/>
+   <path d="M40 1550L210 1470 370 1510 530 1410 690 1490 850 1400 1010 1490 1240 1430"/>
+   <path d="M60 1810L240 1710 390 1760 560 1660 720 1730 900 1650 1080 1730 1260 1670"/>
+   <path d="M220 1060L300 2120M490 1060L570 2120M760 1060L840 2120M1030 1060L1110 2120"/>
+  </g>
+  <g fill="#0a2638" stroke="#1a536d" stroke-width="2" opacity=".9">
+   <path d="M90 1290l130-85 100 35 95-60 80 45 95-60 100 35 70-40 110 65 100-35 120 80-25 170-125 55-90-35-120 75-100-45-100 65-110-50-100 65-140-65-120 35z"/>
+   <path d="M170 1770l100-55 85 30 90-50 100 40 100-55 95 45 110-55 110 40 120-25 70 70-60 145-140 35-120-50-110 70-110-55-110 60-110-55-120 45-100-80z"/>
+  </g>
+  <g fill="none" stroke="#00cfff" stroke-width="5" stroke-linecap="round">
+   <path d="M185 1820Q360 1580 520 1630T850 1400T1110 1250" opacity=".22" filter="url(#glow)" stroke-width="28"/>
+   <path d="M185 1820Q360 1580 520 1630T850 1400T1110 1250"/>
+   <path d="M250 1190Q430 1370 610 1320T930 1690T1140 1840" opacity=".8"/>
+   <path d="M150 1510Q390 1440 560 1550T900 1800T1120 1660" stroke="#a6ff00" opacity=".8"/>
+  </g>
+  <g fill="#e9fbff" stroke="#00d9ff" stroke-width="5">
+   <circle cx="185" cy="1820" r="11"/><circle cx="520" cy="1630" r="11"/><circle cx="850" cy="1400" r="11"/><circle cx="1110" cy="1250" r="11"/>
+   <circle cx="250" cy="1190" r="8"/><circle cx="930" cy="1690" r="8"/>
+  </g>
+  <g fill="#59c9e8" font-size="16" letter-spacing="2">
+   <text x="120" y="1865">CAPE TOWN</text><text x="870" y="1370">FRANKFURT</text><text x="1000" y="1210">TOKYO NODE</text><text x="890" y="1840">SINGAPORE</text>
+  </g>
+  <circle cx="650" cy="1585" r="320" fill="none" stroke="#1686a8" stroke-opacity=".18" stroke-width="2" stroke-dasharray="5 14"/>
+ </g>
+ <text x="112" y="1150" fill="#78dff5" font-size="19" letter-spacing="4">GLOBAL ROUTE TOPOLOGY</text>
+ <text x="112" y="2050" fill="#467d98" font-size="16" letter-spacing="3">ROUTE VISUALISATION • ILLUSTRATIVE NODES</text>
+ <g transform="translate(76 2180)">
+  <text fill="#39d9ff" font-size="20" letter-spacing="4">CONNECTION TRACE</text><path d="M0 35H1138" stroke="#16405a"/>
+  <g font-size="17" letter-spacing="2"><text y="88" fill="#4d8199">01 / HANDSHAKE</text><text x="370" y="88" fill="#4d8199">02 / ENCRYPTION</text><text x="760" y="88" fill="#4d8199">03 / ROUTE ACTIVE</text></g>
+  <path d="M0 125H1138" stroke="#16405a"/><path d="M0 125H760" stroke="#00d9ff" stroke-width="3"/>
+  <text y="190" fill="#315c73" font-size="16" letter-spacing="3">NO REAL NETWORK CONNECTIONS • VISUAL WALLPAPER</text>
+ </g>
+</g></svg>

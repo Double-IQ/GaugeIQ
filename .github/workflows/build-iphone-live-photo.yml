@@ -1,0 +1,116 @@
+name: Build iPhone Live Photo wallpaper
+
+on:
+  push:
+    branches:
+      - gaugeiq-iphone-wallpaper-draft
+    paths:
+      - ".github/workflows/build-iphone-live-photo.yml"
+      - "assets/wallpaper/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out GaugeIQ wallpaper draft
+        uses: actions/checkout@v4
+
+      - name: Install system tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg zip
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install browser renderer
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install playwright==1.56.0
+          python -m playwright install chromium --with-deps
+
+      - name: Render animated preview to video
+        run: |
+          mkdir -p artifacts/raw artifacts/rendered
+          python - <<'PY'
+          from pathlib import Path
+          from playwright.sync_api import sync_playwright
+
+          source = Path("assets/wallpaper/network-wallpaper-preview.html").resolve()
+          with sync_playwright() as p:
+              browser = p.chromium.launch()
+              context = browser.new_context(
+                  viewport={"width": 720, "height": 1560},
+                  device_scale_factor=1,
+                  record_video_dir="artifacts/raw",
+                  record_video_size={"width": 720, "height": 1560},
+              )
+              page = context.new_page()
+              page.goto(source.as_uri(), wait_until="load")
+              page.add_style_tag(content="""
+                html, body { width:100vw!important; height:100vh!important;
+                  min-height:100vh!important; margin:0!important; overflow:hidden!important; }
+                body { display:block!important; }
+                .phone { width:100vw!important; height:100vh!important;
+                  aspect-ratio:auto!important; border:0!important; border-radius:0!important; }
+              """)
+              page.wait_for_timeout(3200)
+              context.close()
+              browser.close()
+          PY
+          WEBM="$(find artifacts/raw -type f -name '*.webm' -print -quit)"
+          test -n "$WEBM"
+          ffmpeg -y -i "$WEBM" -t 3 -vf "fps=60,scale=720:1560:force_original_aspect_ratio=decrease,pad=720:1560:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p" -an -c:v libx264 -profile:v high -level 4.2 -crf 18 -movflags +faststart artifacts/rendered/NIGHTSHIFT-source.mp4
+
+      - name: Install pinned Live Photo metadata builder
+        run: |
+          git clone https://github.com/ChasonJiang/Video2LivePhoto.git /tmp/Video2LivePhoto
+          git -C /tmp/Video2LivePhoto checkout 7439d6abd3d55862e31d0d4d7dda4d612ac52ef4
+          python -m pip install -r /tmp/Video2LivePhoto/requirements.txt
+
+      - name: Build and verify Live Photo pair
+        run: |
+          python /tmp/Video2LivePhoto/video2livephoto.py \
+            --video artifacts/rendered/NIGHTSHIFT-source.mp4 \
+            --output-dir artifacts/rendered/pair \
+            --image-format jpeg \
+            --duration 3.0 \
+            --still-time 0.5 \
+            --bitrate 10 --maxrate 10 --minrate 10 --bufsize 10 \
+            --name NIGHTSHIFT
+          python /tmp/Video2LivePhoto/video2livephoto.py \
+            --verify artifacts/rendered/pair/NIGHTSHIFT.jpg artifacts/rendered/pair/NIGHTSHIFT.MOV
+          mkdir -p artifacts/NIGHTSHIFT.pvt
+          cp artifacts/rendered/pair/NIGHTSHIFT.jpg artifacts/NIGHTSHIFT.pvt/NIGHTSHIFT.jpg
+          cp artifacts/rendered/pair/NIGHTSHIFT.MOV artifacts/NIGHTSHIFT.pvt/NIGHTSHIFT.MOV
+          python - <<'PY'
+          import plistlib
+          from pathlib import Path
+          target = Path("artifacts/NIGHTSHIFT.pvt/metadata.plist")
+          target.write_bytes(plistlib.dumps(
+              {"PFVideoComplementMetadataVersionKey": "1"},
+              fmt=plistlib.FMT_XML,
+          ))
+          PY
+          cd artifacts
+          zip -qr NIGHTSHIFT.pvt.zip NIGHTSHIFT.pvt
+          cd ..
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 artifacts/NIGHTSHIFT.pvt/NIGHTSHIFT.MOV
+
+      - name: Upload Live Photo package and diagnostics
+        uses: actions/upload-artifact@v4
+        with:
+          name: NIGHTSHIFT-iPhone-Live-Photo
+          path: |
+            artifacts/NIGHTSHIFT.pvt.zip
+            artifacts/NIGHTSHIFT.pvt/
+            artifacts/rendered/NIGHTSHIFT-source.mp4
+          if-no-files-found: error
+          retention-days: 14
