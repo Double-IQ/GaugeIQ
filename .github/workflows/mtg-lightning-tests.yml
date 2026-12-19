@@ -28,3 +28,5 @@ jobs:
         run: python -m pip install --upgrade pip netCDF4 numpy pytest
       - name: Run decoder tests
         run: python -m pytest -q tools/mtg-lightning/test_decode_lightning.py
+      - name: Check weather-map module syntax
+        run: node --input-type=module --check < public/js/weather-map.js
