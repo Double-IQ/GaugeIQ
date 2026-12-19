@@ -482,8 +482,6 @@ if ($current && !empty($current['observed_at'])) {
                 $footprint = is_array($observedFrame['footprint'] ?? null) ? $observedFrame['footprint'] : null;
                 $distance = is_array($footprint) && is_numeric($footprint['nearest_distance_km'] ?? null)
                     ? (float)$footprint['nearest_distance_km'] : null;
-                $bearing = is_array($footprint) && is_numeric($footprint['nearest_bearing_degrees'] ?? null)
-                    ? (float)$footprint['nearest_bearing_degrees'] : null;
                 $intensity = is_array($footprint) ? (string)($footprint['dominant_intensity'] ?? '') : '';
                 $centroidLatitude = is_array($footprint) && is_numeric($footprint['centroid_latitude'] ?? null)
                     ? (float)$footprint['centroid_latitude'] : null;
@@ -492,9 +490,16 @@ if ($current && !empty($current['observed_at'])) {
                 $clusterDistance = $centroidLatitude !== null && $centroidLongitude !== null
                     ? H60BRainIntelligence::distanceKm($dashboardLatitudeFloat, $dashboardLongitudeFloat, $centroidLatitude, $centroidLongitude)
                     : null;
+                // Native H60B snapshots publish the nearest wet pixel and its
+                // coordinates, not a precomputed bearing. Derive the bearing
+                // from those coordinates so a valid native footprint is not
+                // silently discarded by the dashboard.
                 $clusterBearing = $centroidLatitude !== null && $centroidLongitude !== null
                     ? H60BRainIntelligence::bearingDegrees($dashboardLatitudeFloat, $dashboardLongitudeFloat, $centroidLatitude, $centroidLongitude)
                     : null;
+                $bearing = is_array($footprint) && is_numeric($footprint['nearest_bearing_degrees'] ?? null)
+                    ? (float)$footprint['nearest_bearing_degrees']
+                    : $clusterBearing;
                 $hasFootprint = $distance !== null && $bearing !== null && $clusterDistance !== null &&
                     $clusterBearing !== null &&
                     in_array($intensity, ['light', 'moderate', 'heavy', 'very_heavy', 'extreme'], true);
@@ -594,9 +599,22 @@ if ($current && !empty($current['observed_at'])) {
     $ecmwfRainfallNowcast = $rainfallPredictions['ecmwf'];
     $h60bModelNowcast = $rainfallPredictions['h60b_model'];
     $rainfallNowcast = $rainfallPredictions['combined'];
-    // The primary radar now renders the combined forecast, never the raw observation.
-    $h60bRadarActive = false;
-    $nowcastIsStale = $ecmwfNowcastIsStale;
+    // The primary Rain Radar is an observation display: prefer the current
+    // native H60B scan that also drives the Satellite View precipitation layer.
+    // ECMWF remains a separate forecast/agreement signal and is not substituted
+    // for observed rainfall. Fall back to the combined forecast only when H60B
+    // has no usable native observation.
+    if (($h60bObservedNowcast['status'] ?? '') === 'observed' &&
+        is_array($h60bObservedNowcast['frames'] ?? null) &&
+        $h60bObservedNowcast['frames'] !== []) {
+        $rainfallNowcast = $h60bObservedNowcast;
+        $nowcastIsStale = false;
+        $h60bRadarActive = true;
+    } else {
+        $rainfallNowcast = $rainfallPredictions['combined'];
+        $nowcastIsStale = $ecmwfNowcastIsStale;
+        $h60bRadarActive = false;
+    }
 
     // Top-card feed indicators are based on source publication/observation health,
     // not on whether rain or clouds happen to be present at the selected location.
