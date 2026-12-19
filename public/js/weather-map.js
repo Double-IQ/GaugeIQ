@@ -365,6 +365,9 @@ protocolOptions.fileReaderConfig = {
         let animationLoadPoll = null;
         let animationLoadError = null;
         let animationFrameSourceAdder = null;
+        let latestObservationTimestamp = 0;
+        let mapTileState = 'checking';
+        let observationFreshnessTimer = null;
 
         // MTG-LI detections are an independent overlay and health channel.
         const lightningToggle = document.getElementById('weatherMapLightningToggle');
@@ -705,23 +708,36 @@ protocolOptions.fileReaderConfig = {
 
         function updateServerStatus(state) {
             if (!serverStatus) return;
+            mapTileState = state;
             const satelliteIndicator = document.getElementById('topSatelliteStatus');
-            const syncSatelliteIndicator = (online, message) => {
+            const syncSatelliteIndicator = (online, message, label = online ? 'online' : 'offline') => {
                 if (!satelliteIndicator) return;
                 satelliteIndicator.classList.toggle('is-on', online);
                 satelliteIndicator.classList.toggle('is-error', !online);
-                satelliteIndicator.setAttribute('aria-label', 'Satellite imagery feed ' + (online ? 'online' : 'offline'));
+                satelliteIndicator.setAttribute('aria-label', 'Satellite imagery feed ' + label);
                 satelliteIndicator.title = message;
             };
             serverStatus.classList.remove('is-online', 'is-offline', 'is-checking', 'is-loading', 'is-delay');
             if (serverStatus.dataset.prefetchDelay === 'true') {
                 serverStatus.classList.add('is-delay');
                 serverStatus.textContent = 'DELAY';
-                syncSatelliteIndicator(false, 'Satellite imagery feed delayed');
+                syncSatelliteIndicator(false, 'Satellite imagery feed delayed', 'delayed');
                 return;
             }
             const displayState = state === 'checking' ? 'loading' : state;
             serverStatus.dataset.mapState = displayState;
+            const observationAgeMs = latestObservationTimestamp > 0
+                ? Date.now() - latestObservationTimestamp
+                : 0;
+            const observationDelayed = displayState === 'online' &&
+                latestObservationTimestamp > 0 &&
+                observationAgeMs >= 2 * 60 * 60 * 1000;
+            if (observationDelayed) {
+                serverStatus.classList.add('is-delay');
+                serverStatus.textContent = 'DELAY';
+                syncSatelliteIndicator(false, 'Satellite observation is more than 2 hours old', 'delayed');
+                return;
+            }
             serverStatus.classList.add('is-' + displayState);
             serverStatus.textContent = displayState === 'online' ? 'Online'
                  : displayState === 'offline' ? 'Observation tiles unavailable'
@@ -905,11 +921,22 @@ protocolOptions.fileReaderConfig = {
                     .filter(Number.isFinite)
                     .reduce((latest, timestamp) => Math.max(latest, timestamp), 0);
                 if (latestFrameTimestamp > 0) {
+                    latestObservationTimestamp = latestFrameTimestamp;
                     const delayMinutes = Math.max(0, Math.floor((Date.now() - latestFrameTimestamp) / 60000));
                     const delayText = delayMinutes >= 60
                         ? Math.floor(delayMinutes / 60) + 'h ' + (delayMinutes % 60) + 'm'
                         : delayMinutes + ' min';
                     if (feedDelayLabel) feedDelayLabel.textContent = 'FEED DELAY · ' + delayText;
+                    // Re-evaluate against the newest observation, never the older
+                    // frame selected for animation, and schedule the exact two-hour
+                    // transition even while playback is paused.
+                    if (observationFreshnessTimer !== null) window.clearTimeout(observationFreshnessTimer);
+                    const remainingFreshMs = Math.max(0, latestFrameTimestamp + (2 * 60 * 60 * 1000) - Date.now());
+                    observationFreshnessTimer = window.setTimeout(() => {
+                        observationFreshnessTimer = null;
+                        if (mapTileState === 'online') updateServerStatus('online');
+                    }, remainingFreshMs + 50);
+                    if (mapTileState === 'online') updateServerStatus('online');
                 }
                 const frameTimestamp = typeof frame.time === 'number' ? frame.time : Date.parse(frame.time);
                 if (Number.isFinite(frameTimestamp) && displayedFrameLabel) {

@@ -18,6 +18,7 @@ require __DIR__ . '/../app/Version.php';
 require __DIR__ . '/../app/AdminAuth.php';
 require_once __DIR__ . '/../app/WeatherFormulaConfig.php';
 require_once __DIR__ . '/../app/H60BRainIntelligence.php';
+require_once __DIR__ . '/../app/RainfallPredictionService.php';
 date_default_timezone_set($config['app']['timezone']);
 
 $db = new Database($config);
@@ -425,20 +426,23 @@ if ($current && !empty($current['observed_at'])) {
         // Keep the radar panel visible even when its scheduled payload cannot be read.
     }
     if (!is_array($rainfallNowcast)) {
-        // Do not hide the entire card while the hourly cron catches up. Show an
-        // empty radar shell instead of presenting expired forecast data as current.
         $rainfallNowcast = [
-            'status' => 'waiting',
-            'frames' => [],
-            'updated_at' => null,
-            'schema_version' => 2,
-            'rain_footprint_trend' => 'not_assessed',
+            'status' => 'waiting', 'frames' => [], 'updated_at' => null,
+            'schema_version' => 2, 'rain_footprint_trend' => 'not_assessed',
             'forecast_consistency' => 'no_signal',
         ];
     }
+    // Preserve the independent ECMWF forecast before constructing the two-source assessment.
+    $ecmwfRainfallNowcast = $rainfallNowcast;
+    $ecmwfNowcastIsStale = $nowcastIsStale;
+    $h60bObservedNowcast = [
+        'source' => 'EUMETSAT H-SAF H60B observed precipitation',
+        'status' => 'waiting', 'frames' => [], 'updated_at' => null,
+        'schema_version' => 3, 'rain_footprint_trend' => 'not_assessed',
+        'forecast_consistency' => 'observed',
+    ];
 
-    // The live Rain Radar is driven by observed EUMETSAT H60B footprints.
-    // ECMWF remains a separate guidance input to the weighted confirmation engine.
+    // H60B observations, ECMWF forecasts and GaugeIQ projections remain separate source payloads.
     $h60bRadarActive = false;
     $eumetsatSourceOnline = false;
     $eumetsatObservationHealth = ['status' => 'offline', 'age_seconds' => null];
@@ -511,6 +515,8 @@ if ($current && !empty($current['observed_at'])) {
                         continue;
                     }
                     $radarCells[] = [
+                        'latitude' => (float)$pixel['latitude'],
+                        'longitude' => (float)$pixel['longitude'],
                         'distance_km' => round((float)$pixel['distance_km'], 2),
                         'bearing_degrees' => round(H60BRainIntelligence::bearingDegrees(
                             $dashboardLatitudeFloat,
@@ -546,38 +552,51 @@ if ($current && !empty($current['observed_at'])) {
                 $h60bRadarMotion = is_array($h60bSnapshot['motion'] ?? null) ? $h60bSnapshot['motion'] : [];
                 $motionStatus = (string)($h60bRadarMotion['status'] ?? '');
                 $closingSpeed = is_numeric($h60bRadarMotion['closing_speed_kmh'] ?? null) ? (float)$h60bRadarMotion['closing_speed_kmh'] : null;
-                $rainTrend = $motionStatus === 'approaching' || ($closingSpeed !== null && $closingSpeed >= 5.0)
-                    ? 'closing'
-                    : (($closingSpeed !== null && $closingSpeed <= -5.0) ? 'receding' : ($motionStatus === 'movement_detected' ? 'steady' : 'not_assessed'));
-                $rainfallNowcast = [
+                $motionConfidence = (string)($h60bRadarMotion['confidence'] ?? 'low');
+                $motionObservations = (int)($h60bRadarMotion['observations'] ?? 0);
+                $reliableMotion = in_array($motionConfidence, ['medium', 'high'], true) && $motionObservations >= 3;
+                $rainTrend = $motionStatus === 'no_current_wet_footprint'
+                    ? 'not_assessed'
+                    : ($reliableMotion && ($motionStatus === 'approaching' || ($closingSpeed !== null && $closingSpeed >= 5.0))
+                        ? 'closing'
+                        : ($reliableMotion && $closingSpeed !== null && $closingSpeed <= -5.0
+                            ? 'receding'
+                            : ($motionStatus === 'movement_detected' ? 'steady' : 'not_assessed')));
+                $h60bObservedNowcast = [
                     'source' => 'EUMETSAT H-SAF H60B observed precipitation',
-                    'status' => 'observed',
-                    'schema_version' => 3,
+                    'status' => 'observed', 'schema_version' => 3,
                     'updated_at' => (string)$h60bSnapshot['updated_at'],
                     'frames' => $h60bRadarFrames,
                     'current_frame' => $h60bRadarFrames[0],
                     'rain_footprint_trend' => $rainTrend,
                     'forecast_consistency' => 'observed',
                 ];
-                $nowcastIsStale = false;
             }
         }
     } catch (Throwable $h60bRadarReadError) {
         // Keep the radar shell available; never fall back to presenting model data as live radar.
     }
     if (!$h60bRadarActive) {
-        // ECMWF remains confirmation guidance only. Never use model frames as the live radar.
-        $rainfallNowcast = [
-            'source' => 'EUMETSAT H-SAF H60B observed precipitation',
-            'status' => 'waiting',
-            'frames' => [],
-            'updated_at' => null,
-            'schema_version' => 3,
-            'rain_footprint_trend' => 'not_assessed',
-            'forecast_consistency' => 'no_signal',
-        ];
-        $nowcastIsStale = true;
+        $h60bObservedNowcast['status'] = 'waiting';
+        $h60bObservedNowcast['frames'] = [];
+        $h60bObservedNowcast['updated_at'] = null;
     }
+
+    // Build three distinct forecast views from the cached source data. Recorded rainfall
+    // is deliberately not consulted: only projected H60B and ECMWF forecast cells agree.
+    $rainfallPredictions = RainfallPredictionService::build(
+        $ecmwfNowcastIsStale ? [] : $ecmwfRainfallNowcast,
+        $h60bObservedNowcast['frames'],
+        $h60bRadarMotion,
+        $dashboardLatitudeFloat,
+        $dashboardLongitudeFloat
+    );
+    $ecmwfRainfallNowcast = $rainfallPredictions['ecmwf'];
+    $h60bModelNowcast = $rainfallPredictions['h60b_model'];
+    $rainfallNowcast = $rainfallPredictions['combined'];
+    // The primary radar now renders the combined forecast, never the raw observation.
+    $h60bRadarActive = false;
+    $nowcastIsStale = $ecmwfNowcastIsStale;
 
     // Top-card feed indicators are based on source publication/observation health,
     // not on whether rain or clouds happen to be present at the selected location.
@@ -1371,12 +1390,11 @@ if ($current && !empty($current['observed_at'])) {
             return $frame;
         };
         $radarFrame = isset($nowcastFrames[0]) ? $filterRadarFrameByDisplayThreshold($nowcastFrames[0]) : [];
-        $radarCurrentFrame = is_array($rainfallNowcast['current_frame'] ?? null) && $rainfallNowcast['current_frame'] !== []
-            ? $filterRadarFrameByDisplayThreshold($rainfallNowcast['current_frame'])
-            : null;
+        $radarCurrentFrame = $radarFrame !== [] ? $radarFrame : null;
         $radarCells = is_array($radarFrame['rain_cells'] ?? null) ? $radarFrame['rain_cells'] : [];
         $radarNearestKm = is_numeric($radarFrame['nearest_rain_km'] ?? null) ? (float)$radarFrame['nearest_rain_km'] : null;
         $radarNearestAmount = is_numeric($radarFrame['nearest_rain_precipitation_mm_per_hour'] ?? $radarFrame['nearest_rain_precipitation_mm'] ?? null) ? (float)($radarFrame['nearest_rain_precipitation_mm_per_hour'] ?? $radarFrame['nearest_rain_precipitation_mm']) : null;
+        $radarNearestEcmwfAmount = is_numeric($radarFrame['rain_cells'][0]['ecmwf_precipitation_mm_per_hour'] ?? null) ? (float)$radarFrame['rain_cells'][0]['ecmwf_precipitation_mm_per_hour'] : null;
         $radarLocalAmount = !$nowcastIsStale && is_numeric($radarFrame['local_precipitation_mm_per_hour'] ?? $radarFrame['local_precipitation_mm'] ?? null) ? max(0.0, (float)($radarFrame['local_precipitation_mm_per_hour'] ?? $radarFrame['local_precipitation_mm'])) : null;
         if ($radarLocalAmount !== null && $radarLocalAmount < 0.2) $radarLocalAmount = null;
         $radarLocalHasRain = $radarLocalAmount !== null && $radarLocalAmount > 0.0;
@@ -1485,31 +1503,72 @@ if ($current && !empty($current['observed_at'])) {
             };
             $consistency = 'observed';
             $consistencyLabel = 'Observed';
+        } else {
+            $radarCurrentFrame = $radarFrame !== [] ? $radarFrame : null;
+            $radarEmptyMessage = match ((string)($rainfallNowcast['status'] ?? '')) {
+                'insufficient_h60b_motion' => 'Not enough reliable H60B movement observations to project a forecast footprint.',
+                'h60b_observation_stale' => 'The latest H60B observation is too old to project safely.',
+                default => 'No same-time spatial overlap between the projected H60B footprint and ECMWF forecast.',
+            };
+            $radarTrendLabel = match ($radarTrend) {
+                'closing' => 'Moving closer',
+                'receding' => 'Moving away',
+                default => 'Insufficient observations',
+            };
         }
-        // Reapply the combined source-health label after the H60B radar display
-        // setup, which otherwise marks an active observation as simply ONLINE.
-        // Rain Radar health reflects only the age of its native H60B
-        // observation. ECMWF is guidance for confirmation, never a live-radar
-        // feed dependency and must not mask a delayed or missing H60B update.
-        $radarSystemStatus = match ($eumetsatObservationHealth['status']) {
-            'online' => 'online',
-            'delayed' => 'warning',
-            'stale' => 'stale',
-            default => 'offline',
+        $h60bFeedUsable = in_array((string)$eumetsatObservationHealth['status'], ['online', 'delayed'], true);
+        $radarSystemStatus = (!$ecmwfNowcastIsStale && $h60bFeedUsable)
+            ? ($eumetsatObservationHealth['status'] === 'online' ? 'online' : 'warning')
+            : 'warning';
+        $radarSystemStatusLabel = $radarSystemStatus === 'online' ? 'ONLINE' : 'SOURCE DELAY';
+        $radarObservationSubtitle = 'COMBINED TWO-SOURCE FORECAST';
+        $frameLeadLabels = ['+1h', '+2h', '+3h'];
+        $ecmwfSourceFrame = is_array($ecmwfRainfallNowcast['frames'][0] ?? null) ? $ecmwfRainfallNowcast['frames'][0] : [];
+        $h60bSourceFrame = is_array($h60bModelNowcast['frames'][0] ?? null) ? $h60bModelNowcast['frames'][0] : [];
+        // Show the ECMWF frame matching the independent H60B model's first
+        // valid time, so both source panels can be compared at one forecast step.
+        if ($h60bSourceFrame !== []) {
+            foreach (($ecmwfRainfallNowcast['frames'] ?? []) as $candidateFrame) {
+                if (is_array($candidateFrame) && (string)($candidateFrame['time'] ?? '') === (string)($h60bSourceFrame['time'] ?? '')) {
+                    $ecmwfSourceFrame = $candidateFrame;
+                    break;
+                }
+            }
+        }
+        $renderSourceRadarScope = static function (array $frame, string $label): string {
+            $circles = '';
+            foreach (($frame['rain_cells'] ?? []) as $cell) {
+                if (!is_array($cell)) continue;
+                $distance = is_numeric($cell['distance_km'] ?? null) ? (float)$cell['distance_km'] : INF;
+                $bearing = is_numeric($cell['bearing_degrees'] ?? null) ? (float)$cell['bearing_degrees'] : null;
+                $intensity = (string)($cell['intensity'] ?? '');
+                if ($distance > 50.0 || $bearing === null) continue;
+                $ratio = max(0.0, min(1.0, $distance / 50.0));
+                $radians = deg2rad($bearing);
+                $x = 160.0 + sin($radians) * 136.0 * $ratio;
+                $y = 160.0 - cos($radians) * 136.0 * $ratio;
+                $colour = match ($intensity) {
+                    'light' => '#00E5FF', 'moderate' => '#A6FF00',
+                    'heavy' => '#FF8C00', 'very_heavy' => '#FFD000',
+                    'extreme' => '#FF3030', default => '#00E5FF',
+                };
+                $radius = match ($intensity) {
+                    'light' => 4.5, 'moderate' => 5.0, 'heavy' => 5.5,
+                    'very_heavy' => 6.0, 'extreme' => 6.5, default => 4.5,
+                };
+                $circles .= '<circle cx="' . number_format($x, 2, '.', '') . '" cy="' . number_format($y, 2, '.', '') . '" r="' . number_format($radius, 1, '.', '') . '" fill="' . $colour . '" fill-opacity=".88"><title>' . htmlspecialchars(str_replace('_', ' ', $intensity), ENT_QUOTES) . ' · ' . number_format($distance, 1) . ' km</title></circle>';
+            }
+            return '<svg class="rainfall-source-scope" viewBox="0 0 320 320" role="img" aria-label="' . htmlspecialchars($label, ENT_QUOTES) . '"><circle cx="160" cy="160" r="143" fill="#0A202B" stroke="#315263" stroke-width="1.5"/><circle cx="160" cy="160" r="140" fill="#07131D"/><circle cx="160" cy="160" r="42" fill="none" stroke="#376071" stroke-dasharray="3 4"/><circle cx="160" cy="160" r="70" fill="none" stroke="#376071" stroke-dasharray="3 4"/><circle cx="160" cy="160" r="140" fill="none" stroke="#376071" stroke-dasharray="3 4"/><path d="M20 160H300 M160 20V300" stroke="#376071" stroke-opacity=".42"/>' . $circles . '<g fill="#8CB3C4" font-size="10" font-family="sans-serif"><text x="160" y="12" text-anchor="middle">N</text><text x="309" y="163" text-anchor="end">E</text><text x="160" y="316" text-anchor="middle">S</text><text x="11" y="163">W</text></g></svg>';
         };
-        $radarSystemStatusLabel = strtoupper((string)$eumetsatObservationHealth['status']);
-        $radarObservationSubtitle = match ($eumetsatObservationHealth['status']) {
-            'online' => 'LIVE OBSERVATION',
-            'delayed' => 'DELAYED OBSERVATION',
-            'stale' => 'STALE OBSERVATION',
-            default => 'OBSERVATION FEED WAITING',
+        $sourceFrameTime = static function (array $frame) use ($dashboardTimezone): string {
+            $timestamp = strtotime((string)($frame['time'] ?? ''));
+            return $timestamp === false ? 'Forecast time unavailable' : (new DateTimeImmutable('@' . $timestamp))->setTimezone(new DateTimeZone($dashboardTimezone))->format('D H:i');
         };
-        $frameLeadLabels = ['+3h', '+6h'];
         ?>
         <article class="card wind-hud-card rainfall-nowcast-card rainfall-radar-card<?= $radarInitiallyCompact ? ' is-compact' : '' ?>" data-status="<?= htmlspecialchars($nowcastStatus, ENT_QUOTES) ?>">
             <div class="wind-hud-heading rainfall-nowcast-heading">
                 <div class="rainfall-radar-title">
-                    <p class="label">Rain Radar</p>
+                    <p class="label">GAUGEIQ RAIN RADAR</p>
                     <div class="wind-hud-subtitle"><?= htmlspecialchars($radarObservationSubtitle, ENT_QUOTES) ?></div>
                 </div>
                 <div class="rainfall-radar-status-stack">
@@ -1519,7 +1578,7 @@ if ($current && !empty($current['observed_at'])) {
                 </div>
                 <div class="rainfall-radar-compass-controls">
                     <div class="rainfall-radar-status-controls">
-                        <button type="button" class="rainfall-radar-selector-button is-active" id="rainfallRadarScanButton" data-scan-mode="current" aria-pressed="false"><?= $h60bRadarActive ? 'LATEST OBSERVATION' : 'OBSERVATION WAITING' ?></button>
+                        <button type="button" class="rainfall-radar-selector-button is-active" id="rainfallRadarScanButton" data-scan-mode="forecast" aria-pressed="false"><?= $radarCurrentFrame !== null ? 'FIRST FORECAST' : 'FORECAST WAITING' ?></button>
                         <button type="button" class="rainfall-radar-compass-button" id="rainfallRadarCompassButton" aria-pressed="false">Enable Compass</button>
                         <span id="rainfallRadarCompassStatus" role="status" aria-live="polite">North-up</span>
                     </div>
@@ -1533,7 +1592,7 @@ if ($current && !empty($current['observed_at'])) {
                 <div class="rainfall-radar-scope-wrap">
                     
                     <div class="rainfall-radar-plot">
-                    <svg class="rainfall-radar-scope" viewBox="0 0 320 320" role="img" aria-label="Observed EUMETSAT H60B precipitation footprint around your location, plotted by distance and bearing">
+                    <svg class="rainfall-radar-scope" viewBox="0 0 320 320" role="img" aria-label="GaugeIQ combined forecast showing only time-matched spatial agreement between projected H60B and ECMWF rain cells">
                         <defs>
                             <radialGradient id="rainfallRadarBackground"><stop offset="0%" stop-color="#102E3B"/><stop offset="100%" stop-color="#07131D"/></radialGradient>
                             <linearGradient id="rainfallRadarSweepGradient" gradientUnits="userSpaceOnUse" x1="160" y1="20" x2="280" y2="88"><stop offset="0%" stop-color="#26D9F8" stop-opacity="0.008"/><stop offset="28%" stop-color="#26D9F8" stop-opacity="0.025"/><stop offset="58%" stop-color="#26D9F8" stop-opacity="0.075"/><stop offset="82%" stop-color="#26D9F8" stop-opacity="0.145"/><stop offset="100%" stop-color="#26D9F8" stop-opacity="0.2"/></linearGradient>
@@ -1564,29 +1623,28 @@ if ($current && !empty($current['observed_at'])) {
                         </g>
                     </svg>
                     </div>
-                    <script type="application/json" id="rainfallRadarScanData"><?= json_encode(['current' => $radarCurrentFrame, 'previous' => $h60bRadarActive ? ($nowcastFrames[1] ?? null) : $radarFrame, 'movement_trend' => (string)($rainfallNowcast['rain_footprint_trend'] ?? 'not_assessed'), 'motion' => $h60bRadarMotion], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
+                    <script type="application/json" id="rainfallRadarScanData"><?= json_encode(['mode' => 'forecast', 'status' => (string)($rainfallNowcast['status'] ?? 'waiting'), 'summary' => (string)($rainfallNowcast['summary'] ?? ''), 'current' => $radarCurrentFrame, 'previous' => $nowcastFrames[1] ?? null, 'movement_trend' => (string)($rainfallNowcast['rain_footprint_trend'] ?? 'not_assessed'), 'motion' => $h60bRadarMotion], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
                     <div class="rainfall-radar-legend">
                         <span><i class="rainfall-legend-low"></i>Light</span><span><i class="rainfall-legend-mid"></i>Moderate</span><span><i class="rainfall-legend-high"></i>Heavy+</span>
                     </div>
                 </div>
                 <div class="rainfall-radar-readouts">
                     <div class="rainfall-radar-readout-primary">
-                        <span><?= $h60bRadarActive ? 'NEAREST INTENSITY' : 'AT LOCATION' ?></span>
-                        <strong id="rainfallRadarLocalAmount"><?= $h60bRadarActive ? htmlspecialchars($radarNearestIntensityLabel, ENT_QUOTES) : ($radarLocalAmount !== null ? number_format($radarLocalAmount, 1) : '—') ?><?= $h60bRadarActive ? '' : ' <small>' . htmlspecialchars($rainfallDisplayUnit, ENT_QUOTES) . '</small>' ?></strong>
+                        <span>AGREED INTENSITY</span>
+                        <strong id="rainfallRadarLocalAmount"><?= htmlspecialchars(strtoupper(str_replace('_', ' ', (string)($radarFrame['nearest_wet_intensity'] ?? '—'))), ENT_QUOTES) ?></strong>
                     </div>
                     <div class="rainfall-radar-readout-primary">
                         <span>NEAREST RAIN</span>
                         <strong id="rainfallRadarNearestDistance"><?= $radarNearestKm === null ? '—' : number_format($radarNearestKm, 0) . ' km' ?></strong>
-                        <small id="rainfallRadarNearestAmount"><?= $h60bRadarActive ? ($radarNearestKm !== null ? ($radarNearestKm > 50.0 ? 'outside 50 km display range' : 'within 50 km display range') : 'none within 600 km') : ($radarNearestAmount === null ? 'No wet cells' : number_format($radarNearestAmount, 2) . ' ' . $rainfallDisplayUnit . ' at cell') ?></small>
+                        <small id="rainfallRadarNearestAmount"><?= $radarNearestAmount === null || $radarNearestEcmwfAmount === null ? 'No agreed wet cells' : 'H60B ' . number_format($radarNearestAmount, 2) . ' mm/h · ECMWF ' . number_format($radarNearestEcmwfAmount, 2) . ' mm/h' ?></small>
                     </div>
                     <div class="rainfall-radar-readout-primary">
-                        <span id="rainfallRadarTrendLabel">RAIN MOVEMENT</span>
+                        <span id="rainfallRadarTrendLabel">PROJECTED RAIN MOVEMENT</span>
                         <strong id="rainfallRadarTrendValue" title="<?= $radarTrend === 'closing' || $radarTrend === 'receding' || $radarTrend === 'steady' ? 'Rain movement detected' : 'Not enough data to determine rain movement' ?>" aria-label="<?= htmlspecialchars($radarTrendLabel === 'ⓘ' ? 'Not enough data to determine rain movement' : $radarTrendLabel, ENT_QUOTES) ?>"><?= htmlspecialchars($radarTrendLabel, ENT_QUOTES) ?></strong>
+                        <small id="rainfallRadarConfidence">H60B TRACK · <?= strtoupper((string)($h60bRadarMotion['confidence'] ?? 'low')) ?> CONFIDENCE · <?= (int)($h60bRadarMotion['observations'] ?? 0) ?> OBSERVATIONS</small>
                     </div>
                 </div>
-                <?php if ($radarCells === []): ?>
-                    <p class="rainfall-radar-empty" id="rainfallRadarEmpty"><?= $h60bRadarActive ? htmlspecialchars($radarEmptyMessage, ENT_QUOTES) : 'Waiting for the next complete H60B observation set.' ?></p>
-                <?php endif; ?>
+                <p class="rainfall-radar-empty" id="rainfallRadarEmpty"<?= $radarCells !== [] ? ' hidden' : '' ?>><?= htmlspecialchars($radarEmptyMessage, ENT_QUOTES) ?></p>
             <?php if ($showForecastScan): ?>
             <div class="rainfall-radar-timeline">
                 <div class="rainfall-radar-section-label"><strong>FORECAST SCAN</strong><span>LOCAL TIME</span></div>
@@ -1610,17 +1668,49 @@ if ($current && !empty($current['observed_at'])) {
             <?php if ($radarHasRainForecast): ?>
             <div class="rainfall-radar-consistency">
                 <span class="rainfall-radar-consistency-dot" data-consistency="<?= htmlspecialchars($consistency, ENT_QUOTES) ?>"></span>
-                <div><strong>Forecast consistency · <?= htmlspecialchars($consistencyLabel, ENT_QUOTES) ?></strong><small>How the rain signal changes between the two model steps — not a probability.</small></div>
+                <div><strong>Forecast consistency · <?= htmlspecialchars($consistencyLabel, ENT_QUOTES) ?></strong><small>How the rain signal changes between the 3-hour forecast steps — not a probability.</small></div>
             </div>
             <?php endif; ?>
             <p class="rainfall-nowcast-footnote">
-                <?= $h60bRadarActive && $radarObservationAt !== false ? 'Observed ' . htmlspecialchars((new DateTimeImmutable('@' . $radarObservationAt))->setTimezone(new DateTimeZone($dashboardTimezone))->format('H:i'), ENT_QUOTES) . ' · ' . (int)floor(((int)($eumetsatObservationHealth['age_seconds'] ?? 0)) / 60) . ' min ago · ' : '' ?>
-                <?= $nowcastUpdatedAt !== false ? 'Processed ' . htmlspecialchars((new DateTimeImmutable('@' . $nowcastUpdatedAt))->setTimezone(new DateTimeZone($dashboardTimezone))->format('H:i'), ENT_QUOTES) . ' · ' : '' ?>
-                <?= $h60bRadarActive ? 'Observed EUMETSAT H-SAF H60B precipitation · categorical intensity · 50 km display range' : 'Waiting for observed EUMETSAT H-SAF H60B precipitation data' ?>
+                <?= $nowcastUpdatedAt !== false ? 'ASSESSMENT ' . htmlspecialchars((new DateTimeImmutable('@' . $nowcastUpdatedAt))->setTimezone(new DateTimeZone($dashboardTimezone))->format('H:i'), ENT_QUOTES) . ' · ' : '' ?>
+                ECMWF forecast + GaugeIQ-projected H60B · same-time spatial overlap only · no recorded-rain vote
             </p>
             </div>
             <div class="mth-footer radar-card-footer"><span>G-IQ // RADAR-01</span><button type="button" class="mth-compact-toggle radar-compact-toggle" id="radarCompactToggle" aria-expanded="<?= $radarInitiallyCompact ? 'false' : 'true' ?>" aria-controls="rainfallRadarContent" aria-label="<?= $radarInitiallyCompact ? 'Maximise rainfall radar' : 'Minimise rainfall radar' ?>" title="<?= $radarInitiallyCompact ? 'Maximise rainfall radar' : 'Minimise rainfall radar' ?>"><?= $radarInitiallyCompact ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>' : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>' ?></button><span>RAINFALL RADAR</span></div>
         </article>
+        <section class="rainfall-independent-predictions" aria-labelledby="rainfallIndependentTitle">
+            <header class="rainfall-independent-heading">
+                <div><p class="label" id="rainfallIndependentTitle">INDEPENDENT SOURCE PREDICTIONS</p><span>Each source shown separately · aligned to the 3-hour forecast steps</span></div>
+            </header>
+            <div class="rainfall-source-prediction-grid">
+                <article class="card rainfall-source-prediction-card" data-source="ecmwf">
+                    <header><div><p class="label">ECMWF IFS</p><span>INDEPENDENT NUMERICAL FORECAST</span></div><strong class="rainfall-source-state"><?= $ecmwfSourceFrame !== [] ? 'FORECAST' : 'WAITING' ?></strong></header>
+                    <div class="rainfall-source-prediction-layout">
+                        <div class="rainfall-source-map"><?= $renderSourceRadarScope($ecmwfSourceFrame, 'Independent ECMWF forecast rain footprint') ?></div>
+                        <div class="rainfall-source-readouts">
+                            <div><span>VALID TIME</span><strong><?= htmlspecialchars($sourceFrameTime($ecmwfSourceFrame), ENT_QUOTES) ?></strong></div>
+                            <div><span>NEAREST RAIN</span><strong><?= is_numeric($ecmwfSourceFrame['nearest_rain_km'] ?? null) ? number_format((float)$ecmwfSourceFrame['nearest_rain_km'], 0) . ' km' : '—' ?></strong></div>
+                            <div><span>WET CELLS</span><strong><?= count($ecmwfSourceFrame['rain_cells'] ?? []) ?></strong></div>
+                            <div><span>NEAREST RATE</span><strong><?= is_numeric($ecmwfSourceFrame['nearest_rain_precipitation_mm_per_hour'] ?? null) ? number_format((float)$ecmwfSourceFrame['nearest_rain_precipitation_mm_per_hour'], 2) . ' mm/h' : '—' ?></strong></div>
+                        </div>
+                    </div>
+                    <p class="rainfall-source-note">ECMWF forecast shown independently at the same valid time as the H60B model panel.</p>
+                </article>
+                <article class="card rainfall-source-prediction-card" data-source="h60b-model">
+                    <header><div><p class="label">EUMETSAT H60B</p><span>GAUGEIQ MODELLED PROJECTION</span></div><strong class="rainfall-source-state"><?= $h60bSourceFrame !== [] ? 'MODELLED' : 'WAITING' ?></strong></header>
+                    <div class="rainfall-source-prediction-layout">
+                        <div class="rainfall-source-map"><?= $renderSourceRadarScope($h60bSourceFrame, 'GaugeIQ modelled H60B projected rain footprint') ?></div>
+                        <div class="rainfall-source-readouts">
+                            <div><span>VALID TIME</span><strong><?= htmlspecialchars($sourceFrameTime($h60bSourceFrame), ENT_QUOTES) ?></strong></div>
+                            <div><span>NEAREST RAIN</span><strong><?= is_numeric($h60bSourceFrame['nearest_rain_km'] ?? null) ? number_format((float)$h60bSourceFrame['nearest_rain_km'], 0) . ' km' : '—' ?></strong></div>
+                            <div><span>PROJECTED CELLS</span><strong><?= count($h60bSourceFrame['rain_cells'] ?? []) ?></strong></div>
+                            <div><span>NEAREST H60B RATE</span><strong><?= is_numeric($h60bSourceFrame['nearest_rain_precipitation_mm_per_hour'] ?? null) ? number_format((float)$h60bSourceFrame['nearest_rain_precipitation_mm_per_hour'], 2) . ' mm/h' : '—' ?></strong></div>
+                        </div>
+                    </div>
+                    <p class="rainfall-source-note"><?= htmlspecialchars((string)($h60bModelNowcast['note'] ?? 'GaugeIQ projection of native H60B observations at the ECMWF 3-hour valid-time steps, across a 6-hour forecast horizon.'), ENT_QUOTES) ?></p>
+                </article>
+            </div>
+        </section>
     <?php endif; ?>
 
     <section id="weatherMapView" class="weather-map-dashboard-card card gaugeiq-dashboard-card-shell" aria-labelledby="interactiveWeatherMapsTitle">
