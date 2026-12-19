@@ -245,7 +245,7 @@ The updater never regenerates the VAPID keys or replaces the SQLite database wit
 
 The existing scheduled deployment script checks the official GitHub Releases feed and automatically installs a newer stable release when its package and checksum assets are ready. It retries on the next scheduled run if GitHub has published the release but is still preparing those assets.
 
-A new release is picked up on the next cron run, so the delay depends on the configured schedule. For example, a 30-minute schedule normally means a new release is found within about 30 minutes.
+A new release is picked up on the next cron run, so the delay depends on the configured schedule. The recommended cPanel schedule is every five minutes (`*/5 * * * *`).
 
 Only published stable Releases with the versioned ZIP and SHA-256 checksum are installed. A commit pushed to `main` on its own is no longer a production update after the release-based workflow is deployed. Publish a versioned GitHub Release to distribute production changes.
 
@@ -265,13 +265,13 @@ The subdomain document root should remain:
 /home/bicheveb/GaugeIQ/public
 ```
 
-Keep the existing cPanel deployment cron command:
+Keep the cPanel deployment cron command:
 
 ```
 /bin/bash /home/bicheveb/GaugeIQ/cron/update-from-github.sh
 ```
 
-Set it to the interval you prefer (currently every 30 minutes). Despite the legacy filename, `update-from-github.sh` no longer runs `git pull`; it invokes the shared PHP release updater and logs results to:
+Set the schedule to every five minutes (`*/5 * * * *`). In GaugeIQ Admin, the **Automatic release updates** switch controls whether each run checks GitHub and installs releases. When switched off, the cron still launches every five minutes but exits before any GitHub request. Manual Admin updates remain available. Despite the legacy filename, `update-from-github.sh` no longer runs `git pull`; it invokes the shared PHP release updater and logs results to:
 
 ```
 /home/bicheveb/logs/gaugeiq-auto-update.log
@@ -281,7 +281,7 @@ The script uses cPanel's PHP 8.4 CLI at `/opt/cpanel/ea-php84/root/usr/bin/php` 
 
 This release-update cron is independent of `cron/check-pressure.php`, which continues collecting weather readings and processing notifications on its own schedule. Do not replace or remove the weather-monitor cron.
 
-The existing Git-based script can deploy this transition one final time. After the new script is deployed, production updates come from published GitHub Releases using the release-package updater, not commits pulled directly from `main`. The scheduled automatic installer is currently enabled for SQLite installations because it can create and restore a consistent database snapshot; non-SQLite installations are not automatically updated by this cron runner.
+The existing Git-based script can deploy this transition one final time. After the new script is deployed, production updates come from published GitHub Releases using the release-package updater, not commits pulled directly from `main`. The scheduled automatic installer is currently enabled for SQLite installations because it can create and restore a consistent database snapshot; non-SQLite installations are not automatically updated by this cron runner. Automatic installation can be paused at any time in Admin without deleting or disabling the cPanel cron.
  
 ## Security rules
 
