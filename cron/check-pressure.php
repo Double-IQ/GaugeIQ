@@ -30,6 +30,9 @@ $db = new Database($config);
 $pdo = $db->pdo();
 migrateDatabase($pdo);
 
+// Remove snapshots written by the retired multi-source rain-confirmation engine.
+$pdo->exec("DELETE FROM gaugeiq_settings WHERE `key` IN ('rain_confirmation', 'rain_confirmation_location_2')");
+
 // Generate the complete Moon & Tide snapshot on the same hourly server
 // schedule as GaugeIQ's weather data. A failed refresh leaves the previous
 // snapshot untouched so clients can continue using the last successful cycle.
