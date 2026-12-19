@@ -37,8 +37,8 @@ jobs:
         run: php -l tests/weather-map-raster-tile.test.php && php tests/weather-map-raster-tile.test.php
       - name: Run ECMWF rainfall-rate tests
         run: php -l tests/weather-map-rainfall-rate.test.php && php tests/weather-map-rainfall-rate.test.php
-      - name: Run combined rainfall prediction tests
-        run: php -l app/RainfallPredictionService.php && php -l tests/rainfall-prediction-service.test.php && php tests/rainfall-prediction-service.test.php
+      - name: Run ECMWF-only Rain Radar separation tests
+        run: php -l tests/ecmwf-only-rain-radar.test.php && php tests/ecmwf-only-rain-radar.test.php
       - name: Run H60B Rain Intelligence foundation tests
         run: php -l app/H60BRainIntelligence.php && php -l app/H60BRainAnalysisService.php && php -l app/H60BNativeGrid.php && php -l tests/h60b-rain-intelligence.test.php && php tests/h60b-rain-intelligence.test.php
       - name: Run native H60B grid reader tests
@@ -50,8 +50,6 @@ jobs:
       - name: Validate live published H60B native grid through production downloader
         run: |
           php -r 'require "app/H60BRainAnalysisService.php"; $root = sys_get_temp_dir() . "/gaugeiq-h60b-live-" . getmypid(); $service = new H60BRainAnalysisService(new PDO("sqlite::memory:"), [], $root); $method = new ReflectionMethod(H60BRainAnalysisService::class, "nativeGridPath"); $method->setAccessible(true); $path = $method->invoke($service); if (!is_string($path)) { throw new RuntimeException("Production native H60B downloader could not fetch the published grid."); } $r = H60BNativeGrid::nearestWetPixels($path, ["east_london" => ["latitude" => -32.9870, "longitude" => 27.9325]], 50.0); $sample = $r["east_london"]; if (empty($sample["observation_time"]) || (int)$sample["wet_pixel_count_global"] < 1) { throw new RuntimeException("Production native H60B reader could not decode the published grid."); } echo json_encode($sample, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL; @unlink($path); @rmdir(dirname($path)); @rmdir($root);'
-      - name: Run weighted rain-confirmation tests
-        run: php -l app/RainConfirmationService.php && php -l tests/rain-confirmation-service.test.php && php tests/rain-confirmation-service.test.php
       - name: Run dew point alert regression tests
         run: php -l tests/dew-point-alerts.test.php && php tests/dew-point-alerts.test.php
       - name: Run independent location alert tests
