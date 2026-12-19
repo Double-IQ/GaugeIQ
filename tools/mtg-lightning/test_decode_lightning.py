@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from pathlib import Path
+import re
 
 import numpy as np
 from netCDF4 import Dataset
@@ -34,7 +35,7 @@ def test_decoder_keeps_only_last_30_minutes_and_applies_packed_scaling(tmp_path)
     now = datetime(2026, 12, 18, 12, 5, tzinfo=timezone.utc)
     result = decode_files([source], now)
     assert len(result) == 2
-    assert result[0]["id"] == "20261218120000:11"
+    assert re.fullmatch(r"[0-9a-f]{8}:11", result[0]["id"])
     assert result[0]["latitude"] == -33.0
     assert result[0]["longitude"] == 27.5
 
@@ -71,7 +72,8 @@ def test_decoder_uses_body_chunk_and_reads_source_coverage(tmp_path):
     now = datetime(2026, 12, 18, 12, 5, tzinfo=timezone.utc)
     result = decode_files([body, body2, trail], now)
     assert len(result) == 4
-    assert all("BODY.nc:" in item["id"] for item in result)
+    assert len({item["id"] for item in result}) == 4
+    assert all(len(item["id"]) < 24 for item in result)
     start, end = source_coverage([body, body2, trail])
     assert start == "2026-12-18T11:50:00Z"
     assert end == "2026-12-18T12:10:00Z"
