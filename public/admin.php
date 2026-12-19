@@ -57,6 +57,8 @@ function saveGaugeSetting(PDO $pdo, string $key, string $value): void {
 }
 
 $enabledRuleCount = (int)$pdo->query('SELECT COUNT(*) FROM gaugeiq_alert_rules WHERE location_id = 1 AND enabled = 1')->fetchColumn();
+$automaticReleaseUpdatesEnabled = gaugeSetting($pdo, 'automatic_release_updates', '1') !== '0';
+$updatesSaved = isset($_GET['updates_saved']);
 $secondLocationEnabled = gaugeSetting($pdo, 'second_location_enabled', '0') === '1';
 $secondLocationName = gaugeSetting($pdo, 'second_location_name', 'Location 2') ?? 'Location 2';
 $secondTimezoneName = 'Africa/Johannesburg';
@@ -136,6 +138,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 <?php if ($updateError): ?>
 <section class="admin-notice admin-notice-error" role="alert"><strong>GaugeIQ could not complete the update.</strong><p>For details, open <code>storage/update/manual-update.log</code> in cPanel File Manager inside the GaugeIQ project folder.</p></section>
 <?php endif; ?>
+<?php if ($updatesSaved): ?><div class="admin-notice admin-notice-success" role="status">Automatic release update setting saved.</div><?php endif; ?>
 <?php if ($notice): ?><div class="admin-notice"><?= h($notice) ?></div><?php endif; ?>
 <?php if ($errors): ?><div class="admin-notice admin-notice-error"><?php foreach ($errors as $error): ?><div><?= h($error) ?></div><?php endforeach; ?></div><?php endif; ?>
 
@@ -150,6 +153,23 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
             <button class="admin-console-button button-link" type="submit">Install update <span aria-hidden="true">→</span></button>
         </form>
     </div>
+</section>
+
+<section class="admin-panel admin-auto-update-panel" aria-labelledby="automaticUpdatesTitle">
+    <div class="admin-panel-heading">
+        <div><p class="admin-kicker">RELEASE MANAGEMENT</p><h2 id="automaticUpdatesTitle">Automatic release updates</h2>
+        <p class="admin-muted">The cPanel cron can run every five minutes. When this setting is off, GaugeIQ exits before contacting GitHub or installing anything. Manual updates remain available.</p></div>
+        <span class="admin-status-pill <?= $automaticReleaseUpdatesEnabled ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= $automaticReleaseUpdatesEnabled ? 'Automatic updates enabled' : 'Automatic updates paused' ?></span>
+    </div>
+    <form method="post" action="admin-auto-updates.php" class="admin-auto-update-form">
+        <input type="hidden" name="csrf" value="<?= h($csrf) ?>">
+        <input type="hidden" name="enabled" value="0">
+        <label class="admin-auto-update-control">
+            <input type="checkbox" name="enabled" value="1" <?= $automaticReleaseUpdatesEnabled ? 'checked' : '' ?>>
+            <span><strong>Allow automatic installation of stable releases</strong><small>Turn off to keep the scheduled cron active but skip all automatic update checks.</small></span>
+        </label>
+        <button class="admin-console-button" type="submit">Save update setting</button>
+    </form>
 </section>
 
 

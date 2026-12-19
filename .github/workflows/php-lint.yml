@@ -54,6 +54,8 @@ jobs:
         run: php -l tests/independent-locations.test.php && php tests/independent-locations.test.php
       - name: Run location schema migration tests
         run: php -l tests/location-schema-migration.test.php && php tests/location-schema-migration.test.php
+      - name: Run automatic release update setting tests
+        run: php -l app/AutomaticReleaseUpdates.php && php -l tests/automatic-release-updates.test.php && php tests/automatic-release-updates.test.php
       - name: Run secondary location deletion tests
         run: php -l tests/delete-second-location.test.php && php tests/delete-second-location.test.php
       - name: Run selected-region lightning filter tests
