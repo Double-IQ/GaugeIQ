@@ -375,6 +375,9 @@ protocolOptions.fileReaderConfig = {
         let lightningSourceReady = false;
         let lightningDetections = [];
         let lightningRefreshInProgress = false;
+        let lightningRefreshStartedAt = 0;
+        let lightningRequestController = null;
+        let lightningRequestTimeout = null;
         let lightningRefreshTimer = null;
         let satelliteAnimationReady = false;
 
@@ -606,20 +609,43 @@ protocolOptions.fileReaderConfig = {
         }
 
         async function refreshLightningData() {
-            if (!lightningEnabled || !lightningSourceReady || lightningRefreshInProgress || document.visibilityState !== 'visible') return;
+            if (!lightningEnabled || !lightningSourceReady || document.visibilityState !== 'visible') return;
+
+            // A suspended mobile tab can pause timers while its previous request
+            // is still marked active. On resume, retire that request and start clean.
+            if (lightningRefreshInProgress && lightningRefreshStartedAt &&
+                Date.now() - lightningRefreshStartedAt > 20000) {
+                if (lightningRequestTimeout !== null) window.clearTimeout(lightningRequestTimeout);
+                lightningRequestTimeout = null;
+                if (lightningRequestController) lightningRequestController.abort();
+                lightningRequestController = null;
+                lightningRefreshInProgress = false;
+            }
+            if (lightningRefreshInProgress) return;
+
             lightningRefreshInProgress = true;
+            lightningRefreshStartedAt = Date.now();
             const controller = new AbortController();
-            const timeout = window.setTimeout(() => controller.abort(), 18000);
-            updateLightningHealth('checking', 'Requesting the latest observed lightning data…');
+            lightningRequestController = controller;
+            updateLightningHealth('checking', 'Checking the observed MTG-LI feed…');
+            lightningRequestTimeout = window.setTimeout(() => controller.abort(), 15000);
             try {
                 const response = await fetch('/api/weather-map-lightning.php?location_id=' +
                     encodeURIComponent(activeLocationId), {
                         cache: 'no-store',
                         signal: controller.signal
                     });
+                if (!response.ok) {
+                    let message = 'Lightning feed request failed (HTTP ' + response.status + ').';
+                    try {
+                        const errorPayload = await response.json();
+                        if (errorPayload.message) message = errorPayload.message;
+                    } catch (error) {}
+                    throw new Error(message);
+                }
                 const payload = await response.json();
-                if (!response.ok || !Array.isArray(payload.detections)) {
-                    throw new Error(payload.message || 'Lightning feed request failed (HTTP ' + response.status + ').');
+                if (!Array.isArray(payload.detections)) {
+                    throw new Error(payload.message || 'Lightning feed returned an invalid response.');
                 }
                 lightningDetections = payload.detections;
                 const source = map.getSource('gaugeiq-lightning-source');
@@ -630,13 +656,30 @@ protocolOptions.fileReaderConfig = {
             } catch (error) {
                 updateLightningHealth('offline',
                     error?.name === 'AbortError'
-                        ? 'Lightning feed request timed out after 18 seconds.'
+                        ? 'Lightning request timed out after 15 seconds. The next check will retry.'
                         : (error?.message || 'Observed lightning feed unavailable'));
             } finally {
-                window.clearTimeout(timeout);
+                if (lightningRequestTimeout !== null) window.clearTimeout(lightningRequestTimeout);
+                lightningRequestTimeout = null;
+                lightningRequestController = null;
+                lightningRefreshStartedAt = 0;
                 lightningRefreshInProgress = false;
             }
         }
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState !== 'visible' || !lightningEnabled || !lightningSourceReady) return;
+            if (lightningRefreshInProgress && lightningRefreshStartedAt &&
+                Date.now() - lightningRefreshStartedAt > 20000) {
+                if (lightningRequestTimeout !== null) window.clearTimeout(lightningRequestTimeout);
+                lightningRequestTimeout = null;
+                if (lightningRequestController) lightningRequestController.abort();
+                lightningRequestController = null;
+                lightningRefreshInProgress = false;
+                lightningRefreshStartedAt = 0;
+            }
+            refreshLightningData();
+        });
 
         if (lightningToggle) {
             lightningToggle.addEventListener('click', () => {
@@ -1657,7 +1700,7 @@ protocolOptions.fileReaderConfig = {
                 }
                 const schedule = await response.json();
                 updateEumetsatHealth(schedule);
-                if (!Array.isArray(schedule.frames) || ![4, 7].includes(schedule.frames.length)) return;
+                if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) return;
                 // A phone should fetch animation tiles only when the server publishes
                 // a frame timestamp that this phone has not already loaded.
                 // Marker rebuilds or styling metadata changes for the same
