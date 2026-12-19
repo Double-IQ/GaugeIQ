@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__ . '/../app/H60BNativeGridArchive.php';
+
 function assertNativeSatellite(bool $condition, string $message): void
 {
     if (!$condition) throw new RuntimeException($message);
@@ -25,6 +27,30 @@ assertNativeSatellite(str_contains($frames, '$legacyCloudOnlySet'), 'Legacy clou
 assertNativeSatellite(str_contains($frames, "'rainfallThresholdMmPerHour'"), 'The public frames API must enforce the 0.2 mm/h threshold metadata.');
 assertNativeSatellite(is_string($tiles) && str_contains($tiles, 'Native NetCDF rainfall tile is not prepared'), 'The tile API must reject legacy WMS rainfall tiles.');
 assertNativeSatellite(is_string($archive) && str_contains($archive, 'H60B archive lookup requires an exact UTC observation timestamp'), 'The native archive must reject non-exact observation timestamps.');
+assertNativeSatellite(str_contains($archive, 'public static function pruneCache'), 'The local native NetCDF archive cache must support bounded retention.');
+assertNativeSatellite(str_contains($prefetch, 'H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 12)'), 'The prefetcher must prune old local NetCDF grids after completing all regions.');
+
+$cacheRoot = sys_get_temp_dir() . '/gaugeiq-native-cache-' . bin2hex(random_bytes(5));
+$observationDirectory = $cacheRoot . '/native/observations';
+if (!mkdir($observationDirectory, 0750, true) && !is_dir($observationDirectory)) {
+    throw new RuntimeException('Could not create native NetCDF cache retention fixture.');
+}
+for ($index = 0; $index < 15; $index++) {
+    $name = sprintf('20261219T%04dZ.h60b.gz', 1000 + ($index * 5));
+    file_put_contents($observationDirectory . '/' . $name, 'fixture');
+}
+try {
+    H60BNativeGridArchive::pruneCache($cacheRoot, 8);
+    $remaining = glob($observationDirectory . '/*.h60b.gz') ?: [];
+    sort($remaining, SORT_STRING);
+    assertNativeSatellite(count($remaining) === 8, 'Native NetCDF local cache retention must keep only the configured newest frames.');
+    assertNativeSatellite(str_ends_with($remaining[0], '20261219T1035Z.h60b.gz'), 'Native NetCDF cache retention must prune oldest frames first.');
+} finally {
+    foreach (glob($observationDirectory . '/*.h60b.gz') ?: [] as $file) @unlink($file);
+    @rmdir($observationDirectory);
+    @rmdir(dirname($observationDirectory));
+    @rmdir($cacheRoot);
+}
 
 assertNativeSatellite(is_string($analysis) && !str_contains($analysis, 'wms_rendered_image') && !str_contains($analysis, '.png.raw-source.png'), 'The native H60B service must not retain WMS as a rainfall measurement fallback.');
 

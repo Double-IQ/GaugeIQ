@@ -73,6 +73,28 @@ final class H60BNativeGridArchive
         return self::matchesObservation($path, $date->getTimestamp()) ? $path : null;
     }
 
+    /**
+     * Keep the local exact-time grid cache bounded. The publisher archive
+     * retains the newest observations; this mirrors that rolling retention
+     * without deleting any grid needed during the current prefetch run.
+     */
+    public static function pruneCache(string $cacheRoot, int $keep = 12): void
+    {
+        if ($keep < 4 || $keep > 64) {
+            throw new InvalidArgumentException('Native H60B cache retention must be between 4 and 64 frames.');
+        }
+        $directory = rtrim($cacheRoot, '/') . '/native/observations';
+        if (!is_dir($directory)) {
+            return;
+        }
+        $files = glob($directory . '/*.h60b.gz') ?: [];
+        sort($files, SORT_STRING);
+        $removeCount = max(0, count($files) - $keep);
+        for ($index = 0; $index < $removeCount; $index++) {
+            @unlink($files[$index]);
+        }
+    }
+
     private static function matchesObservation(string $path, int $expectedTimestamp): bool
     {
         if (!is_file($path) || (int)(filesize($path) ?: 0) <= 20) {
