@@ -44,12 +44,17 @@ try {
         $publishedFrames = is_array($publishedSet['frames'] ?? null) ? $publishedSet['frames'] : [];
         $publishedCadence = (string)($publishedSet['cadence'] ?? '');
         $expectedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly-fallback'], true) ? 4 : 0;
+        $nativeNetcdfSet = is_array($publishedSet) &&
+            ($publishedSet['rainfallSource'] ?? '') === 'H60B native NetCDF' &&
+            (float)($publishedSet['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2;
+        $legacyCloudOnlySet = is_array($publishedSet) &&
+            !isset($publishedSet['rainfallSource']) &&
+            !isset($publishedSet['rainfallThresholdMmPerHour']);
         if (!is_array($publishedSet) ||
             ($publishedSet['bounds'] ?? null) !== $regionBounds ||
             (int)($publishedSet['minZoom'] ?? 0) !== 2 ||
             (int)($publishedSet['maxZoom'] ?? 0) !== 2 ||
-            ($publishedSet['rainfallSource'] ?? '') !== 'H60B native NetCDF' ||
-            (float)($publishedSet['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
+            (!$nativeNetcdfSet && !$legacyCloudOnlySet) ||
             $expectedCount !== 4 ||
             count($publishedFrames) !== 4) {
             throw new RuntimeException('No complete prepared EUMETSAT observation set is currently published.');
@@ -67,18 +72,24 @@ try {
             $markerPath = $preparedDirectory . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
             $markerContents = is_file($markerPath) ? file_get_contents($markerPath) : false;
             $marker = is_string($markerContents) ? json_decode($markerContents, true) : null;
-            $precipitationAvailable = (bool)($marker['precipitationAvailable'] ?? false);
+            $precipitationAvailable = $nativeNetcdfSet && (bool)($marker['precipitationAvailable'] ?? false);
             $nativeGridSha256 = (string)($marker['nativeGridSha256'] ?? '');
-            $precipitationSource = $marker['precipitationSource'] ?? null;
+            $precipitationSource = $nativeNetcdfSet ? ($marker['precipitationSource'] ?? null) : null;
             $publishedNativeHash = (string)($publishedFrame['nativeGridSha256'] ?? '');
-            $nativeRainMarkerValid = $precipitationAvailable
-                ? $precipitationSource === 'H60B native NetCDF' &&
-                    ($publishedFrame['precipitationSource'] ?? null) === 'H60B native NetCDF' &&
-                    preg_match('/^[a-f0-9]{64}$/', $nativeGridSha256) === 1 &&
-                    $publishedNativeHash === $nativeGridSha256
-                : $precipitationSource === null &&
-                    ($publishedFrame['precipitationSource'] ?? null) === null &&
-                    $nativeGridSha256 === '' && $publishedNativeHash === '';
+            $nativeRainMarkerValid = $nativeNetcdfSet
+                ? ($precipitationAvailable
+                    ? $precipitationSource === 'H60B native NetCDF' &&
+                        ($publishedFrame['precipitationSource'] ?? null) === 'H60B native NetCDF' &&
+                        preg_match('/^[a-f0-9]{64}$/', $nativeGridSha256) === 1 &&
+                        $publishedNativeHash === $nativeGridSha256 &&
+                        (bool)($publishedFrame['precipitationAvailable'] ?? false)
+                    : $precipitationSource === null &&
+                        ($publishedFrame['precipitationSource'] ?? null) === null &&
+                        $nativeGridSha256 === '' && $publishedNativeHash === '' &&
+                        !(bool)($publishedFrame['precipitationAvailable'] ?? false))
+                : !isset($marker['rainfallSource']) &&
+                    !isset($marker['nativeGridSha256']) &&
+                    !isset($publishedFrame['rainfallSource']);
             if (!is_array($marker) ||
                 ($marker['time'] ?? null) !== $time ||
                 ($marker['bounds'] ?? null) !== $regionBounds ||
