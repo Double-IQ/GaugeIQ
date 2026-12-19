@@ -53,9 +53,12 @@ jobs:
           if (( frame_count < 8 )); then
             echo "count=20" >> "$GITHUB_OUTPUT"
             echo "Backfilling native H60B history because fewer than eight frames are currently archived ($frame_count frames)."
+          elif (( frame_count < 16 )); then
+            echo "count=4" >> "$GITHUB_OUTPUT"
+            echo "Extending the hourly fallback window with the four newest observations ($frame_count frames currently archived)."
           else
             echo "count=1" >> "$GITHUB_OUTPUT"
-            echo "The archive has a usable recent window; fetch only the newest observation and let rolling updates extend the 20-frame history."
+            echo "The archive covers the hourly fallback window; fetch only the newest observation."
           fi
 
       - name: Download newest H60B observations
