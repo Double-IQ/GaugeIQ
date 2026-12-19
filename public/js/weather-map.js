@@ -1227,21 +1227,44 @@ protocolOptions.fileReaderConfig = {
                     Math.floor((probeLongitude + 180) / 360 * probeCount)));
                 const probeY = Math.max(0, Math.min(probeCount - 1,
                     Math.floor((1 - Math.asinh(Math.tan(probeLatitude * Math.PI / 180)) / Math.PI) / 2 * probeCount)));
+                const verifyPreparedTile = async probeUrl => {
+                    let lastFailure = 'The tile verification request failed.';
+                    for (let attempt = 1; attempt <= 3; attempt++) {
+                        const controller = new AbortController();
+                        const timeout = window.setTimeout(() => controller.abort(), 8000);
+                        try {
+                            const response = await fetch(probeUrl.href, {
+                                method: 'HEAD',
+                                cache: 'no-store',
+                                signal: controller.signal
+                            });
+                            const contentType = response.headers.get('content-type') || '';
+                            if (response.ok && contentType.toLowerCase().includes('image/png')) return;
+                            lastFailure = 'HTTP ' + response.status + ' ' +
+                                (response.statusText || 'Invalid prepared tile');
+                            // A client error is a definitive bad tile address; retrying it
+                            // cannot repair the published cache entry.
+                            if (response.status >= 400 && response.status < 500) break;
+                        } catch (probeError) {
+                            lastFailure = probeError?.name === 'AbortError'
+                                ? 'Tile verification timed out after 8 seconds.'
+                                : (probeError?.message || 'The tile verification request failed.');
+                        } finally {
+                            window.clearTimeout(timeout);
+                        }
+                        if (attempt < 3) {
+                            await new Promise(resolve => window.setTimeout(resolve, 350 * attempt));
+                        }
+                    }
+                    throw new Error(lastFailure);
+                };
+
                 for (const frame of pastFrames) {
                     let failure = null;
                     for (const item of variables) {
                         try {
                             const probeUrl = buildPreparedTileUrl(frame, item, probeZoom, probeX, probeY);
-                            const probeResponse = await fetch(probeUrl.href, {
-                                method: 'HEAD',
-                                cache: 'no-store'
-                            });
-                            const contentType = probeResponse.headers.get('content-type') || '';
-                            if (!probeResponse.ok || !contentType.toLowerCase().includes('image/png')) {
-                                failure = 'HTTP ' + probeResponse.status + ' ' +
-                                    (probeResponse.statusText || 'Invalid prepared tile');
-                                break;
-                            }
+                            await verifyPreparedTile(probeUrl);
                         } catch (probeError) {
                             failure = probeError?.message || 'The tile verification request failed.';
                             break;
