@@ -24,3 +24,5 @@ assertNativeSatellite(is_string($tiles) && str_contains($tiles, 'Native NetCDF r
 assertNativeSatellite(is_string($archive) && str_contains($archive, 'H60B archive lookup requires an exact UTC observation timestamp'), 'The native archive must reject non-exact observation timestamps.');
 
 echo "Native NetCDF satellite integration tests passed.\n";
+
+assertNativeSatellite(!str_contains($archive, 'wms_rendered_image'), 'The native H60B service must not retain WMS as a rainfall measurement fallback.');
