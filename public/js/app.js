@@ -2371,8 +2371,13 @@ updateNetworkDiagnostics();
         const nearestWet = nearestWetValue === null || nearestWetValue === undefined || nearestWetValue === '' ? NaN : Number(nearestWetValue);
             const wetCount = Number(frame?.wet_pixels_within_600km || 0);
             const scanName = scanMode === 'current' ? 'latest' : 'previous';
+            const forecastEmptyMessage = scans.status === 'insufficient_h60b_motion'
+                ? 'Not enough reliable H60B movement observations to project a forecast footprint.'
+                : (scans.status === 'h60b_observation_stale'
+                    ? 'The latest H60B observation is too old to project safely.'
+                    : 'No same-time spatial overlap in this forecast frame.');
             empty.textContent = scans.mode === 'forecast'
-                ? (visibleCount === 0 ? (scans.summary || 'No same-time spatial overlap between projected H60B and ECMWF forecast cells.') : '')
+                ? (visibleCount === 0 ? forecastEmptyMessage : '')
                 : (Number.isFinite(nearestWet) && nearestWet > range
                     ? 'Nearest classified precipitation is ' + Math.round(nearestWet) + ' km away, outside the ' + range + ' km radar display range.'
                     : (wetCount === 0 ? 'No classified H60B precipitation detected within 600 km in the ' + scanName + ' observation.' : 'No classified H60B precipitation footprint within the ' + range + ' km radar display range in the ' + scanName + ' observation.'));
