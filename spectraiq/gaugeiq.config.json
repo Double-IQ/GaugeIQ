@@ -51,7 +51,7 @@
         {
           "path": "diagnostics.latestCommonAgeMinutes",
           "op": "max",
-          "value": 60
+          "value": 120
         }
       ]
     },
