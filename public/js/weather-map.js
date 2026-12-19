@@ -430,7 +430,7 @@ protocolOptions.fileReaderConfig = {
         }
 
         function ensureLightningTopmost() {
-            ['gaugeiq-lightning-clusters', 'gaugeiq-lightning-cluster-count', 'gaugeiq-lightning-points'].forEach(id => {
+            ['gaugeiq-lightning-clusters', 'gaugeiq-lightning-points'].forEach(id => {
                 if (map.getLayer(id)) map.moveLayer(id);
             });
         }
