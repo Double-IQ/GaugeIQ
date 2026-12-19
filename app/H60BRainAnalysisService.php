@@ -288,7 +288,7 @@ final class H60BRainAnalysisService
             return null;
         }
         $path = $directory . '/latest.h60b.gz';
-        if (is_file($path) && (int)(filemtime($path) ?: 0) >= time() - 15 * 60) {
+        if (is_file($path) && (int)(filemtime($path) ?: 0) >= time() - 10 * 60) {
             return $path;
         }
 
