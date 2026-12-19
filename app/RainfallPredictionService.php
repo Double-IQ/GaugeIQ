@@ -58,6 +58,20 @@ final class RainfallPredictionService
 
         if ($observationFresh && $motionReliable && is_array($latest)) {
             $observedCells = self::validH60bCells($latest['rain_cells'] ?? []);
+
+            // The independent H60B model gets its own fixed +1h/+2h/+3h
+            // projections; it does not depend on ECMWF being available.
+            for ($leadHour = 1; $leadHour <= (int)self::MAX_LEAD_HOURS; $leadHour++) {
+                $validAt = $observationTimestamp + ($leadHour * 3600);
+                if ($validAt <= $now) {
+                    continue;
+                }
+                $projected = self::projectCells($observedCells, $motion, (float)$leadHour, $targetLatitude, $targetLongitude);
+                $modelFrames[] = self::summariseFrame(gmdate('c', $validAt), $projected);
+            }
+
+            // The combined predictor is evaluated only at the actual ECMWF
+            // forecast valid times, never against a neighbouring time step.
             foreach ($ecmwfFrames as $ecmwfFrame) {
                 $validAt = strtotime((string)$ecmwfFrame['time']);
                 if ($validAt === false || $validAt <= $now || $validAt <= $observationTimestamp) {
@@ -67,28 +81,7 @@ final class RainfallPredictionService
                 if ($leadHours <= 0.0 || $leadHours > self::MAX_LEAD_HOURS) {
                     continue;
                 }
-
-                $projected = [];
-                foreach ($observedCells as $cell) {
-                    $point = self::destination(
-                        (float)$cell['latitude'],
-                        (float)$cell['longitude'],
-                        (float)$motion['movement_bearing_degrees'],
-                        (float)$motion['speed_kmh'] * $leadHours
-                    );
-                    $distance = self::distanceKm($targetLatitude, $targetLongitude, $point['latitude'], $point['longitude']);
-                    if ($distance > 50.0) {
-                        continue;
-                    }
-                    $projected[] = array_merge($cell, [
-                        'latitude' => round($point['latitude'], 5),
-                        'longitude' => round($point['longitude'], 5),
-                        'distance_km' => round($distance, 2),
-                        'bearing_degrees' => round(self::bearingDegrees($targetLatitude, $targetLongitude, $point['latitude'], $point['longitude']), 2),
-                        'projection_lead_hours' => round($leadHours, 3),
-                    ]);
-                }
-
+                $projected = self::projectCells($observedCells, $motion, $leadHours, $targetLatitude, $targetLongitude);
                 $ecmwfCells = is_array($ecmwfFrame['rain_cells'] ?? null) ? $ecmwfFrame['rain_cells'] : [];
                 $overlaps = [];
                 foreach ($projected as $hCell) {
@@ -117,21 +110,17 @@ final class RainfallPredictionService
                         continue;
                     }
                     $overlaps[] = array_merge($hCell, [
-                        // Keep the two model rates distinct. rainfall_mm_per_hour
-                        // remains the H60B estimate for existing radar rendering.
                         'h60b_rainfall_mm_per_hour' => (float)$hCell['rainfall_mm_per_hour'],
                         'ecmwf_precipitation_mm_per_hour' => (float)($nearestEcmwf['precipitation_mm_per_hour'] ?? $nearestEcmwf['raw_precipitation_mm'] ?? 0.0),
                         'agreement_distance_km' => round($nearestSeparation, 2),
                     ]);
                 }
-
-                $modelFrames[] = self::summariseFrame($ecmwfFrame['time'], $projected);
                 $combinedFrames[] = self::summariseFrame($ecmwfFrame['time'], $overlaps);
             }
         }
 
         $modelView = [
-            'schema_version' => 1,
+            'schema_version' => 3,
             'source' => 'EUMETSAT H-SAF H60B · GaugeIQ modelled projection',
             'status' => $modelFrames !== [] ? 'forecast' : $failureStatus,
             'updated_at' => gmdate('c', $now),
@@ -199,6 +188,31 @@ final class RainfallPredictionService
                 && (float)$cell['rainfall_mm_per_hour'] >= self::WET_THRESHOLD_MM_PER_HOUR
                 && in_array((string)($cell['intensity'] ?? ''), self::INTENSITIES, true);
         }));
+    }
+
+    private static function projectCells(array $observedCells, array $motion, float $leadHours, float $targetLatitude, float $targetLongitude): array
+    {
+        $projected = [];
+        foreach ($observedCells as $cell) {
+            $point = self::destination(
+                (float)$cell['latitude'],
+                (float)$cell['longitude'],
+                (float)$motion['movement_bearing_degrees'],
+                (float)$motion['speed_kmh'] * $leadHours
+            );
+            $distance = self::distanceKm($targetLatitude, $targetLongitude, $point['latitude'], $point['longitude']);
+            if ($distance > 50.0) {
+                continue;
+            }
+            $projected[] = array_merge($cell, [
+                'latitude' => round($point['latitude'], 5),
+                'longitude' => round($point['longitude'], 5),
+                'distance_km' => round($distance, 2),
+                'bearing_degrees' => round(self::bearingDegrees($targetLatitude, $targetLongitude, $point['latitude'], $point['longitude']), 2),
+                'projection_lead_hours' => round($leadHours, 3),
+            ]);
+        }
+        return $projected;
     }
 
     private static function normaliseEcmwfFrame(array $frame, float $targetLatitude, float $targetLongitude): array
