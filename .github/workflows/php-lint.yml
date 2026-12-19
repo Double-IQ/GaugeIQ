@@ -27,6 +27,8 @@ jobs:
       - name: Lint PHP files
         run: find app public cron bin database api -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 
+      - name: Run fixed z2 weather-map source regression tests
+        run: php -l tests/weather-map-z2-source.test.php && php tests/weather-map-z2-source.test.php
       - name: Run Open-Meteo weather-map reader tests
         run: php -l tests/weather-map-om-reader.test.php && php tests/weather-map-om-reader.test.php
       - name: Run weather-map raster interpolation tests
