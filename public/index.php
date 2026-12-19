@@ -2036,6 +2036,7 @@ $historyWeatherLatest = (string)($historyWeatherLatestStmt->fetchColumn() ?: '')
 ?>
 <div id="historicalDatasetStatus"
      hidden
+     data-admin-authorized="<?= AdminAuth::check() ? '1' : '0' ?>"
      data-csrf="<?= htmlspecialchars($csrfToken, ENT_QUOTES) ?>"
      data-location-id="<?= $locationId ?>"
      data-start="<?= htmlspecialchars($historyAutoStart, ENT_QUOTES) ?>"
