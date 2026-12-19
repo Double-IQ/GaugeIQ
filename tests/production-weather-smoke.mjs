@@ -60,14 +60,16 @@ try {
     'EUMETSAT map observation is stale or its actual observation age is unavailable: '+String(frames?.diagnostics?.latestCommonAgeMinutes));
 
   const lightningResponse = await page.request.get(base+'/api/weather-map-lightning.php?location_id=1',{timeout:30000});
-  const lightning = await lightningResponse.json().catch(()=>null);
+  const lightningBody = await lightningResponse.text().catch(()=>'');
+  let lightning = null;
+  try { lightning = JSON.parse(lightningBody); } catch { /* Preserve non-JSON response below for diagnostics. */ }
   const lightningCoverageTime = Date.parse(lightning?.source_coverage_end || '');
   const lightningAgeSeconds = Number(lightning?.source_age_seconds);
   const lightningFresh = lightningResponse.status()===200 && lightning?.feed_status==='online' &&
     Array.isArray(lightning?.detections) && Number.isFinite(lightningCoverageTime) &&
     Number.isFinite(lightningAgeSeconds) && lightningAgeSeconds >= -120 && lightningAgeSeconds <= 1200;
   if (lightningFresh) check(true, 'Observed MTG-LI lightning feed has current coverage (20-minute maximum)');
-  else warn('MTG-LI lightning feed is unavailable or stale; independent of H60B rainfall verification: '+JSON.stringify({status:lightningResponse.status(),feed_status:lightning?.feed_status,source_coverage_end:lightning?.source_coverage_end,source_age_seconds:lightning?.source_age_seconds}));
+  else warn('MTG-LI lightning feed is unavailable or stale; independent of H60B rainfall verification: '+JSON.stringify({status:lightningResponse.status(),feed_status:lightning?.feed_status,source_coverage_end:lightning?.source_coverage_end,source_age_seconds:lightning?.source_age_seconds,response_body:lightningBody.slice(0,1200)}));
 
   const lightningToggle = page.locator('#weatherMapLightningToggle');
   const lightningHealth = page.locator('#weatherMapLightningHealth');
