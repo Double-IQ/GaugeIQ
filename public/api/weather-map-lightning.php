@@ -39,9 +39,16 @@ try {
 
     try {
         $payload = null;
-        if (is_file($cacheFile) && (time() - (int)filemtime($cacheFile)) < 120) {
+        $stalePayload = null;
+        if (is_file($cacheFile)) {
             $cached = file_get_contents($cacheFile);
-            if (is_string($cached)) $payload = json_decode($cached, true);
+            if (is_string($cached)) {
+                $decodedCache = json_decode($cached, true);
+                if (is_array($decodedCache) && isset($decodedCache['detections'], $decodedCache['generated_at'])) {
+                    $stalePayload = $decodedCache;
+                    if ((time() - (int)filemtime($cacheFile)) < 120) $payload = $decodedCache;
+                }
+            }
         }
 
         if (!is_array($payload) || !isset($payload['detections'], $payload['generated_at'])) {
@@ -64,19 +71,30 @@ try {
             curl_close($ch);
 
             if (!is_string($body) || $httpCode !== 200) {
-                throw new RuntimeException('The observed lightning feed is temporarily unavailable.' . ($curlError !== '' ? ' ' . $curlError : ''));
+                if (is_array($stalePayload)) {
+                    $payload = $stalePayload;
+                } else {
+                    throw new RuntimeException('The observed lightning feed is temporarily unavailable.' . ($curlError !== '' ? ' ' . $curlError : ''));
+                }
             }
-            $freshPayload = json_decode($body, true);
-            if (!is_array($freshPayload) || !isset($freshPayload['detections'], $freshPayload['generated_at']) ||
-                !is_array($freshPayload['detections'])) {
-                throw new RuntimeException('The observed lightning feed returned an invalid data document.');
+            $freshPayload = is_string($body) && $httpCode === 200 ? json_decode($body, true) : null;
+            if ($freshPayload !== null) {
+                if (!is_array($freshPayload) || !isset($freshPayload['detections'], $freshPayload['generated_at']) ||
+                    !is_array($freshPayload['detections'])) {
+                    if (is_array($stalePayload)) {
+                        $payload = $stalePayload;
+                    } else {
+                        throw new RuntimeException('The observed lightning feed returned an invalid data document.');
+                    }
+                } else {
+                    $temporary = $cacheFile . '.tmp';
+                    if (file_put_contents($temporary, $body, LOCK_EX) === false || !rename($temporary, $cacheFile)) {
+                        @unlink($temporary);
+                        throw new RuntimeException('Could not cache the observed lightning feed.');
+                    }
+                    $payload = $freshPayload;
+                }
             }
-            $temporary = $cacheFile . '.tmp';
-            if (file_put_contents($temporary, $body, LOCK_EX) === false || !rename($temporary, $cacheFile)) {
-                @unlink($temporary);
-                throw new RuntimeException('Could not cache the observed lightning feed.');
-            }
-            $payload = $freshPayload;
         }
     } finally {
         flock($lock, LOCK_UN);
