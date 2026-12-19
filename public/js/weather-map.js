@@ -1066,7 +1066,7 @@ protocolOptions.fileReaderConfig = {
                 updateEumetsatHealth(schedule);
                 if (token !== animationToken) return;
 
-                if (!Array.isArray(schedule.frames) || ![4, 7].includes(schedule.frames.length)) {
+                if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) {
                     throw new Error('The server has not supplied a complete prepared weather animation.');
                 }
 
@@ -1205,9 +1205,8 @@ protocolOptions.fileReaderConfig = {
                     layerIds: [],
                     sourceIds: []
                 }));
-                // Animate only genuine, synchronised observations supplied
-                // by the server: seven 30-minute frames or four hourly frames.
-                // Do not insert synthetic midpoint frames.
+                // Animate only the four genuine, synchronised observations supplied
+                // by the server. Never create synthetic midpoint frames.
                 animationSequence = [...animationFrames];
                 const addFrameSources = frame => {
                     if (!frame || frame.sourceIds.length) return;
@@ -1258,7 +1257,7 @@ protocolOptions.fileReaderConfig = {
                 const initialNextFrame = () => selectedAnimationFrames()[(animationCurrentFrame + 1) % selectedAnimationFrames().length];
                 // Load one frame at a time. In Combined mode that means only
                 // two new raster sources are introduced per step. This limits
-                // cold-cache network/decode bursts while all six animation
+                // cold-cache network/decode bursts while all four animation
                 // frames are verified before playback begins.
                 const requiredFrames = animationFrames;
                 const isFrameLoaded = frame => isAnimationFrameLoaded(frame);
@@ -1351,6 +1350,27 @@ protocolOptions.fileReaderConfig = {
                             return;
                         }
                         if (!isFrameLoaded(frame)) {
+                            const age = Date.now() - (frame.loadStartedAt || Date.now());
+                            if ((frame.loadError || age > 45000) && (frame.loadAttempts || 0) < 3) {
+                                removeAnimationFrameSources(frame);
+                                frame.networkProgress = {
+                                    started: 0, completed: 0, active: 0, bytes: 0,
+                                    metadataStarted: 0, metadataCompleted: 0,
+                                    rangeStarted: 0, rangeCompleted: 0, failed: 0,
+                                    onUpdate: () => updateFrameProgress(frame, index)
+                                };
+                                animationNetworkProgress = frame.networkProgress;
+                                setStatus('Retrying weather frame ' + (index + 1) + '/' + requiredFrames.length + '…');
+                                addFrameSources(frame);
+                                updateFrameProgress(frame, index);
+                                return;
+                            }
+                            if ((frame.loadError || age > 45000) && (frame.loadAttempts || 0) >= 3) {
+                                clearInterval(poll);
+                                if (animationLoadPoll === poll) animationLoadPoll = null;
+                                failPreparation('Weather frame ' + (index + 1) + ' could not be loaded after three attempts.');
+                                return;
+                            }
                             updateFrameProgress(frame, index);
                             return;
                         }
@@ -1380,7 +1400,7 @@ protocolOptions.fileReaderConfig = {
             if (!response.ok) throw new Error('Observed EUMETSAT weather frames could not be loaded.');
             const schedule = await response.json();
             const frames = Array.isArray(schedule.frames) ? schedule.frames : [];
-            if (![4, 7].includes(frames.length)) throw new Error('The server has not supplied a complete observed weather animation.');
+            if (frames.length !== 4) throw new Error('The server has not supplied a complete observed weather animation.');
             const currentFrame = frames.slice().sort((a, b) => Date.parse(b.time) - Date.parse(a.time))[0];
             if (!currentFrame || !Number.isFinite(Date.parse(currentFrame.time))) throw new Error('No usable EUMETSAT observation was found.');
             return variables.map(item => {
@@ -1622,7 +1642,7 @@ protocolOptions.fileReaderConfig = {
 
         // Check the server's published six-frame satellite animation periodically.
         // The server prepares new observations in the background; the phone only
-        // stages a replacement after all six published frames are ready.
+        // stages a replacement after all four published frames are ready.
         let scheduleCheckInProgress = false;
         const checkForNewObservationFrames = async () => {
             if (scheduleCheckInProgress || animationPreparing ||
