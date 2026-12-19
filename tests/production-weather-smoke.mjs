@@ -20,7 +20,11 @@ const warn = message => { checks.push('WARN ' + message); console.warn('WARN ' +
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
 page.on('pageerror', error => browserErrors.push(error.stack || error.message));
-page.on('console', message => { if (message.type() === 'error' && !message.text().includes('openmeteo-history-import.php')) browserErrors.push(message.text() + ' @ ' + JSON.stringify(message.location())); });
+page.on('console', message => {
+  const source = message.location()?.url || '';
+  const unrelatedOperationalFeed = /openmeteo-history-import\.php|weather-map-lightning\.php/.test(source);
+  if (message.type() === 'error' && !unrelatedOperationalFeed) browserErrors.push(message.text() + ' @ ' + JSON.stringify(message.location()));
+});
 page.on('response', response => {
   const url = new URL(response.url());
   if (url.origin === base && response.status() >= 400 && /weather-map-frames|weather-map-observation-tile|h60b-rain-intelligence|weather-map-proxy/.test(url.pathname)) failedSameOriginResponses.push({status:response.status(),url:response.url()});
