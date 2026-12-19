@@ -79,7 +79,7 @@ if ($secondLocationEnabled) {
 }
 
 $checkMinutes = max(1, (int)$config['pressure']['check_interval_minutes']);
-$monitorCronMinutes = 60;
+$monitorCronMinutes = 15;
 $monitorSettings = [];
 foreach ($pdo->query("SELECT `key`, `value` FROM gaugeiq_settings WHERE `key` IN ('monitor_last_success_at', 'monitor_last_error')") as $setting) {
     $monitorSettings[(string)$setting['key']] = (string)$setting['value'];
@@ -155,7 +155,8 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 
 <section class="admin-panel admin-monitor-panel" aria-labelledby="monitoringTitle">
     <div class="admin-panel-heading">
-        <div><p class="admin-kicker">LIVE SYSTEM OVERVIEW</p><h2 id="monitoringTitle">System monitor</h2><p class="admin-muted">GaugeIQ's scheduled hourly background monitor.</p></div>
+        <div><p class="admin-kicker">LIVE SYSTEM OVERVIEW</p><h2 id="monitoringTitle">System monitor</h2><p class="admin-muted">GaugeIQ's scheduled 15-minute background monitor.</p>
+        <p class="admin-muted">Set the existing check-pressure.php cron to minutes 12,27,42,57 each hour. This refreshes H60B shortly after publication; the EUMETSAT satellite prefetch remains hourly.</p></div>
         <span class="admin-status-pill <?= $monitorHealthy ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= $monitorHealthy ? 'Monitoring active' : 'Check required' ?></span>
     </div>
     <div class="admin-metrics-grid">
