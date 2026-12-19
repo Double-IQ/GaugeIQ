@@ -388,7 +388,7 @@ protocolOptions.fileReaderConfig = {
 
         function applyLightningVisibility() {
             if (!lightningSourceReady) return;
-            ['gaugeiq-lightning-clusters', 'gaugeiq-lightning-cluster-count', 'gaugeiq-lightning-points'].forEach(id => {
+            ['gaugeiq-lightning-clusters', 'gaugeiq-lightning-points'].forEach(id => {
                 if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', lightningEnabled ? 'visible' : 'none');
             });
         }
@@ -474,18 +474,6 @@ protocolOptions.fileReaderConfig = {
                 }
             });
             map.addLayer({
-                id: 'gaugeiq-lightning-cluster-count',
-                type: 'symbol',
-                source: 'gaugeiq-lightning-source',
-                filter: ['has', 'point_count'],
-                layout: {
-                    'text-field': ['to-string', ['get', 'point_count_abbreviated']],
-                    'text-font': ['Open Sans Bold'],
-                    'text-size': 10
-                },
-                paint: { 'text-color': '#ffffff', 'text-halo-color': '#552078', 'text-halo-width': 1 }
-            });
-            map.addLayer({
                 id: 'gaugeiq-lightning-points',
                 type: 'symbol',
                 source: 'gaugeiq-lightning-source',
@@ -514,6 +502,19 @@ protocolOptions.fileReaderConfig = {
                     'icon-halo-width': 1.4,
                     'icon-halo-blur': 1.2
                 }
+            });
+            map.on('click', 'gaugeiq-lightning-clusters', event => {
+                const feature = event.features?.[0];
+                if (!feature) return;
+                const coordinates = feature.geometry.coordinates.slice();
+                const popup = document.createElement('div');
+                const heading = document.createElement('strong');
+                heading.textContent = 'LIGHTNING CLUSTER';
+                const detail = document.createElement('div');
+                detail.textContent = Number(feature.properties.point_count || 0).toLocaleString('en-ZA') + ' observed flashes grouped here';
+                popup.append(heading, detail);
+                new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: '220px' })
+                    .setLngLat(coordinates).setDOMContent(popup).addTo(map);
             });
             map.on('click', 'gaugeiq-lightning-points', event => {
                 const feature = event.features?.[0];
