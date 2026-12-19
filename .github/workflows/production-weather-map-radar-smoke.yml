@@ -17,7 +17,7 @@ jobs:
   browser-smoke:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 65
     steps:
       - name: Check out GaugeIQ
         uses: actions/checkout@v4
@@ -31,6 +31,26 @@ jobs:
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
+
+      - name: Wait for native NetCDF satellite frames to reach production
+        timeout-minutes: 50
+        env:
+          GAUGEIQ_BASE_URL: https://weather.bichet.co.za
+        run: |
+          set -euo pipefail
+          for attempt in {1..300}; do
+            PAGE="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$GAUGEIQ_BASE_URL/" || true)"
+            FRAMES="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$GAUGEIQ_BASE_URL/api/weather-map-frames.php?location_id=1" || true)"
+            if grep -q 'GAUGEIQ RAIN RADAR' <<< "$PAGE" &&
+              jq -e '(.frames | length) >= 4 and all(.frames[0:4][]; .precipitationAvailable == true and .precipitationSource == "H60B native NetCDF" and .precipitationThresholdMmPerHour == 0.2)' <<< "$FRAMES" >/dev/null; then
+              echo "Production has four timestamp-matched native H60B NetCDF satellite frames."
+              exit 0
+            fi
+            echo "Waiting for the cPanel update and native satellite prefetch ($attempt/300)..."
+            sleep 10
+          done
+          echo "Production did not publish four native NetCDF satellite frames; browser smoke test cannot be signed off."
+          exit 1
 
       - name: Test live production map and Rain Radar
         env:

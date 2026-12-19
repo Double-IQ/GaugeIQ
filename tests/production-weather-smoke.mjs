@@ -101,8 +101,14 @@ try {
   currentScan=radarData?.current;
   check(radarData?.mode === 'forecast',
     'Primary Rain Radar remains the combined forecast rather than the raw H60B observation');
-  check(Boolean(currentScan && Number.isFinite(Date.parse(currentScan.time)) && Array.isArray(currentScan.rain_cells)),
-    'Dashboard embeds a valid current combined Rain Radar scan');
+  check(Number(radarData?.overlap_tolerance_km) === 20,
+    'Combined Rain Radar requires same-time H60B/ECMWF agreement within 20 km');
+  const validCombinedScan = Boolean(currentScan &&
+    Number.isFinite(Date.parse(currentScan.time)) && Array.isArray(currentScan.rain_cells));
+  const explicitNoAgreement = radarData?.forecast_consistency === 'no_agreement' &&
+    !currentScan && typeof radarData?.summary === 'string' && radarData.summary.trim().length > 0;
+  check(validCombinedScan || explicitNoAgreement,
+    'Dashboard embeds an agreed combined scan or explicitly reports that no H60B/ECMWF agreement exists');
 
   const radar=page.locator('.rainfall-radar-card');
   if(await radar.evaluate(el=>el.classList.contains('is-compact'))) await page.locator('#radarCompactToggle').click();

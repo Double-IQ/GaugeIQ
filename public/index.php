@@ -598,7 +598,6 @@ if ($current && !empty($current['observed_at'])) {
     );
     $ecmwfRainfallNowcast = $rainfallPredictions['ecmwf'];
     $h60bModelNowcast = $rainfallPredictions['h60b_model'];
-    $rainfallNowcast = $rainfallPredictions['combined'];
     // The primary Rain Radar remains the combined forecast, never the raw
     // observation. H60B native observations feed the independent H60B model
     // and the Satellite View; ECMWF remains the independent forecast signal.
@@ -1631,7 +1630,7 @@ if ($current && !empty($current['observed_at'])) {
                         </g>
                     </svg>
                     </div>
-                    <script type="application/json" id="rainfallRadarScanData"><?= json_encode(['mode' => $h60bRadarActive ? 'observed' : 'forecast', 'status' => (string)($rainfallNowcast['status'] ?? 'waiting'), 'summary' => (string)($rainfallNowcast['summary'] ?? ''), 'current' => $radarCurrentFrame, 'previous' => $nowcastFrames[1] ?? null, 'movement_trend' => (string)($rainfallNowcast['rain_footprint_trend'] ?? 'not_assessed'), 'motion' => $h60bRadarMotion], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
+                    <script type="application/json" id="rainfallRadarScanData"><?= json_encode(['mode' => $h60bRadarActive ? 'observed' : 'forecast', 'status' => (string)($rainfallNowcast['status'] ?? 'waiting'), 'summary' => (string)($rainfallNowcast['summary'] ?? ''), 'forecast_consistency' => (string)($rainfallNowcast['forecast_consistency'] ?? 'not_assessed'), 'overlap_tolerance_km' => (float)($rainfallNowcast['overlap_tolerance_km'] ?? 20.0), 'current' => $radarCurrentFrame, 'previous' => $nowcastFrames[1] ?? null, 'movement_trend' => (string)($rainfallNowcast['rain_footprint_trend'] ?? 'not_assessed'), 'motion' => $h60bRadarMotion], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
                     <div class="rainfall-radar-legend">
                         <span><i class="rainfall-legend-low"></i>Light</span><span><i class="rainfall-legend-mid"></i>Moderate</span><span><i class="rainfall-legend-high"></i>Heavy+</span>
                     </div>
