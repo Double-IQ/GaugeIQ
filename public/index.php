@@ -1687,7 +1687,7 @@ if ($current && !empty($current['observed_at'])) {
                     <p class="rainfall-source-note">ECMWF forecast shown independently. It does not depend on H60B agreement.</p>
                 </article>
                 <article class="card rainfall-source-prediction-card" data-source="h60b-model">
-                    <header><div><p class="label">EUMETSAT H60B</p><span>GAUG EIQ MODELLED PROJECTION</span></div><strong class="rainfall-source-state"><?= $h60bSourceFrame !== [] ? 'MODELLED' : 'WAITING' ?></strong></header>
+                    <header><div><p class="label">EUMETSAT H60B</p><span>GAUGEIQ MODELLED PROJECTION</span></div><strong class="rainfall-source-state"><?= $h60bSourceFrame !== [] ? 'MODELLED' : 'WAITING' ?></strong></header>
                     <div class="rainfall-source-prediction-layout">
                         <div class="rainfall-source-map"><?= $renderSourceRadarScope($h60bSourceFrame, 'GaugeIQ modelled H60B projected rain footprint') ?></div>
                         <div class="rainfall-source-readouts">
