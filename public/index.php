@@ -599,22 +599,12 @@ if ($current && !empty($current['observed_at'])) {
     $ecmwfRainfallNowcast = $rainfallPredictions['ecmwf'];
     $h60bModelNowcast = $rainfallPredictions['h60b_model'];
     $rainfallNowcast = $rainfallPredictions['combined'];
-    // The primary Rain Radar is an observation display: prefer the current
-    // native H60B scan that also drives the Satellite View precipitation layer.
-    // ECMWF remains a separate forecast/agreement signal and is not substituted
-    // for observed rainfall. Fall back to the combined forecast only when H60B
-    // has no usable native observation.
-    if (($h60bObservedNowcast['status'] ?? '') === 'observed' &&
-        is_array($h60bObservedNowcast['frames'] ?? null) &&
-        $h60bObservedNowcast['frames'] !== []) {
-        $rainfallNowcast = $h60bObservedNowcast;
-        $nowcastIsStale = false;
-        $h60bRadarActive = true;
-    } else {
-        $rainfallNowcast = $rainfallPredictions['combined'];
-        $nowcastIsStale = $ecmwfNowcastIsStale;
-        $h60bRadarActive = false;
-    }
+    // The primary Rain Radar remains the combined forecast, never the raw
+    // observation. H60B native observations feed the independent H60B model
+    // and the Satellite View; ECMWF remains the independent forecast signal.
+    $rainfallNowcast = $rainfallPredictions['combined'];
+    $h60bRadarActive = false;
+    $nowcastIsStale = $ecmwfNowcastIsStale;
 
     // Top-card feed indicators are based on source publication/observation health,
     // not on whether rain or clouds happen to be present at the selected location.
