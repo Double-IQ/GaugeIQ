@@ -594,8 +594,8 @@ if ($current && !empty($current['observed_at'])) {
     $ecmwfRainfallNowcast = $rainfallPredictions['ecmwf'];
     $h60bModelNowcast = $rainfallPredictions['h60b_model'];
     $rainfallNowcast = $rainfallPredictions['combined'];
-    // The primary radar now renders the combined forecast, never the raw observation.
-    $h60bRadarActive = false;
+    // Keep the primary radar on the native H60B observation when it is available.
+    // The ECMWF + H60B agreement forecast remains separate for forecast panels.
     $nowcastIsStale = $ecmwfNowcastIsStale;
 
     // Top-card feed indicators are based on source publication/observation health,
@@ -1365,11 +1365,12 @@ if ($current && !empty($current['observed_at'])) {
         </article>
     </section>
 
-    <?php if (is_array($rainfallNowcast)): ?>
+    <?php $radarDisplayNowcast = $h60bRadarActive ? $h60bObservedNowcast : $rainfallNowcast; ?>
+    <?php if (is_array($radarDisplayNowcast)): ?>
         <?php
-        $nowcastStatus = (string)($rainfallNowcast['status'] ?? 'clear');
-        $nowcastFrames = is_array($rainfallNowcast['frames'] ?? null) ? array_values(array_filter($rainfallNowcast['frames'], 'is_array')) : [];
-        $nowcastUpdatedAt = strtotime((string)($rainfallNowcast['updated_at'] ?? ''));
+        $nowcastStatus = (string)($radarDisplayNowcast['status'] ?? 'clear');
+        $nowcastFrames = is_array($radarDisplayNowcast['frames'] ?? null) ? array_values(array_filter($radarDisplayNowcast['frames'], 'is_array')) : [];
+        $nowcastUpdatedAt = strtotime((string)($radarDisplayNowcast['updated_at'] ?? ''));
         $filterRadarFrameByDisplayThreshold = static function (array $frame): array {
             $cells = is_array($frame['rain_cells'] ?? null) ? $frame['rain_cells'] : [];
             $frame['rain_cells'] = array_values(array_filter($cells, static function ($cell): bool {
@@ -1412,8 +1413,8 @@ if ($current && !empty($current['observed_at'])) {
         // Minimise the radar only when fresh, usable observations confirm that
         // neither the current scan nor any available forecast frame contains rain.
         $radarRainDetectionFrames = $nowcastFrames;
-        if (is_array($rainfallNowcast['current_frame'] ?? null) && $rainfallNowcast['current_frame'] !== []) {
-            $radarRainDetectionFrames[] = $filterRadarFrameByDisplayThreshold($rainfallNowcast['current_frame']);
+        if (is_array($radarDisplayNowcast['current_frame'] ?? null) && $radarDisplayNowcast['current_frame'] !== []) {
+            $radarRainDetectionFrames[] = $filterRadarFrameByDisplayThreshold($radarDisplayNowcast['current_frame']);
         }
         $radarHasRainDetected = false;
         foreach ($radarRainDetectionFrames as $rainDetectionFrame) {
@@ -1442,15 +1443,15 @@ if ($current && !empty($current['observed_at'])) {
             default => 'OFFLINE',
         };
         $showForecastScan = $forecastScanHasRain;
-        $rainfallDisplayUnit = (int)($rainfallNowcast['schema_version'] ?? 1) >= 2 ? 'mm/h' : 'mm';
-        $radarTrend = (string)($rainfallNowcast['rain_footprint_trend'] ?? 'not_assessed');
+        $rainfallDisplayUnit = (int)($radarDisplayNowcast['schema_version'] ?? 1) >= 2 ? 'mm/h' : 'mm';
+        $radarTrend = (string)($radarDisplayNowcast['rain_footprint_trend'] ?? 'not_assessed');
         $radarTrendLabel = match ($radarTrend) {
             'closing' => 'Moving closer',
             'receding' => 'Moving away',
             'steady' => 'Staying roughly the same',
             default => 'ⓘ',
         };
-        $consistency = (string)($rainfallNowcast['forecast_consistency'] ?? 'no_signal');
+        $consistency = (string)($radarDisplayNowcast['forecast_consistency'] ?? 'no_signal');
         $consistencyLabel = match ($consistency) {
             'persistent' => 'Persistent',
             'developing' => 'Developing',
@@ -1494,7 +1495,7 @@ if ($current && !empty($current['observed_at'])) {
             $radarSystemStatusLabel = 'ONLINE';
             $showForecastScan = false;
             $rainfallDisplayUnit = '';
-            $radarTrend = (string)($rainfallNowcast['rain_footprint_trend'] ?? 'not_assessed');
+            $radarTrend = (string)($radarDisplayNowcast['rain_footprint_trend'] ?? 'not_assessed');
             $radarTrendLabel = match ($radarTrend) {
                 'closing' => 'Moving closer',
                 'receding' => 'Moving away',
@@ -1505,7 +1506,7 @@ if ($current && !empty($current['observed_at'])) {
             $consistencyLabel = 'Observed';
         } else {
             $radarCurrentFrame = $radarFrame !== [] ? $radarFrame : null;
-            $radarEmptyMessage = match ((string)($rainfallNowcast['status'] ?? '')) {
+            $radarEmptyMessage = match ((string)($radarDisplayNowcast['status'] ?? '')) {
                 'insufficient_h60b_motion' => 'Not enough reliable H60B movement observations to project a forecast footprint.',
                 'h60b_observation_stale' => 'The latest H60B observation is too old to project safely.',
                 default => 'No same-time spatial overlap between the projected H60B footprint and ECMWF forecast.',
@@ -1623,7 +1624,7 @@ if ($current && !empty($current['observed_at'])) {
                         </g>
                     </svg>
                     </div>
-                    <script type="application/json" id="rainfallRadarScanData"><?= json_encode(['mode' => 'forecast', 'status' => (string)($rainfallNowcast['status'] ?? 'waiting'), 'summary' => (string)($rainfallNowcast['summary'] ?? ''), 'current' => $radarCurrentFrame, 'previous' => $nowcastFrames[1] ?? null, 'movement_trend' => (string)($rainfallNowcast['rain_footprint_trend'] ?? 'not_assessed'), 'motion' => $h60bRadarMotion], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
+                    <script type="application/json" id="rainfallRadarScanData"><?= json_encode(['mode' => $h60bRadarActive ? 'observed' : 'forecast', 'status' => (string)($radarDisplayNowcast['status'] ?? 'waiting'), 'summary' => (string)($radarDisplayNowcast['summary'] ?? ''), 'current' => $radarCurrentFrame, 'previous' => $nowcastFrames[1] ?? null, 'movement_trend' => (string)($radarDisplayNowcast['rain_footprint_trend'] ?? 'not_assessed'), 'motion' => $h60bRadarMotion], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
                     <div class="rainfall-radar-legend">
                         <span><i class="rainfall-legend-low"></i>Light</span><span><i class="rainfall-legend-mid"></i>Moderate</span><span><i class="rainfall-legend-high"></i>Heavy+</span>
                     </div>
