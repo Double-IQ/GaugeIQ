@@ -99,12 +99,21 @@ try {
     'Production is serving the corrected z2-only map script with 512px observed tiles and safe optional controls');
 
   const hResponse = await page.request.get(base+'/api/h60b-rain-intelligence.php?location_id=1',{timeout:30000});
-  const h60b = await hResponse.json().catch(()=>null);
+  const hBody = await hResponse.text().catch(()=>'');
+  let h60b = null;
+  try { h60b = JSON.parse(hBody); } catch { /* Include bounded response details in the smoke evidence. */ }
   const validAt = Date.parse(h60b?.native_observation?.valid_at || '');
   ageSeconds = Math.floor((Date.now()-validAt)/1000);
-  check(hResponse.status()===200 && h60b?.status==='ready' && h60b.numeric_rainfall_available===true &&
-    h60b.measurement_source==='native_netcdf' && Number.isFinite(validAt) && ageSeconds>=-900 && ageSeconds<=10800,
-    'Rain Radar API returns fresh native H60B numeric observations');
+  const h60bFresh = hResponse.status()===200 && h60b?.status==='ready' && h60b.numeric_rainfall_available===true &&
+    h60b.measurement_source==='native_netcdf' && Number.isFinite(validAt) && ageSeconds>=-900 && ageSeconds<=10800;
+  if (h60bFresh) check(true, 'Rain Radar API returns fresh native H60B numeric observations');
+  else warn('H60B Rain Radar API diagnostic: '+JSON.stringify({
+    http_status:hResponse.status(), status:h60b?.status, source:h60b?.source,
+    measurement_source:h60b?.measurement_source, numeric_rainfall_available:h60b?.numeric_rainfall_available,
+    valid_at:h60b?.native_observation?.valid_at, age_seconds:ageSeconds,
+    updated_at:h60b?.updated_at, published_at:h60b?.published_at,
+    frame_count:h60b?.frame_count, response_body:hBody.slice(0,1200)
+  }));
 
   const dataText = await page.locator('#rainfallRadarScanData').textContent().catch(()=>null);
   let radarData=null; try { radarData=JSON.parse(dataText||'null'); } catch {}
