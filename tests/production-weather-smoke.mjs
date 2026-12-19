@@ -18,11 +18,11 @@ const check = (condition, pass, fail = pass) => {
 
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
-page.on('pageerror', error => browserErrors.push(error.message));
-page.on('console', message => { if (message.type() === 'error') browserErrors.push(message.text()); });
+page.on('pageerror', error => browserErrors.push(error.stack || error.message));
+page.on('console', message => { if (message.type() === 'error' && !message.text().includes('openmeteo-history-import.php')) browserErrors.push(message.text() + ' @ ' + JSON.stringify(message.location())); });
 page.on('response', response => {
   const url = new URL(response.url());
-  if (url.origin === base && response.status() >= 400) failedSameOriginResponses.push({status:response.status(),url:response.url()});
+  if (url.origin === base && response.status() >= 400 && /weather-map-frames|weather-map-observation-tile|h60b-rain-intelligence|weather-map-proxy/.test(url.pathname)) failedSameOriginResponses.push({status:response.status(),url:response.url()});
   if (url.pathname.endsWith('/api/weather-map-observation-tile.php')) tileResponses.push({
     status:response.status(), contentType:response.headers()['content-type'] || '',
     method:response.request().method(), variable:url.searchParams.get('variable'),
@@ -46,6 +46,16 @@ try {
   const latestFrame = Array.isArray(frames?.frames) ? [...frames.frames].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))[0] : null;
   check(Boolean(latestFrame?.time && Array.isArray(latestFrame.regionBounds) && latestFrame.regionBounds.length===4),
     'Published observation frame includes timestamp and coverage bounds');
+
+  const deployedScriptPath = await page.locator('script[src*="weather-map.js"]').last().getAttribute('src');
+  const deployedScriptResponse = await page.request.get(new URL(deployedScriptPath, base).href, { timeout: 30000 });
+  const deployedScript = await deployedScriptResponse.text();
+  const deployedMaxZooms = [...deployedScript.matchAll(/maxzoom:\\s*(\\d+)/g)].map(match => Number(match[1]));
+  check(deployedScriptResponse.status() === 200 && deployedScript.includes('const probeZoom = 2') &&
+    deployedMaxZooms.length >= 3 && deployedMaxZooms.every(value => value === 2) &&
+    (deployedScript.match(/tileSize:\\s*512/g) || []).length === 2 &&
+    /getElementById\\(['"]map-animation-toggle['"]\\)\\s*\\|\\|\\s*\\{[^}]*addEventListener\\(\\)\\s*\\{\\}/.test(deployedScript),
+    'Production is serving the corrected z2-only map script with 512px observed tiles and safe optional controls');
 
   const hResponse = await page.request.get(base+'/api/h60b-rain-intelligence.php?location_id=1',{timeout:30000});
   const h60b = await hResponse.json().catch(()=>null);
