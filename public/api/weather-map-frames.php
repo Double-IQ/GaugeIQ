@@ -77,19 +77,30 @@ try {
             $precipitationSource = $nativeNetcdfSet ? ($marker['precipitationSource'] ?? null) : null;
             $publishedNativeHash = (string)($publishedFrame['nativeGridSha256'] ?? '');
             $nativeRainMarkerValid = $nativeNetcdfSet
-                ? ($precipitationAvailable
-                    ? $precipitationSource === 'H60B native NetCDF' &&
-                        ($publishedFrame['precipitationSource'] ?? null) === 'H60B native NetCDF' &&
-                        preg_match('/^[a-f0-9]{64}$/', $nativeGridSha256) === 1 &&
-                        $publishedNativeHash === $nativeGridSha256 &&
-                        (bool)($publishedFrame['precipitationAvailable'] ?? false)
-                    : $precipitationSource === null &&
-                        ($publishedFrame['precipitationSource'] ?? null) === null &&
-                        $nativeGridSha256 === '' && $publishedNativeHash === '' &&
-                        !(bool)($publishedFrame['precipitationAvailable'] ?? false))
+                ? ($marker['rainfallSource'] ?? '') === 'H60B native NetCDF' &&
+                    ($publishedFrame['rainfallSource'] ?? '') === 'H60B native NetCDF' &&
+                    (float)($marker['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2 &&
+                    (float)($publishedFrame['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2 &&
+                    ($precipitationAvailable
+                        ? $precipitationSource === 'H60B native NetCDF' &&
+                            ($publishedFrame['precipitationSource'] ?? null) === 'H60B native NetCDF' &&
+                            preg_match('/^[a-f0-9]{64}$/', $nativeGridSha256) === 1 &&
+                            $publishedNativeHash === $nativeGridSha256 &&
+                            (bool)($publishedFrame['precipitationAvailable'] ?? false)
+                        : $precipitationSource === null &&
+                            ($publishedFrame['precipitationSource'] ?? null) === null &&
+                            $nativeGridSha256 === '' && $publishedNativeHash === '' &&
+                            !(bool)($publishedFrame['precipitationAvailable'] ?? false))
                 : !isset($marker['rainfallSource']) &&
+                    !isset($marker['rainfallThresholdMmPerHour']) &&
+                    !isset($marker['precipitationAvailable']) &&
+                    !isset($marker['precipitationSource']) &&
                     !isset($marker['nativeGridSha256']) &&
-                    !isset($publishedFrame['rainfallSource']);
+                    !isset($publishedFrame['rainfallSource']) &&
+                    !isset($publishedFrame['rainfallThresholdMmPerHour']) &&
+                    !isset($publishedFrame['precipitationAvailable']) &&
+                    !isset($publishedFrame['precipitationSource']) &&
+                    !isset($publishedFrame['nativeGridSha256']);
             if (!is_array($marker) ||
                 ($marker['time'] ?? null) !== $time ||
                 ($marker['bounds'] ?? null) !== $regionBounds ||
@@ -97,11 +108,7 @@ try {
                 (int)($marker['maxZoom'] ?? 0) !== 2 ||
                 trim((string)($marker['preparedAt'] ?? '')) === '' ||
                 (string)($publishedFrame['preparedAt'] ?? '') !== (string)$marker['preparedAt'] ||
-                ($marker['rainfallSource'] ?? '') !== 'H60B native NetCDF' ||
-                ($publishedFrame['rainfallSource'] ?? '') !== 'H60B native NetCDF' ||
-                (float)($marker['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
-                (float)($publishedFrame['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
-                (bool)($publishedFrame['precipitationAvailable'] ?? false) !== $precipitationAvailable ||
+                ($nativeNetcdfSet && (bool)($publishedFrame['precipitationAvailable'] ?? false) !== $precipitationAvailable) ||
                 !$nativeRainMarkerValid) {
                 throw new RuntimeException('A published EUMETSAT frame is incomplete or its marker is invalid.');
             }
