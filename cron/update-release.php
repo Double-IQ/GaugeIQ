@@ -28,7 +28,7 @@ require_once $root . '/app/GaugeIQUpdater.php';
 try {
     $database = new Database($config);
     if (!AutomaticReleaseUpdates::enabled($database->pdo())) {
-        fwrite(STDOUT, "Automatic release updates are disabled in GaugeIQ settings; skipped without contacting GitHub.\\n");
+        fwrite(STDOUT, "Automatic release updates are disabled in GaugeIQ settings; skipped without contacting GitHub.\n");
         exit(0);
     }
 
