@@ -945,7 +945,7 @@ if (is_dir($preparedDir)) {
     }
 }
 
-H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 12);
+H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 20);
 
 $locationProgress['downloaded_tiles'] = $downloadedTileRequests;
 $locationProgress['downloaded_bytes'] = $downloadedBytes;
