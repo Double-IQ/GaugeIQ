@@ -410,7 +410,10 @@ protocolOptions.fileReaderConfig = {
             // Lightning is an independent observed feed. Initialise it as soon as
             // the base map style is ready; a delayed satellite animation must not
             // leave the lightning layer stuck on CHECKING.
-            if (lightningEnabled && mapStyleReady) {
+            if (mapStyleReady) {
+                // Feed health is independent of whether the user displays the
+                // lightning overlay. Keep the hidden source refreshed so the
+                // status badge never remains on CHECKING while the layer is OFF.
                 if (!lightningSourceReady) addLightningLayers();
                 else applyLightningVisibility();
                 refreshLightningData();
@@ -419,10 +422,6 @@ protocolOptions.fileReaderConfig = {
                 }
             } else {
                 applyLightningVisibility();
-                if (!lightningEnabled && lightningRefreshTimer !== null) {
-                    clearInterval(lightningRefreshTimer);
-                    lightningRefreshTimer = null;
-                }
             }
         }
 
@@ -611,7 +610,7 @@ protocolOptions.fileReaderConfig = {
         }
 
         async function refreshLightningData() {
-            if (!lightningEnabled || !lightningSourceReady || document.visibilityState !== 'visible') return;
+            if (!lightningSourceReady || document.visibilityState !== 'visible') return;
 
             // A suspended mobile tab can pause timers while its previous request
             // is still marked active. On resume, retire that request and start clean.
@@ -677,7 +676,7 @@ protocolOptions.fileReaderConfig = {
         }
 
         document.addEventListener('visibilitychange', () => {
-            if (document.visibilityState !== 'visible' || !lightningEnabled || !lightningSourceReady) return;
+            if (document.visibilityState !== 'visible' || !lightningSourceReady) return;
             if (lightningRefreshInProgress && lightningRefreshStartedAt &&
                 Date.now() - lightningRefreshStartedAt > 20000) {
                 if (lightningRequestTimeout !== null) window.clearTimeout(lightningRequestTimeout);
