@@ -50,7 +50,7 @@ jobs:
           START="$(date -u -d '30 minutes ago' +'%Y-%m-%dT%H:%M:%S')"
           echo "Searching collection $COLLECTION from $START to $END (UTC)."
           eumdac search -c "$COLLECTION" --start "$START" --end "$END" --sort sensing --desc --limit 5 | tee mtg-li-products.txt
-          PRODUCT_ID="$(head -n 1 mtg-li-products.txt | cut -d, -f1)"
+          PRODUCT_ID="$(head -n 1 mtg-li-products.txt)"
           test -n "$PRODUCT_ID" || { echo "::error::No recent MTG-LI product found"; exit 1; }
           echo "Selected latest product: $PRODUCT_ID"
           echo "PRODUCT_ID=$PRODUCT_ID" >> "$GITHUB_ENV"
