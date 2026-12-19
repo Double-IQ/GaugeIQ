@@ -7,9 +7,8 @@ on:
     paths:
       - "ops/observed-feed-refresh.txt"
   schedule:
-    # Poll every 15 minutes so a delayed or dropped GitHub schedule does not leave
-    # the observation feed waiting for the next half-hour boundary.
-    - cron: "7,22,37,52 * * * *"
+    # Poll every 15 minutes, offset from the hour to avoid the busiest scheduler boundary.
+    - cron: "8,23,38,53 * * * *"
 
 concurrency:
   group: hsaf-h60b-native-publish
