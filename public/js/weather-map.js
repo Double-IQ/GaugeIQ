@@ -435,6 +435,25 @@ protocolOptions.fileReaderConfig = {
             });
         }
 
+        function showLightningDetail(feature) {
+            const coordinates = feature.geometry.coordinates.slice();
+            const stamp = new Date(feature.properties.time);
+            const popup = document.createElement('div');
+            const heading = document.createElement('strong');
+            heading.textContent = 'OBSERVED LIGHTNING';
+            const time = document.createElement('div');
+            time.textContent = stamp.toLocaleString('en-ZA', {
+                timeZone: 'Africa/Johannesburg',
+                day: '2-digit', month: 'short', year: 'numeric',
+                hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+            }) + ' SAST';
+            const position = document.createElement('div');
+            position.textContent = coordinates[1].toFixed(4) + '°, ' + coordinates[0].toFixed(4) + '°';
+            popup.append(heading, time, position);
+            new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: '240px' })
+                .setLngLat(coordinates).setDOMContent(popup).addTo(map);
+        }
+
         function addLightningLayers() {
             const iconCanvas = document.createElement('canvas');
             iconCanvas.width = 32;
@@ -507,34 +526,57 @@ protocolOptions.fileReaderConfig = {
                 const feature = event.features?.[0];
                 if (!feature) return;
                 const coordinates = feature.geometry.coordinates.slice();
+                const source = map.getSource('gaugeiq-lightning-source');
                 const popup = document.createElement('div');
                 const heading = document.createElement('strong');
-                heading.textContent = 'LIGHTNING CLUSTER';
+                heading.textContent = Number(feature.properties.point_count || 0).toLocaleString('en-ZA') + ' OBSERVED FLASHES';
                 const detail = document.createElement('div');
-                detail.textContent = Number(feature.properties.point_count || 0).toLocaleString('en-ZA') + ' observed flashes grouped here';
+                detail.textContent = 'Select a detection to inspect its time and position.';
                 popup.append(heading, detail);
-                new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: '220px' })
+                const clusterPopup = new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: '260px' })
                     .setLngLat(coordinates).setDOMContent(popup).addTo(map);
+                source.getClusterLeaves(Number(feature.properties.cluster_id), 20, 0, (error, leaves) => {
+                    if (error || !Array.isArray(leaves)) {
+                        detail.textContent = 'Individual detections could not be listed right now.';
+                        return;
+                    }
+                    leaves.forEach(leaf => {
+                        const button = document.createElement('button');
+                        button.type = 'button';
+                        const stamp = new Date(leaf.properties.time);
+                        button.textContent = stamp.toLocaleTimeString('en-ZA', {
+                            timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit',
+                            second: '2-digit', hourCycle: 'h23'
+                        }) + ' · ' + Number(leaf.geometry.coordinates[1]).toFixed(3) + ', ' +
+                            Number(leaf.geometry.coordinates[0]).toFixed(3);
+                        button.style.display = 'block';
+                        button.style.width = '100%';
+                        button.style.marginTop = '5px';
+                        button.style.padding = '5px 7px';
+                        button.style.border = '1px solid rgba(139,53,201,.35)';
+                        button.style.borderRadius = '4px';
+                        button.style.background = 'rgba(139,53,201,.10)';
+                        button.style.color = 'inherit';
+                        button.style.textAlign = 'left';
+                        button.style.font = 'inherit';
+                        button.style.cursor = 'pointer';
+                        button.addEventListener('click', () => {
+                            clusterPopup.remove();
+                            showLightningDetail(leaf);
+                        });
+                        popup.appendChild(button);
+                    });
+                    if (!leaves.length) detail.textContent = 'No individual detections in this cluster.';
+                    else if (Number(feature.properties.point_count) > leaves.length) {
+                        const more = document.createElement('div');
+                        more.textContent = 'Showing the first ' + leaves.length + ' detections.';
+                        popup.appendChild(more);
+                    }
+                });
             });
             map.on('click', 'gaugeiq-lightning-points', event => {
                 const feature = event.features?.[0];
-                if (!feature) return;
-                const coordinates = feature.geometry.coordinates.slice();
-                const stamp = new Date(feature.properties.time);
-                const popup = document.createElement('div');
-                const heading = document.createElement('strong');
-                heading.textContent = 'OBSERVED LIGHTNING';
-                const time = document.createElement('div');
-                time.textContent = stamp.toLocaleString('en-ZA', {
-                    timeZone: 'Africa/Johannesburg',
-                    day: '2-digit', month: 'short', year: 'numeric',
-                    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
-                }) + ' SAST';
-                const position = document.createElement('div');
-                position.textContent = coordinates[1].toFixed(4) + '°, ' + coordinates[0].toFixed(4) + '°';
-                popup.append(heading, time, position);
-                new maplibregl.Popup({ closeButton: true, closeOnClick: true, maxWidth: '240px' })
-                    .setLngLat(coordinates).setDOMContent(popup).addTo(map);
+                if (feature) showLightningDetail(feature);
             });
             map.on('mouseenter', 'gaugeiq-lightning-points', () => { map.getCanvas().style.cursor = 'pointer'; });
             map.on('mouseleave', 'gaugeiq-lightning-points', () => { map.getCanvas().style.cursor = ''; });
