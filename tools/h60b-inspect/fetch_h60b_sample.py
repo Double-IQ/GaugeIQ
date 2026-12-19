@@ -89,8 +89,8 @@ def main() -> int:
     parser.add_argument("--count", type=int, default=1,
                         help="download this many newest observations (1-12), oldest first")
     args = parser.parse_args()
-    if args.count < 1 or args.count > 12:
-        parser.error("--count must be between 1 and 12")
+    if args.count < 1 or args.count > 20:
+        parser.error("--count must be between 1 and 20")
 
     user = os.environ.get("HSAF_FTP_USER")
     password = os.environ.get("HSAF_FTP_PASSWORD")
