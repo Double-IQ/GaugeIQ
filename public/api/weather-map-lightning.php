@@ -13,6 +13,7 @@ try {
     $config = require $configPath;
     require_once __DIR__ . '/../../app/Database.php';
     require_once __DIR__ . '/../../app/WeatherMapRegionSettings.php';
+    require_once __DIR__ . '/../../app/WeatherMapLightningFilter.php';
 
     $locationId = filter_input(INPUT_GET, 'location_id', FILTER_VALIDATE_INT);
     if ($locationId === null) {
@@ -115,31 +116,12 @@ try {
         : PHP_INT_MAX;
     $feedStatus = ($coverageAge <= 1200 && $coverageAge >= -120) ? 'online' : 'delayed';
 
-    // Add a 50 km edge buffer so flashes just outside the visible frame are not clipped.
-    $centreLatitude = ($south + $north) / 2.0;
-    $latitudeBuffer = 50.0 / 111.32;
-    $longitudeBuffer = 50.0 / (111.32 * max(0.1, cos(deg2rad($centreLatitude))));
-    $west = max(-180.0, $west - $longitudeBuffer);
-    $east = min(180.0, $east + $longitudeBuffer);
-    $south = max(-85.0, $south - $latitudeBuffer);
-    $north = min(85.0, $north + $latitudeBuffer);
-
-    $detections = [];
-    foreach ($payload['detections'] as $detection) {
-        if (!is_array($detection) || !isset($detection['time'], $detection['latitude'], $detection['longitude'])) continue;
-        if (!is_numeric($detection['latitude']) || !is_numeric($detection['longitude'])) continue;
-        $latitude = (float)$detection['latitude'];
-        $longitude = (float)$detection['longitude'];
-        if ($latitude < $south || $latitude > $north || $longitude < $west || $longitude > $east) continue;
-        try {
-            $stamp = new DateTimeImmutable((string)$detection['time']);
-        } catch (Throwable) {
-            continue;
-        }
-        $age = $now->getTimestamp() - $stamp->getTimestamp();
-        if ($age < -60 || $age > 1800) continue;
-        $detections[] = $detection;
-    }
+    $detections = WeatherMapLightningFilter::filter(
+        $payload['detections'],
+        WeatherMapRegionSettings::get($pdo, $locationId, $config),
+        $now
+    );
+    [$west, $south, $east, $north] = WeatherMapLightningFilter::expandedBounds($bounds);
 
     echo json_encode([
         'status' => 'ok',
