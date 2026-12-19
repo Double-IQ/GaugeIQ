@@ -18,6 +18,7 @@ require __DIR__ . '/../app/Version.php';
 require __DIR__ . '/../app/AdminAuth.php';
 require_once __DIR__ . '/../app/WeatherFormulaConfig.php';
 require_once __DIR__ . '/../app/H60BRainIntelligence.php';
+require_once __DIR__ . '/../app/RainfallPredictionService.php';
 date_default_timezone_set($config['app']['timezone']);
 
 $db = new Database($config);
@@ -425,20 +426,23 @@ if ($current && !empty($current['observed_at'])) {
         // Keep the radar panel visible even when its scheduled payload cannot be read.
     }
     if (!is_array($rainfallNowcast)) {
-        // Do not hide the entire card while the hourly cron catches up. Show an
-        // empty radar shell instead of presenting expired forecast data as current.
         $rainfallNowcast = [
-            'status' => 'waiting',
-            'frames' => [],
-            'updated_at' => null,
-            'schema_version' => 2,
-            'rain_footprint_trend' => 'not_assessed',
+            'status' => 'waiting', 'frames' => [], 'updated_at' => null,
+            'schema_version' => 2, 'rain_footprint_trend' => 'not_assessed',
             'forecast_consistency' => 'no_signal',
         ];
     }
+    // Preserve the independent ECMWF forecast before constructing the two-source assessment.
+    $ecmwfRainfallNowcast = $rainfallNowcast;
+    $ecmwfNowcastIsStale = $nowcastIsStale;
+    $h60bObservedNowcast = [
+        'source' => 'EUMETSAT H-SAF H60B observed precipitation',
+        'status' => 'waiting', 'frames' => [], 'updated_at' => null,
+        'schema_version' => 3, 'rain_footprint_trend' => 'not_assessed',
+        'forecast_consistency' => 'observed',
+    ];
 
-    // The live Rain Radar is driven by observed EUMETSAT H60B footprints.
-    // ECMWF remains a separate guidance input to the weighted confirmation engine.
+    // H60B observations, ECMWF forecasts and GaugeIQ projections remain separate source payloads.
     $h60bRadarActive = false;
     $eumetsatSourceOnline = false;
     $eumetsatObservationHealth = ['status' => 'offline', 'age_seconds' => null];
@@ -511,6 +515,8 @@ if ($current && !empty($current['observed_at'])) {
                         continue;
                     }
                     $radarCells[] = [
+                        'latitude' => (float)$pixel['latitude'],
+                        'longitude' => (float)$pixel['longitude'],
                         'distance_km' => round((float)$pixel['distance_km'], 2),
                         'bearing_degrees' => round(H60BRainIntelligence::bearingDegrees(
                             $dashboardLatitudeFloat,
@@ -556,35 +562,41 @@ if ($current && !empty($current['observed_at'])) {
                         : ($reliableMotion && $closingSpeed !== null && $closingSpeed <= -5.0
                             ? 'receding'
                             : ($motionStatus === 'movement_detected' ? 'steady' : 'not_assessed')));
-                $rainfallNowcast = [
+                $h60bObservedNowcast = [
                     'source' => 'EUMETSAT H-SAF H60B observed precipitation',
-                    'status' => 'observed',
-                    'schema_version' => 3,
+                    'status' => 'observed', 'schema_version' => 3,
                     'updated_at' => (string)$h60bSnapshot['updated_at'],
                     'frames' => $h60bRadarFrames,
                     'current_frame' => $h60bRadarFrames[0],
                     'rain_footprint_trend' => $rainTrend,
                     'forecast_consistency' => 'observed',
                 ];
-                $nowcastIsStale = false;
             }
         }
     } catch (Throwable $h60bRadarReadError) {
         // Keep the radar shell available; never fall back to presenting model data as live radar.
     }
     if (!$h60bRadarActive) {
-        // ECMWF remains confirmation guidance only. Never use model frames as the live radar.
-        $rainfallNowcast = [
-            'source' => 'EUMETSAT H-SAF H60B observed precipitation',
-            'status' => 'waiting',
-            'frames' => [],
-            'updated_at' => null,
-            'schema_version' => 3,
-            'rain_footprint_trend' => 'not_assessed',
-            'forecast_consistency' => 'no_signal',
-        ];
-        $nowcastIsStale = true;
+        $h60bObservedNowcast['status'] = 'waiting';
+        $h60bObservedNowcast['frames'] = [];
+        $h60bObservedNowcast['updated_at'] = null;
     }
+
+    // Build three distinct forecast views from the cached source data. Recorded rainfall
+    // is deliberately not consulted: only projected H60B and ECMWF forecast cells agree.
+    $rainfallPredictions = RainfallPredictionService::build(
+        $ecmwfNowcastIsStale ? [] : $ecmwfRainfallNowcast,
+        $h60bObservedNowcast['frames'],
+        $h60bRadarMotion,
+        $dashboardLatitudeFloat,
+        $dashboardLongitudeFloat
+    );
+    $ecmwfRainfallNowcast = $rainfallPredictions['ecmwf'];
+    $h60bModelNowcast = $rainfallPredictions['h60b_model'];
+    $rainfallNowcast = $rainfallPredictions['combined'];
+    // The primary radar now renders the combined forecast, never the raw observation.
+    $h60bRadarActive = false;
+    $nowcastIsStale = $ecmwfNowcastIsStale;
 
     // Top-card feed indicators are based on source publication/observation health,
     // not on whether rain or clouds happen to be present at the selected location.
