@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "name": "GaugeIQ production satellite and lightning verification",
+  "name": "GaugeIQ production satellite, rainfall radar and lightning verification",
   "baseUrl": "https://weather.bichet.co.za",
   "timeoutMs": 20000,
   "navigationTimeoutMs": 45000,
@@ -193,6 +193,44 @@
       "video": true,
       "videoDurationMs": 30000,
       "maxTimerDelayMs": 30000
+    },
+    {
+      "name": "Primary GaugeIQ combined Rain Radar is present",
+      "type": "visible",
+      "selector": ".rainfall-radar-card"
+    },
+    {
+      "name": "Primary radar is explicitly labelled as the GaugeIQ assessment",
+      "type": "text",
+      "selector": ".rainfall-radar-card .rainfall-radar-title .label",
+      "contains": "GAUGEIQ RAIN RADAR"
+    },
+    {
+      "name": "Independent source prediction section is present",
+      "type": "visible",
+      "selector": "section.rainfall-independent-predictions"
+    },
+    {
+      "name": "Independent ECMWF forecast is visible",
+      "type": "visible",
+      "selector": ".rainfall-source-prediction-card[data-source=\"ecmwf\"]"
+    },
+    {
+      "name": "Independent ECMWF panel identifies its source",
+      "type": "text",
+      "selector": ".rainfall-source-prediction-card[data-source=\"ecmwf\"] .label",
+      "contains": "ECMWF IFS"
+    },
+    {
+      "name": "Independent GaugeIQ-modelled H60B prediction is visible",
+      "type": "visible",
+      "selector": ".rainfall-source-prediction-card[data-source=\"h60b-model\"]"
+    },
+    {
+      "name": "H60B panel identifies the GaugeIQ modelled prediction",
+      "type": "text",
+      "selector": ".rainfall-source-prediction-card[data-source=\"h60b-model\"] .label",
+      "contains": "EUMETSAT H60B"
     }
   ]
 }
