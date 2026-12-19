@@ -54,19 +54,24 @@ def test_decoder_rejects_missing_flashes_dimension(tmp_path):
 
 def test_decoder_uses_body_chunk_and_reads_source_coverage(tmp_path):
     body = tmp_path / "sample-BODY.nc"
+    body2 = tmp_path / "sample2-BODY.nc"
     trail = tmp_path / "sample-TRAIL.nc"
     make_sample(body)
+    make_sample(body2)
     with Dataset(body, "a") as root:
         root.time_coverage_start = "20261218115000"
         root.time_coverage_end = "20261218120000"
+    with Dataset(body2, "a") as root:
+        root.time_coverage_start = "20261218120000"
+        root.time_coverage_end = "20261218121000"
     with Dataset(trail, "w", format="NETCDF4") as root:
         root.createDimension("time_bins", 2)
         root.createVariable("l2_flashes_per_second", "u2", ("time_bins",))[:] = [0, 0]
 
     now = datetime(2026, 12, 18, 12, 5, tzinfo=timezone.utc)
-    result = decode_files([body, trail], now)
-    assert len(result) == 2
-    assert all(item["id"].startswith("sample-BODY.nc:") for item in result)
-    start, end = source_coverage([body, trail])
+    result = decode_files([body, body2, trail], now)
+    assert len(result) == 4
+    assert all("BODY.nc:" in item["id"] for item in result)
+    start, end = source_coverage([body, body2, trail])
     assert start == "2026-12-18T11:50:00Z"
-    assert end == "2026-12-18T12:00:00Z"
+    assert end == "2026-12-18T12:10:00Z"
