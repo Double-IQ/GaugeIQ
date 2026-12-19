@@ -42,8 +42,13 @@ try {
     // The publisher's workflow_run event then starts the MTG-LI publisher.
     $githubActionsToken = trim((string)($config['github_actions']['token'] ?? ''));
     if ($githubActionsToken !== '') {
-        $dispatchResult = (new GitHubActionsScheduler($githubActionsToken))->ensureH60BPublisherRecent();
-        printf("H60B publisher fallback: %s.\n", (string)($dispatchResult['status'] ?? 'unknown'));
+        try {
+            $dispatchResult = (new GitHubActionsScheduler($githubActionsToken))->ensureH60BPublisherRecent();
+            printf("H60B publisher fallback: %s.\n", (string)($dispatchResult['status'] ?? 'unknown'));
+        } catch (Throwable $dispatchError) {
+            error_log('GaugeIQ H60B publisher fallback failed: ' . $dispatchError->getMessage());
+            fwrite(STDERR, "H60B publisher fallback failed; refreshing the latest published observation anyway.\n");
+        }
     } else {
         echo "H60B publisher fallback not configured; relying on GitHub's native schedule.\n";
     }
