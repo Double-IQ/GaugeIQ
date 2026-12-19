@@ -271,6 +271,7 @@ final class GaugeIQUpdater
             $this->swapApplication($stage);
             $this->runDatabaseMigration();
             $this->healthCheck($version);
+            $this->invalidateOpcache();
         } catch (Throwable $e) {
             $rollbackSucceeded = true;
             try {
@@ -841,6 +842,36 @@ final class GaugeIQUpdater
         $pdo = $db->pdo();
         $pdo->query('SELECT 1');
         $pdo->query('SELECT version FROM gaugeiq_schema LIMIT 1')->fetchColumn();
+    }
+
+    /**
+     * Clear PHP's shared opcode cache after replacing application files.
+     * On shared hosting, opcache.validate_timestamps may be disabled, which
+     * otherwise leaves old class constants (including the app version) live
+     * after the files on disk have been replaced.
+     */
+    private function invalidateOpcache(): void
+    {
+        clearstatcache(true);
+        if (function_exists('opcache_reset')) {
+            if (@opcache_reset()) {
+                return;
+            }
+            error_log('GaugeIQ update: OPcache reset was unavailable; attempting targeted invalidation.');
+        }
+
+        if (function_exists('opcache_invalidate')) {
+            $criticalFiles = [
+                $this->root . '/app/Version.php',
+                $this->root . '/app/GaugeIQUpdater.php',
+                $this->root . '/public/api/update-check.php',
+            ];
+            foreach ($criticalFiles as $file) {
+                if (is_file($file)) {
+                    @opcache_invalidate($file, true);
+                }
+            }
+        }
     }
 
     private function removeTree(string $path): void
