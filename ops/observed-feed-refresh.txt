@@ -1,3 +1,4 @@
 Change this file and merge to main to trigger one H60B refresh; the successful H60B run automatically starts the MTG-LI publisher.
 
 Manual refresh requested: 2026-12-19T09:43Z
+Manual refresh requested 2026-12-19T09:46Z.
