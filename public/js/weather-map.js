@@ -608,12 +608,18 @@ protocolOptions.fileReaderConfig = {
         async function refreshLightningData() {
             if (!lightningEnabled || !lightningSourceReady || lightningRefreshInProgress || document.visibilityState !== 'visible') return;
             lightningRefreshInProgress = true;
+            const controller = new AbortController();
+            const timeout = window.setTimeout(() => controller.abort(), 18000);
+            updateLightningHealth('checking', 'Requesting the latest observed lightning data…');
             try {
                 const response = await fetch('/api/weather-map-lightning.php?location_id=' +
-                    encodeURIComponent(activeLocationId), { cache: 'no-store' });
+                    encodeURIComponent(activeLocationId), {
+                        cache: 'no-store',
+                        signal: controller.signal
+                    });
                 const payload = await response.json();
                 if (!response.ok || !Array.isArray(payload.detections)) {
-                    throw new Error(payload.message || 'Lightning feed request failed.');
+                    throw new Error(payload.message || 'Lightning feed request failed (HTTP ' + response.status + ').');
                 }
                 lightningDetections = payload.detections;
                 const source = map.getSource('gaugeiq-lightning-source');
@@ -622,8 +628,12 @@ protocolOptions.fileReaderConfig = {
                     'MTG-LI coverage end: ' + String(payload.source_coverage_end || 'unavailable') +
                     ' · ' + Number(payload.count || 0) + ' detections in this region');
             } catch (error) {
-                updateLightningHealth('offline', error?.message || 'Observed lightning feed unavailable');
+                updateLightningHealth('offline',
+                    error?.name === 'AbortError'
+                        ? 'Lightning feed request timed out after 18 seconds.'
+                        : (error?.message || 'Observed lightning feed unavailable'));
             } finally {
+                window.clearTimeout(timeout);
                 lightningRefreshInProgress = false;
             }
         }
