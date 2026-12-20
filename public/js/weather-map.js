@@ -408,8 +408,8 @@ protocolOptions.fileReaderConfig = {
         let precipitationEnabled = true;
         try { precipitationEnabled = localStorage.getItem(precipitationStorageKey) !== '0'; } catch (error) {}
         const lightningStorageKey = 'gaugeiqLightningLayerEnabled';
-        let lightningEnabled = false;
-        try { lightningEnabled = localStorage.getItem(lightningStorageKey) === '1'; } catch (error) {}
+        let lightningEnabled = true;
+        try { lightningEnabled = localStorage.getItem(lightningStorageKey) !== '0'; } catch (error) {}
         let lightningSourceReady = false;
         let lightningDetections = [];
         let lightningRefreshInProgress = false;
