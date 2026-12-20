@@ -77,7 +77,7 @@ try {
   await page.locator('#map canvas.maplibregl-canvas').waitFor({state:'visible',timeout:30000});
   check(await page.locator('.rainfall-radar-card').count() === 0,
     'Obsolete standalone ECMWF Rain Radar card is removed');
-  check(await page.locator('#weatherMap').count() === 1,
+  check(await page.locator('#weatherMapView').count() === 1,
     'Satellite weather map remains present after removing the legacy radar card');
   const precipitationToggle = page.locator('#weatherMapPrecipitationToggle');
   check(await precipitationToggle.count() === 1 && await precipitationToggle.getAttribute('aria-pressed') === 'true',
