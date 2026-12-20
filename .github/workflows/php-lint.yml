@@ -50,7 +50,7 @@ jobs:
           require 'app/H60BNativeGridArchive.php';
           require 'app/GitHubH60BDataDownloader.php';
           $latest = GitHubH60BDataDownloader::downloadFromApi('latest.h60b.gz');
-          if (!is_string($latest) || substr($latest, 0, 2) !== "\\x1f\\x8b") {
+          if (!is_string($latest) || substr($latest, 0, 2) !== "\x1f\x8b") {
               throw new RuntimeException('GitHub API raw-blob endpoint could not deliver the published H60B grid.');
           }
           $root = sys_get_temp_dir() . '/gaugeiq-h60b-live-' . getmypid();
@@ -76,7 +76,7 @@ jobs:
               throw new RuntimeException('Production native H60B downloader could not fetch the exact timestamped archive grid.');
           }
           $tiles = H60BNativeGrid::renderTiles($archivePath, [['z' => 2, 'x' => 2, 'y' => 2]], 2, 256);
-          if (!isset($tiles['2/2/2']) || substr($tiles['2/2/2'], 0, 8) !== "\\x89PNG\\r\\n\\x1a\\n") {
+          if (!isset($tiles['2/2/2']) || substr($tiles['2/2/2'], 0, 8) !== "\x89PNG\\r\\n\x1a\\n") {
               throw new RuntimeException('Native H60B grid could not render a valid Satellite View precipitation tile.');
           }
           echo json_encode([
