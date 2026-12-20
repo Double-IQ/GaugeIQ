@@ -129,7 +129,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
         </div>
     </div>
     <div class="admin-header-account">
-        <span class="admin-header-version">GAUGЕIQ · VERSION <?= h(GaugeIQVersion::VERSION) ?></span>
+        <span class="admin-header-version">GAUGEIQ · VERSION <?= h(GaugeIQVersion::VERSION) ?></span>
         <p class="admin-user">Signed in as <strong><?= h(AdminAuth::username()) ?></strong></p>
     </div>
     <nav class="admin-console-nav" aria-label="Admin navigation">
