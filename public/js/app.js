@@ -2283,3 +2283,263 @@ updateNetworkDiagnostics();
     });
     sync();
 })();
+
+// ECMWF IFS Rain Radar. This card is deliberately independent of the satellite
+// precipitation and MTG-LI map overlays.
+(() => {
+    const dataNode = document.getElementById('rainfallRadarScanData');
+    const echoes = document.getElementById('rainfallRadarEchoes');
+    const scanButton = document.getElementById('rainfallRadarScanButton');
+    const rangeButton = document.getElementById('rainfallRadarRangeButton');
+    const radarCard = document.querySelector('.rainfall-radar-card');
+    if (!dataNode || !echoes || !scanButton || !rangeButton || !radarCard) return;
+
+    let scans;
+    try { scans = JSON.parse(dataNode.textContent || '{}'); } catch { return; }
+    const byId = id => document.getElementById(id);
+    const svgNs = 'http://www.w3.org/2000/svg';
+    const radarLayer = byId('rainfallRadarCompassLayer');
+    const radarCompassButton = byId('rainfallRadarCompassButton');
+    const radarCompassStatus = byId('rainfallRadarCompassStatus');
+    const compactToggle = byId('radarCompactToggle');
+    const rangeKm = 50;
+    let scanMode = 'current';
+    let compassEnabled = false;
+    let compassListening = false;
+    let nativeHeadingSeen = false;
+    let heading = 0;
+
+    const intensityForRate = value => {
+        const rate = Number(value);
+        if (!Number.isFinite(rate) || rate < 0.2) return '';
+        if (rate >= 10) return 'extreme';
+        if (rate >= 5) return 'very_heavy';
+        if (rate >= 2) return 'heavy';
+        if (rate >= 0.5) return 'moderate';
+        return 'light';
+    };
+    const colourForIntensity = {
+        light: '#00E5FF', moderate: '#A6FF00', heavy: '#FF8C00',
+        very_heavy: '#FFD000', extreme: '#FF3030'
+    };
+    const displayTime = value => {
+        const stamp = Date.parse(String(value || ''));
+        return Number.isFinite(stamp)
+            ? new Date(stamp).toLocaleTimeString('en-ZA', {
+                timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+            }) + ' SAST'
+            : 'Forecast time unavailable';
+    };
+    const movementLabel = value => ({
+        closing: 'Moving closer',
+        receding: 'Moving away',
+        steady: 'Staying roughly the same'
+    })[String(value || '')] || 'Not enough forecast steps';
+
+    function renderCells(frame) {
+        echoes.replaceChildren();
+        const cells = Array.isArray(frame?.rain_cells) ? frame.rain_cells : [];
+        let visibleCount = 0;
+        for (const cell of cells) {
+            const distance = Number(cell.distance_km);
+            const bearing = Number(cell.bearing_degrees);
+            const rate = Number(cell.precipitation_mm_per_hour ?? cell.precipitation_mm);
+            const intensity = intensityForRate(rate);
+            if (!Number.isFinite(distance) || !Number.isFinite(bearing) ||
+                distance > rangeKm || !intensity) continue;
+            const ratio = Math.max(0, Math.min(1, distance / rangeKm));
+            const radians = bearing * Math.PI / 180;
+            const dot = document.createElementNS(svgNs, 'circle');
+            dot.setAttribute('class', 'rainfall-radar-cell rainfall-radar-grid-cell');
+            dot.setAttribute('data-bearing', bearing.toFixed(2));
+            dot.setAttribute('data-distance', distance.toFixed(1));
+            dot.setAttribute('data-intensity', intensity);
+            dot.setAttribute('cx', (160 + Math.sin(radians) * 136 * ratio).toFixed(2));
+            dot.setAttribute('cy', (160 - Math.cos(radians) * 136 * ratio).toFixed(2));
+            dot.setAttribute('r', String(4 + ({light:1, moderate:2, heavy:3, very_heavy:4, extreme:5}[intensity]) * 0.9));
+            dot.setAttribute('fill', colourForIntensity[intensity]);
+            dot.setAttribute('fill-opacity', '0.82');
+            dot.setAttribute('filter', 'url(#rainfallRadarGlow)');
+            const title = document.createElementNS(svgNs, 'title');
+            title.textContent = intensity.replace('_', ' ') + ' · ' + rate.toFixed(2) +
+                ' mm/h · ' + distance.toFixed(1) + ' km';
+            dot.appendChild(title);
+            echoes.appendChild(dot);
+            visibleCount++;
+        }
+        const empty = byId('rainfallRadarEmpty');
+        if (empty) {
+            empty.textContent = visibleCount
+                ? ''
+                : 'No ECMWF IFS forecast precipitation at or above 0.2 mm/h within the 50 km radar range for this forecast step.';
+            empty.hidden = visibleCount > 0;
+        }
+    }
+
+    function updateScan() {
+        const frame = scans[scanMode];
+        const first = scanMode === 'current';
+        scanButton.textContent = first ? 'FIRST FORECAST' : 'NEXT FORECAST';
+        scanButton.dataset.scanMode = scanMode;
+        scanButton.classList.toggle('is-active', first);
+        scanButton.setAttribute('aria-pressed', first ? 'true' : 'false');
+        const localRate = Number(frame?.local_precipitation_mm_per_hour);
+        const localIntensity = intensityForRate(localRate);
+        byId('rainfallRadarLocalAmount').textContent = localIntensity
+            ? localIntensity.replace('_', ' ').toUpperCase()
+            : '—';
+        const nearestValue = frame?.nearest_rain_km;
+        const nearest = nearestValue === null || nearestValue === undefined ? NaN : Number(nearestValue);
+        byId('rainfallRadarNearestDistance').textContent =
+            Number.isFinite(nearest) ? Math.round(nearest) + ' km' : '—';
+        const nearestRate = Number(frame?.nearest_rain_precipitation_mm_per_hour);
+        byId('rainfallRadarNearestAmount').textContent = Number.isFinite(nearestRate)
+            ? 'ECMWF IFS · ' + nearestRate.toFixed(2) + ' mm/h'
+            : 'No forecast rain ≥ 0.2 mm/h';
+        byId('rainfallRadarTrendLabel').textContent = 'FORECAST FOOTPRINT TREND';
+        const trend = movementLabel(scans.movement_trend);
+        byId('rainfallRadarTrendValue').textContent = trend;
+        byId('rainfallRadarTrendValue').setAttribute('aria-label', trend);
+        byId('rainfallRadarConfidence').textContent = 'ECMWF IFS · SCHEDULED FORECAST STEPS';
+        renderCells(frame);
+        const empty = byId('rainfallRadarEmpty');
+        if (empty && !frame) {
+            empty.hidden = false;
+            empty.textContent = 'ECMWF IFS rainfall forecast is waiting for the next scheduled model update.';
+        }
+        scanButton.title = frame ? 'Switch between the first two ECMWF IFS forecast steps.' :
+            'Waiting for the next scheduled ECMWF IFS forecast update.';
+    }
+
+    scanButton.disabled = !scans.current || !scans.previous;
+    scanButton.addEventListener('click', () => {
+        if (!scans.current || !scans.previous) return;
+        scanMode = scanMode === 'current' ? 'previous' : 'current';
+        updateScan();
+    });
+    rangeButton.textContent = '50 KM';
+    rangeButton.dataset.rangeKm = '50';
+    rangeButton.disabled = true;
+    updateScan();
+
+    if (compactToggle) {
+        const syncCompact = () => {
+            const compact = radarCard.classList.contains('is-compact');
+            compactToggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
+            compactToggle.innerHTML = compact
+                ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>'
+                : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>';
+            compactToggle.setAttribute('aria-label', (compact ? 'Maximise ' : 'Minimise ') + 'rainfall radar');
+            compactToggle.title = (compact ? 'Maximise ' : 'Minimise ') + 'rainfall radar';
+            syncMotion();
+        };
+        compactToggle.addEventListener('click', () => {
+            const wasCompact = radarCard.classList.contains('is-compact');
+            const content = byId('rainfallRadarContent');
+            const top = compactToggle.getBoundingClientRect().top;
+            if (typeof animateCompactCard === 'function' && content) {
+                animateCompactCard(radarCard, content, wasCompact, () => {
+                    radarCard.classList.toggle('is-compact');
+                    syncCompact();
+                }).then(() => {
+                    const adjustment = compactToggle.getBoundingClientRect().top - top;
+                    if (Math.abs(adjustment) > 0.5) {
+                        window.scrollTo({top: window.scrollY + adjustment, behavior: 'instant'});
+                    }
+                });
+            } else {
+                radarCard.classList.toggle('is-compact');
+                syncCompact();
+            }
+        });
+        syncCompact();
+    }
+
+    function syncMotion() {
+        const paused = document.visibilityState !== 'visible' || radarCard.classList.contains('is-compact');
+        document.querySelectorAll('.rainfall-radar-sweep, .rainfall-radar-cell').forEach(element => {
+            element.getAnimations().forEach(animation => paused ? animation.pause() : animation.play());
+        });
+    }
+    document.addEventListener('visibilitychange', syncMotion);
+    if (typeof MutationObserver !== 'undefined') {
+        new MutationObserver(syncMotion).observe(radarCard, {attributes:true, attributeFilter:['class']});
+    }
+
+    function setCompassStatus(value) {
+        if (radarCompassStatus) radarCompassStatus.textContent = value;
+    }
+    function applyHeading(value) {
+        const numeric = Number(value);
+        if (!Number.isFinite(numeric)) return;
+        heading = ((numeric % 360) + 360) % 360;
+        if (radarLayer && compassEnabled) {
+            radarLayer.setAttribute('transform', 'rotate(' + (-heading).toFixed(2) + ' 160 160)');
+        }
+        setCompassStatus('Heading ' + Math.round(heading) + '°');
+    }
+    function onOrientation(event) {
+        if (!compassEnabled) return;
+        let value = null;
+        if (Number.isFinite(event.webkitCompassHeading)) {
+            nativeHeadingSeen = true;
+            value = event.webkitCompassHeading;
+        } else if (!nativeHeadingSeen && event.absolute === true && Number.isFinite(event.alpha)) {
+            const screenAngle = Number(window.screen?.orientation?.angle ?? window.orientation ?? 0);
+            value = 360 - event.alpha + (Number.isFinite(screenAngle) ? screenAngle : 0);
+        }
+        if (value !== null) applyHeading(value);
+    }
+    function stopCompass() {
+        if (compassListening) {
+            window.removeEventListener('deviceorientation', onOrientation, true);
+            window.removeEventListener('deviceorientationabsolute', onOrientation, true);
+            compassListening = false;
+        }
+        compassEnabled = false;
+        nativeHeadingSeen = false;
+        heading = 0;
+        if (radarLayer) radarLayer.setAttribute('transform', 'rotate(0 160 160)');
+        setCompassStatus('North-up');
+        if (radarCompassButton) {
+            radarCompassButton.textContent = 'Enable Compass';
+            radarCompassButton.setAttribute('aria-pressed', 'false');
+            radarCompassButton.classList.remove('is-enabled');
+        }
+    }
+    async function startCompass() {
+        if (!('DeviceOrientationEvent' in window)) {
+            setCompassStatus('Compass unavailable');
+            return;
+        }
+        try {
+            if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+                const permission = await DeviceOrientationEvent.requestPermission();
+                if (permission !== 'granted') throw new Error('Compass permission was not granted.');
+            }
+            compassEnabled = true;
+            nativeHeadingSeen = false;
+            window.addEventListener('deviceorientation', onOrientation, true);
+            window.addEventListener('deviceorientationabsolute', onOrientation, true);
+            compassListening = true;
+            setCompassStatus('Finding heading…');
+            if (radarCompassButton) {
+                radarCompassButton.textContent = 'Disable Compass';
+                radarCompassButton.setAttribute('aria-pressed', 'true');
+                radarCompassButton.classList.add('is-enabled');
+            }
+        } catch (error) {
+            setCompassStatus(error instanceof Error ? error.message : 'Compass unavailable');
+        }
+    }
+    if (radarCompassButton) {
+        radarCompassButton.disabled = !('DeviceOrientationEvent' in window);
+        radarCompassButton.addEventListener('click', () => {
+            if (compassEnabled) stopCompass();
+            else startCompass();
+        });
+    }
+    setCompassStatus('North-up');
+    syncMotion();
+})();
+
