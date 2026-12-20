@@ -31,7 +31,7 @@ page.on('response', response => {
   if (url.hostname === 'tiles.maps.eox.at' && url.pathname.includes('/s2cloudless_3857/')) {
     basemapResponses.push({status:response.status(),contentType:response.headers()['content-type'] || '',url:response.url()});
   }
-  if (url.origin === base && response.status() >= 400 && /weather-map-frames|weather-map-observation-tile|h60b-rain-intelligence|weather-map-proxy/.test(url.pathname)) failedSameOriginResponses.push({status:response.status(),url:response.url()});
+  if (url.origin === base && response.status() >= 400 && /weather-map-frames|weather-map-observation-tile|weather-map-proxy/.test(url.pathname)) failedSameOriginResponses.push({status:response.status(),url:response.url()});
   if (url.pathname.endsWith('/api/weather-map-observation-tile.php')) {
     response.text().catch(()=>'').then(body=>tileResponses.push({
       status:response.status(), contentType:response.headers()['content-type'] || '',
@@ -41,7 +41,7 @@ page.on('response', response => {
   }
 });
 
-let ageSeconds = null, frames = null, h60bApi = null;
+let frames = null;
 try {
   const home = await page.goto(base + '/', { waitUntil:'domcontentloaded', timeout:60000 });
   check(home?.status() === 200, 'Production dashboard responds HTTP 200');
@@ -72,91 +72,14 @@ try {
     Array.isArray(lightning?.detections) && Number.isFinite(lightningCoverageTime) &&
     Number.isFinite(lightningAgeSeconds) && lightningAgeSeconds >= -120 && lightningAgeSeconds <= 1200;
   if (lightningFresh) check(true, 'Observed MTG-LI lightning feed has current coverage (20-minute maximum)');
-  else warn('MTG-LI lightning feed is unavailable or stale; independent of H60B rainfall verification: '+JSON.stringify({status:lightningResponse.status(),feed_status:lightning?.feed_status,source_coverage_end:lightning?.source_coverage_end,source_age_seconds:lightning?.source_age_seconds,response_body:lightningBody.slice(0,1200)}));
+  else warn('MTG-LI lightning feed is unavailable or stale; independent of satellite precipitation: '+JSON.stringify({status:lightningResponse.status(),feed_status:lightning?.feed_status,source_coverage_end:lightning?.source_coverage_end,source_age_seconds:lightning?.source_age_seconds,response_body:lightningBody.slice(0,1200)}));
 
   await page.locator('#map canvas.maplibregl-canvas').waitFor({state:'visible',timeout:30000});
-  check(await page.locator('.rainfall-radar-card').count() === 1 &&
-    await page.locator('.rainfall-radar-card').isVisible() &&
-    (await page.locator('.rainfall-radar-card').textContent()).includes('GAUGEIQ RAIN RADAR') &&
-    (await page.locator('.rainfall-radar-card').textContent()).includes('ECMWF IFS rainfall forecast only'),
-    'ECMWF IFS Rain Radar card is present and identifies its exclusive data source');
-  const radarData = await page.locator('#rainfallRadarScanData').evaluate(node => {
-    try { return JSON.parse(node.textContent || 'null'); } catch { return null; }
-  }).catch(() => null);
-  check(Boolean(radarData && radarData.status !== 'waiting' &&
-    radarData.progression_start && radarData.progression_end &&
-    Array.isArray(radarData.progression_start.rain_cells) &&
-    Array.isArray(radarData.progression_end.rain_cells)),
-    'ECMWF IFS Rain Radar exposes the latest model frame and its next native +3h forecast frame',
-    'Rain Radar is visible but its native three-hour progression frames are missing or invalid: ' + JSON.stringify({
-      status: radarData?.status,
-      progressionStart: Boolean(radarData?.progression_start),
-      progressionEnd: Boolean(radarData?.progression_end),
-      startCells: radarData?.progression_start?.rain_cells?.length,
-      endCells: radarData?.progression_end?.rain_cells?.length
-    }));
-  const outlook = page.locator('.rainfall-radar-nowcast-readouts');
-  const outlookText = await outlook.textContent().catch(() => '');
-  check(await outlook.count() === 1 &&
-    ['STORM MOTION', 'RAIN ARRIVAL WINDOW', 'PEAK FORECAST', 'CLEARING WINDOW']
-      .every(label => String(outlookText).includes(label)),
-    'Rain Radar renders model-derived storm motion, arrival, peak and clearing estimates');
-
-  const radarRender = await page.evaluate(() => {
-    const echoes = document.querySelector('#rainfallRadarEchoes');
-    const empty = document.querySelector('#rainfallRadarEmpty');
-    const button = document.querySelector('#rainfallRadarScanButton');
-    return {
-      layer: Boolean(echoes),
-      cells: echoes?.querySelectorAll('circle.rainfall-radar-cell').length ?? 0,
-      emptyState: Boolean(empty && !empty.hidden &&
-        empty.textContent.includes('No ECMWF IFS forecast precipitation')),
-      scanDisabled: button?.disabled ?? true,
-      scanMode: button?.dataset.scanMode ?? null
-    };
-  });
-  check(radarRender.layer && (radarRender.cells > 0 || radarRender.emptyState),
-    'ECMWF Rain Radar renders forecast echoes or its explicit no-rain state',
-    'Rain Radar renderer did not produce echoes or a valid clear-scan state: ' + JSON.stringify(radarRender));
-  const radarCompactToggle = page.locator('#radarCompactToggle');
-  if (await radarCompactToggle.count() === 1 &&
-      await radarCompactToggle.getAttribute('aria-expanded') === 'false') {
-    await radarCompactToggle.click();
-    await page.waitForFunction(() => {
-      const card = document.querySelector('.rainfall-radar-card');
-      return Boolean(card && !card.classList.contains('is-compact'));
-    }, null, { timeout: 10000 });
-  }
-  const scanButton = page.locator('#rainfallRadarScanButton');
-  if (!radarRender.scanDisabled) {
-    await scanButton.click();
-    check(await scanButton.getAttribute('data-scan-mode') === 'previous',
-      'Rain Radar switches to the next ECMWF forecast scan');
-    await scanButton.click();
-    check(await scanButton.getAttribute('data-scan-mode') === 'current',
-      'Rain Radar switches back to the first ECMWF forecast scan');
-  }
+  check(await page.locator('.rainfall-radar-card').count() === 0 &&
+    await page.locator('#rainfallRadarScanData').count() === 0,
+    'Retired Rain Radar card and embedded scan data are absent');
   check(await page.locator('#weatherMapView').count() === 1,
-    'Satellite weather map remains present alongside the Rain Radar card');
-  const progressionSlider = page.locator('#rainfallRadarProgressionSlider');
-  const progressionPlay = page.locator('#rainfallRadarPlayButton');
-  check(await progressionSlider.count() === 1 && !(await progressionSlider.isDisabled()) &&
-    await progressionPlay.count() === 1 && !(await progressionPlay.isDisabled()),
-    'Rain Radar exposes an enabled three-hour ECMWF forecast progression');
-  if (await progressionSlider.count() === 1 && !(await progressionSlider.isDisabled())) {
-    check(await progressionSlider.getAttribute('min') === '0' &&
-      await progressionSlider.getAttribute('max') === '1' &&
-      await progressionSlider.getAttribute('step') === '1',
-      'Rain Radar progression selects only the two native ECMWF model frames');
-    await progressionSlider.evaluate(el => { el.value = '1'; el.dispatchEvent(new Event('input', {bubbles:true})); });
-    check((await page.locator('#rainfallRadarProgressionTime').textContent()).includes('NEXT MODEL STEP'),
-      'Rain Radar identifies the next native +3h ECMWF model step');
-    await progressionPlay.click();
-    await page.waitForTimeout(1900);
-    await progressionPlay.click();
-    check(await progressionSlider.inputValue() === '0',
-      'Rain Radar playback advances between the two actual ECMWF model frames without synthesizing intermediate weather');
-  }
+    'Satellite weather map remains available independently of the retired Rain Radar');
   const precipitationToggle = page.locator('#weatherMapPrecipitationToggle');
   check(await precipitationToggle.count() === 1 && await precipitationToggle.getAttribute('aria-pressed') === 'true',
     'Satellite precipitation overlay has an independent ON/OFF control');
@@ -187,20 +110,12 @@ try {
         'Lightning overlay receives and reports the selected-region detection count',
         'Lightning overlay detail did not match the live regional feed: ' + String(lightningDetail));
     } catch {
-      warn('Lightning overlay did not reach FEED · ONLINE; continuing with H60B rainfall and satellite-map checks');
+      warn('Lightning overlay did not reach FEED · ONLINE; continuing with satellite-map checks');
     }
   }
   const appScriptPath = await page.locator('script[src*="js/app.js"]').last().getAttribute('src');
   const appScriptResponse = await page.context().request.get(new URL(appScriptPath, base).href, {timeout:30000});
   const appScript = await appScriptResponse.text();
-  const radarRenderer = appScript.slice(appScript.indexOf('// ECMWF IFS Rain Radar'));
-  check(appScriptResponse.status() === 200 &&
-    radarRenderer.includes('ECMWF IFS Rain Radar') &&
-    radarRenderer.includes('precipitation_mm_per_hour') &&
-    !radarRenderer.includes('H60B') &&
-    !radarRenderer.includes('windCompassEnabled'),
-    'Production serves an ECMWF IFS-only Rain Radar renderer with an independent compass');
-
   const latestFrame = Array.isArray(frames?.frames) ? [...frames.frames].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))[0] : null;
   check(Boolean(latestFrame?.time && Array.isArray(latestFrame.regionBounds) && latestFrame.regionBounds.length===4),
     'Published observation frame includes timestamp and coverage bounds');
@@ -222,20 +137,6 @@ try {
     (deployedScript.match(/tileSize:\s*512/g) || []).length >= 2 &&
     deployedScript.includes("const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {}, addEventListener() {} };"),
     'Production serves the native-resolution EOx basemap while keeping observation overlays capped at z2 and safe optional controls');
-
-  const hResponse = await page.context().request.get(base+'/api/h60b-rain-intelligence.php?location_id=1',{timeout:30000});
-  const h60b = await hResponse.json().catch(()=>null);
-  const validAt = Date.parse(h60b?.native_observation?.valid_at || '');
-  ageSeconds = Math.floor((Date.now()-validAt)/1000);
-  h60bApi = {httpStatus:hResponse.status(), status:h60b?.status, numericRainfallAvailable:h60b?.numeric_rainfall_available, measurementSource:h60b?.measurement_source, validAt:h60b?.native_observation?.valid_at, updatedAt:h60b?.updated_at, ageSeconds, message:h60b?.message};
-  const h60bSnapshotReady = hResponse.status()===200 && h60b?.status==='ready' &&
-    h60b.numeric_rainfall_available===true && h60b.measurement_source==='native_netcdf' &&
-    Number.isFinite(validAt) && ageSeconds>=-900 && ageSeconds<=10800;
-  if (h60bSnapshotReady) {
-    check(true, 'Native H60B Rain Intelligence snapshot is fresh');
-  } else {
-    warn('H60B Rain Intelligence snapshot API is not current; Satellite View precipitation is verified independently through all four timestamp-matched native H60B frame markers: '+JSON.stringify(h60bApi));
-  }
 
   await page.locator('#map').scrollIntoViewIfNeeded();
   await page.locator('#map canvas.maplibregl-canvas').waitFor({state:'visible',timeout:30000});
@@ -267,7 +168,7 @@ try {
 
   await page.screenshot({path:path.join(evidenceDir,'dashboard.png'),fullPage:true});
   await fs.writeFile(path.join(evidenceDir,'report.json'),JSON.stringify({
-    base,checkedAt:new Date().toISOString(),checks,failures,ageSeconds,h60bApi,
+    base,checkedAt:new Date().toISOString(),checks,failures,
     frames:frames?.frames?.map(f=>f.time)||[],tileResponses,basemapResponses,browserErrors,failedSameOriginResponses,
   },null,2));
 } catch(error) {
@@ -277,6 +178,6 @@ try {
 
 console.log('\n'+checks.length+' checks passed; '+failures.length+' failures.');
 if(failures.length){
-  await fs.writeFile(path.join(evidenceDir,'failure-report.json'),JSON.stringify({checks,failures,ageSeconds,h60bApi,tileResponses,basemapResponses,browserErrors,failedSameOriginResponses},null,2));
+  await fs.writeFile(path.join(evidenceDir,'failure-report.json'),JSON.stringify({checks,failures,tileResponses,basemapResponses,browserErrors,failedSameOriginResponses},null,2));
   process.exitCode=1;
 }
