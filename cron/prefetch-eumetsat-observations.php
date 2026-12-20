@@ -213,22 +213,6 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
     return is_string($result) && substr($result, 0, 8) === "\x89PNG\r\n\x1a\n" ? $result : null;
 };
 
-$makeTransparentRainTile = static function (int $size): string {
-    $image = imagecreatetruecolor($size, $size);
-    if ($image === false) throw new RuntimeException('Could not allocate a transparent native-rain tile.');
-    imagealphablending($image, false);
-    imagesavealpha($image, true);
-    imagefill($image, 0, 0, imagecolorallocatealpha($image, 0, 0, 0, 127));
-    ob_start();
-    imagepng($image);
-    $png = ob_get_clean();
-    imagedestroy($image);
-    if (!is_string($png) || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") {
-        throw new RuntimeException('Could not encode a transparent rainfall tile.');
-    }
-    return $png;
-};
-
 // Fetch Natural Colour Enhanced RGB on the exact same Web Mercator tile bounds
 // as the cloud mask. A missing RGB tile is a preparation failure, never a fake mask.
 $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y) use (&$downloadedTileRequests, &$downloadedBytes): ?string {
@@ -713,9 +697,7 @@ foreach ($locations as $locationId) {
                 }
                 $recoloured = $nativeRenderedTilesByTime[$time][$nativeTileKey] ?? null;
             } else {
-                // Keep the cloud animation available, but do not mislabel a
-                // missing native rainfall observation as a dry frame.
-                $recoloured = $makeTransparentRainTile(512);
+                throw new RuntimeException('The exact native H60B NetCDF grid is missing for ' . $time . '; refusing to publish a cloud-only frame.');
             }
             if (!is_string($recoloured) || substr($recoloured, 0, 8) !== "\x89PNG\r\n\x1a\n") {
                 throw new RuntimeException('Native H60B NetCDF renderer did not produce tile ' . $time . ' ' . $nativeTileKey . '.');
