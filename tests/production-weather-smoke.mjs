@@ -98,7 +98,8 @@ try {
   const deployedMaxZooms = [...deployedScript.matchAll(/maxzoom:\\s*(\\d+)/g)].map(match => Number(match[1]));
   const basemapSource = deployedScript.match(/map\\.addSource\\('gaugeiq-satellite-basemap-2016',\\s*\\{([\\s\\S]*?)\\n\\s*\\}\\);/);
   check(deployedScriptResponse.status() === 200 && deployedScript.includes('const probeZoom = 2') &&
-    basemapSource && basemapSource[1].includes('tileSize: 256') && /maxzoom:\\s*13/.test(basemapSource[1]) &&
+    basemapSource && basemapSource[1].includes('bounds: nextBounds') &&
+    basemapSource[1].includes('tileSize: 256') && /maxzoom:\\s*13/.test(basemapSource[1]) &&
     deployedMaxZooms.includes(13) && deployedMaxZooms.filter(value => value !== 13).every(value => value === 2) &&
     (deployedScript.match(/tileSize:\\s*512/g) || []).length >= 2 &&
     deployedScript.includes("const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {}, addEventListener() {} };"),

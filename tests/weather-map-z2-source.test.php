@@ -25,6 +25,7 @@ $basemapSource = $basemapStart !== false && $basemapEnd !== false
     : '';
 $assert(
     str_contains($basemapSource, 'tileSize: 256') &&
+    str_contains($basemapSource, 'bounds: nextBounds') &&
     preg_match('/maxzoom:\\s*13/', $basemapSource) === 1,
     'The EOx basemap must use native 256px tiles and retain its detailed zoom pyramid.'
 );

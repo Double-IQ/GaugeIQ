@@ -331,6 +331,36 @@ protocolOptions.fileReaderConfig = {
         map.doubleClickZoom.disable();
         map.touchZoomRotate.disable();
         map.keyboard.disable();
+        let satelliteBasemapBounds = null;
+        const installSatelliteBasemap = bounds => {
+            const nextBounds = bounds.map(Number);
+            if (satelliteBasemapBounds && nextBounds.every((value, index) =>
+                Math.abs(value - satelliteBasemapBounds[index]) < 0.000001
+            )) return;
+
+            const sourceId = 'gaugeiq-satellite-basemap-2016';
+            if (map.getLayer(sourceId)) map.removeLayer(sourceId);
+            if (map.getSource(sourceId)) map.removeSource(sourceId);
+            map.addSource('gaugeiq-satellite-basemap-2016', {
+                type: 'raster',
+                tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],
+                // Request detailed native imagery only inside the selected
+                // weather-coverage rectangle, not across the global tile grid.
+                bounds: nextBounds,
+                tileSize: 256,
+                maxzoom: 13,
+                attribution: 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)'
+            });
+            const firstExistingLayer = map.getStyle()?.layers?.find(layer => layer.id !== sourceId)?.id;
+            map.addLayer({
+                id: sourceId,
+                type: 'raster',
+                source: sourceId,
+                paint: { 'raster-opacity': 1, 'raster-fade-duration': 250 }
+            }, firstExistingLayer);
+            satelliteBasemapBounds = nextBounds;
+        };
+
         const mapCanvas = map.getCanvas();
         mapCanvas.style.touchAction = 'pan-y';
         // Show a live metric scale so coverage can be specified in kilometres.
@@ -1182,6 +1212,10 @@ protocolOptions.fileReaderConfig = {
                     throw new Error('The scheduled weather frames do not share the same prepared coverage region.');
                 }
                 applyWeatherRegionBounds(serverRegionBounds.map(Number));
+                // Keep the basemap tile requests constrained to the server's
+                // authoritative selected weather region, even if local bounds
+                // were stale when the map first opened.
+                installSatelliteBasemap(weatherRegionBounds);
                 // The server region is authoritative for satellite coverage. The
                 // optional lightning feed is fetched only while its overlay is enabled.
                 map.setMaxBounds([
@@ -1729,24 +1763,9 @@ protocolOptions.fileReaderConfig = {
             map.setProjection({ type: 'mercator' });
             applyCoverageZoomLimit();
 
-            // Keep the satellite imagery, but do not load the OpenFreeMap
-            // geographical style or its vector tiles underneath it.
-            map.addSource('gaugeiq-satellite-basemap-2016', {
-                type: 'raster',
-                tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],
-                // EOx WMTS serves 256px native tiles. At the fixed map zoom 2,
-                // this requests the next native pyramid level (z3) instead of
-                // stretching the coarse z2 tile across the viewport.
-                tileSize: 256,
-                maxzoom: 13,
-                attribution: 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)'
-            });
-            map.addLayer({
-                id: 'gaugeiq-satellite-basemap-2016',
-                type: 'raster',
-                source: 'gaugeiq-satellite-basemap-2016',
-                paint: { 'raster-opacity': 1, 'raster-fade-duration': 250 }
-            });
+            // The basemap is clipped to the same selected region as the
+            // prepared weather observations; no global basemap coverage is loaded.
+            installSatelliteBasemap(weatherRegionBounds);
 
             // Keep the latest single weather layer visible while the six-frame
             // animation is prepared sequentially. Once every frame is ready,
