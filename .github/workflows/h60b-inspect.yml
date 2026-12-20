@@ -95,7 +95,7 @@ jobs:
       - name: Verify native grid values against source wet pixels
         run: python tools/h60b-inspect/test_h60b_native_grid.py storage/h60b-test/native/latest.h60b.gz storage/h60b-test/wms-feature-info.json --latitude -32.9870 --longitude 27.9325
 
-      - name: Publish timestamped native H60B observations for map and radar
+      - name: Publish timestamped native H60B observations for Satellite View
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
