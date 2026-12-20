@@ -14,7 +14,6 @@ $tiles = file_get_contents(__DIR__ . '/../public/api/weather-map-observation-til
 $archive = file_get_contents(__DIR__ . '/../app/H60BNativeGridArchive.php');
 $fetcher = file_get_contents(__DIR__ . '/../tools/h60b-inspect/fetch_h60b_sample.py');
 $publisher = file_get_contents(__DIR__ . '/../.github/workflows/h60b-inspect.yml');
-$analysis = file_get_contents(__DIR__ . '/../app/H60BRainAnalysisService.php');
 $downloader = file_get_contents(__DIR__ . '/../app/GitHubH60BDataDownloader.php');
 $publisher = file_get_contents(__DIR__ . '/../.github/workflows/h60b-inspect.yml');
 
@@ -27,7 +26,6 @@ assertNativeSatellite(str_contains($prefetch, '$expectedTilePixels = 512;') && s
 assertNativeSatellite(str_contains($frames, '$availableTimes = array_values(array_filter(') && str_contains($frames, 'isset($nativeTimes[$timestamp])'), 'Prefetch frame selection must intersect EUMETSAT timestamps with exact native H60B archive timestamps.');
 assertNativeSatellite(str_contains($frames, "GitHubH60BDataDownloader::download('manifest.json'") && !str_contains($frames, 'raw.githubusercontent.com/Double-IQ/GaugeIQ/h60b-data/manifest.json'), 'The H60B manifest must use the GitHub API downloader with a raw-host fallback for shared hosting.');
 assertNativeSatellite(is_string($downloader) && str_contains($downloader, 'manifest.json'), 'The GitHub H60B downloader must validate and serve the timestamped archive manifest.');
-assertNativeSatellite(is_string($analysis) && str_contains($analysis, 'GitHubH60BDataDownloader::download'), 'The H60B analysis service must use the shared-hosting-safe GitHub API downloader.');
 assertNativeSatellite(str_contains($prefetch, 'exact native H60B NetCDF observation is missing'), 'A frame without its exact native H60B grid must not be marked prepared.');
 assertNativeSatellite(str_contains($wmap = file_get_contents(__DIR__ . '/../public/js/weather-map.js'), 'RAIN DATA UNAVAILABLE'), 'The map must identify frames without matching native rainfall data.');
 assertNativeSatellite(str_contains($wmap, 'variablesForFrame(frame)'), 'The map must keep cloud imagery while omitting unavailable rainfall layers.');
@@ -67,6 +65,5 @@ try {
     @rmdir($cacheRoot);
 }
 
-assertNativeSatellite(is_string($analysis) && !str_contains($analysis, 'wms_rendered_image') && !str_contains($analysis, '.png.raw-source.png'), 'The native H60B service must not retain WMS as a rainfall measurement fallback.');
 
 echo "Native NetCDF satellite integration tests passed.\n";

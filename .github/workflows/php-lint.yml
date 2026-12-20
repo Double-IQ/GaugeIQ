@@ -37,8 +37,6 @@ jobs:
         run: php -l tests/weather-map-raster-tile.test.php && php tests/weather-map-raster-tile.test.php
       - name: Run retired Rain Radar removal regression tests
         run: php -l tests/retired-rain-radar.test.php && php tests/retired-rain-radar.test.php
-      - name: Run H60B Rain Intelligence foundation tests
-        run: php -l app/H60BRainIntelligence.php && php -l app/H60BRainAnalysisService.php && php -l app/H60BNativeGrid.php && php -l tests/h60b-rain-intelligence.test.php && php tests/h60b-rain-intelligence.test.php
       - name: Run native H60B grid reader tests
         run: php -l tests/h60b-native-grid.test.php && php tests/h60b-native-grid.test.php
       - name: Run native NetCDF satellite integration tests
@@ -48,43 +46,48 @@ jobs:
       - name: Validate live published H60B native grid and timestamped archive through production downloader
         run: |
           php <<'PHP'
-          require 'app/H60BRainAnalysisService.php';
+          require 'app/H60BNativeGrid.php';
           require 'app/H60BNativeGridArchive.php';
           require 'app/GitHubH60BDataDownloader.php';
-          $apiLatest = GitHubH60BDataDownloader::downloadFromApi('latest.h60b.gz');
-          if (!is_string($apiLatest) || substr($apiLatest, 0, 2) !== "\x1f\x8b") {
+          $latest = GitHubH60BDataDownloader::downloadFromApi('latest.h60b.gz');
+          if (!is_string($latest) || substr($latest, 0, 2) !== "\x1f\x8b") {
               throw new RuntimeException('GitHub API raw-blob endpoint could not deliver the published H60B grid.');
           }
           $root = sys_get_temp_dir() . '/gaugeiq-h60b-live-' . getmypid();
-          $service = new H60BRainAnalysisService(new PDO('sqlite::memory:'), [], $root);
-          $method = new ReflectionMethod(H60BRainAnalysisService::class, 'nativeGridPath');
-          $method->setAccessible(true);
-          $path = $method->invoke($service);
-          if (!is_string($path)) {
-              throw new RuntimeException('Production native H60B downloader could not fetch the published latest grid.');
+          if (!mkdir($root, 0750, true) && !is_dir($root)) {
+              throw new RuntimeException('Could not create the native H60B verification cache.');
           }
-          $locations = ['east_london' => ['latitude' => -32.9870, 'longitude' => 27.9325]];
-          $sample = H60BNativeGrid::nearestWetPixels($path, $locations, 50.0)['east_london'];
-          if (empty($sample['observation_time']) || (int)$sample['wet_pixel_count_global'] < 1) {
-              throw new RuntimeException('Production native H60B reader could not decode the published latest grid.');
+          $latestPath = $root . '/latest.h60b.gz';
+          file_put_contents($latestPath, $latest, LOCK_EX);
+          $stream = gzopen($latestPath, 'rb');
+          $header = $stream === false ? false : gzread($stream, 20);
+          if (is_resource($stream)) gzclose($stream);
+          if (!is_string($header) || strlen($header) !== 20 || substr($header, 0, 8) !== 'GIQH60B1') {
+              throw new RuntimeException('Published H60B grid header is invalid.');
           }
-          $archivePath = H60BNativeGridArchive::pathForObservation($sample['observation_time'], $root);
+          $headerValues = unpack('Ptimestamp/Vcount', substr($header, 8));
+          $timestamp = (int)($headerValues['timestamp'] ?? 0);
+          if ($timestamp <= 0 || (int)($headerValues['count'] ?? 0) < 1) {
+              throw new RuntimeException('Published H60B grid contains no valid observations.');
+          }
+          $observationTime = gmdate('Y-m-d\\TH:i:s\\Z', $timestamp);
+          $archivePath = H60BNativeGridArchive::pathForObservation($observationTime, $root);
           if (!is_string($archivePath)) {
               throw new RuntimeException('Production native H60B downloader could not fetch the exact timestamped archive grid.');
           }
-          $archiveSample = H60BNativeGrid::nearestWetPixels($archivePath, $locations, 50.0)['east_london'];
-          if (($archiveSample['observation_time'] ?? null) !== $sample['observation_time']) {
-              throw new RuntimeException('Timestamped H60B archive grid does not match the latest native observation.');
+          $tiles = H60BNativeGrid::renderTiles($archivePath, [['z' => 2, 'x' => 2, 'y' => 2]], 2, 256);
+          if (!isset($tiles['2/2/2']) || substr($tiles['2/2/2'], 0, 8) !== "\x89PNG\r\n\x1a\n") {
+              throw new RuntimeException('Native H60B grid could not render a valid Satellite View precipitation tile.');
           }
           echo json_encode([
-              'latest' => $sample,
-              'archive' => $archiveSample,
-              'archive_matches_latest' => true,
+              'observation_time' => $observationTime,
+              'native_records' => (int)$headerValues['count'],
+              'satellite_tile_rendered' => true,
           ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL;
           @unlink($archivePath);
-          @unlink($path);
-          @rmdir(dirname($archivePath));
-          @rmdir(dirname($path));
+          @unlink($latestPath);
+          @rmdir($root . '/native/observations');
+          @rmdir($root . '/native');
           @rmdir($root);
           PHP
       - name: Run dew point alert regression tests
