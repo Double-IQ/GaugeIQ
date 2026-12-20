@@ -31,6 +31,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           WORKFLOW_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
           WORKFLOW_CREATED_AT: ${{ github.event.workflow_run.created_at }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           if [ "$EVENT_NAME" != "workflow_run" ]; then
             echo "should_run=true" >> "$GITHUB_OUTPUT"
