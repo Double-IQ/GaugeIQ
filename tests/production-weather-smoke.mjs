@@ -95,6 +95,13 @@ try {
       currentCells: radarData?.current?.rain_cells?.length,
       nextCells: radarData?.previous?.rain_cells?.length
     }));
+  const outlook = page.locator('.rainfall-radar-nowcast-readouts');
+  const outlookText = await outlook.textContent().catch(() => '');
+  check(await outlook.count() === 1 &&
+    ['STORM MOTION', 'RAIN ARRIVAL WINDOW', 'PEAK FORECAST', 'CLEARING WINDOW']
+      .every(label => String(outlookText).includes(label)),
+    'Rain Radar renders model-derived storm motion, arrival, peak and clearing estimates');
+
   const radarRender = await page.evaluate(() => {
     const echoes = document.querySelector('#rainfallRadarEchoes');
     const empty = document.querySelector('#rainfallRadarEmpty');
