@@ -233,7 +233,6 @@ final class H60BRainAnalysisService
             }
         }
         @unlink($temporary);
-        }
 
         return is_file($path) && (int)(filemtime($path) ?: 0) >= time() - 3 * 3600
             ? $path
