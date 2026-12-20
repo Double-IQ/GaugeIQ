@@ -28,7 +28,7 @@ final class GitHubH60BDataDownloader
             self::apiHeaders('', 'application/octet-stream'),
             45
         );
-        return $status === 200 && self::isGzip($body) ? $body : null;
+        return $status === 200 && self::isValidPayload($path, $body) ? $body : null;
     }
 
     /**
@@ -57,7 +57,7 @@ final class GitHubH60BDataDownloader
                     60
                 );
             }
-            if ($status === 200 && self::isGzip($body)) {
+            if ($status === 200 && self::isValidPayload($path, $body)) {
                 return $body;
             }
             if ($status === 200) {
@@ -65,7 +65,7 @@ final class GitHubH60BDataDownloader
                 if (is_array($blob) && ($blob['encoding'] ?? '') === 'base64' &&
                     is_string($blob['content'] ?? null)) {
                     $decoded = base64_decode(preg_replace('/\\s+/', '', $blob['content']), true);
-                    if (is_string($decoded) && self::isGzip($decoded)) {
+                    if (is_string($decoded) && self::isValidPayload($path, $decoded)) {
                         return $decoded;
                     }
                 }
@@ -78,7 +78,7 @@ final class GitHubH60BDataDownloader
 
     private static function isAllowedPath(string $path): bool
     {
-        return $path === 'latest.h60b.gz' ||
+        return $path === 'latest.h60b.gz' || $path === 'manifest.json' ||
             preg_match('#^observations/\\d{8}T\\d{4}Z\\.h60b\\.gz$#D', $path) === 1;
     }
 
@@ -115,14 +115,14 @@ final class GitHubH60BDataDownloader
             }
             $path = (string)($entry['path'] ?? '');
             $sha = (string)($entry['sha'] ?? '');
-            if (($path === 'latest.h60b.gz' ||
+            if (($path === 'latest.h60b.gz' || $path === 'manifest.json' ||
                 preg_match('#^observations/\d{8}T\d{4}Z\.h60b\.gz$#D', $path) === 1) &&
                 preg_match('/^[a-f0-9]{40}$/i', $sha) === 1) {
                 $tree[$path] = $sha;
             }
         }
-        if (!isset($tree['latest.h60b.gz'])) {
-            throw new RuntimeException('The published H60B archive does not contain its latest native grid.');
+        if (!isset($tree['latest.h60b.gz']) || !isset($tree['manifest.json'])) {
+            throw new RuntimeException('The published H60B archive does not contain its latest native grid and manifest.');
         }
         self::$tree = $tree;
         return $tree;
@@ -182,6 +182,17 @@ final class GitHubH60BDataDownloader
         $status = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
         curl_close($curl);
         return [$status, is_string($body) ? $body : ''];
+    }
+
+    private static function isValidPayload(string $path, string $body): bool
+    {
+        if ($path === 'manifest.json') {
+            $manifest = json_decode($body, true);
+            return is_array($manifest) &&
+                ($manifest['source'] ?? '') === 'H-SAF H60B native NetCDF' &&
+                is_array($manifest['frames'] ?? null);
+        }
+        return self::isGzip($body);
     }
 
     private static function isGzip(string $body): bool
