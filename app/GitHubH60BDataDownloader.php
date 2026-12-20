@@ -25,11 +25,16 @@ final class GitHubH60BDataDownloader
             $tree = self::publishedTree($token);
             $sha = (string)($tree[$path] ?? '');
             if (preg_match('/^[a-f0-9]{40}$/i', $sha) === 1) {
-                [$status, $body] = self::request(
-                    self::API . '/git/blobs/' . $sha,
-                    self::apiHeaders($token, 'application/vnd.github.raw'),
-                    60
-                );
+                $blobUrl = self::API . '/git/blobs/' . $sha;
+                $blobHeaders = self::apiHeaders($token, 'application/vnd.github.raw');
+                [$status, $body] = self::request($blobUrl, $blobHeaders, 60);
+                if (in_array($status, [401, 403], true) && $token !== '') {
+                    [$status, $body] = self::request(
+                        $blobUrl,
+                        self::apiHeaders('', 'application/vnd.github.raw'),
+                        60
+                    );
+                }
                 if ($status === 200 && self::isGzip($body)) {
                     return $body;
                 }
@@ -50,7 +55,7 @@ final class GitHubH60BDataDownloader
 
         [$status, $body] = self::request(
             self::RAW . $path,
-            self::apiHeaders($token, 'application/octet-stream'),
+            self::apiHeaders('', 'application/octet-stream'),
             45
         );
         return $status === 200 && self::isGzip($body) ? $body : null;
@@ -61,11 +66,19 @@ final class GitHubH60BDataDownloader
         if (self::$tree !== null) {
             return self::$tree;
         }
+        $treeUrl = self::API . '/git/trees/h60b-data?recursive=1';
         [$status, $body] = self::request(
-            self::API . '/git/trees/h60b-data?recursive=1',
+            $treeUrl,
             self::apiHeaders($token, 'application/vnd.github+json'),
             30
         );
+        if (in_array($status, [401, 403], true) && $token !== '') {
+            [$status, $body] = self::request(
+                $treeUrl,
+                self::apiHeaders('', 'application/vnd.github+json'),
+                30
+            );
+        }
         if ($status !== 200 || !is_string($body)) {
             throw new RuntimeException('GitHub API could not list the published H60B archive (HTTP ' . $status . ').');
         }
