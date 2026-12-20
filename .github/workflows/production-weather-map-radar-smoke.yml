@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   production-prefetch-diagnostics:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'skipped'
     runs-on: ubuntu-latest
     steps:
       - name: Check out GaugeIQ
@@ -104,7 +104,7 @@ jobs:
           NODE
 
   browser-smoke:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
