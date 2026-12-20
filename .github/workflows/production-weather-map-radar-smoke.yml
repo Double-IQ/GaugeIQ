@@ -101,6 +101,7 @@ jobs:
                     update: await get('/api/update-check.php'),
                     frames: await get('/api/weather-map-frames.php?location_id=1'),
                     h60b: await get('/api/h60b-rain-intelligence.php?location_id=1'),
+                    prefetch: await get('/api/weather-map-prefetch-status.php'),
                     lightning: await get('/api/weather-map-lightning.php?location_id=1'),
                     page: {
                       map: Boolean(document.querySelector('#weatherMapView')),
@@ -125,6 +126,8 @@ jobs:
                   state.h60b.json?.status === 'ready' &&
                   state.h60b.json?.numeric_rainfall_available === true &&
                   state.h60b.json?.measurement_source === 'native_netcdf' &&
+                  state.prefetch.json?.status === 'complete' &&
+                  state.prefetch.json?.diagnostics?.h60b_location_1?.status === 'ready' &&
                   Array.isArray(state.lightning.json?.detections) &&
                   state.lightning.json?.feed_status === 'online' &&
                   state.page.radarData?.status !== 'waiting' &&
@@ -143,10 +146,12 @@ jobs:
                   frameCount: frames.frames?.length,
                   precipitationFrames: frames.frames?.filter(frame => frame.precipitationAvailable === true).length,
                   h60bStatus: state.h60b.json?.status,
+                  prefetchStatus: state.prefetch.json?.status,
+                  h60bPrefetch: state.prefetch.json?.diagnostics?.h60b_location_1?.status,
                   lightningStatus: state.lightning.json?.feed_status,
                   radarStatus: state.page.radarData?.status,
                   radarScans: Boolean(state.page.radarData?.current && state.page.radarData?.previous),
-                  challenge: !state.update.json || !state.frames.json || !state.h60b.json || !state.lightning.json
+                  challenge: !state.update.json || !state.frames.json || !state.h60b.json || !state.prefetch.json || !state.lightning.json
                 })}`);
               } catch (error) {
                 console.log(`Production readiness attempt ${attempt}/450: ${error.message}`);
