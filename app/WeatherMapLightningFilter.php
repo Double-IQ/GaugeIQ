@@ -6,12 +6,13 @@ final class WeatherMapLightningFilter
 {
     public const WINDOW_SECONDS = 1800;
     public const FUTURE_TOLERANCE_SECONDS = 60;
+    public const COVERAGE_FUTURE_TOLERANCE_SECONDS = 120;
     public const EDGE_BUFFER_KM = 50.0;
 
     /** Keep feed health aligned with the same 30-minute window used for visible flashes. */
     public static function isFreshCoverageAge(int $ageSeconds): bool
     {
-        return $ageSeconds >= -120 && $ageSeconds <= self::WINDOW_SECONDS;
+        return $ageSeconds >= -self::COVERAGE_FUTURE_TOLERANCE_SECONDS && $ageSeconds <= self::WINDOW_SECONDS;
     }
 
     /** Expand the selected map footprint by a small geodesic approximation. */
