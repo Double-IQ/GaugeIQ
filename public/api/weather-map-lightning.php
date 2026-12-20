@@ -217,7 +217,7 @@ try {
         'source_coverage_end' => $payload['source_coverage_end'] ?? null,
         'source_age_seconds' => $coverageAge,
         'cache_age_seconds' => is_file($cacheFile) ? max(0, time() - (int)filemtime($cacheFile)) : null,
-        'window_minutes' => 30,
+        'window_minutes' => 60,
         'location_id' => $locationId,
         'region_bounds' => [$west, $south, $east, $north],
         'count' => count($detections),

@@ -4,12 +4,12 @@ declare(strict_types=1);
 /** Region and age filtering for the observed MTG-LI lightning feed. */
 final class WeatherMapLightningFilter
 {
-    public const WINDOW_SECONDS = 1800;
+    public const WINDOW_SECONDS = 3600;
     public const FUTURE_TOLERANCE_SECONDS = 60;
     public const COVERAGE_FUTURE_TOLERANCE_SECONDS = 120;
     public const EDGE_BUFFER_KM = 50.0;
 
-    /** Keep feed health aligned with the same 30-minute window used for visible flashes. */
+    /** Keep feed health aligned with the same 60-minute window used for visible flashes. */
     public static function isFreshCoverageAge(int $ageSeconds): bool
     {
         return $ageSeconds >= -self::COVERAGE_FUTURE_TOLERANCE_SECONDS && $ageSeconds <= self::WINDOW_SECONDS;
@@ -33,7 +33,7 @@ final class WeatherMapLightningFilter
         ];
     }
 
-    /** Keep only valid observed flashes inside the selected region and 30-minute window. */
+    /** Keep only valid observed flashes inside the selected region and 60-minute window. */
     public static function filter(
         array $detections,
         array $bounds,

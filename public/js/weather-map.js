@@ -476,17 +476,20 @@ protocolOptions.fileReaderConfig = {
                 const longitude = Number(item.longitude);
                 if (!Number.isFinite(timestamp) || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
                 const age = Math.max(0, now - timestamp);
-                if (age > 30 * 60 * 1000 || timestamp > now + 60 * 1000) return [];
+                if (age > 60 * 60 * 1000 || timestamp > now + 60 * 1000) return [];
                 const ageMinutes = age / 60000;
                 const ageBucket = ageMinutes <= 5 ? '0-5'
                     : ageMinutes <= 10 ? '5-10'
-                    : ageMinutes <= 20 ? '10-20' : '20-30';
+                    : ageMinutes <= 20 ? '10-20'
+                    : ageMinutes <= 30 ? '20-30'
+                    : ageMinutes <= 45 ? '30-45' : '45-60';
                 return [{
                     type: 'Feature',
                     id: String(item.id || (timestamp + ':' + latitude + ':' + longitude)),
                     properties: {
                         time: String(item.time),
                         age_bucket: ageBucket,
+                        age_minutes: ageMinutes,
                         radiance: Number(item.radiance || 0)
                     },
                     geometry: { type: 'Point', coordinates: [longitude, latitude] }
@@ -546,7 +549,10 @@ protocolOptions.fileReaderConfig = {
                 data: lightningFeatureCollection(lightningDetections),
                 cluster: true,
                 clusterRadius: 8,
-                clusterMaxZoom: 4
+                clusterMaxZoom: 4,
+                clusterProperties: {
+                    total_age_minutes: ['+', ['get', 'age_minutes']]
+                }
             });
             // Lightning density uses overlapping, fixed-footprint circles.
             // Strike count changes colour and glow only; it never changes radius.
@@ -558,8 +564,15 @@ protocolOptions.fileReaderConfig = {
                 filter: ['has', 'point_count'],
                 paint: {
                     'circle-color': '#FF55C8',
-                    'circle-radius': 17,
-                    'circle-opacity': ['step', ['get', 'point_count'], 0.12, 5, 0.2, 15, 0.32, 40, 0.48, 100, 0.68, 250, 0.82],
+                    'circle-radius': 8.5,
+                    'circle-opacity': ['*',
+                        ['step', ['get', 'point_count'], 0.12, 5, 0.2, 15, 0.32, 40, 0.48, 100, 0.68, 250, 0.82],
+                        ['interpolate', ['linear'],
+                            ['/', ['get', 'total_age_minutes'], ['max', 1, ['get', 'point_count']]],
+                            0, 1,
+                            60, 0.04
+                        ]
+                    ],
                     'circle-blur': 0.9
                 }
             });
@@ -577,15 +590,26 @@ protocolOptions.fileReaderConfig = {
                         100, '#FF9BE8',
                         250, '#FFFFFF'
                     ],
-                    'circle-radius': 9,
-                    'circle-opacity': 0.9,
+                    'circle-radius': 4.5,
+                    'circle-opacity': ['*', 0.9,
+                        ['interpolate', ['linear'],
+                            ['/', ['get', 'total_age_minutes'], ['max', 1, ['get', 'point_count']]],
+                            0, 1,
+                            60, 0.04
+                        ]
+                    ],
+                    'circle-stroke-opacity': ['interpolate', ['linear'],
+                        ['/', ['get', 'total_age_minutes'], ['max', 1, ['get', 'point_count']]],
+                        0, 1,
+                        60, 0.04
+                    ],
                     'circle-stroke-color': ['step', ['get', 'point_count'],
                         '#A52AAB',
                         40, '#FF55C8',
                         100, '#FF9BE8',
                         250, '#FFFFFF'
                     ],
-                    'circle-stroke-width': 1,
+                    'circle-stroke-width': 0.5,
                     'circle-blur': 0.18
                 }
             });
@@ -596,7 +620,7 @@ protocolOptions.fileReaderConfig = {
                 filter: ['!', ['has', 'point_count']],
                 layout: {
                     'icon-image': 'gaugeiq-lightning-bolt',
-                    'icon-size': 0.68,
+                    'icon-size': 0.34,
                     'icon-allow-overlap': true,
                     'icon-ignore-placement': true,
                     'icon-rotation-alignment': 'viewport',
@@ -615,6 +639,8 @@ protocolOptions.fileReaderConfig = {
                         '10-20', '#A020F0',
                         '#7952A8'
                     ],
+                    'icon-opacity': ['interpolate', ['linear'], ['get', 'age_minutes'], 0, 1, 60, 0.04],
+                    'icon-halo-opacity': ['interpolate', ['linear'], ['get', 'age_minutes'], 0, 1, 60, 0.04],
                     'icon-halo-width': 1.4,
                     'icon-halo-blur': 1.2
                 }

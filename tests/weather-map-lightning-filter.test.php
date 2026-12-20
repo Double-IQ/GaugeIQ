@@ -14,7 +14,8 @@ foreach ([
     0 => true,
     1200 => true,
     1800 => true,
-    1801 => false,
+    3600 => true,
+    3601 => false,
 ] as $ageSeconds => $expectedFresh) {
     if (WeatherMapLightningFilter::isFreshCoverageAge((int)$ageSeconds) !== $expectedFresh) {
         throw new RuntimeException('Lightning feed freshness window mismatch at ' . $ageSeconds . ' seconds.');
@@ -25,7 +26,8 @@ $items = [
     ['id' => 'inside', 'time' => $stamp(-120), 'latitude' => -32.0, 'longitude' => 27.0],
     ['id' => 'edge-buffer', 'time' => $stamp(-180), 'latitude' => -32.0, 'longitude' => 19.7],
     ['id' => 'outside-buffer', 'time' => $stamp(-180), 'latitude' => -32.0, 'longitude' => 19.0],
-    ['id' => 'stale', 'time' => $stamp(-1861), 'latitude' => -32.0, 'longitude' => 27.0],
+    ['id' => 'stale', 'time' => $stamp(-3661), 'latitude' => -32.0, 'longitude' => 27.0],
+    ['id' => 'one-hour-edge', 'time' => $stamp(-3600), 'latitude' => -32.0, 'longitude' => 27.0],
     ['id' => 'future-allowed', 'time' => $stamp(30), 'latitude' => -32.0, 'longitude' => 27.0],
     ['id' => 'future-rejected', 'time' => $stamp(61), 'latitude' => -32.0, 'longitude' => 27.0],
     ['id' => 'wrong-region', 'time' => $stamp(-60), 'latitude' => -10.0, 'longitude' => 27.0],
@@ -36,7 +38,7 @@ $items = [
 $filtered = WeatherMapLightningFilter::filter($items, $bounds, $now);
 $ids = array_column($filtered, 'id');
 sort($ids);
-$expected = ['edge-buffer', 'future-allowed', 'inside'];
+$expected = ['edge-buffer', 'future-allowed', 'inside', 'one-hour-edge'];
 sort($expected);
 if ($ids !== $expected) {
     throw new RuntimeException('Selected-region lightning filtering failed: ' . json_encode($ids));
