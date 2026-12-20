@@ -1186,14 +1186,18 @@ if ($current && !empty($current['observed_at'])) {
         </div>
         <div class="weather-map-legend-panel" aria-label="Map colour scales">
             <div class="weather-map-legend weather-map-lightning-legend">
-                <div class="weather-map-legend-title"><span>⚡</span> OBSERVED LIGHTNING <small>AGE · NEWEST TO OLDEST</small></div>
-                <div class="weather-map-legend-items">
-                    <span><i class="lightning-age-0"></i>0–5 min</span>
-                    <span><i class="lightning-age-1"></i>5–10 min</span>
-                    <span><i class="lightning-age-2"></i>10–20 min</span>
-                    <span><i class="lightning-age-3"></i>20–60 min</span>
+                <div class="weather-map-legend-title"><span>⚡</span> OBSERVED LIGHTNING <small>CLUSTER SIZE · STRIKE COUNT</small></div>
+                <div class="weather-map-legend-items weather-map-lightning-density">
+                    <span><i class="lightning-density-1"></i>1–4</span>
+                    <span><i class="lightning-density-2"></i>5–14</span>
+                    <span><i class="lightning-density-3"></i>15–39</span>
+                    <span><i class="lightning-density-4"></i>40–99</span>
+                    <span><i class="lightning-density-5"></i>100–249</span>
+                    <span><i class="lightning-density-6"></i>250+</span>
                 </div>
-                <div class="weather-map-legend-note">All strikes fade with age · nearly transparent at 60 min</div>
+                <div class="weather-map-legend-title weather-map-lightning-age-title"><span>◌</span> STRIKE AGE <small>TRANSPARENCY · NEWEST TO OLDEST</small></div>
+                <div class="weather-map-lightning-age-scale"><span>NOW</span><i aria-hidden="true"></i><span>60 MIN</span></div>
+                <div class="weather-map-legend-note">All strikes fade continuously with age, reaching 4% opacity at 60 minutes.</div>
             </div>
             <div class="weather-map-legend weather-map-precip-legend">
                 <div class="weather-map-legend-title"><span>🌧</span> SATELLITE PRECIPITATION <small>ESTIMATED INTENSITY</small></div>
