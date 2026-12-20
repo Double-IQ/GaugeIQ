@@ -334,8 +334,11 @@ foreach ($locations as $locationId) {
     foreach ($schedule['frames'] as $nativeFrame) {
         $nativeTime = (string)($nativeFrame['time'] ?? '');
         $nativePath = H60BNativeGridArchive::pathForObservation($nativeTime, $prefetchCacheRoot);
-        $fingerprint = is_string($nativePath) ? hash_file('sha256', $nativePath) : '';
-        if (!is_string($fingerprint)) {
+        if (!is_string($nativePath) || $nativePath === '') {
+            throw new RuntimeException('The exact native H60B NetCDF observation is missing for EUMETSAT frame ' . $nativeTime . '.');
+        }
+        $fingerprint = hash_file('sha256', $nativePath);
+        if (!is_string($fingerprint) || preg_match('/^[a-f0-9]{64}$/', $fingerprint) !== 1) {
             throw new RuntimeException('Could not fingerprint the native H60B NetCDF observation ' . $nativeTime . '.');
         }
         $nativeGridPathsByTime[$nativeTime] = $nativePath;
@@ -556,7 +559,7 @@ foreach ($locations as $locationId) {
                         $cloudColourMarker = $path . '.cloud-colour-v12';
                         $precipitationColourMarker = $path . '.precip-netcdf-v1';
                         $nativeFingerprint = (string)($nativeGridFingerprintsByTime[$time] ?? '');
-                        $expectedTilePixels = $variable === 'precipitation' ? 1024 : 512;
+                        $expectedTilePixels = 512;
                         $cachedImageSize = is_file($path) ? @getimagesize($path) : false;
                         $cachedTileReady = is_file($path) && filesize($path) > 8 &&
                             file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
@@ -705,14 +708,14 @@ foreach ($locations as $locationId) {
                         (string)$work['native_grid_path'],
                         $requestedNativeTiles,
                         2,
-                        1024
+                        512
                     );
                 }
                 $recoloured = $nativeRenderedTilesByTime[$time][$nativeTileKey] ?? null;
             } else {
                 // Keep the cloud animation available, but do not mislabel a
                 // missing native rainfall observation as a dry frame.
-                $recoloured = $makeTransparentRainTile(1024);
+                $recoloured = $makeTransparentRainTile(512);
             }
             if (!is_string($recoloured) || substr($recoloured, 0, 8) !== "\x89PNG\r\n\x1a\n") {
                 throw new RuntimeException('Native H60B NetCDF renderer did not produce tile ' . $time . ' ' . $nativeTileKey . '.');
@@ -773,8 +776,8 @@ foreach ($locations as $locationId) {
                             : false;
                         $size = is_file($verifyPath) ? @getimagesize($verifyPath) : false;
                         if ($signature !== "\x89PNG\r\n\x1a\n" || !is_array($size) ||
-                            (int)$size[0] !== ($verifyVariable === 'precipitation' ? 1024 : 512) ||
-                            (int)$size[1] !== ($verifyVariable === 'precipitation' ? 1024 : 512)) {
+                            (int)$size[0] !== 512 ||
+                            (int)$size[1] !== 512) {
                             throw new RuntimeException('Cannot publish observed frame ' . $time .
                                 ': missing or invalid ' . $verifyVariable . ' tile ' .
                                 $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.');
