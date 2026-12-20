@@ -23,13 +23,13 @@ final class WeatherMapCacheService
         $stmt->execute(['weather_map_schedule_last_success_at']);
         $last = $stmt->fetchColumn();
         $lastTimestamp = is_string($last) ? strtotime($last) : false;
-        $existingCounts = ['past' => 0];
+        $existingCounts = ['past' => 0, 'future' => 0];
         $existingModelFrameCount = 0;
         try {
             $countQuery = $this->pdo->query('SELECT frame_type, COUNT(*) AS total FROM gaugeiq_weather_map_frames GROUP BY frame_type');
             foreach ($countQuery->fetchAll(PDO::FETCH_ASSOC) as $countRow) {
                 $type = (string)($countRow['frame_type'] ?? '');
-                if ($type === 'past') $existingCounts['past'] = (int)$countRow['total'];
+                if (isset($existingCounts[$type])) $existingCounts[$type] = (int)$countRow['total'];
             }
             $modelCountQuery = $this->pdo->prepare('SELECT COUNT(*) FROM gaugeiq_weather_map_frames WHERE frame_type = 'past' AND file_url LIKE ?');
             $modelCountQuery->execute(['https://openmeteo.s3.amazonaws.com/data_spatial/' . self::MODEL_PATH . '/%']);
@@ -40,6 +40,7 @@ final class WeatherMapCacheService
         }
         if ($lastTimestamp !== false && $lastTimestamp > time() - $intervalSeconds &&
             $existingCounts['past'] === self::PAST_FRAME_COUNT &&
+            $existingCounts['future'] === 0 &&
             $existingModelFrameCount === self::PAST_FRAME_COUNT) {
             return false;
         }
