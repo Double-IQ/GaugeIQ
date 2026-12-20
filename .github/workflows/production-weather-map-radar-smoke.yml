@@ -127,15 +127,29 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
 
+      - name: Resolve expected stable release version
+        id: expected-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$(gh api repos/Double-IQ/GaugeIQ/releases/latest --jq .tag_name)"
+          version="${tag#v}"
+          test -n "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Expected production version: $version"
+
       - name: Wait for four prepared EUMETSAT observation frames to reach production
         timeout-minutes: 80
         env:
           GAUGEIQ_BASE_URL: https://weather.bichet.co.za
+          GAUGEIQ_EXPECTED_VERSION: ${{ steps.expected-release.outputs.version }}
         run: |
           node --input-type=module <<'NODE'
           import { chromium } from 'playwright';
           let base = String(process.env.GAUGEIQ_BASE_URL || '').trim();
           while (base.endsWith('/')) base = base.slice(0, -1);
+          const expectedVersion = String(process.env.GAUGEIQ_EXPECTED_VERSION || '').trim();
+          if (!expectedVersion) throw new Error('Expected stable release version was not resolved.');
           const browser = await chromium.launch({ headless: true });
           const page = await browser.newPage();
           try {
@@ -171,7 +185,8 @@ jobs:
                 const update = state.update.json || {};
                 const frames = state.frames.json || {};
                 const ready = response?.status() === 200 &&
-                  update.current_version === update.latest_version &&
+                  update.current_version === expectedVersion &&
+                  update.latest_version === expectedVersion &&
                   update.update_available === false &&
                   state.page.map && state.page.radar &&
                   frames.source === 'EUMETSAT' && frames.sourceMode === 'prepared-cache' &&
@@ -191,6 +206,7 @@ jobs:
                 console.log(`Waiting for deployed release and prepared observation frames (${attempt}/450): ${JSON.stringify({
                   pageStatus: response?.status(),
                   updateStatus: state.update.status,
+                  expectedVersion,
                   currentVersion: update.current_version,
                   latestVersion: update.latest_version,
                   frameStatus: state.frames.status,
