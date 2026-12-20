@@ -106,6 +106,15 @@ try {
       warn('Lightning overlay did not reach FEED · ONLINE; continuing with H60B rainfall and satellite-map checks');
     }
   }
+  const appScriptPath = await page.locator('script[src*="js/app.js"]').last().getAttribute('src');
+  const appScriptResponse = await page.request.get(new URL(appScriptPath, base).href, {timeout:30000});
+  const appScript = await appScriptResponse.text();
+  check(appScriptResponse.status() === 200 &&
+    !appScript.includes('rainfallRadarScanData') &&
+    !appScript.includes('rainfallRadarCompassButton') &&
+    !appScript.includes('The primary Rain Radar'),
+    'Production no longer serves obsolete standalone Rain Radar JavaScript');
+
   const latestFrame = Array.isArray(frames?.frames) ? [...frames.frames].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))[0] : null;
   check(Boolean(latestFrame?.time && Array.isArray(latestFrame.regionBounds) && latestFrame.regionBounds.length===4),
     'Published observation frame includes timestamp and coverage bounds');
@@ -130,8 +139,8 @@ try {
   h60bApi = {httpStatus:hResponse.status(), status:h60b?.status, numericRainfallAvailable:h60b?.numeric_rainfall_available, measurementSource:h60b?.measurement_source, validAt:h60b?.native_observation?.valid_at, updatedAt:h60b?.updated_at, ageSeconds, message:h60b?.message};
   check(hResponse.status()===200 && h60b?.status==='ready' && h60b.numeric_rainfall_available===true &&
     h60b.measurement_source==='native_netcdf' && Number.isFinite(validAt) && ageSeconds>=-900 && ageSeconds<=10800,
-    'Rain Radar API returns fresh native H60B numeric observations',
-    'Rain Radar native H60B response is not ready/fresh: '+JSON.stringify(h60bApi));
+    'Native H60B rainfall API returns fresh numeric observations for the satellite precipitation layer',
+    'Native H60B response is not ready/fresh for the satellite precipitation layer: '+JSON.stringify(h60bApi));
 
   await page.locator('#map').scrollIntoViewIfNeeded();
   await page.locator('#map canvas.maplibregl-canvas').waitFor({state:'visible',timeout:30000});
