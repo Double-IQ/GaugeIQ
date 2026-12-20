@@ -890,7 +890,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 .forecast-alert-focus>summary{background:color-mix(in srgb,var(--accent) 7%,transparent)}
 
 
-/* Satellite and radar external-map dashboard card */
+/* Satellite external-map dashboard card */
 .satellite-map-card{display:block;width:100%;margin-top:16px;color:var(--text);text-align:left;font:inherit;cursor:pointer;text-decoration:none}
 .satellite-map-embed{position:relative;width:100%;height:min(68vh,620px);min-height:360px;margin-top:16px;overflow:hidden;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
 .satellite-map-embed iframe{display:block;width:100%;height:100%;border:0;background:var(--surface)}
@@ -5361,90 +5361,6 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 
 /* ECMWF short-range precipitation outlook */
-.rainfall-nowcast-card{margin-top:16px}
-.rainfall-nowcast-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
-.rainfall-nowcast-heading h2{margin:0;font-size:21px;color:var(--text)}
-.rainfall-nowcast-heading .label{margin:0 0 5px}
-.rainfall-nowcast-source{flex:0 0 auto;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase}
-.rainfall-nowcast-summary{margin:15px 0 0;color:var(--text);font-size:14px;line-height:1.55}
-.rainfall-nowcast-frames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:15px}
-.rainfall-nowcast-frame{display:flex;flex-direction:column;gap:4px;min-width:0;padding:11px 12px;border:1px solid var(--border);border-radius:13px}
-.rainfall-nowcast-frame span{color:var(--muted);font-size:12px;font-weight:700}
-.rainfall-nowcast-frame strong{color:var(--text);font-size:19px;font-weight:800}
-.rainfall-nowcast-frame small{color:var(--muted);font-size:11px;line-height:1.3}
-.rainfall-nowcast-footnote{margin:12px 0 0;color:var(--muted);font-size:10px;line-height:1.4}
-@media(max-width:560px){.rainfall-nowcast-card{padding:17px}.rainfall-nowcast-frames{gap:6px}.rainfall-nowcast-frame{padding:9px}}
-
-
-/* Rainfall outlook uses the same glass surface, depth and colour treatment as Wind. */
-.rainfall-nowcast-card.wind-hud-card{
-  margin-top:16px;
-  color:#edf6ff;
-}
-.rainfall-nowcast-card .rainfall-nowcast-heading{
-  align-items:center;
-}
-.rainfall-nowcast-card .rainfall-nowcast-heading h2{
-  color:#edf6ff;
-  font-size:22px;
-  font-weight:750;
-  letter-spacing:-.02em;
-}
-.rainfall-nowcast-card .rainfall-nowcast-heading .label{
-  margin:0 0 5px;
-  color:#edf6ff;
-  font-size:22px;
-  font-weight:750;
-}
-.rainfall-nowcast-card .rainfall-nowcast-source{
-  padding:6px 8px;
-  border:1px solid rgba(104,210,255,.25);
-  border-radius:6px;
-  background:rgba(53,196,235,.08);
-  color:#9bd0ff;
-  font-size:9px;
-  font-weight:800;
-  letter-spacing:.1em;
-}
-.rainfall-nowcast-card .rainfall-nowcast-summary{
-  color:#dcecff;
-}
-.rainfall-nowcast-card .rainfall-nowcast-frame{
-  border:1px solid rgba(117,164,211,.2);
-  border-radius:12px;
-  background:linear-gradient(145deg,rgba(38,76,116,.42),rgba(1,10,24,.3));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.06);
-}
-.rainfall-nowcast-card .rainfall-nowcast-frame span,
-.rainfall-nowcast-card .rainfall-nowcast-frame small,
-.rainfall-nowcast-card .rainfall-nowcast-footnote{
-  color:#91a9c7;
-}
-.rainfall-nowcast-card .rainfall-nowcast-frame strong{
-  color:#edf6ff;
-}
-:root[data-theme="light"] .rainfall-nowcast-card .rainfall-nowcast-heading h2,
-:root[data-theme="light"] .rainfall-nowcast-card .rainfall-nowcast-heading .label,
-:root[data-theme="light"] .rainfall-nowcast-card .rainfall-nowcast-summary,
-:root[data-theme="light"] .rainfall-nowcast-card .rainfall-nowcast-frame strong{
-  color:#26313f;
-}
-:root[data-theme="light"] .rainfall-nowcast-card .rainfall-nowcast-source{
-  color:#087da5;
-  border-color:rgba(8,151,194,.35);
-  background:linear-gradient(180deg,rgba(255,255,255,.9),rgba(222,246,252,.72));
-}
-:root[data-theme="light"] .rainfall-nowcast-card .rainfall-nowcast-frame{
-  border-color:#c3cbd5;
-  background:linear-gradient(145deg,rgba(255,255,255,.9),rgba(222,229,237,.78));
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.95);
-}
-:root[data-theme="light"] .rainfall-nowcast-card .rainfall-nowcast-frame span,
-:root[data-theme="light"] .rainfall-nowcast-card .rainfall-nowcast-frame small,
-:root[data-theme="light"] .rainfall-nowcast-card .rainfall-nowcast-footnote{
-  color:#657487;
-}
-
 /* Subtle radar pulses around the map location marker only. */
 .gaugeiq-map-location-marker{
   position:relative;
@@ -5501,7 +5417,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 
 
-/* Radar visibility: render rings in front of the marker's stacking context. */
+/* Keep the map-location marker pulses above the marker's stacking context. */
 .gaugeiq-map-location-marker{
   z-index:0;
   isolation:auto;
@@ -5822,11 +5738,6 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 .mth-hud-card .weather-change-level[data-level="moderate"] span.is-active{background:var(--mth-amber);border-color:var(--mth-amber);box-shadow:0 0 7px rgba(233,182,106,.25)}
 .mth-hud-card .mth-more-toggle span{text-transform:uppercase}
-
-
-/* Mobile Rain Radar compass controls: stack at the top-right of the card. */
-@media(max-width:560px){
-}
 
 
 /* Moon & Tide: use the same navy glass card system as Temperature, Wind and Forecast. */
@@ -6175,24 +6086,6 @@ body.gaugeiq-menu-open{overflow:hidden}
 @media(max-width:560px){
 }
 
-/* Rain Radar mobile header: keep all controls in a horizontal, wrapping row
-   below the title instead of inheriting the older vertical compass stack. */
-@media(max-width:560px){
-}
-@media(max-width:560px){
-}
-@media(max-width:390px){
-}
-@media(max-width:560px){
-}
-@media(max-width:560px){
-}
-@media(max-width:560px){
-}
-@media(max-width:390px){
-}
-
-
 /* Centre the weather-frame indicators and anchor the timestamp to the active step. */
 .gaugeiq-weather-map-timeline{
   justify-content:center;
@@ -6278,7 +6171,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 .mth-moon-disc{width:var(--mth-moon-size,87.7%);transition:width .35s ease;}
 
 
-/* WVI and Conditions Trend: use the same navy glass card system as Wind and Rain Radar. */
+/* WVI and Conditions Trend: use the same navy glass card system as Wind. */
 .mth-hud-card{
   color:#edf6ff!important;
   border:1px solid rgba(104,163,218,.34)!important;
@@ -7287,8 +7180,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 @media(max-width:380px){}
 
 
-/* Match Weather Map server status sizing and typography to the Rain Radar status.
-   Keep each map server state independently coloured. */
+/* Weather Map server status sizing and typography; keep each state independently coloured. */
 .gaugeiq-weather-map-server-status{
   display:inline-flex;
   align-items:center;
@@ -7423,13 +7315,13 @@ body.gaugeiq-menu-open{overflow:hidden}
 .gaugeiq-weather-map-server-status{flex:0 0 auto;align-self:flex-start!important;margin-left:auto;position:relative;top:0}
 @media(max-width:480px){.gaugeiq-weather-map-toolbar{gap:8px;padding:11px 12px}.gaugeiq-weather-map-heading strong{font-size:16px}.gaugeiq-weather-map-heading .gaugeiq-weather-map-kicker,.gaugeiq-weather-map-heading .gaugeiq-weather-map-subtitle{font-size:8px}}
 
-/* Satellite footer uses the exact Rainfall Radar footer layout and control styling. */
-.weather-map-credits-card .radar-card-footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
-.weather-map-credits-card .radar-card-footer span:last-child{text-align:right}
-.weather-map-credits-card .radar-compact-toggle{appearance:none;-webkit-appearance:none;border:1px solid rgba(104,163,218,.28);border-radius:5px;background:rgba(53,196,235,.08);color:#a9c7e5;padding:5px 10px;font:700 8px inherit;letter-spacing:.08em;cursor:pointer}
-.weather-map-credits-card .radar-compact-toggle:focus-visible{outline:2px solid #68d2ff;outline-offset:2px}
-:root[data-theme="light"] .weather-map-credits-card .radar-card-footer{color:#536b82}
-@media(max-width:380px){.weather-map-credits-card .radar-card-footer{gap:5px;font-size:6px}.weather-map-credits-card .radar-compact-toggle{padding:5px 7px;font-size:7px}}
+/* Satellite footer layout and compact-control styling. */
+.weather-map-credits-card .weather-map-card-footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+.weather-map-credits-card .weather-map-card-footer span:last-child{text-align:right}
+.weather-map-credits-card .weather-map-compact-toggle{appearance:none;-webkit-appearance:none;border:1px solid rgba(104,163,218,.28);border-radius:5px;background:rgba(53,196,235,.08);color:#a9c7e5;padding:5px 10px;font:700 8px inherit;letter-spacing:.08em;cursor:pointer}
+.weather-map-credits-card .weather-map-compact-toggle:focus-visible{outline:2px solid #68d2ff;outline-offset:2px}
+:root[data-theme="light"] .weather-map-credits-card .weather-map-card-footer{color:#536b82}
+@media(max-width:380px){.weather-map-credits-card .weather-map-card-footer{gap:5px;font-size:6px}.weather-map-credits-card .weather-map-compact-toggle{padding:5px 7px;font-size:7px}}
 .weather-map-credits-card.is-compact .weather-map-credits-content{display:none!important}
 
 /* Weather Map loading is shown in the toolbar status badge; never cover the map. */
