@@ -29,6 +29,8 @@ jobs:
 
       - name: Check production browser smoke test syntax
         run: node --check tests/production-weather-smoke.mjs
+      - name: Run satellite observation freshness tests
+        run: php -l tests/weather-map-freshness.test.php && php tests/weather-map-freshness.test.php
       - name: Run fixed z2 weather-map source regression tests
         run: php -l tests/weather-map-z2-source.test.php && php tests/weather-map-z2-source.test.php
       - name: Run Open-Meteo weather-map reader tests
