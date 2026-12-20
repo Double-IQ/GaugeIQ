@@ -101,13 +101,6 @@ final class WeatherMapRainfallNowcastService
             throw new RuntimeException('No future ECMWF precipitation frames are scheduled yet.');
         }
 
-        $baseUrl = rtrim((string)($this->config['app']['base_url'] ?? ''), '/');
-        if (!str_starts_with($baseUrl, 'https://')) {
-            throw new RuntimeException('A public HTTPS app.base_url is required for ECMWF rainfall decoding.');
-        }
-
-
-
         $frameResults = [];
         $currentFrameResult = null;
         $encodingInfo = null;
@@ -115,9 +108,9 @@ final class WeatherMapRainfallNowcastService
         foreach ($framesToDecode as $frame) {
             $url = (string)($frame['file_url'] ?? '');
             $this->validateFrameUrl($url);
-            $fileSize = $this->fetchFileSize($baseUrl, $url);
+            $fileSize = $this->fetchFileSize($url);
             $reader = new WeatherMapOmReader(
-                fn(int $offset, int $length): string => $this->fetchRange($baseUrl, $url, $offset, $length),
+                fn(int $offset, int $length): string => $this->fetchRange($url, $offset, $length),
                 $fileSize
             );
             $crs = $reader->getString('crs_wkt');
@@ -412,43 +405,61 @@ final class WeatherMapRainfallNowcastService
         }
     }
 
-    private function proxyUrl(string $baseUrl, string $upstreamUrl, bool $metadata = false): string
+    /**
+     * Read ECMWF IFS .om objects directly from the allow-listed Open-Meteo S3
+     * origin. Do not loop back through GaugeIQ's public proxy: production
+     * Cloudflare challenges can block server-to-self requests even when the
+     * hosting server has normal outbound HTTPS access.
+     */
+    private function fetchFileSize(string $url): int
     {
-        $query = ['url' => $upstreamUrl];
-        if ($metadata) $query['metadata'] = '1';
-        return $baseUrl . '/api/weather-map-proxy.php?' .
-            http_build_query($query, '', '&', PHP_QUERY_RFC3986);
-    }
-
-    private function fetchFileSize(string $baseUrl, string $url): int
-    {
-        $curl = curl_init($this->proxyUrl($baseUrl, $url, true));
-        if ($curl === false) throw new RuntimeException('Unable to initialise ECMWF metadata request.');
+        $this->validateFrameUrl($url);
+        $curl = curl_init($url);
+        if ($curl === false) {
+            throw new RuntimeException('Unable to initialise ECMWF rainfall metadata request.');
+        }
+        $contentRange = '';
         curl_setopt_array($curl, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_TIMEOUT => 30,
             CURLOPT_USERAGENT => self::USER_AGENT,
-            CURLOPT_HTTPHEADER => ['Accept: application/json'],
+            CURLOPT_HTTPHEADER => ['Accept: application/octet-stream'],
+            CURLOPT_RANGE => '0-0',
+            CURLOPT_HEADERFUNCTION => static function ($handle, string $header) use (&$contentRange): int {
+                if (stripos($header, 'Content-Range:') === 0) {
+                    $contentRange = trim(substr($header, strlen('Content-Range:')));
+                }
+                return strlen($header);
+            },
         ]);
         $body = curl_exec($curl);
         $status = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
         $error = curl_error($curl);
         curl_close($curl);
-        if (!is_string($body) || $status !== 200) {
-            throw new RuntimeException('ECMWF metadata request failed' . ($error !== '' ? ': ' . $error : ' (HTTP ' . $status . ').'));
+        if (!is_string($body) || $status !== 206 || strlen($body) !== 1 ||
+            preg_match('/^bytes\\s+0-0\\/(\\d+)$/i', $contentRange, $match) !== 1) {
+            throw new RuntimeException('Direct ECMWF rainfall metadata request failed' .
+                ($error !== '' ? ': ' . $error : ' (HTTP ' . $status . ', Content-Range: ' . $contentRange . ').'));
         }
-        $metadata = json_decode($body, true);
-        $size = is_array($metadata) ? (int)($metadata['size'] ?? 0) : 0;
-        if ($size < 27) throw new RuntimeException('ECMWF metadata returned an invalid .om file size.');
+        $size = (int)$match[1];
+        if ($size < 27) {
+            throw new RuntimeException('ECMWF rainfall metadata returned an invalid .om file size.');
+        }
         return $size;
     }
 
-    private function fetchRange(string $baseUrl, string $url, int $offset, int $length): string
+    private function fetchRange(string $url, int $offset, int $length): string
     {
-        $curl = curl_init($this->proxyUrl($baseUrl, $url));
-        if ($curl === false) throw new RuntimeException('Unable to initialise ECMWF byte-range request.');
+        $this->validateFrameUrl($url);
+        if ($offset < 0 || $length < 1 || $length > 64 * 1024) {
+            throw new InvalidArgumentException('ECMWF rainfall byte ranges must be between 1 and 64 KiB.');
+        }
+        $curl = curl_init($url);
+        if ($curl === false) {
+            throw new RuntimeException('Unable to initialise ECMWF rainfall byte-range request.');
+        }
         curl_setopt_array($curl, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => false,
@@ -463,7 +474,9 @@ final class WeatherMapRainfallNowcastService
         $error = curl_error($curl);
         curl_close($curl);
         if (!is_string($body) || $status !== 206 || strlen($body) !== $length) {
-            throw new RuntimeException('ECMWF byte-range request failed' . ($error !== '' ? ': ' . $error : ' (HTTP ' . $status . ').'));
+            throw new RuntimeException('Direct ECMWF rainfall byte-range request failed' .
+                ($error !== '' ? ': ' . $error : ' (HTTP ' . $status . ', ' .
+                    (is_string($body) ? strlen($body) : 0) . ' bytes).'));
         }
         return $body;
     }
