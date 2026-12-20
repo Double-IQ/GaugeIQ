@@ -279,24 +279,41 @@ final class WeatherMapRainfallNowcastService
             }
         }
 
-        $arrivalFrame = null;
+        $outlookFrames = $currentFrameResult !== null
+            ? array_merge([$currentFrameResult], $frameResults)
+            : $frameResults;
+        $currentNearLocation = $currentFrameResult !== null && (
+            (float)($currentFrameResult['local_precipitation_mm_per_hour'] ?? 0.0) >= self::WET_THRESHOLD_MM_PER_HOUR ||
+            (is_numeric($currentFrameResult['nearest_rain_km'] ?? null) && (float)$currentFrameResult['nearest_rain_km'] <= 15.0)
+        );
+        $arrivalFrame = $currentNearLocation ? $currentFrameResult : null;
+        $arrivalBasis = $currentNearLocation ? 'already_within_15km_at_latest_model_step' : 'not_in_forecast_window';
         $peakFrame = null;
         $clearingFrame = null;
-        $wasWet = false;
+        $wasWet = $currentFrameResult !== null && (int)($currentFrameResult['wet_cells'] ?? 0) > 0;
         foreach ($frameResults as $result) {
+            $nearestDistance = $result['nearest_rain_km'] ?? null;
             $nearLocation = (float)($result['local_precipitation_mm_per_hour'] ?? 0.0) >= self::WET_THRESHOLD_MM_PER_HOUR ||
-                (float)($result['nearest_rain_km'] ?? PHP_FLOAT_MAX) <= 15.0;
-            if ($nearLocation && $arrivalFrame === null) $arrivalFrame = $result;
-            if ($peakFrame === null || (float)$result['maximum_precipitation_mm_per_hour'] > (float)$peakFrame['maximum_precipitation_mm_per_hour']) {
+                (is_numeric($nearestDistance) && (float)$nearestDistance <= 15.0);
+            if ($nearLocation && $arrivalFrame === null) {
+                $arrivalFrame = $result;
+                $arrivalBasis = 'first_native_model_step_with_rain_within_15km';
+            }
+        }
+        foreach ($outlookFrames as $result) {
+            if ($peakFrame === null || (float)($result['maximum_precipitation_mm_per_hour'] ?? 0.0) >
+                (float)($peakFrame['maximum_precipitation_mm_per_hour'] ?? 0.0)) {
                 $peakFrame = $result;
             }
+        }
+        foreach ($frameResults as $result) {
             $isWet = (int)($result['wet_cells'] ?? 0) > 0;
             if ($wasWet && !$isWet) $clearingFrame = $result;
             $wasWet = $isWet;
         }
         $nowcastOutlook = [
             'arrival_time' => $arrivalFrame['time'] ?? null,
-            'arrival_basis' => $arrivalFrame === null ? 'not_in_forecast_window' : 'first_native_model_step_with_rain_within_15km',
+            'arrival_basis' => $arrivalBasis,
             'peak_time' => $peakFrame['time'] ?? null,
             'peak_rate_mm_per_hour' => $peakFrame === null ? null : (float)$peakFrame['maximum_precipitation_mm_per_hour'],
             'clearing_time' => $clearingFrame['time'] ?? null,
