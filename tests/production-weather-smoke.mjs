@@ -47,7 +47,7 @@ try {
   check(home?.status() === 200, 'Production dashboard responds HTTP 200');
   await page.locator('#map').waitFor({state:'visible',timeout:30000});
 
-  const framesResponse = await page.request.get(base + '/api/weather-map-frames.php?location_id=1',{timeout:30000});
+  const framesResponse = await page.context().request.get(base + '/api/weather-map-frames.php?location_id=1',{timeout:30000});
   frames = await framesResponse.json().catch(()=>null);
   check(framesResponse.status()===200 && frames?.source==='EUMETSAT' &&
     frames?.sourceMode==='prepared-cache' && Array.isArray(frames.frames) && frames.frames.length===4 &&
@@ -62,7 +62,7 @@ try {
     'Latest common EUMETSAT map observation is no more than 120 minutes old',
     'EUMETSAT map observation is stale or its actual observation age is unavailable: '+String(frames?.diagnostics?.latestCommonAgeMinutes));
 
-  const lightningResponse = await page.request.get(base+'/api/weather-map-lightning.php?location_id=1',{timeout:30000});
+  const lightningResponse = await page.context().request.get(base+'/api/weather-map-lightning.php?location_id=1',{timeout:30000});
   const lightningBody = await lightningResponse.text().catch(()=>'');
   let lightning = null;
   try { lightning = JSON.parse(lightningBody); } catch { /* Preserve non-JSON response below for diagnostics. */ }
@@ -110,7 +110,7 @@ try {
     }
   }
   const appScriptPath = await page.locator('script[src*="js/app.js"]').last().getAttribute('src');
-  const appScriptResponse = await page.request.get(new URL(appScriptPath, base).href, {timeout:30000});
+  const appScriptResponse = await page.context().request.get(new URL(appScriptPath, base).href, {timeout:30000});
   const appScript = await appScriptResponse.text();
   const radarRenderer = appScript.slice(appScript.indexOf('// ECMWF IFS Rain Radar'));
   check(appScriptResponse.status() === 200 &&
@@ -125,24 +125,24 @@ try {
     'Published observation frame includes timestamp and coverage bounds');
 
   const deployedScriptPath = await page.locator('script[src*="weather-map.js"]').last().getAttribute('src');
-  const deployedScriptResponse = await page.request.get(new URL(deployedScriptPath, base).href, { timeout: 30000 });
+  const deployedScriptResponse = await page.context().request.get(new URL(deployedScriptPath, base).href, { timeout: 30000 });
   const deployedScript = await deployedScriptResponse.text();
   check(deployedScriptResponse.status() === 200 &&
     deployedScript.includes('precipitationAvailable: item.precipitationAvailable === true') &&
     deployedScript.includes('frame.precipitationAvailable === true') &&
     deployedScript.includes('ensureLightningTopmost();'),
     'Production map preserves per-frame rainfall availability and raises enabled lightning above raster overlays');
-  const deployedMaxZooms = [...deployedScript.matchAll(/maxzoom:\\s*(\\d+)/g)].map(match => Number(match[1]));
-  const basemapSource = deployedScript.match(/map\\.addSource\\('gaugeiq-satellite-basemap-2016',\\s*\\{([\\s\\S]*?)\\n\\s*\\}\\);/);
+  const deployedMaxZooms = [...deployedScript.matchAll(/maxzoom:\s*(\d+)/g)].map(match => Number(match[1]));
+  const basemapSource = deployedScript.match(/map\.addSource\('gaugeiq-satellite-basemap-2016',\s*\{([\s\S]*?)\n\s*\}\);/);
   check(deployedScriptResponse.status() === 200 && deployedScript.includes('const probeZoom = 2') &&
     basemapSource && basemapSource[1].includes('bounds: nextBounds') &&
-    basemapSource[1].includes('tileSize: 256') && /maxzoom:\\s*13/.test(basemapSource[1]) &&
+    basemapSource[1].includes('tileSize: 256') && /maxzoom:\s*13/.test(basemapSource[1]) &&
     deployedMaxZooms.includes(13) && deployedMaxZooms.filter(value => value !== 13).every(value => value === 2) &&
-    (deployedScript.match(/tileSize:\\s*512/g) || []).length >= 2 &&
+    (deployedScript.match(/tileSize:\s*512/g) || []).length >= 2 &&
     deployedScript.includes("const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {}, addEventListener() {} };"),
     'Production serves the native-resolution EOx basemap while keeping observation overlays capped at z2 and safe optional controls');
 
-  const hResponse = await page.request.get(base+'/api/h60b-rain-intelligence.php?location_id=1',{timeout:30000});
+  const hResponse = await page.context().request.get(base+'/api/h60b-rain-intelligence.php?location_id=1',{timeout:30000});
   const h60b = await hResponse.json().catch(()=>null);
   const validAt = Date.parse(h60b?.native_observation?.valid_at || '');
   ageSeconds = Math.floor((Date.now()-validAt)/1000);
@@ -174,7 +174,7 @@ try {
   if(latestFrame?.time){
     const u=new URL(base+'/api/weather-map-observation-tile.php');
     for(const [k,v] of Object.entries({time:latestFrame.time,location_id:'1',variable:'precipitation',z:'3',x:'4',y:'4'}))u.searchParams.set(k,v);
-    const rejected=await page.request.get(u.href,{timeout:30000});
+    const rejected=await page.context().request.get(u.href,{timeout:30000});
     check(rejected.status()===400,'Server rejects zoom-3 observation tile requests');
   }
   check(browserErrors.length===0,'No browser JavaScript/console errors',browserErrors.slice(0,8).join(' | ')||'Unexpected browser errors');
