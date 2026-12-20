@@ -43,6 +43,7 @@ jobs:
           const page = await browser.newPage();
           try {
             await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+            await page.waitForSelector('#weatherMapView', { timeout: 30000 }).catch(() => {});
             const diagnostics = await page.evaluate(async () => {
               const get = async path => {
                 const response = await fetch(path, { cache: 'no-store', credentials: 'same-origin' });
@@ -136,6 +137,7 @@ jobs:
             for (let attempt = 1; attempt <= 450; attempt++) {
               try {
                 const response = await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+                await page.waitForSelector('#weatherMapView', { timeout: 30000 }).catch(() => {});
                 // Use the browser's cookie jar and JS-capable request context. Raw
                 // curl is served a Cloudflare challenge page on this production host.
                 const state = await page.evaluate(async () => {
