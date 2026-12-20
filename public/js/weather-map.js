@@ -558,7 +558,7 @@ protocolOptions.fileReaderConfig = {
                 filter: ['has', 'point_count'],
                 paint: {
                     'circle-color': '#FF55C8',
-                    'circle-radius': 17,
+                    'circle-radius': 8.5,
                     'circle-opacity': ['step', ['get', 'point_count'], 0.12, 5, 0.2, 15, 0.32, 40, 0.48, 100, 0.68, 250, 0.82],
                     'circle-blur': 0.9
                 }
@@ -577,7 +577,7 @@ protocolOptions.fileReaderConfig = {
                         100, '#FF9BE8',
                         250, '#FFFFFF'
                     ],
-                    'circle-radius': 9,
+                    'circle-radius': 4.5,
                     'circle-opacity': 0.9,
                     'circle-stroke-color': ['step', ['get', 'point_count'],
                         '#A52AAB',
@@ -585,7 +585,7 @@ protocolOptions.fileReaderConfig = {
                         100, '#FF9BE8',
                         250, '#FFFFFF'
                     ],
-                    'circle-stroke-width': 1,
+                    'circle-stroke-width': 0.5,
                     'circle-blur': 0.18
                 }
             });
@@ -596,7 +596,7 @@ protocolOptions.fileReaderConfig = {
                 filter: ['!', ['has', 'point_count']],
                 layout: {
                     'icon-image': 'gaugeiq-lightning-bolt',
-                    'icon-size': 0.68,
+                    'icon-size': 0.34,
                     'icon-allow-overlap': true,
                     'icon-ignore-placement': true,
                     'icon-rotation-alignment': 'viewport',
