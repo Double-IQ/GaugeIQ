@@ -478,17 +478,11 @@ protocolOptions.fileReaderConfig = {
                 const age = Math.max(0, now - timestamp);
                 if (age > 60 * 60 * 1000 || timestamp > now + 60 * 1000) return [];
                 const ageMinutes = age / 60000;
-                const ageBucket = ageMinutes <= 5 ? '0-5'
-                    : ageMinutes <= 10 ? '5-10'
-                    : ageMinutes <= 20 ? '10-20'
-                    : ageMinutes <= 30 ? '20-30'
-                    : ageMinutes <= 45 ? '30-45' : '45-60';
                 return [{
                     type: 'Feature',
                     id: String(item.id || (timestamp + ':' + latitude + ':' + longitude)),
                     properties: {
                         time: String(item.time),
-                        age_bucket: ageBucket,
                         age_minutes: ageMinutes,
                         radiance: Number(item.radiance || 0)
                     },
@@ -568,7 +562,7 @@ protocolOptions.fileReaderConfig = {
                     'circle-opacity': ['*',
                         ['step', ['get', 'point_count'], 0.12, 5, 0.2, 15, 0.32, 40, 0.48, 100, 0.68, 250, 0.82],
                         ['interpolate', ['linear'],
-                            ['/', ['get', 'youngest_age_minutes'], ['max', 1, ['get', 'point_count']]],
+                            ['get', 'youngest_age_minutes'],
                             0, 1,
                             60, 0.04
                         ]
@@ -593,13 +587,13 @@ protocolOptions.fileReaderConfig = {
                     'circle-radius': 4.5,
                     'circle-opacity': ['*', 0.9,
                         ['interpolate', ['linear'],
-                            ['/', ['get', 'youngest_age_minutes'], ['max', 1, ['get', 'point_count']]],
+                            ['get', 'youngest_age_minutes'],
                             0, 1,
                             60, 0.04
                         ]
                     ],
                     'circle-stroke-opacity': ['interpolate', ['linear'],
-                        ['/', ['get', 'youngest_age_minutes'], ['max', 1, ['get', 'point_count']]],
+                        ['get', 'youngest_age_minutes'],
                         0, 1,
                         60, 0.04
                     ],
@@ -627,18 +621,8 @@ protocolOptions.fileReaderConfig = {
                     'icon-pitch-alignment': 'viewport'
                 },
                 paint: {
-                    'icon-color': ['match', ['get', 'age_bucket'],
-                        '0-5', '#FF38B8',
-                        '5-10', '#E000FF',
-                        '10-20', '#A020F0',
-                        '#7952A8'
-                    ],
-                    'icon-halo-color': ['match', ['get', 'age_bucket'],
-                        '0-5', '#FF38B8',
-                        '5-10', '#E000FF',
-                        '10-20', '#A020F0',
-                        '#7952A8'
-                    ],
+                    'icon-color': '#FF55C8',
+                    'icon-halo-color': '#FF55C8',
                     'icon-opacity': ['interpolate', ['linear'], ['get', 'age_minutes'], 0, 1, 60, 0.04],
                     'icon-halo-opacity': ['interpolate', ['linear'], ['get', 'age_minutes'], 0, 1, 60, 0.04],
                     'icon-halo-width': 1.4,
