@@ -216,14 +216,18 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
 $fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$downloadedTileRequests, &$downloadedBytes): array {
     $last = ['png' => null, 'status' => 0, 'type' => '', 'error' => '', 'attempts' => 0];
     $retryableStatuses = [0, 408, 425, 429, 500, 502, 503, 504];
-    $retryDelays = [1, 2, 4];
-    for ($attempt = 1; $attempt <= 4; $attempt++) {
+    // EUMETSAT's WMS occasionally returns a short-lived 503 while serving
+    // otherwise healthy observations. Give that transient upstream failure a
+    // longer recovery window instead of abandoning the entire four-frame set.
+    $retryDelays = [1, 2, 4, 8, 12];
+    for ($attempt = 1; $attempt <= 6; $attempt++) {
         $ch = curl_init($url);
         if ($ch === false) {
             $last['error'] = 'Could not initialize EUMETSAT tile request.';
             $last['attempts'] = $attempt;
             break;
         }
+        $retryAfter = '';
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_FOLLOWLOCATION => false,
@@ -231,6 +235,12 @@ $fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$down
             CURLOPT_TIMEOUT => $timeout,
             CURLOPT_HTTPHEADER => ['Accept: image/png'],
             CURLOPT_USERAGENT => 'GaugeIQ-WeatherMap/1.0',
+            CURLOPT_HEADERFUNCTION => static function ($handle, string $header) use (&$retryAfter): int {
+                if (stripos($header, 'Retry-After:') === 0) {
+                    $retryAfter = trim(substr($header, strlen('Retry-After:')));
+                }
+                return strlen($header);
+            },
         ]);
         $png = curl_exec($ch);
         $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -259,10 +269,20 @@ $fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$down
             $downloadedBytes += strlen($png);
             return $last;
         }
-        if (!in_array($status, $retryableStatuses, true) || $attempt >= 4) {
+        if (!in_array($status, $retryableStatuses, true) || $attempt >= 6) {
             break;
         }
-        sleep($retryDelays[$attempt - 1] ?? 4);
+        $retryDelay = null;
+        if ($retryAfter !== '') {
+            if (ctype_digit($retryAfter)) {
+                $retryDelay = (int)$retryAfter;
+            } else {
+                $retryAt = strtotime($retryAfter);
+                if ($retryAt !== false) $retryDelay = max(0, $retryAt - time());
+            }
+        }
+        $retryDelay = max(1, min(20, $retryDelay ?? ($retryDelays[$attempt - 1] ?? 12)));
+        sleep($retryDelay);
     }
     return $last;
 };
