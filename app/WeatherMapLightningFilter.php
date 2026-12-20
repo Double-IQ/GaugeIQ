@@ -8,6 +8,12 @@ final class WeatherMapLightningFilter
     public const FUTURE_TOLERANCE_SECONDS = 60;
     public const EDGE_BUFFER_KM = 50.0;
 
+    /** Keep feed health aligned with the same 30-minute window used for visible flashes. */
+    public static function isFreshCoverageAge(int $ageSeconds): bool
+    {
+        return $ageSeconds >= -120 && $ageSeconds <= self::WINDOW_SECONDS;
+    }
+
     /** Expand the selected map footprint by a small geodesic approximation. */
     public static function expandedBounds(array $bounds, float $bufferKm = self::EDGE_BUFFER_KM): array
     {
