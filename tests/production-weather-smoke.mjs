@@ -75,6 +75,7 @@ try {
   if (lightningFresh) check(true, 'Observed MTG-LI lightning feed has current coverage (20-minute maximum)');
   else warn('MTG-LI lightning feed is unavailable or stale; independent of H60B rainfall verification: '+JSON.stringify({status:lightningResponse.status(),feed_status:lightning?.feed_status,source_coverage_end:lightning?.source_coverage_end,source_age_seconds:lightning?.source_age_seconds,response_body:lightningBody.slice(0,1200)}));
 
+  await page.locator('#map canvas.maplibregl-canvas').waitFor({state:'visible',timeout:30000});
   const precipitationToggle = page.locator('#weatherMapPrecipitationToggle');
   check(await precipitationToggle.count() === 1 && await precipitationToggle.getAttribute('aria-pressed') === 'true',
     'Satellite precipitation overlay has an independent ON/OFF control');
