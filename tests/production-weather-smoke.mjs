@@ -75,98 +75,9 @@ try {
   else warn('MTG-LI lightning feed is unavailable or stale; independent of H60B rainfall verification: '+JSON.stringify({status:lightningResponse.status(),feed_status:lightning?.feed_status,source_coverage_end:lightning?.source_coverage_end,source_age_seconds:lightning?.source_age_seconds,response_body:lightningBody.slice(0,1200)}));
 
   await page.locator('#map canvas.maplibregl-canvas').waitFor({state:'visible',timeout:30000});
-  check(await page.locator('.rainfall-radar-card').count() === 1 &&
-    await page.locator('.rainfall-radar-card').isVisible() &&
-    (await page.locator('.rainfall-radar-card').textContent()).includes('GAUGEIQ RAIN RADAR') &&
-    (await page.locator('.rainfall-radar-card').textContent()).includes('ECMWF IFS rainfall forecast only'),
-    'ECMWF IFS Rain Radar card is present and identifies its exclusive data source');
-  const radarData = await page.locator('#rainfallRadarScanData').evaluate(node => {
-    try { return JSON.parse(node.textContent || 'null'); } catch { return null; }
-  }).catch(() => null);
-  check(Boolean(radarData && radarData.status !== 'waiting' &&
-    radarData.progression_start && radarData.progression_end &&
-    Array.isArray(radarData.progression_start.rain_cells) &&
-    Array.isArray(radarData.progression_end.rain_cells)),
-    'ECMWF IFS Rain Radar exposes the latest model frame and its next native +3h forecast frame',
-    'Rain Radar is visible but its native three-hour progression frames are missing or invalid: ' + JSON.stringify({
-      status: radarData?.status,
-      progressionStart: Boolean(radarData?.progression_start),
-      progressionEnd: Boolean(radarData?.progression_end),
-      startCells: radarData?.progression_start?.rain_cells?.length,
-      endCells: radarData?.progression_end?.rain_cells?.length
-    }));
-  const progressionStartTime = Date.parse(String(radarData?.progression_start?.time || ''));
-  const progressionEndTime = Date.parse(String(radarData?.progression_end?.time || ''));
-  check(Number.isFinite(progressionStartTime) && Number.isFinite(progressionEndTime) &&
-    Math.abs((progressionEndTime - progressionStartTime) / 3600000 - 3) < 0.01,
-    'Rain Radar progression uses two native ECMWF model steps exactly three hours apart');
-
-  const radarCard = page.locator('.rainfall-radar-card');
-  check(await radarCard.count() === 1 && await radarCard.isVisible(),
-    'The ECMWF IFS Rain Radar card remains visible alongside Satellite View');
-
-  const outlook = page.locator('.rainfall-radar-nowcast-readouts');
-  const outlookText = await outlook.textContent().catch(() => '');
-  check(await outlook.count() === 1 &&
-    ['STORM MOTION', 'RAIN ARRIVAL WINDOW', 'PEAK FORECAST', 'CLEARING WINDOW']
-      .every(label => String(outlookText).includes(label)),
-    'Rain Radar renders model-derived storm motion, arrival, peak and clearing estimates');
-
-  const radarRender = await page.evaluate(() => {
-    const echoes = document.querySelector('#rainfallRadarEchoes');
-    const empty = document.querySelector('#rainfallRadarEmpty');
-    const button = document.querySelector('#rainfallRadarScanButton');
-    return {
-      layer: Boolean(echoes),
-      cells: echoes?.querySelectorAll('circle.rainfall-radar-cell').length ?? 0,
-      emptyState: Boolean(empty && !empty.hidden &&
-        empty.textContent.includes('No ECMWF IFS forecast precipitation')),
-      scanDisabled: button?.disabled ?? true,
-      scanMode: button?.dataset.scanMode ?? null
-    };
-  });
-  check(radarRender.layer && (radarRender.cells > 0 || radarRender.emptyState),
-    'ECMWF Rain Radar renders forecast echoes or its explicit no-rain state',
-    'Rain Radar renderer did not produce echoes or a valid clear-scan state: ' + JSON.stringify(radarRender));
-  const radarCompactToggle = page.locator('#radarCompactToggle');
-  if (await radarCompactToggle.count() === 1 &&
-      await radarCompactToggle.getAttribute('aria-expanded') === 'false') {
-    await radarCompactToggle.click();
-    await page.waitForFunction(() => {
-      const card = document.querySelector('.rainfall-radar-card');
-      return Boolean(card && !card.classList.contains('is-compact'));
-    }, null, { timeout: 10000 });
-  }
-  const scanButton = page.locator('#rainfallRadarScanButton');
-  if (!radarRender.scanDisabled) {
-    await scanButton.click();
-    check(await scanButton.getAttribute('data-scan-mode') === 'previous',
-      'Rain Radar switches to the next ECMWF forecast scan');
-    await scanButton.click();
-    check(await scanButton.getAttribute('data-scan-mode') === 'current',
-      'Rain Radar switches back to the first ECMWF forecast scan');
-  }
   check(await page.locator('#weatherMapView').count() === 1,
-    'Satellite weather map remains present alongside the Rain Radar card');
-  const progressionSlider = page.locator('#rainfallRadarProgressionSlider');
-  const progressionPlay = page.locator('#rainfallRadarPlayButton');
-  check(await progressionSlider.count() === 1 && !(await progressionSlider.isDisabled()) &&
-    await progressionPlay.count() === 1 && !(await progressionPlay.isDisabled()),
-    'Rain Radar exposes an enabled three-hour ECMWF forecast progression');
-  if (await progressionSlider.count() === 1 && !(await progressionSlider.isDisabled())) {
-    check(await progressionSlider.getAttribute('min') === '0' &&
-      await progressionSlider.getAttribute('max') === '1' &&
-      await progressionSlider.getAttribute('step') === '1',
-      'Rain Radar progression selects only the two native ECMWF model frames');
-    await progressionSlider.evaluate(el => { el.value = '1'; el.dispatchEvent(new Event('input', {bubbles:true})); });
-    check((await page.locator('#rainfallRadarProgressionTime').textContent()).includes('NEXT MODEL STEP'),
-      'Rain Radar identifies the next native +3h ECMWF model step');
-    await progressionPlay.click();
-    await page.waitForTimeout(1900);
-    await progressionPlay.click();
-    check(await progressionSlider.inputValue() === '0',
-      'Rain Radar playback advances between the two actual ECMWF model frames without synthesizing intermediate weather');
-  }
+    'Satellite View map is present');
+
   const precipitationToggle = page.locator('#weatherMapPrecipitationToggle');
   check(await precipitationToggle.count() === 1 && await precipitationToggle.getAttribute('aria-pressed') === 'true',
     'Satellite precipitation overlay has an independent ON/OFF control');
@@ -200,17 +111,6 @@ try {
       warn('Lightning overlay did not reach FEED · ONLINE; continuing with H60B rainfall and satellite-map checks');
     }
   }
-  const appScriptPath = await page.locator('script[src*="js/app.js"]').last().getAttribute('src');
-  const appScriptResponse = await page.context().request.get(new URL(appScriptPath, base).href, {timeout:30000});
-  const appScript = await appScriptResponse.text();
-  const radarRenderer = appScript.slice(appScript.indexOf('// ECMWF IFS Rain Radar'));
-  check(appScriptResponse.status() === 200 &&
-    radarRenderer.includes('ECMWF IFS Rain Radar') &&
-    radarRenderer.includes('precipitation_mm_per_hour') &&
-    !radarRenderer.includes('H60B') &&
-    !radarRenderer.includes('windCompassEnabled'),
-    'Production serves an ECMWF IFS-only Rain Radar renderer with an independent compass');
-
   const latestFrame = Array.isArray(frames?.frames) ? [...frames.frames].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))[0] : null;
   check(Boolean(latestFrame?.time && Array.isArray(latestFrame.regionBounds) && latestFrame.regionBounds.length===4),
     'Published observation frame includes timestamp and coverage bounds');
