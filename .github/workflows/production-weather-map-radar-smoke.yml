@@ -155,8 +155,18 @@ jobs:
           try {
             for (let attempt = 1; attempt <= 450; attempt++) {
               try {
-                const response = await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
-                await page.waitForSelector('#weatherMapView', { timeout: 5000 }).catch(() => {});
+                const response = await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 45000 }).catch(() => null);
+                const dashboardReady = await page.waitForSelector('#weatherMapView', { timeout: 30000 })
+                  .then(() => true).catch(() => false);
+                if (!dashboardReady) {
+                  console.log(JSON.stringify({
+                    attempt,
+                    challenge: true,
+                    reason: 'Dashboard not available after the browser challenge window.'
+                  }));
+                  await page.waitForTimeout(5000);
+                  continue;
+                }
                 // Use the browser's cookie jar and JS-capable request context. Raw
                 // curl is served a Cloudflare challenge page on this production host.
                 const state = await page.evaluate(async () => {
