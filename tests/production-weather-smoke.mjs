@@ -154,11 +154,10 @@ try {
   const products=new Set(pngTiles.map(t=>t.variable));
   check(products.has('cloud_cover')&&products.has('precipitation'),'Browser downloads actual cloud and precipitation PNG tiles at zoom 2');
   const detailedBasemapTiles = basemapResponses.filter(tile => {
-    const pathParts = new URL(tile.url).pathname.split('/').filter(Boolean);
-    const sourceZoom = Number(pathParts.at(-3));
-    return tile.status === 200 && tile.contentType.toLowerCase().includes('image/jpeg') &&
-      Number.isInteger(sourceZoom) && sourceZoom >= 3 && sourceZoom <= 13 &&
-      /^\\d+$/.test(pathParts.at(-2)) && /^\\d+\\.jpg$/.test(pathParts.at(-1));
+    const path = new URL(tile.url).pathname;
+    return tile.status === 200 &&
+      String(tile.contentType || '').toLowerCase().includes('image/jpeg') &&
+      /\\/g\\/(?:[3-9]|1[0-3])\\/\\d+\\/\\d+\\.jpg$/.test(path);
   });
   check(detailedBasemapTiles.length > 0,
     'Basemap downloads detailed native EOx imagery (source zoom 3–13) at fixed display zoom 2',
