@@ -38,6 +38,14 @@ assertRetiredRadar(!is_file($root . '/public/api/rainfall-nowcast-diagnostic.php
 assertRetiredRadar(!is_file($root . '/public/rainfall-verification.php'), 'The retired rainfall verification page must be deleted.');
 assertRetiredRadar(!is_file($root . '/.github/workflows/production-weather-map-radar-smoke.yml'), 'The radar-named production workflow must be replaced.');
 assertRetiredRadar(!is_file($root . '/tests/ecmwf-only-rain-radar.test.php') && !is_file($root . '/tests/weather-map-rainfall-rate.test.php'), 'Radar-only tests must be deleted.');
+assertRetiredRadar(!is_file($root . '/app/H60BRainAnalysisService.php') && !is_file($root . '/app/H60BRainIntelligence.php'), 'The unused H60B Rain Radar tracking engine and motion helpers must be deleted.');
+assertRetiredRadar(!is_file($root . '/public/api/h60b-rain-intelligence.php'), 'The unused H60B Rain Radar API must be deleted.');
+assertRetiredRadar(!is_file($root . '/cron/check-h60b.php') && !is_file($root . '/docs/h60b-refresh-cron.md'), 'The dedicated Rain Radar refresh cron and its setup instructions must be deleted.');
+assertRetiredRadar(!is_file($root . '/tests/h60b-rain-intelligence.test.php'), 'The retired H60B Rain Intelligence tests must be deleted.');
+assertRetiredRadar(!str_contains($monitor, 'H60BRainAnalysisService') && !str_contains($monitor, 'h60bRefreshLock'), 'The general monitor must not refresh H60B Rain Radar tracking snapshots.');
+$nativeGrid = file_get_contents($root . '/app/H60BNativeGrid.php');
+assertRetiredRadar(!str_contains($nativeGrid, 'nearestWetPixels') && !str_contains($nativeGrid, 'radar_pixels') && !str_contains($nativeGrid, 'H60BRainIntelligence'), 'The native H60B reader must retain only Satellite View tile rendering.');
+assertRetiredRadar(!str_contains($productionWorkflow, 'h60b-rain-intelligence'), 'Production Satellite View verification must not call the retired Rain Intelligence API.');
 
 assertRetiredRadar(str_contains($dashboard, 'weatherMapPrecipitationToggle'), 'Satellite precipitation must retain its independent map control.');
 assertRetiredRadar(str_contains($dashboard, 'weatherMapLightningToggle'), 'Observed lightning must retain its independent map control.');
