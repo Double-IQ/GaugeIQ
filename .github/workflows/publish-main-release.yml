@@ -44,6 +44,12 @@ jobs:
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          CHANGED_FILES="$(git diff-tree --no-commit-id --name-only -r "$TARGET_SHA")"
+          if ! grep -qvE '^([.]github/|spectraiq/|tests/|docs/|README[.]md$|ROADMAP[.]md$|CONTRIBUTING[.]md$|LICENSE$)' <<< "$CHANGED_FILES"; then
+            echo "No application runtime files changed; skipping an unnecessary production package release."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Calculate next patch release

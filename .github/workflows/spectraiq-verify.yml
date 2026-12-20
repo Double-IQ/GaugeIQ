@@ -63,7 +63,7 @@ jobs:
           for attempt in {1..240}; do
             PAGE="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE_URL/" || true)"
             FRAMES="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE_URL/api/weather-map-frames.php?location_id=1" || true)"
-            SCRIPT_PATH="$(grep -oE 'src=[\"\x27][^\"\x27]*weather-map\\.js[^\"\x27]*[\"\x27]' <<< "$PAGE" | head -n 1 | sed -E 's/^src=[\"\x27]//; s/[\"\x27]$//')"
+            SCRIPT_PATH="$(grep -o 'src="[^"]*weather-map[.]js[^"]*"' <<< "$PAGE" | head -n 1 | sed 's/^src="//; s/"$//')"
             SCRIPT=""
             if [ -n "$SCRIPT_PATH" ]; then
               SCRIPT="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "$BASE_URL/$SCRIPT_PATH" || true)"
