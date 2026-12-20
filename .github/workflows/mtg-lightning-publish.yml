@@ -7,8 +7,10 @@ on:
   workflow_run:
     workflows:
       - H-SAF H60B inspection
+    # Start MTG-LI publishing as soon as the independent H-SAF poll begins;
+    # do not wait for its much slower NetCDF inspection to finish.
     types:
-      - completed
+      - in_progress
     branches:
       - main
 
