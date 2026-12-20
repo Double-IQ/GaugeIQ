@@ -129,7 +129,7 @@ try {
     await progressionPlay.count() === 1 && !(await progressionPlay.isDisabled()),
     'Rain Radar exposes an enabled three-hour ECMWF forecast progression');
   if (await progressionSlider.count() === 1 && !(await progressionSlider.isDisabled())) {
-    await progressionSlider.fill('90');
+    await progressionSlider.evaluate(el => { el.value = '90'; el.dispatchEvent(new Event('input', {bubbles:true})); });
     check((await page.locator('#rainfallRadarProgressionTime').textContent()).includes('+1.5H'),
       'Rain Radar slider selects a point halfway through the three-hour model progression');
     await progressionPlay.click();
