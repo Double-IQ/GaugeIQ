@@ -75,10 +75,13 @@ try {
   else warn('MTG-LI lightning feed is unavailable or stale; independent of H60B rainfall verification: '+JSON.stringify({status:lightningResponse.status(),feed_status:lightning?.feed_status,source_coverage_end:lightning?.source_coverage_end,source_age_seconds:lightning?.source_age_seconds,response_body:lightningBody.slice(0,1200)}));
 
   await page.locator('#map canvas.maplibregl-canvas').waitFor({state:'visible',timeout:30000});
-  check(await page.locator('.rainfall-radar-card').count() === 0,
-    'Obsolete standalone ECMWF Rain Radar card is removed');
+  check(await page.locator('.rainfall-radar-card').count() === 1 &&
+    await page.locator('.rainfall-radar-card').isVisible() &&
+    (await page.locator('.rainfall-radar-card').textContent()).includes('GAUGEIQ RAIN RADAR') &&
+    (await page.locator('.rainfall-radar-card').textContent()).includes('ECMWF IFS rainfall forecast only'),
+    'ECMWF IFS Rain Radar card is present and identifies its exclusive data source');
   check(await page.locator('#weatherMapView').count() === 1,
-    'Satellite weather map remains present after removing the legacy radar card');
+    'Satellite weather map remains present alongside the Rain Radar card');
   const precipitationToggle = page.locator('#weatherMapPrecipitationToggle');
   check(await precipitationToggle.count() === 1 && await precipitationToggle.getAttribute('aria-pressed') === 'true',
     'Satellite precipitation overlay has an independent ON/OFF control');
@@ -109,11 +112,13 @@ try {
   const appScriptPath = await page.locator('script[src*="js/app.js"]').last().getAttribute('src');
   const appScriptResponse = await page.request.get(new URL(appScriptPath, base).href, {timeout:30000});
   const appScript = await appScriptResponse.text();
+  const radarRenderer = appScript.slice(appScript.indexOf('// ECMWF IFS Rain Radar'));
   check(appScriptResponse.status() === 200 &&
-    !appScript.includes('rainfallRadarScanData') &&
-    !appScript.includes('rainfallRadarCompassButton') &&
-    !appScript.includes('The primary Rain Radar'),
-    'Production no longer serves obsolete standalone Rain Radar JavaScript');
+    radarRenderer.includes('ECMWF IFS Rain Radar') &&
+    radarRenderer.includes('precipitation_mm_per_hour') &&
+    !radarRenderer.includes('H60B') &&
+    !radarRenderer.includes('windCompassEnabled'),
+    'Production serves an ECMWF IFS-only Rain Radar renderer with an independent compass');
 
   const latestFrame = Array.isArray(frames?.frames) ? [...frames.frames].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))[0] : null;
   check(Boolean(latestFrame?.time && Array.isArray(latestFrame.regionBounds) && latestFrame.regionBounds.length===4),
@@ -122,6 +127,11 @@ try {
   const deployedScriptPath = await page.locator('script[src*="weather-map.js"]').last().getAttribute('src');
   const deployedScriptResponse = await page.request.get(new URL(deployedScriptPath, base).href, { timeout: 30000 });
   const deployedScript = await deployedScriptResponse.text();
+  check(deployedScriptResponse.status() === 200 &&
+    deployedScript.includes('precipitationAvailable: item.precipitationAvailable === true') &&
+    deployedScript.includes('frame.precipitationAvailable === true') &&
+    deployedScript.includes('ensureLightningTopmost();'),
+    'Production map preserves per-frame rainfall availability and raises enabled lightning above raster overlays');
   const deployedMaxZooms = [...deployedScript.matchAll(/maxzoom:\\s*(\\d+)/g)].map(match => Number(match[1]));
   const basemapSource = deployedScript.match(/map\\.addSource\\('gaugeiq-satellite-basemap-2016',\\s*\\{([\\s\\S]*?)\\n\\s*\\}\\);/);
   check(deployedScriptResponse.status() === 200 && deployedScript.includes('const probeZoom = 2') &&

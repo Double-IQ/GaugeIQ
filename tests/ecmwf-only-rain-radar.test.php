@@ -3,33 +3,33 @@ declare(strict_types=1);
 
 function assertEcmwfOnlyRadar(bool $condition, string $message): void
 {
-    if (!$condition) {
-        throw new RuntimeException($message);
-    }
+    if (!$condition) throw new RuntimeException($message);
 }
 
 $dashboard = file_get_contents(__DIR__ . '/../public/index.php');
 $dashboardJs = file_get_contents(__DIR__ . '/../public/js/app.js');
+$weatherMapJs = file_get_contents(__DIR__ . '/../public/js/weather-map.js');
 $monitor = file_get_contents(__DIR__ . '/../cron/check-pressure.php');
-$h60b = file_get_contents(__DIR__ . '/../app/H60BRainAnalysisService.php');
-$observationTiles = file_get_contents(__DIR__ . '/../public/api/weather-map-observation-tile.php');
+$service = file_get_contents(__DIR__ . '/../app/WeatherMapRainfallNowcastService.php');
 
-foreach (['RainfallPredictionService', 'RainConfirmationService', 'h60bRadarMotion',
-    'h60bModelNowcast', 'COMBINED TWO-SOURCE', 'projected H60B', 'rain_confirmation'] as $legacy) {
-    assertEcmwfOnlyRadar(!str_contains($dashboard, $legacy), "Dashboard still contains legacy radar logic: {$legacy}");
-}
-foreach (['rainfall-radar-card', 'GAUGEIQ RAIN RADAR', 'ECMWF RAINFALL FORECAST',
-    'ECMWF IFS rainfall forecast only', 'rainfallRadarScanData', 'rainfallRadarScope'] as $retiredUi) {
-    assertEcmwfOnlyRadar(!str_contains($dashboard, $retiredUi), "Obsolete standalone Rain Radar UI remains: {$retiredUi}");
-}
-foreach (['rainfallRadarScanData', 'rainfallRadarCompassButton', 'rainfallRadarEchoes', 'The primary Rain Radar', 'rain radar orientation'] as $retiredScript) {
-    assertEcmwfOnlyRadar(!str_contains(strtolower($dashboardJs), strtolower($retiredScript)), "Obsolete Rain Radar JavaScript remains: {$retiredScript}");
-}
-assertEcmwfOnlyRadar(str_contains($dashboard, 'weatherMapPrecipitationToggle'), 'The satellite precipitation map control must remain available.');
-assertEcmwfOnlyRadar(str_contains($dashboard, 'weatherMapLightningToggle'), 'The independent lightning map control must remain available.');
-assertEcmwfOnlyRadar(str_contains($monitor, 'WeatherMapRainfallNowcastService'), 'The scheduled ECMWF rainfall data refresh must remain available independently of the retired card.');
-assertEcmwfOnlyRadar(!str_contains($monitor, 'RainConfirmationService'), 'The retired weighted confirmation engine must not run in the monitor cron.');
-assertEcmwfOnlyRadar(str_contains($h60b, 'native_netcdf'), 'Native H60B observation processing must remain available.');
-assertEcmwfOnlyRadar(str_contains($observationTiles, 'H60B') || str_contains($observationTiles, 'native'), 'Satellite observation tile processing must remain available.');
+assertEcmwfOnlyRadar(str_contains($dashboard, 'rainfall-radar-card'), 'The Rain Radar card must remain in the dashboard.');
+assertEcmwfOnlyRadar(str_contains($dashboard, 'GAUGEIQ RAIN RADAR'), 'The Rain Radar heading must remain visible.');
+assertEcmwfOnlyRadar(str_contains($dashboard, 'ECMWF IFS rainfall forecast only'), 'The card must identify ECMWF IFS as its sole rainfall source.');
+assertEcmwfOnlyRadar(str_contains($dashboard, 'weather_map_rainfall_nowcast'), 'The dashboard must read the scheduled ECMWF IFS rainfall payload.');
+assertEcmwfOnlyRadar(str_contains($dashboardJs, 'ECMWF IFS Rain Radar'), 'The ECMWF IFS radar renderer must be present.');
+assertEcmwfOnlyRadar(str_contains($dashboardJs, 'precipitation_mm_per_hour'), 'Radar echoes must use ECMWF IFS precipitation rates.');
+$radarRendererStart = strpos($dashboardJs, '// ECMWF IFS Rain Radar');
+$radarRenderer = $radarRendererStart === false ? '' : substr($dashboardJs, $radarRendererStart);
+assertEcmwfOnlyRadar($radarRenderer !== '' && !str_contains($radarRenderer, 'windCompassEnabled'), 'Rain Radar compass must not be coupled to the Wind compass.');
+assertEcmwfOnlyRadar(str_contains($service, "'source' => 'ECMWF IFS'"), 'Rainfall service must publish ECMWF IFS source data.');
+assertEcmwfOnlyRadar(str_contains($service, 'ecmwf_ifs025'), 'Rainfall service must read the scheduled ECMWF IFS 0.25-degree feed.');
+assertEcmwfOnlyRadar(str_contains($monitor, 'WeatherMapRainfallNowcastService'), 'Scheduled ECMWF IFS rainfall refresh must remain active.');
+assertEcmwfOnlyRadar(!str_contains($monitor, 'RainConfirmationService'), 'The radar must not depend on blended rain-confirmation logic.');
 
-echo "ECMWF-only Rain Radar separation tests passed.\n";
+assertEcmwfOnlyRadar(str_contains($dashboard, 'weatherMapPrecipitationToggle'), 'Satellite precipitation must retain its independent map control.');
+assertEcmwfOnlyRadar(str_contains($dashboard, 'weatherMapLightningToggle'), 'Lightning must retain its independent map control.');
+assertEcmwfOnlyRadar(str_contains($weatherMapJs, 'precipitationAvailable: item.precipitationAvailable === true'), 'Map frame metadata must preserve native precipitation availability.');
+assertEcmwfOnlyRadar(str_contains($weatherMapJs, "frame.precipitationAvailable === true"), 'Unavailable precipitation frames must not request rainfall tiles.');
+assertEcmwfOnlyRadar(str_contains($weatherMapJs, 'ensureLightningTopmost();'), 'Lightning must be raised above raster layers when enabled.');
+
+echo "ECMWF IFS Rain Radar and independent weather-map overlay tests passed.\n";
