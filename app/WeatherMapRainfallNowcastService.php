@@ -225,6 +225,84 @@ final class WeatherMapRainfallNowcastService
             }
         }
 
+        // Derive a coarse storm-footprint motion vector from the intensity-weighted
+        // centroid of two actual ECMWF forecast fields. This is model displacement,
+        // not observed storm tracking; do not report it when either field is absent.
+        $weightedCentroid = static function (array $frame): ?array {
+            $sumWeight = 0.0;
+            $sumX = 0.0;
+            $sumY = 0.0;
+            $sumZ = 0.0;
+            foreach (($frame['rain_cells'] ?? []) as $cell) {
+                $rate = (float)($cell['precipitation_mm_per_hour'] ?? 0.0);
+                if ($rate < self::WET_THRESHOLD_MM_PER_HOUR) continue;
+                $weight = $rate;
+                $lat = deg2rad((float)$cell['latitude']);
+                $lon = deg2rad((float)$cell['longitude']);
+                $sumWeight += $weight;
+                $sumX += cos($lat) * cos($lon) * $weight;
+                $sumY += cos($lat) * sin($lon) * $weight;
+                $sumZ += sin($lat) * $weight;
+            }
+            if ($sumWeight <= 0.0) return null;
+            $lat = rad2deg(atan2($sumZ, hypot($sumX, $sumY)));
+            $lon = rad2deg(atan2($sumY, $sumX));
+            return ['latitude' => $lat, 'longitude' => $lon];
+        };
+        $stormMotion = ['status' => 'insufficient_model_signal', 'direction_degrees' => null, 'speed_kmh' => null, 'displacement_km' => null];
+        $motionFrames = $currentFrameResult !== null && isset($frameResults[0])
+            ? [$currentFrameResult, $frameResults[0]]
+            : array_slice($frameResults, 0, 2);
+        if (count($motionFrames) >= 2) {
+            $firstCentroid = $weightedCentroid($motionFrames[0]);
+            $lastCentroid = $weightedCentroid($motionFrames[1]);
+            $firstTime = strtotime((string)$motionFrames[0]['time']);
+            $lastTime = strtotime((string)$motionFrames[1]['time']);
+            if ($firstCentroid !== null && $lastCentroid !== null && $firstTime !== false && $lastTime !== false && $lastTime > $firstTime) {
+                $lat1 = deg2rad($firstCentroid['latitude']);
+                $lat2 = deg2rad($lastCentroid['latitude']);
+                $deltaLon = deg2rad($lastCentroid['longitude'] - $firstCentroid['longitude']);
+                $bearing = rad2deg(atan2(
+                    sin($deltaLon) * cos($lat2),
+                    cos($lat1) * sin($lat2) - sin($lat1) * cos($lat2) * cos($deltaLon)
+                ));
+                $a = sin(($lat2 - $lat1) / 2) ** 2 +
+                    cos($lat1) * cos($lat2) * sin($deltaLon / 2) ** 2;
+                $distance = 6371.0 * 2.0 * asin(min(1.0, sqrt($a)));
+                $hours = ($lastTime - $firstTime) / 3600.0;
+                $stormMotion = [
+                    'status' => 'model_derived',
+                    'direction_degrees' => round(fmod($bearing + 360.0, 360.0), 1),
+                    'speed_kmh' => round($distance / $hours, 1),
+                    'displacement_km' => round($distance, 1),
+                ];
+            }
+        }
+
+        $arrivalFrame = null;
+        $peakFrame = null;
+        $clearingFrame = null;
+        $wasWet = false;
+        foreach ($frameResults as $result) {
+            $nearLocation = (float)($result['local_precipitation_mm_per_hour'] ?? 0.0) >= self::WET_THRESHOLD_MM_PER_HOUR ||
+                (float)($result['nearest_rain_km'] ?? PHP_FLOAT_MAX) <= 15.0;
+            if ($nearLocation && $arrivalFrame === null) $arrivalFrame = $result;
+            if ($peakFrame === null || (float)$result['maximum_precipitation_mm_per_hour'] > (float)$peakFrame['maximum_precipitation_mm_per_hour']) {
+                $peakFrame = $result;
+            }
+            $isWet = (int)($result['wet_cells'] ?? 0) > 0;
+            if ($wasWet && !$isWet) $clearingFrame = $result;
+            $wasWet = $isWet;
+        }
+        $nowcastOutlook = [
+            'arrival_time' => $arrivalFrame['time'] ?? null,
+            'arrival_basis' => $arrivalFrame === null ? 'not_in_forecast_window' : 'first_native_model_step_with_rain_within_15km',
+            'peak_time' => $peakFrame['time'] ?? null,
+            'peak_rate_mm_per_hour' => $peakFrame === null ? null : (float)$peakFrame['maximum_precipitation_mm_per_hour'],
+            'clearing_time' => $clearingFrame['time'] ?? null,
+            'clearing_basis' => $clearingFrame === null ? 'not_resolved_by_available_native_steps' : 'first_dry_native_step_after_wet_step',
+        ];
+
         $wetDistanceFrames = array_values(array_filter(
             $frameResults,
             static fn(array $result): bool => is_numeric($result['nearest_rain_km'] ?? null)
@@ -312,6 +390,8 @@ final class WeatherMapRainfallNowcastService
             'search_radius_km' => self::SEARCH_RADIUS_KM,
             'wet_threshold_mm_per_hour' => self::WET_THRESHOLD_MM_PER_HOUR,
             'rain_footprint_trend' => $movementTrend,
+            'storm_motion' => $stormMotion,
+            'nowcast_outlook' => $nowcastOutlook,
             'nearest_rain_distance_change_km' => $distanceChangeKm === null ? null : round($distanceChangeKm, 1),
             'grid_cells_sampled' => count($samples),
             'encoding' => $encodingInfo,

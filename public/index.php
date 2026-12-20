@@ -1378,6 +1378,38 @@ if ($current && !empty($current['observed_at'])) {
                         <small id="rainfallRadarConfidence">ECMWF MODEL · SCHEDULED FORECAST STEPS</small>
                     </div>
                 </div>
+                <?php
+                    $stormMotion = is_array($rainfallNowcast['storm_motion'] ?? null) ? $rainfallNowcast['storm_motion'] : [];
+                    $nowcastOutlook = is_array($rainfallNowcast['nowcast_outlook'] ?? null) ? $rainfallNowcast['nowcast_outlook'] : [];
+                    $motionSpeed = is_numeric($stormMotion['speed_kmh'] ?? null) ? number_format((float)$stormMotion['speed_kmh'], 1) . ' km/h' : 'Not resolved';
+                    $motionDirection = is_numeric($stormMotion['direction_degrees'] ?? null) ? number_format((float)$stormMotion['direction_degrees'], 0) . '°' : 'Not resolved';
+                    $formatNowcastTime = static function ($value) use ($dashboardTimezone): string {
+                        $timestamp = is_string($value) ? strtotime($value) : false;
+                        return $timestamp === false ? 'Not resolved' : (new DateTimeImmutable('@' . $timestamp))->setTimezone(new DateTimeZone($dashboardTimezone))->format('H:i');
+                    };
+                ?>
+                <div class="rainfall-radar-readouts rainfall-radar-nowcast-readouts" aria-label="Model-derived storm nowcast">
+                    <div class="rainfall-radar-readout-primary">
+                        <span>STORM MOTION</span>
+                        <strong><?= htmlspecialchars($motionDirection, ENT_QUOTES) ?></strong>
+                        <small><?= htmlspecialchars($motionSpeed, ENT_QUOTES) ?> · centroid displacement</small>
+                    </div>
+                    <div class="rainfall-radar-readout-primary">
+                        <span>RAIN ARRIVAL WINDOW</span>
+                        <strong><?= htmlspecialchars($formatNowcastTime($nowcastOutlook['arrival_time'] ?? null), ENT_QUOTES) ?></strong>
+                        <small>First native step within 15 km</small>
+                    </div>
+                    <div class="rainfall-radar-readout-primary">
+                        <span>PEAK FORECAST</span>
+                        <strong><?= htmlspecialchars($formatNowcastTime($nowcastOutlook['peak_time'] ?? null), ENT_QUOTES) ?></strong>
+                        <small><?= is_numeric($nowcastOutlook['peak_rate_mm_per_hour'] ?? null) ? number_format((float)$nowcastOutlook['peak_rate_mm_per_hour'], 1) . ' mm/h' : 'Not resolved' ?></small>
+                    </div>
+                    <div class="rainfall-radar-readout-primary">
+                        <span>CLEARING WINDOW</span>
+                        <strong><?= htmlspecialchars($formatNowcastTime($nowcastOutlook['clearing_time'] ?? null), ENT_QUOTES) ?></strong>
+                        <small>Only reported when a later native step turns dry</small>
+                    </div>
+                </div>
                 <p class="rainfall-radar-empty" id="rainfallRadarEmpty"<?= $radarCells !== [] ? ' hidden' : '' ?>><?= htmlspecialchars($radarEmptyMessage, ENT_QUOTES) ?></p>
             <?php if ($showForecastScan): ?>
             <div class="rainfall-radar-timeline">
