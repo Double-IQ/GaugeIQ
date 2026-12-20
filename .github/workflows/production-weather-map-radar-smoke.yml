@@ -18,42 +18,88 @@ jobs:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
+      - name: Check out GaugeIQ
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Playwright Chromium
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+
       - name: Report deployed version, EUMETSAT, H60B and lightning status
         env:
           GAUGEIQ_BASE_URL: https://weather.bichet.co.za
         run: |
-          set -euo pipefail
-          echo "=== Deployed GaugeIQ version ==="
-          UPDATE="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "$GAUGEIQ_BASE_URL/api/update-check.php" || true)"
-          if jq -e . <<< "$UPDATE" >/dev/null 2>&1; then
-            jq '{ok,current_version,latest_version,update_available,package_ready}' <<< "$UPDATE"
-          else
-            echo "Update endpoint unavailable: $UPDATE"
-          fi
-
-          echo "=== Live EUMETSAT prefetch status ==="
-          PREFETCH="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "$GAUGEIQ_BASE_URL/api/weather-map-prefetch-status.php" || true)"
-          if jq -e . <<< "$PREFETCH" >/dev/null 2>&1; then
-            jq '{status,started_at,finished_at,run_type,stage,completed_tiles,total_tiles,recoloured_tiles,recolour_total_tiles,error,diagnostics}' <<< "$PREFETCH"
-          else
-            echo "Prefetch status endpoint unavailable: $PREFETCH"
-          fi
-
-          echo "=== Live native H60B Rain Intelligence snapshot ==="
-          H60B="$(curl -sS --max-time 30 -H 'Cache-Control: no-cache' "$GAUGEIQ_BASE_URL/api/h60b-rain-intelligence.php?location_id=1" || true)"
-          if jq -e . <<< "$H60B" >/dev/null 2>&1; then
-            jq '{source,status,measurement_source,numeric_rainfall_available,updated_at,published_at,location_id,frame_count,wet_frame_count,native_observation:{valid_at:.native_observation.valid_at,coverage_radius_km:.native_observation.coverage_radius_km,wet_pixel_count_global:.native_observation.wet_pixel_count_global,wet_pixels_within_radius:.native_observation.wet_pixels_within_radius,nearest_wet_pixel:.native_observation.nearest_wet_pixel}}' <<< "$H60B"
-          else
-            echo "H60B API returned non-JSON content: $H60B"
-          fi
-
-          echo "=== Live MTG-LI lightning endpoint ==="
-          LIGHTNING="$(curl -sS --max-time 20 -H 'Cache-Control: no-cache' "$GAUGEIQ_BASE_URL/api/weather-map-lightning.php?location_id=1" || true)"
-          if jq -e . <<< "$LIGHTNING" >/dev/null 2>&1; then
-            jq '{status,feed_status,source,source_coverage_end,source_age_seconds,cache_age_seconds,count,message}' <<< "$LIGHTNING"
-          else
-            echo "Lightning API returned non-JSON content: $LIGHTNING"
-          fi
+          node --input-type=module <<'NODE'
+          import { chromium } from 'playwright';
+          let base = String(process.env.GAUGEIQ_BASE_URL || '').trim();
+          while (base.endsWith('/')) base = base.slice(0, -1);
+          const browser = await chromium.launch({ headless: true });
+          const page = await browser.newPage();
+          try {
+            await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+            const diagnostics = await page.evaluate(async () => {
+              const get = async path => {
+                const response = await fetch(path, { cache: 'no-store', credentials: 'same-origin' });
+                const body = await response.text();
+                try { return { http_status: response.status, data: JSON.parse(body) }; }
+                catch { return { http_status: response.status, non_json: body.slice(0, 180) }; }
+              };
+              const [update, prefetch, h60b, lightning, frames] = await Promise.all([
+                get('/api/update-check.php'),
+                get('/api/weather-map-prefetch-status.php'),
+                get('/api/h60b-rain-intelligence.php?location_id=1'),
+                get('/api/weather-map-lightning.php?location_id=1'),
+                get('/api/weather-map-frames.php?location_id=1')
+              ]);
+              return {
+                update: update.data ? {
+                  current_version: update.data.current_version,
+                  latest_version: update.data.latest_version,
+                  update_available: update.data.update_available,
+                  package_ready: update.data.package_ready
+                } : update,
+                prefetch: prefetch.data ? {
+                  status: prefetch.data.status,
+                  started_at: prefetch.data.started_at,
+                  finished_at: prefetch.data.finished_at,
+                  diagnostics: prefetch.data.diagnostics
+                } : prefetch,
+                h60b: h60b.data ? {
+                  status: h60b.data.status,
+                  measurement_source: h60b.data.measurement_source,
+                  numeric_rainfall_available: h60b.data.numeric_rainfall_available,
+                  updated_at: h60b.data.updated_at,
+                  published_at: h60b.data.published_at,
+                  observation_time: h60b.data.native_observation?.valid_at
+                } : h60b,
+                lightning: lightning.data ? {
+                  feed_status: lightning.data.feed_status,
+                  source_coverage_end: lightning.data.source_coverage_end,
+                  source_age_seconds: lightning.data.source_age_seconds,
+                  count: lightning.data.count
+                } : lightning,
+                frames: frames.data ? {
+                  source_mode: frames.data.sourceMode,
+                  frame_count: frames.data.frames?.length ?? 0,
+                  precipitation_available: frames.data.frames?.map(frame => ({
+                    time: frame.time,
+                    available: frame.precipitationAvailable,
+                    source: frame.precipitationSource
+                  }))
+                } : frames
+              };
+            });
+            console.log(JSON.stringify(diagnostics, null, 2));
+          } finally {
+            await browser.close();
+          }
+          NODE
 
   browser-smoke:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
