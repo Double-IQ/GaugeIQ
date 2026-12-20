@@ -598,6 +598,11 @@ protocolOptions.fileReaderConfig = {
                             60, 0.04
                         ]
                     ],
+                    'circle-stroke-opacity': ['interpolate', ['linear'],
+                        ['/', ['get', 'total_age_minutes'], ['max', 1, ['get', 'point_count']]],
+                        0, 1,
+                        60, 0.04
+                    ],
                     'circle-stroke-color': ['step', ['get', 'point_count'],
                         '#A52AAB',
                         40, '#FF55C8',
@@ -635,6 +640,7 @@ protocolOptions.fileReaderConfig = {
                         '#7952A8'
                     ],
                     'icon-opacity': ['interpolate', ['linear'], ['get', 'age_minutes'], 0, 1, 60, 0.04],
+                    'icon-halo-opacity': ['interpolate', ['linear'], ['get', 'age_minutes'], 0, 1, 60, 0.04],
                     'icon-halo-width': 1.4,
                     'icon-halo-blur': 1.2
                 }
