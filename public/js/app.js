@@ -2385,7 +2385,7 @@ updateNetworkDiagnostics();
     function renderCells(frame) {
         echoes.replaceChildren();
         const cells = Array.isArray(frame?.rain_cells) ? frame.rain_cells : [];
-        let visibleCount = 0;
+        const projected = [];
         for (const cell of cells) {
             const distance = Number(cell.distance_km);
             const bearing = Number(cell.bearing_degrees);
@@ -2395,24 +2395,58 @@ updateNetworkDiagnostics();
                 distance > rangeKm || !intensity) continue;
             const ratio = Math.max(0, Math.min(1, distance / rangeKm));
             const radians = bearing * Math.PI / 180;
+            const groundX = 160 + Math.sin(radians) * 136 * ratio;
+            const groundY = 160 - Math.cos(radians) * 78 * ratio;
+            // Rain-rate is rendered as actual vertical relief in the projected
+            // spatial field: heavier ECMWF cells rise higher above the ground plane.
+            const relief = Math.min(38, Math.max(2, Math.sqrt(Math.max(0, rate)) * 9));
+            const strength = Math.max(0, Math.min(1, rate / 15));
+            projected.push({cell, distance, bearing, rate, intensity, groundX, groundY,
+                topY: groundY - relief, relief, strength});
+        }
+        // Draw distant cells first so nearer columns sit naturally in front.
+        projected.sort((a, b) => a.groundY - b.groundY);
+        for (const point of projected) {
+            const {distance, bearing, rate, intensity, groundX, groundY, topY, relief, strength} = point;
+            const group = document.createElementNS(svgNs, 'g');
+            group.setAttribute('class', 'rainfall-radar-column');
+            group.setAttribute('data-bearing', bearing.toFixed(2));
+            group.setAttribute('data-distance', distance.toFixed(1));
+            group.setAttribute('data-intensity', intensity);
+            const shadow = document.createElementNS(svgNs, 'ellipse');
+            shadow.setAttribute('cx', groundX.toFixed(2));
+            shadow.setAttribute('cy', groundY.toFixed(2));
+            shadow.setAttribute('rx', '2.8');
+            shadow.setAttribute('ry', '1.35');
+            shadow.setAttribute('fill', colourForIntensity[intensity]);
+            shadow.setAttribute('fill-opacity', String(0.18 + strength * 0.2));
+            group.appendChild(shadow);
+            const stem = document.createElementNS(svgNs, 'line');
+            stem.setAttribute('x1', groundX.toFixed(2));
+            stem.setAttribute('y1', groundY.toFixed(2));
+            stem.setAttribute('x2', groundX.toFixed(2));
+            stem.setAttribute('y2', topY.toFixed(2));
+            stem.setAttribute('stroke', colourForIntensity[intensity]);
+            stem.setAttribute('stroke-width', String(0.8 + strength * 0.8));
+            stem.setAttribute('stroke-opacity', String(0.35 + strength * 0.55));
+            group.appendChild(stem);
             const dot = document.createElementNS(svgNs, 'circle');
             dot.setAttribute('class', 'rainfall-radar-cell rainfall-radar-grid-cell');
-            dot.setAttribute('data-bearing', bearing.toFixed(2));
-            dot.setAttribute('data-distance', distance.toFixed(1));
-            dot.setAttribute('data-intensity', intensity);
-            dot.setAttribute('cx', (160 + Math.sin(radians) * 136 * ratio).toFixed(2));
-            dot.setAttribute('cy', (160 - Math.cos(radians) * 136 * ratio).toFixed(2));
-            dot.setAttribute('r', String(4 + ({light:1, moderate:2, heavy:3, very_heavy:4, extreme:5}[intensity]) * 0.9));
+            dot.setAttribute('cx', groundX.toFixed(2));
+            dot.setAttribute('cy', topY.toFixed(2));
+            dot.setAttribute('r', String(1.65 + Math.min(1.7, Math.sqrt(Math.max(0, rate)) * 0.42)));
             dot.setAttribute('fill', colourForIntensity[intensity]);
-            dot.setAttribute('fill-opacity', '0.82');
-            dot.setAttribute('filter', 'url(#rainfallRadarGlow)');
+            dot.setAttribute('fill-opacity', String(0.48 + strength * 0.5));
+            dot.setAttribute('stroke', '#E7FAFF');
+            dot.setAttribute('stroke-width', '0.35');
             const title = document.createElementNS(svgNs, 'title');
             title.textContent = intensity.replace('_', ' ') + ' · ' + rate.toFixed(2) +
-                ' mm/h · ' + distance.toFixed(1) + ' km';
+                ' mm/h · ' + distance.toFixed(1) + ' km · ' + relief.toFixed(0) + ' px relief';
             dot.appendChild(title);
-            echoes.appendChild(dot);
-            visibleCount++;
+            group.appendChild(dot);
+            echoes.appendChild(group);
         }
+        const visibleCount = projected.length;
         const empty = byId('rainfallRadarEmpty');
         if (empty) {
             empty.textContent = visibleCount
