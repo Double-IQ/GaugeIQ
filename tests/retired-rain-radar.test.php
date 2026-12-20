@@ -13,7 +13,7 @@ $dashboardCss = file_get_contents($root . '/public/css/app.css');
 $monitor = file_get_contents($root . '/cron/check-pressure.php');
 $weatherMapJs = file_get_contents($root . '/public/js/weather-map.js');
 
-assertRetiredRadar(!str_contains($dashboard, 'rainfall-radar-card'), 'The retired Rain Radar card must not appear on the dashboard.');
+assertRetiredRadar(!str_contains($dashboard, 'rainfallRadar') && !str_contains($dashboard, 'rainfall-radar'), 'No Rain Radar markup or PHP rendering must remain on the dashboard.');
 assertRetiredRadar(!str_contains($dashboard, 'rainfallRadarScanData'), 'The dashboard must not embed retired radar forecast data.');
 assertRetiredRadar(!str_contains($dashboardJs, 'rainfallRadar'), 'The dashboard JavaScript must not initialise retired radar controls or rendering.');
 assertRetiredRadar(!str_contains($dashboardCss, 'rainfall-radar'), 'The dashboard stylesheet must not retain retired radar card styles.');
