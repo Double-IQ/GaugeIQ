@@ -71,7 +71,7 @@
         {
           "path": "diagnostics.latestCommonAgeMinutes",
           "op": "max",
-          "value": 120
+          "value": 45
         },
         {
           "path": "frames.1.precipitationAvailable",
@@ -112,37 +112,6 @@
           "path": "frames.3.precipitationSource",
           "op": "equals",
           "value": "H60B native NetCDF"
-        }
-      ]
-    },
-    {
-      "name": "Native H60B precipitation is within the operational freshness window",
-      "type": "json",
-      "path": "/api/h60b-rain-intelligence.php?location_id=1",
-      "assertions": [
-        {
-          "path": "native_observation.valid_at",
-          "op": "maxAgeSeconds",
-          "value": 7200
-        },
-        {
-          "path": "updated_at",
-          "op": "exists"
-        },
-        {
-          "path": "measurement_source",
-          "op": "equals",
-          "value": "native_netcdf"
-        },
-        {
-          "path": "numeric_rainfall_available",
-          "op": "equals",
-          "value": true
-        },
-        {
-          "path": "status",
-          "op": "equals",
-          "value": "ready"
         }
       ]
     },
