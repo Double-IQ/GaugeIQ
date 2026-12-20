@@ -39,14 +39,11 @@ jobs:
       - name: Report deployed version, EUMETSAT, H60B and lightning status
         env:
           GAUGEIQ_BASE_URL: https://weather.bichet.co.za
-          GAUGEIQ_EXPECTED_VERSION: ${{ steps.expected-release.outputs.version }}
         run: |
           node --input-type=module <<'NODE'
           import { chromium } from 'playwright';
           let base = String(process.env.GAUGEIQ_BASE_URL || '').trim();
           while (base.endsWith('/')) base = base.slice(0, -1);
-          const expectedVersion = String(process.env.GAUGEIQ_EXPECTED_VERSION || '').trim();
-          if (!expectedVersion) throw new Error('Expected stable release version was not resolved.');
           const browser = await chromium.launch({ headless: true });
           const page = await browser.newPage();
           try {
@@ -145,11 +142,14 @@ jobs:
         timeout-minutes: 80
         env:
           GAUGEIQ_BASE_URL: https://weather.bichet.co.za
+          GAUGEIQ_EXPECTED_VERSION: ${{ steps.expected-release.outputs.version }}
         run: |
           node --input-type=module <<'NODE'
           import { chromium } from 'playwright';
           let base = String(process.env.GAUGEIQ_BASE_URL || '').trim();
           while (base.endsWith('/')) base = base.slice(0, -1);
+          const expectedVersion = String(process.env.GAUGEIQ_EXPECTED_VERSION || '').trim();
+          if (!expectedVersion) throw new Error('Expected stable release version was not resolved.');
           const browser = await chromium.launch({ headless: true });
           const page = await browser.newPage();
           try {
