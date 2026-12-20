@@ -618,3 +618,7 @@ foreach ($retentionLocations as $retentionLocation) {
 if ($successfulLocations === 0 || $failedLocations > 0) {
     exit(1);
 }
+
+// Install published stable releases from the same scheduled cPanel monitor.
+// This keeps automatic updates working without requiring a second cron entry.
+require_once __DIR__ . '/update-release.php';
