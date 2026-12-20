@@ -187,8 +187,7 @@ jobs:
                     frame.precipitationAvailable === true && frame.precipitationSource === 'H60B native NetCDF') &&
                   state.prefetch.json?.status === 'complete' &&
                   Array.isArray(state.lightning.json?.detections) &&
-                  state.lightning.json?.feed_status === 'online' &&
-                  true;
+                  state.lightning.json?.feed_status === 'online';
                 if (ready) {
                   console.log('Production release, satellite map and four prepared EUMETSAT observation frames are ready.');
                   process.exitCode = 0;
