@@ -262,6 +262,13 @@ foreach ($locations as $locationId) {
         require_once __DIR__ . '/../app/H60BRainAnalysisService.php';
         $rainAnalysis = new H60BRainAnalysisService($pdo, $config, $prefetchCacheRoot);
         $rainSnapshot = $rainAnalysis->refresh((int)$locationId);
+        $prefetchDiagnostics['h60b_location_' . $locationId] = [
+            'status' => !empty($rainSnapshot['numeric_rainfall_available']) ? 'ready' : 'unavailable',
+            'updated_at' => $rainSnapshot['updated_at'] ?? null,
+            'observation_time' => $rainSnapshot['native_observation']['valid_at'] ?? null,
+            'measurement_source' => $rainSnapshot['measurement_source'] ?? null,
+        ];
+        $publishTileProgress();
         printf(
             "H60B Rain Intelligence Location %s: %s (wet frames=%d/4, motion=%s, confidence=%s).\n",
             $locationId,
@@ -271,6 +278,11 @@ foreach ($locations as $locationId) {
             (string)($rainSnapshot['motion']['confidence'] ?? 'low')
         );
     } catch (Throwable $rainAnalysisError) {
+        $prefetchDiagnostics['h60b_location_' . $locationId] = [
+            'status' => 'error',
+            'message' => $rainAnalysisError->getMessage(),
+        ];
+        $publishTileProgress();
         error_log('GaugeIQ H60B Rain Intelligence analysis failed for Location ' . $locationId . ': ' . $rainAnalysisError->getMessage());
         fwrite(STDERR, "H60B Rain Intelligence unavailable for Location {$locationId} (previous snapshot retained): " . $rainAnalysisError->getMessage() . "\n");
     }
