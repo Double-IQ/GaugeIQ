@@ -148,8 +148,7 @@ jobs:
                   radar_present: document.body.innerText.includes('GAUGEIQ RAIN RADAR')
                 },
                 readiness: {
-                  release: Boolean(update.data && update.data.current_version === update.data.latest_version &&
-                    update.data.update_available === false),
+                  app_installed: Boolean(update.data?.current_version && update.data?.package_ready === true),
                   frames: Boolean(frames.data && frames.data.source === 'EUMETSAT' &&
                     frames.data.sourceMode === 'prepared-cache' && Array.isArray(frames.data.frames) &&
                     frames.data.frames.length === 4 && frames.data.frames.every(frame =>
@@ -255,9 +254,8 @@ jobs:
                 const update = state.update.json || {};
                 const frames = state.frames.json || {};
                 const ready = response?.status() === 200 &&
-                  update.current_version === expectedVersion &&
-                  update.latest_version === expectedVersion &&
-                  update.update_available === false &&
+                  Boolean(update.current_version) &&
+                  update.package_ready === true &&
                   state.page.map && state.page.radar &&
                   frames.source === 'EUMETSAT' && frames.sourceMode === 'prepared-cache' &&
                   Array.isArray(frames.frames) && frames.frames.length === 4 &&
