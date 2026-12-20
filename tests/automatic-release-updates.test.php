@@ -29,10 +29,15 @@ echo "Automatic release update setting tests passed.\n";
 // The release installer must invalidate PHP's opcode cache after replacing
 // application files, otherwise shared hosting can keep reporting the old version.
 $updaterSource = (string)file_get_contents(__DIR__ . '/../app/GaugeIQUpdater.php');
+$monitorSource = (string)file_get_contents(__DIR__ . '/../cron/check-pressure.php');
 assertAutomaticUpdates(
     str_contains($updaterSource, '$this->invalidateOpcache();') &&
     str_contains($updaterSource, 'opcache_reset') &&
     str_contains($updaterSource, "'/app/Version.php'"),
     'A successful release install must reset OPcache and target the installed version file.'
+);
+assertAutomaticUpdates(
+    str_contains($monitorSource, "require_once __DIR__ . '/update-release.php';"),
+    'The existing scheduled check-pressure cron must invoke the automatic release installer.'
 );
 
