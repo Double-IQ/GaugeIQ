@@ -21,7 +21,10 @@ assertNativeSatellite(is_string($prefetch) && str_contains($prefetch, 'H60BNativ
 assertNativeSatellite(str_contains($prefetch, 'H60BNativeGrid::renderTiles'), 'Satellite precipitation tiles must be rendered from the native H60B grid.');
 assertNativeSatellite(str_contains($prefetch, "['precipitation' => null, 'cloud_cover' => 'msg_fes:clm']"), 'The WMS H60B rainfall image must not be used as a satellite precipitation source.');
 assertNativeSatellite(!str_contains($prefetch, '$recolourPrecipitation('), 'WMS colour-based rainfall recolouring must not be used.');
-assertNativeSatellite(str_contains($prefetch, '$makeTransparentRainTile(1024)'), 'Frames without exact NetCDF observations must use transparent rainfall tiles, not WMS rainfall.');
+assertNativeSatellite(str_contains($prefetch, 'refusing to publish a cloud-only frame'), 'A missing exact native grid must fail publication rather than masquerade as a dry precipitation frame.');
+assertNativeSatellite(str_contains($prefetch, '$expectedTilePixels = 512;') && str_contains($prefetch, 'H60BNativeGrid::renderTiles'), 'Native H60B precipitation tiles must be rendered at the preferred 512px resolution.');
+assertNativeSatellite(str_contains($frames, '$availableTimes = array_values(array_filter(') && str_contains($frames, 'isset($nativeTimes[$timestamp])'), 'Prefetch frame selection must intersect EUMETSAT timestamps with exact native H60B archive timestamps.');
+assertNativeSatellite(str_contains($prefetch, 'exact native H60B NetCDF observation is missing'), 'A frame without its exact native H60B grid must not be marked prepared.');
 assertNativeSatellite(str_contains($wmap = file_get_contents(__DIR__ . '/../public/js/weather-map.js'), 'RAIN DATA UNAVAILABLE'), 'The map must identify frames without matching native rainfall data.');
 assertNativeSatellite(str_contains($wmap, 'variablesForFrame(frame)'), 'The map must keep cloud imagery while omitting unavailable rainfall layers.');
 
