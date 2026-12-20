@@ -46,7 +46,6 @@ try {
   const home = await page.goto(base + '/', { waitUntil:'domcontentloaded', timeout:60000 });
   check(home?.status() === 200, 'Production dashboard responds HTTP 200');
   await page.locator('#map').waitFor({state:'visible',timeout:30000});
-  await page.locator('.rainfall-radar-card').waitFor({state:'visible',timeout:30000});
 
   const framesResponse = await page.request.get(base + '/api/weather-map-frames.php?location_id=1',{timeout:30000});
   frames = await framesResponse.json().catch(()=>null);
@@ -78,7 +77,7 @@ try {
   await page.locator('#map canvas.maplibregl-canvas').waitFor({state:'visible',timeout:30000});
   check(await page.locator('.rainfall-radar-card').count() === 0,
     'Obsolete standalone ECMWF Rain Radar card is removed');
-  check(await page.locator('#weatherMap').count() === 1,
+  check(await page.locator('#map').count() === 1,
     'Satellite weather map remains present after removing the legacy radar card');
   const precipitationToggle = page.locator('#weatherMapPrecipitationToggle');
   check(await precipitationToggle.count() === 1 && await precipitationToggle.getAttribute('aria-pressed') === 'true',
@@ -131,38 +130,15 @@ try {
   h60bApi = {httpStatus:hResponse.status(), status:h60b?.status, numericRainfallAvailable:h60b?.numeric_rainfall_available, measurementSource:h60b?.measurement_source, validAt:h60b?.native_observation?.valid_at, updatedAt:h60b?.updated_at, ageSeconds, message:h60b?.message};
   check(hResponse.status()===200 && h60b?.status==='ready' && h60b.numeric_rainfall_available===true &&
     h60b.measurement_source==='native_netcdf' && Number.isFinite(validAt) && ageSeconds>=-900 && ageSeconds<=10800,
-    'Rain Radar API returns fresh native H60B numeric observations',
+    'Native H60B rainfall API returns fresh numeric observations for the satellite precipitation layer',
     'Rain Radar native H60B response is not ready/fresh: '+JSON.stringify(h60bApi));
 
-  const dataText = await page.locator('#rainfallRadarScanData').textContent().catch(()=>null);
-  let radarData=null; try { radarData=JSON.parse(dataText||'null'); } catch {}
-  currentScan=radarData?.current;
-  check(radarData?.mode === 'forecast',
-    'Primary Rain Radar remains the combined forecast rather than the raw H60B observation');
-  check(Number(radarData?.overlap_tolerance_km) === 20,
-    'Combined Rain Radar requires same-time H60B/ECMWF agreement within 20 km');
-  const validCombinedScan = Boolean(currentScan &&
-    Number.isFinite(Date.parse(currentScan.time)) && Array.isArray(currentScan.rain_cells));
-  const explicitNoAgreement = radarData?.forecast_consistency === 'no_agreement' &&
-    !currentScan && typeof radarData?.summary === 'string' && radarData.summary.trim().length > 0;
-  check(validCombinedScan || explicitNoAgreement,
-    'Dashboard embeds an agreed combined scan or explicitly reports that no H60B/ECMWF agreement exists');
-
-  const radar=page.locator('.rainfall-radar-card');
-  if(await radar.evaluate(el=>el.classList.contains('is-compact'))) await page.locator('#radarCompactToggle').click();
-  await page.locator('.rainfall-radar-scope').waitFor({state:'visible',timeout:10000});
-  await page.locator('.rainfall-radar-sweep').waitFor({state:'attached',timeout:10000});
-  const range=page.locator('#rainfallRadarRangeButton');
-  check(await range.isDisabled() && (await range.textContent()).trim()==='50 KM',
-    'Rain Radar initialises at its fixed 50 km display range');
-  const expected=(currentScan?.rain_cells||[]).filter(cell=>
-    Number.isFinite(Number(cell.distance_km)) && Number(cell.distance_km)<=50 &&
-    ['light','moderate','heavy','very_heavy','extreme'].includes(String(cell.intensity))).length;
-  await page.waitForFunction(n=>document.querySelectorAll('#rainfallRadarEchoes .rainfall-radar-cell').length===n,expected,{timeout:10000});
-  renderedCells=await page.locator('#rainfallRadarEchoes .rainfall-radar-cell').count();
-  check(renderedCells===expected,'Radar renders the current H60B scan cells ('+renderedCells+')');
-  const emptyVisible=await page.locator('#rainfallRadarEmpty').isVisible().catch(()=>false);
-  check(renderedCells>0 || emptyVisible,'Radar visibly shows echoes or an explicit no-rain/out-of-range message');
+  check(await page.locator('.rainfall-radar-card').count() === 0 &&
+    await page.locator('#rainfallRadarScanData').count() === 0 &&
+    await page.getByText('GAUGEIQ RAIN RADAR',{exact:false}).count() === 0,
+    'Obsolete standalone Rain Radar card and forecast UI are absent');
+  check(await page.locator('#map').count() === 1,
+    'Satellite weather map remains present after legacy radar removal');
 
   await page.locator('#map').scrollIntoViewIfNeeded();
   await page.locator('#map canvas.maplibregl-canvas').waitFor({state:'visible',timeout:30000});
