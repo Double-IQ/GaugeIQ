@@ -53,4 +53,4 @@ if (function_exists('imagecreatefromstring')) {
 }
 
 
-echo "Native H60B Satellite View tile renderer tests passed.\\n";
+echo "Native H60B Satellite View tile renderer tests passed.\n";
