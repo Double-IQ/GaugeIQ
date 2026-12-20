@@ -137,7 +137,7 @@ jobs:
             for (let attempt = 1; attempt <= 450; attempt++) {
               try {
                 const response = await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
-                await page.waitForSelector('#weatherMapView', { timeout: 30000 }).catch(() => {});
+                await page.waitForSelector('#weatherMapView', { timeout: 5000 }).catch(() => {});
                 // Use the browser's cookie jar and JS-capable request context. Raw
                 // curl is served a Cloudflare challenge page on this production host.
                 const state = await page.evaluate(async () => {
