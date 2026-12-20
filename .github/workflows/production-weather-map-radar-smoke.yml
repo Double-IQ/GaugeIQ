@@ -78,22 +78,66 @@ jobs:
         env:
           GAUGEIQ_BASE_URL: https://weather.bichet.co.za
         run: |
-          set -euo pipefail
-          for attempt in {1..60}; do
-            PAGE="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$GAUGEIQ_BASE_URL/" || true)"
-            FRAMES="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$GAUGEIQ_BASE_URL/api/weather-map-frames.php?location_id=1" || true)"
-            UPDATE="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$GAUGEIQ_BASE_URL/api/update-check.php" || true)"
-            if jq -e '.current_version == .latest_version and .update_available == false' <<< "$UPDATE" >/dev/null &&
-              grep -q 'id="weatherMapView"' <<< "$PAGE" && grep -q 'GAUGEIQ RAIN RADAR' <<< "$PAGE" &&
-              jq -e '.source == "EUMETSAT" and .sourceMode == "prepared-cache" and (.frames | length) == 4 and all(.frames[0:4][]; .type == "past" and .serverProxy == true)' <<< "$FRAMES" >/dev/null; then
-              echo "Production has the ECMWF IFS Rain Radar, satellite weather map and four prepared EUMETSAT observation frames; continuing with overlay and native NetCDF checks."
-              exit 0
-            fi
-            echo "Waiting for the latest release and four prepared EUMETSAT observation frames ($attempt/60)..."
-            sleep 10
-          done
-          echo "Production did not publish four prepared EUMETSAT observation frames; browser smoke test cannot run."
-          exit 1
+          node --input-type=module <<'NODE'
+          import { chromium } from 'playwright';
+          const base = process.env.GAUGEIQ_BASE_URL.replace(/\\/$/, '');
+          const browser = await chromium.launch({ headless: true });
+          const page = await browser.newPage();
+          try {
+            for (let attempt = 1; attempt <= 60; attempt++) {
+              try {
+                const response = await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+                // Use the browser's cookie jar and JS-capable request context. Raw
+                // curl is served a Cloudflare challenge page on this production host.
+                const state = await page.evaluate(async () => {
+                  const get = async path => {
+                    const response = await fetch(path, { cache: 'no-store', credentials: 'same-origin' });
+                    const body = await response.text();
+                    try { return { status: response.status, json: JSON.parse(body) }; }
+                    catch { return { status: response.status, text: body.slice(0, 300) }; }
+                  };
+                  return {
+                    update: await get('/api/update-check.php'),
+                    frames: await get('/api/weather-map-frames.php?location_id=1'),
+                    page: {
+                      map: Boolean(document.querySelector('#weatherMapView')),
+                      radar: document.body.innerText.includes('GAUGEIQ RAIN RADAR')
+                    }
+                  };
+                });
+                const update = state.update.json || {};
+                const frames = state.frames.json || {};
+                const ready = response?.status() === 200 &&
+                  update.current_version === update.latest_version &&
+                  update.update_available === false &&
+                  state.page.map && state.page.radar &&
+                  frames.source === 'EUMETSAT' && frames.sourceMode === 'prepared-cache' &&
+                  Array.isArray(frames.frames) && frames.frames.length === 4 &&
+                  frames.frames.every(frame => frame.type === 'past' && frame.serverProxy === true);
+                if (ready) {
+                  console.log('Production release, ECMWF IFS Rain Radar, satellite map and four prepared EUMETSAT frames are ready.');
+                  process.exitCode = 0;
+                  break;
+                }
+                console.log(`Waiting for deployed release and prepared observation frames (${attempt}/60): ${JSON.stringify({
+                  pageStatus: response?.status(),
+                  updateStatus: state.update.status,
+                  currentVersion: update.current_version,
+                  latestVersion: update.latest_version,
+                  frameStatus: state.frames.status,
+                  frameCount: frames.frames?.length,
+                  challenge: !state.update.json || !state.frames.json
+                })}`);
+              } catch (error) {
+                console.log(`Production readiness attempt ${attempt}/60: ${error.message}`);
+              }
+              if (attempt === 60) throw new Error('Production did not publish four prepared EUMETSAT frames or install the latest release.');
+              await new Promise(resolve => setTimeout(resolve, 10000));
+            }
+          } finally {
+            await browser.close();
+          }
+          NODE
 
       - name: Test live production satellite map and precipitation overlay
         env:
