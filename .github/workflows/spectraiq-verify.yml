@@ -54,7 +54,7 @@ jobs:
       - name: Install Chromium
         working-directory: .spectraiq
         run: npx playwright install --with-deps chromium
-      - name: Wait for the regional native-resolution basemap and all four H60B precipitation frames to reach production
+      - name: Wait for the regional basemap and current map controls to reach production
         env:
           BASE_URL: https://weather.bichet.co.za
         shell: bash
@@ -68,14 +68,14 @@ jobs:
             if [ -n "$SCRIPT_PATH" ]; then
               SCRIPT="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "$BASE_URL/$SCRIPT_PATH" || true)"
             fi
-            if grep -q 'GAUGEIQ RAIN RADAR' <<< "$PAGE" &&
-               grep -q 'ECMWF RAINFALL FORECAST' <<< "$PAGE" &&
-               grep -q 'FORECAST FOOTPRINT TREND' <<< "$PAGE" &&
+            if ! grep -q 'GAUGEIQ RAIN RADAR' <<< "$PAGE" &&
+               ! grep -q 'ECMWF RAINFALL FORECAST' <<< "$PAGE" &&
+               grep -q 'id="weatherMapPrecipitationToggle"' <<< "$PAGE" &&
+               grep -q 'id="weatherMapLightningToggle"' <<< "$PAGE" &&
                grep -q 'tileSize: 256' <<< "$SCRIPT" &&
                grep -q 'maxzoom: 13' <<< "$SCRIPT" &&
-               grep -q 'bounds: nextBounds' <<< "$SCRIPT" &&
-               jq -e '(.frames | length) == 4 and all(.frames[0:4][]; .precipitationAvailable == true and .precipitationSource == "H60B native NetCDF" and .precipitationThresholdMmPerHour == 0.2)' <<< "$FRAMES" >/dev/null; then
-              echo "Production is serving a region-bounded native-resolution EOx basemap and four timestamp-matched H60B-backed precipitation observations."
+               grep -q 'bounds: nextBounds' <<< "$SCRIPT"; then
+              echo "Production is serving the regional satellite map with independent precipitation and lightning controls and without the obsolete Rain Radar card."
               exit 0
             fi
             echo "Waiting for the GaugeIQ release to reach production ($attempt/240)..."

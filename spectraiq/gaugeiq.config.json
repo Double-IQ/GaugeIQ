@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "name": "GaugeIQ production satellite, ECMWF Rain Radar and lightning verification",
+  "name": "GaugeIQ production satellite map, precipitation, lightning and animation verification",
   "baseUrl": "https://weather.bichet.co.za",
   "timeoutMs": 20000,
   "navigationTimeoutMs": 45000,
@@ -224,50 +224,54 @@
       "maxTimerDelayMs": 30000
     },
     {
-      "name": "Primary GaugeIQ combined Rain Radar is present",
+      "name": "Satellite precipitation toggle is visible",
       "type": "visible",
-      "selector": ".rainfall-radar-card"
+      "selector": "#weatherMapPrecipitationToggle"
     },
     {
-      "name": "Primary radar is explicitly labelled as the GaugeIQ assessment",
-      "type": "text",
-      "selector": ".rainfall-radar-card .rainfall-radar-title .label",
-      "contains": "GAUGEIQ RAIN RADAR"
-    },
-    {
-      "name": "Rain Radar identifies ECMWF as its only forecast source",
-      "type": "text",
-      "selector": ".rainfall-radar-card .rainfall-radar-title .wind-hud-subtitle",
-      "contains": "ECMWF RAINFALL FORECAST"
-    },
-    {
-      "name": "ECMWF forecast radar scope is visible",
+      "name": "Independent observed lightning toggle is visible",
       "type": "visible",
-      "selector": ".rainfall-radar-card .rainfall-radar-scope"
+      "selector": "#weatherMapLightningToggle"
     },
     {
-      "name": "Radar intensity is a forecast readout",
-      "type": "text",
-      "selector": ".rainfall-radar-card .rainfall-radar-readout-primary:first-child span",
-      "contains": "FORECAST INTENSITY"
+      "name": "Lightning feed health indicator is visible",
+      "type": "visible",
+      "selector": "#weatherMapLightningHealth"
     },
     {
-      "name": "Radar trend is forecast-derived",
-      "type": "text",
-      "selector": "#rainfallRadarTrendLabel",
-      "contains": "FORECAST FOOTPRINT TREND"
-    },
-    {
-      "name": "Radar forecast context identifies ECMWF",
-      "type": "text",
-      "selector": "#rainfallRadarConfidence",
-      "contains": "ECMWF MODEL"
-    },
-    {
-      "name": "Radar scan selector stays in forecast mode",
-      "type": "text",
-      "selector": "#rainfallRadarScanButton",
-      "contains": "FORECAST"
+      "name": "Satellite map has four real observation frames including the final frame",
+      "type": "json",
+      "path": "/api/weather-map-frames.php?location_id=1",
+      "assertions": [
+        {
+          "path": "frames.length",
+          "op": "equals",
+          "value": 4
+        },
+        {
+          "path": "frames.0.time",
+          "op": "exists"
+        },
+        {
+          "path": "frames.3.time",
+          "op": "exists"
+        },
+        {
+          "path": "frames.3.precipitationAvailable",
+          "op": "equals",
+          "value": true
+        },
+        {
+          "path": "frames.3.precipitationSource",
+          "op": "equals",
+          "value": "H60B native NetCDF"
+        },
+        {
+          "path": "frames.3.precipitationThresholdMmPerHour",
+          "op": "equals",
+          "value": 0.2
+        }
+      ]
     }
   ]
 }
