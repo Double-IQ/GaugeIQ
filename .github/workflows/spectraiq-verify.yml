@@ -66,21 +66,50 @@ jobs:
           for attempt in {1..240}; do
             PAGE="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE_URL/" || true)"
             FRAMES="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE_URL/api/weather-map-frames.php?location_id=1" || true)"
+            PREFETCH="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE_URL/api/weather-map-prefetch-status.php" || true)"
+            LIGHTNING="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE_URL/api/weather-map-lightning.php?location_id=1" || true)"
             SCRIPT_PATH="$(grep -o 'src="[^"]*weather-map[.]js[^"]*"' <<< "$PAGE" | head -n 1 | sed 's/^src="//; s/"$//')"
             SCRIPT=""
             if [ -n "$SCRIPT_PATH" ]; then
               SCRIPT="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "$BASE_URL/$SCRIPT_PATH" || true)"
             fi
+            DATA_READY="$(FRAMES="$FRAMES" PREFETCH="$PREFETCH" LIGHTNING="$LIGHTNING" python - <<'PY'
+            import json, os, sys
+            from datetime import datetime, timezone
+            try:
+                frames = json.loads(os.environ["FRAMES"])
+                prefetch = json.loads(os.environ["PREFETCH"])
+                lightning = json.loads(os.environ["LIGHTNING"])
+                age = float(frames["diagnostics"]["latestCommonAgeMinutes"])
+                finished = datetime.fromisoformat(prefetch["finished_at"].replace("Z", "+00:00"))
+                prefetch_age = (datetime.now(timezone.utc) - finished).total_seconds()
+                lightning_age = float(lightning["source_age_seconds"])
+                ready = (
+                    len(frames["frames"]) == 4
+                    and all(frame.get("precipitationAvailable") is True for frame in frames["frames"])
+                    and age <= 45
+                    and prefetch.get("status") == "complete"
+                    and 0 <= prefetch_age <= 3600
+                    and lightning.get("status") == "ok"
+                    and lightning.get("feed_status") == "online"
+                    and -120 <= lightning_age <= 1800
+                )
+                print("yes" if ready else "no")
+            except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+                print("no")
+            PY
+            )"
             if grep -q 'id="weatherMapView"' <<< "$PAGE" &&
                grep -q 'id="weatherMapPrecipitationToggle"' <<< "$PAGE" &&
                grep -q 'id="weatherMapLightningToggle"' <<< "$PAGE" &&
                grep -q 'tileSize: 256' <<< "$SCRIPT" &&
                grep -q 'maxzoom: 13' <<< "$SCRIPT" &&
-               grep -q 'bounds: nextBounds' <<< "$SCRIPT"; then
-              echo "Production satellite map and independent precipitation/lightning controls are reachable; run SpectraIQ now to report live data and rendering failures."
+               grep -q 'bounds: nextBounds' <<< "$SCRIPT" &&
+               [ "$DATA_READY" = "yes" ]; then
+              echo "Production map, four fresh native H60B frames, recent prefetch, and live regional MTG-LI lightning are ready; run SpectraIQ now."
               exit 0
             fi
-            echo "Waiting for the GaugeIQ release to reach production ($attempt/240)..."
+            echo "Waiting for fresh production H60B frames, completed prefetch, live lightning, and map release ($attempt/240)..."
             sleep 10
           done
           echo "Production has not received the regional basemap and four verified H60B precipitation frames; browser verification cannot be signed off."
