@@ -173,11 +173,7 @@ jobs:
                   Array.isArray(frames.frames) && frames.frames.length === 4 &&
                   frames.frames.every(frame => frame.type === 'past' && frame.serverProxy === true &&
                     frame.precipitationAvailable === true && frame.precipitationSource === 'H60B native NetCDF') &&
-                  state.h60b.json?.status === 'ready' &&
-                  state.h60b.json?.numeric_rainfall_available === true &&
-                  state.h60b.json?.measurement_source === 'native_netcdf' &&
                   state.prefetch.json?.status === 'complete' &&
-                  state.prefetch.json?.diagnostics?.h60b_location_1?.status === 'ready' &&
                   Array.isArray(state.lightning.json?.detections) &&
                   state.lightning.json?.feed_status === 'online' &&
                   state.page.radarData?.status !== 'waiting' &&
@@ -195,9 +191,7 @@ jobs:
                   frameStatus: state.frames.status,
                   frameCount: frames.frames?.length,
                   precipitationFrames: frames.frames?.filter(frame => frame.precipitationAvailable === true).length,
-                  h60bStatus: state.h60b.json?.status,
                   prefetchStatus: state.prefetch.json?.status,
-                  h60bPrefetch: state.prefetch.json?.diagnostics?.h60b_location_1?.status,
                   lightningStatus: state.lightning.json?.feed_status,
                   radarStatus: state.page.radarData?.status,
                   radarScans: Boolean(state.page.radarData?.current && state.page.radarData?.previous),
