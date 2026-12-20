@@ -76,13 +76,19 @@ jobs:
             if [ -n "$SCRIPT_PATH" ]; then
               SCRIPT="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "$BASE_URL/$SCRIPT_PATH" || true)"
             fi
-          DATA_READY="$(FRAMES="$FRAMES" PREFETCH="$PREFETCH" LIGHTNING="$LIGHTNING" python - <<'PY'
-          import json, os
+          printf '%s' "$FRAMES" > "$RUNNER_TEMP/gaugeiq-frames.json"
+          printf '%s' "$PREFETCH" > "$RUNNER_TEMP/gaugeiq-prefetch.json"
+          printf '%s' "$LIGHTNING" > "$RUNNER_TEMP/gaugeiq-lightning.json"
+          DATA_READY="$(python - "$RUNNER_TEMP/gaugeiq-frames.json" "$RUNNER_TEMP/gaugeiq-prefetch.json" "$RUNNER_TEMP/gaugeiq-lightning.json" <<'PY'
+          import json, sys
           from datetime import datetime, timezone
           try:
-              frames = json.loads(os.environ["FRAMES"])
-              prefetch = json.loads(os.environ["PREFETCH"])
-              lightning = json.loads(os.environ["LIGHTNING"])
+              with open(sys.argv[1], encoding="utf-8") as handle:
+                  frames = json.load(handle)
+              with open(sys.argv[2], encoding="utf-8") as handle:
+                  prefetch = json.load(handle)
+              with open(sys.argv[3], encoding="utf-8") as handle:
+                  lightning = json.load(handle)
               age = float(frames["diagnostics"]["latestCommonAgeMinutes"])
               finished = datetime.fromisoformat(prefetch["finished_at"].replace("Z", "+00:00"))
               prefetch_age = (datetime.now(timezone.utc) - finished).total_seconds()
@@ -98,7 +104,7 @@ jobs:
                   and -120 <= lightning_age <= 1800
               )
               print("yes" if ready else "no")
-          except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+          except (KeyError, TypeError, ValueError, json.JSONDecodeError, OSError):
               print("no")
           PY
           )"
