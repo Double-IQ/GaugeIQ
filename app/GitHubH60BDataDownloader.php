@@ -15,50 +15,71 @@ final class GitHubH60BDataDownloader
 
     public static function download(string $path, string $token = ''): ?string
     {
-        if ($path !== 'latest.h60b.gz' &&
-            preg_match('#^observations/\d{8}T\d{4}Z\.h60b\.gz$#D', $path) !== 1) {
+        $apiBody = self::downloadFromApi($path, $token);
+        if (is_string($apiBody)) {
+            return $apiBody;
+        }
+
+        if (!self::isAllowedPath($path)) {
             throw new InvalidArgumentException('Only published native H60B grid paths may be downloaded.');
         }
-
-        $token = trim($token);
-        try {
-            $tree = self::publishedTree($token);
-            $sha = (string)($tree[$path] ?? '');
-            if (preg_match('/^[a-f0-9]{40}$/i', $sha) === 1) {
-                $blobUrl = self::API . '/git/blobs/' . $sha;
-                $blobHeaders = self::apiHeaders($token, 'application/vnd.github.raw');
-                [$status, $body] = self::request($blobUrl, $blobHeaders, 60);
-                if (in_array($status, [401, 403], true) && $token !== '') {
-                    [$status, $body] = self::request(
-                        $blobUrl,
-                        self::apiHeaders('', 'application/vnd.github.raw'),
-                        60
-                    );
-                }
-                if ($status === 200 && self::isGzip($body)) {
-                    return $body;
-                }
-                if ($status === 200) {
-                    $blob = json_decode($body, true);
-                    if (is_array($blob) && ($blob['encoding'] ?? '') === 'base64' &&
-                        is_string($blob['content'] ?? null)) {
-                        $decoded = base64_decode(preg_replace('/\\s+/', '', $blob['content']), true);
-                        if (is_string($decoded) && self::isGzip($decoded)) {
-                            return $decoded;
-                        }
-                    }
-                }
-            }
-        } catch (Throwable) {
-            // Continue to the raw-file fallback below.
-        }
-
         [$status, $body] = self::request(
             self::RAW . $path,
             self::apiHeaders('', 'application/octet-stream'),
             45
         );
         return $status === 200 && self::isGzip($body) ? $body : null;
+    }
+
+    /**
+     * Fetch only through api.github.com. Exposed separately so CI can prove
+     * production's shared-hosting fallback does not depend on raw.githubusercontent.com.
+     */
+    public static function downloadFromApi(string $path, string $token = ''): ?string
+    {
+        if (!self::isAllowedPath($path)) {
+            throw new InvalidArgumentException('Only published native H60B grid paths may be downloaded.');
+        }
+        $token = trim($token);
+        try {
+            $tree = self::publishedTree($token);
+            $sha = (string)($tree[$path] ?? '');
+            if (preg_match('/^[a-f0-9]{40}$/i', $sha) !== 1) {
+                return null;
+            }
+            $blobUrl = self::API . '/git/blobs/' . $sha;
+            $blobHeaders = self::apiHeaders($token, 'application/vnd.github.raw');
+            [$status, $body] = self::request($blobUrl, $blobHeaders, 60);
+            if (in_array($status, [401, 403], true) && $token !== '') {
+                [$status, $body] = self::request(
+                    $blobUrl,
+                    self::apiHeaders('', 'application/vnd.github.raw'),
+                    60
+                );
+            }
+            if ($status === 200 && self::isGzip($body)) {
+                return $body;
+            }
+            if ($status === 200) {
+                $blob = json_decode($body, true);
+                if (is_array($blob) && ($blob['encoding'] ?? '') === 'base64' &&
+                    is_string($blob['content'] ?? null)) {
+                    $decoded = base64_decode(preg_replace('/\\s+/', '', $blob['content']), true);
+                    if (is_string($decoded) && self::isGzip($decoded)) {
+                        return $decoded;
+                    }
+                }
+            }
+        } catch (Throwable) {
+            return null;
+        }
+        return null;
+    }
+
+    private static function isAllowedPath(string $path): bool
+    {
+        return $path === 'latest.h60b.gz' ||
+            preg_match('#^observations/\\d{8}T\\d{4}Z\\.h60b\\.gz$#D', $path) === 1;
     }
 
     private static function publishedTree(string $token): array
