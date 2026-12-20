@@ -217,7 +217,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
 // Retry only transient transport/service failures; never treat an error page
 // as an empty cloud or rainfall tile.
 $requestEumetsatPng = static function (string $url): array {
-    $last = ['png' => null, 'status' => 0, 'type' => '', 'error' => '', 'attempts' => 0];
+    $last = ['png' => null, 'body' => '', 'status' => 0, 'type' => '', 'error' => '', 'attempts' => 0];
     $delays = [500000, 1000000, 2000000];
     for ($attempt = 1; $attempt <= 4; $attempt++) {
         $ch = curl_init($url);
@@ -242,8 +242,8 @@ $requestEumetsatPng = static function (string $url): array {
             return ['png' => $body, 'status' => $status, 'type' => $type, 'error' => '', 'attempts' => $attempt];
         }
 
-        $last = ['png' => null, 'status' => $status, 'type' => $type, 'error' => $error, 'attempts' => $attempt];
-        $retryable = $status === 0 || in_array($status, [408, 425, 429, 500, 502, 503, 504], true);
+        $last = ['png' => null, 'body' => is_string($body) ? $body : '', 'status' => $status, 'type' => $type, 'error' => $error, 'attempts' => $attempt];
+        $retryable = $status === 0 || in_array($status, [408, 425, 429, 500, 502, 503, 504], true) || ($status === 200 && !$isPng);
         if (!$retryable || $attempt >= 4) {
             break;
         }
@@ -632,12 +632,17 @@ foreach ($locations as $locationId) {
                                 $type = (string)$response['type'];
                                 $error = (string)$response['error'];
                                 if (!is_string($rawPng)) {
-                                    $sample = '';
-                                    $signature = 'no-valid-png';
+                                    $sample = is_string($response['body'] ?? null) ? substr((string)$response['body'], 0, 1200) : '';
+                                    $sample = trim(html_entity_decode(strip_tags($sample), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+                                    $sample = preg_replace('/\\s+/', ' ', $sample) ?? '';
+                                    if (strlen($sample) > 220) $sample = substr($sample, 0, 220) . '…';
+                                    $signature = is_string($response['body'] ?? null) ? bin2hex(substr((string)$response['body'], 0, 8)) : 'no-body';
                                     throw new RuntimeException(
                                         'EUMETSAT prefetch rejected ' . $variable . ' tile ' . $z . '/' . $x . '/' . $y .
                                         ' (HTTP ' . $status . ', content-type ' . ($type !== '' ? $type : 'unknown') .
-                                        ', bytes 0, attempts ' . (int)$response['attempts'] . ', PNG signature ' . $signature . ')' .
+                                        ', bytes ' . (is_string($response['body'] ?? null) ? strlen((string)$response['body']) : 0) .
+                                        ', attempts ' . (int)$response['attempts'] . ', PNG signature ' . $signature . ')' .
+                                        ($sample !== '' ? '; response: ' . $sample : '') .
                                         ($error !== '' ? '; cURL: ' . $error : '')
                                     );
                                 }
