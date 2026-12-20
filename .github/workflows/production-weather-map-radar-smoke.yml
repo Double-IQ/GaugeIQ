@@ -99,11 +99,32 @@ jobs:
         run: |
           node tests/production-weather-smoke.mjs
 
+
+      - name: Check out Spectral-IQ browser verifier
+        uses: actions/checkout@v4
+        with:
+          repository: Double-IQ/Spectral-IQ
+          path: .spectraiq
+
+      - name: Install Spectral-IQ and Chromium
+        working-directory: .spectraiq
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Verify the live GaugeIQ experience with Spectral-IQ
+        env:
+          GAUGEIQ_BASE_URL: https://weather.bichet.co.za
+        run: |
+          node .spectraiq/src/cli.mjs --config tests/spectraiq-production.config.json --base-url "$GAUGEIQ_BASE_URL" --output artifacts/spectraiq-production
+
       - name: Save browser evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: gaugeiq-production-browser-evidence
-          path: artifacts/production-smoke/
+          path: |
+            artifacts/production-smoke/
+            artifacts/spectraiq-production/
           if-no-files-found: warn
           retention-days: 14
