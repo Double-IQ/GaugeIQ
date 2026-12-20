@@ -97,7 +97,19 @@ jobs:
                     available: frame.precipitationAvailable,
                     source: frame.precipitationSource
                   }))
-                } : frames
+                } : frames,
+                radar: (() => {
+                  try {
+                    const data = JSON.parse(document.querySelector('#rainfallRadarScanData')?.textContent || 'null');
+                    return data ? {
+                      status: data.status,
+                      current_time: data.current?.time,
+                      next_time: data.previous?.time,
+                      current_cells: data.current?.rain_cells?.length ?? 0,
+                      next_cells: data.previous?.rain_cells?.length ?? 0
+                    } : null;
+                  } catch { return null; }
+                })()
               };
             });
             console.log(JSON.stringify(diagnostics, null, 2));
