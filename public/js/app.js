@@ -2392,7 +2392,9 @@ updateNetworkDiagnostics();
         const nearest = nearestValue === null || nearestValue === undefined ? NaN : Number(nearestValue);
         byId('rainfallRadarNearestDistance').textContent =
             Number.isFinite(nearest) ? Math.round(nearest) + ' km' : '—';
-        const nearestRate = Number(frame?.nearest_rain_precipitation_mm_per_hour);
+        const nearestRateValue = frame?.nearest_rain_precipitation_mm_per_hour;
+        const nearestRate = nearestRateValue === null || nearestRateValue === undefined
+            ? NaN : Number(nearestRateValue);
         byId('rainfallRadarNearestAmount').textContent = Number.isFinite(nearestRate)
             ? 'ECMWF IFS · ' + nearestRate.toFixed(2) + ' mm/h'
             : 'No forecast rain ≥ 0.2 mm/h';
