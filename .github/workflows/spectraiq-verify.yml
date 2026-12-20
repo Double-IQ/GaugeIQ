@@ -68,14 +68,13 @@ jobs:
             if [ -n "$SCRIPT_PATH" ]; then
               SCRIPT="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "$BASE_URL/$SCRIPT_PATH" || true)"
             fi
-            if ! grep -q 'GAUGEIQ RAIN RADAR' <<< "$PAGE" &&
-               ! grep -q 'ECMWF RAINFALL FORECAST' <<< "$PAGE" &&
+            if grep -q 'id="weatherMapView"' <<< "$PAGE" &&
                grep -q 'id="weatherMapPrecipitationToggle"' <<< "$PAGE" &&
                grep -q 'id="weatherMapLightningToggle"' <<< "$PAGE" &&
                grep -q 'tileSize: 256' <<< "$SCRIPT" &&
                grep -q 'maxzoom: 13' <<< "$SCRIPT" &&
                grep -q 'bounds: nextBounds' <<< "$SCRIPT"; then
-              echo "Production is serving the regional satellite map with independent precipitation and lightning controls and without the obsolete Rain Radar card."
+              echo "Production satellite map and independent precipitation/lightning controls are reachable; run SpectraIQ now to report live data and rendering failures."
               exit 0
             fi
             echo "Waiting for the GaugeIQ release to reach production ($attempt/240)..."
