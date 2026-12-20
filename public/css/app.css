@@ -5580,17 +5580,6 @@ body.gaugeiq-menu-open{overflow:hidden}
   .gaugeiq-weather-map-progress{height:5px;min-height:5px;gap:3px}
   .gaugeiq-weather-map-progress span{height:5px}
 }
-/* Match echo illumination to the 59-degree sweep sector on the shared 9-second rotation. */
-@keyframes rainfall-echo-sweep{0%{opacity:1;filter:url(#rainfallRadarGlow) brightness(1.8)}66.667%{opacity:.96;filter:url(#rainfallRadarGlow) brightness(1.65)}100%{opacity:.035;filter:url(#rainfallRadarGlow) brightness(.45)}}
-@media(prefers-reduced-motion:reduce){}
-/* The ECMWF raster rotates beneath the fixed scope overlay in compass mode. */
-@media(prefers-reduced-motion:reduce){}
-.rainfall-legend-low{background:#36b9d6}.rainfall-legend-mid{background:#45d69d}.rainfall-legend-high{background:#e7c84b}
-@keyframes rainfall-radar-rotation{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-@media(max-width:560px){
-}
-@media(prefers-reduced-motion:reduce){}
-
 /* Compact selector for switching between independently monitored locations. */
 .location-switcher{
     display: flex;
