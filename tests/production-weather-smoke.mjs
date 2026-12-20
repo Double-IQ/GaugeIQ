@@ -123,6 +123,21 @@ try {
   }
   check(await page.locator('#weatherMapView').count() === 1,
     'Satellite weather map remains present alongside the Rain Radar card');
+  const progressionSlider = page.locator('#rainfallRadarProgressionSlider');
+  const progressionPlay = page.locator('#rainfallRadarPlayButton');
+  check(await progressionSlider.count() === 1 && !(await progressionSlider.isDisabled()) &&
+    await progressionPlay.count() === 1 && !(await progressionPlay.isDisabled()),
+    'Rain Radar exposes an enabled three-hour ECMWF forecast progression');
+  if (await progressionSlider.count() === 1 && !(await progressionSlider.isDisabled())) {
+    await progressionSlider.fill('90');
+    check((await page.locator('#rainfallRadarProgressionTime').textContent()).includes('+1.5H'),
+      'Rain Radar slider selects a point halfway through the three-hour model progression');
+    await progressionPlay.click();
+    await page.waitForTimeout(350);
+    await progressionPlay.click();
+    check(Number(await progressionSlider.inputValue()) > 90,
+      'Rain Radar playback advances the spatial forecast field through time');
+  }
   const precipitationToggle = page.locator('#weatherMapPrecipitationToggle');
   check(await precipitationToggle.count() === 1 && await precipitationToggle.getAttribute('aria-pressed') === 'true',
     'Satellite precipitation overlay has an independent ON/OFF control');
