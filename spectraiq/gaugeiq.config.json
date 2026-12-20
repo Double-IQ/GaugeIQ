@@ -208,6 +208,40 @@
       "selector": "#weatherMapLightningHealth"
     },
     {
+      "name": "Observed MTG-LI lightning feed is fresh",
+      "type": "json",
+      "path": "/api/weather-map-lightning.php?location_id=1",
+      "assertions": [
+        {
+          "path": "status",
+          "op": "equals",
+          "value": "ok"
+        },
+        {
+          "path": "feed_status",
+          "op": "equals",
+          "value": "online"
+        },
+        {
+          "path": "source_age_seconds",
+          "op": "max",
+          "value": 1800
+        },
+        {
+          "path": "generated_at",
+          "op": "exists"
+        },
+        {
+          "path": "count",
+          "op": "exists"
+        },
+        {
+          "path": "detections",
+          "op": "exists"
+        }
+      ]
+    },
+    {
       "name": "Satellite map has four real observation frames including the final frame",
       "type": "json",
       "path": "/api/weather-map-frames.php?location_id=1",
