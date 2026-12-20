@@ -22,10 +22,10 @@ COLLECTION = "EO:EUM:DAT:0691"
 WINDOW_MINUTES = 30
 MAX_FUTURE_SECONDS = 60
 MAX_DETECTIONS = 50000
-# Match WeatherMapRegionSettings.DEFAULT_BOUNDS. The published shared-host feed
-# only needs the operational Southern Africa map envelope; the API applies the
-# selected location's tighter 4,000 km footprint after download.
-PUBLISH_BOUNDS = (-25.0, -45.0, 60.0, 5.0)  # west, south, east, north
+# Bound the shared feed to the South African operational map envelope. This
+# covers the current Cape Town/East London 4,000 km map footprints; the API
+# applies each selected location's tighter bounds after download.
+PUBLISH_BOUNDS = (-5.0, -45.0, 55.0, -20.0)  # west, south, east, north
 REQUIRED_VARIABLES = ("flash_time", "latitude", "longitude")
 
 
