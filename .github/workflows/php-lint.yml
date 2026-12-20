@@ -76,7 +76,7 @@ jobs:
               throw new RuntimeException('Production native H60B downloader could not fetch the exact timestamped archive grid.');
           }
           $tiles = H60BNativeGrid::renderTiles($archivePath, [['z' => 2, 'x' => 2, 'y' => 2]], 2, 256);
-          if (!isset($tiles['2/2/2']) || substr($tiles['2/2/2'], 0, 8) !== "\x89PNG\\r\\n\x1a\\n") {
+          if (!isset($tiles['2/2/2']) || substr($tiles['2/2/2'], 0, 8) !== "\x89PNG\r\n\x1a\n") {
               throw new RuntimeException('Native H60B grid could not render a valid Satellite View precipitation tile.');
           }
           echo json_encode([
