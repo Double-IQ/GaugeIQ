@@ -551,7 +551,7 @@ protocolOptions.fileReaderConfig = {
                 clusterRadius: 8,
                 clusterMaxZoom: 4,
                 clusterProperties: {
-                    total_age_minutes: ['+', ['get', 'age_minutes']]
+                    youngest_age_minutes: ['min', ['get', 'age_minutes']]
                 }
             });
             // Lightning density uses overlapping, fixed-footprint circles.
@@ -568,7 +568,7 @@ protocolOptions.fileReaderConfig = {
                     'circle-opacity': ['*',
                         ['step', ['get', 'point_count'], 0.12, 5, 0.2, 15, 0.32, 40, 0.48, 100, 0.68, 250, 0.82],
                         ['interpolate', ['linear'],
-                            ['/', ['get', 'total_age_minutes'], ['max', 1, ['get', 'point_count']]],
+                            ['/', ['get', 'youngest_age_minutes'], ['max', 1, ['get', 'point_count']]],
                             0, 1,
                             60, 0.04
                         ]
@@ -593,13 +593,13 @@ protocolOptions.fileReaderConfig = {
                     'circle-radius': 4.5,
                     'circle-opacity': ['*', 0.9,
                         ['interpolate', ['linear'],
-                            ['/', ['get', 'total_age_minutes'], ['max', 1, ['get', 'point_count']]],
+                            ['/', ['get', 'youngest_age_minutes'], ['max', 1, ['get', 'point_count']]],
                             0, 1,
                             60, 0.04
                         ]
                     ],
                     'circle-stroke-opacity': ['interpolate', ['linear'],
-                        ['/', ['get', 'total_age_minutes'], ['max', 1, ['get', 'point_count']]],
+                        ['/', ['get', 'youngest_age_minutes'], ['max', 1, ['get', 'point_count']]],
                         0, 1,
                         60, 0.04
                     ],
