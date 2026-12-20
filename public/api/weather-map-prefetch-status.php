@@ -7,8 +7,25 @@ $path = dirname(__DIR__, 2) . '/storage/eumetsat-prefetch-status.json';
 $state = is_file($path) ? json_decode((string)@file_get_contents($path), true) : null;
 if (!is_array($state)) { echo json_encode(['status' => 'idle']); exit; }
 $progress = is_array($state['progress'] ?? null) ? $state['progress'] : [];
+$rawDiagnostics = is_array($state['diagnostics'] ?? null) ? $state['diagnostics'] : [];
+$diagnostics = [];
+foreach ([1, 2] as $locationId) {
+    $entry = $rawDiagnostics['h60b_location_' . $locationId] ?? null;
+    if (!is_array($entry)) {
+        continue;
+    }
+    $diagnostics['h60b_location_' . $locationId] = [
+        'status' => in_array((string)($entry['status'] ?? ''), ['ready', 'unavailable', 'error'], true)
+            ? (string)$entry['status']
+            : 'unknown',
+        'updated_at' => substr((string)($entry['updated_at'] ?? ''), 0, 40),
+        'observation_time' => substr((string)($entry['observation_time'] ?? ''), 0, 40),
+        'measurement_source' => substr((string)($entry['measurement_source'] ?? ''), 0, 40),
+    ];
+}
 echo json_encode([
  'status' => (string)($state['status'] ?? 'idle'),
+ 'diagnostics' => $diagnostics,
  'finished_at' => (string)($state['finished_at'] ?? ''),
  'started_at' => (string)($state['started_at'] ?? ''),
  'downloaded_tiles' => max(0, (int)($progress['downloaded_tiles'] ?? 0)),
