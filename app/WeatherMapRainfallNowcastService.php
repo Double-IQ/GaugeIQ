@@ -230,8 +230,9 @@ final class WeatherMapRainfallNowcastService
         // not observed storm tracking; do not report it when either field is absent.
         $weightedCentroid = static function (array $frame): ?array {
             $sumWeight = 0.0;
-            $sumLat = 0.0;
-            $sumLon = 0.0;
+            $sumX = 0.0;
+            $sumY = 0.0;
+            $sumZ = 0.0;
             foreach (($frame['rain_cells'] ?? []) as $cell) {
                 $rate = (float)($cell['precipitation_mm_per_hour'] ?? 0.0);
                 if ($rate < self::WET_THRESHOLD_MM_PER_HOUR) continue;
@@ -239,12 +240,13 @@ final class WeatherMapRainfallNowcastService
                 $lat = deg2rad((float)$cell['latitude']);
                 $lon = deg2rad((float)$cell['longitude']);
                 $sumWeight += $weight;
-                $sumLat += cos($lat) * cos($lon) * $weight;
-                $sumLon += cos($lat) * sin($lon) * $weight;
+                $sumX += cos($lat) * cos($lon) * $weight;
+                $sumY += cos($lat) * sin($lon) * $weight;
+                $sumZ += sin($lat) * $weight;
             }
             if ($sumWeight <= 0.0) return null;
-            $lat = rad2deg(atan2($sumLat, sqrt($sumLon * $sumLon)));
-            $lon = rad2deg(atan2($sumLon, max(1.0e-12, $sumWeight)));
+            $lat = rad2deg(atan2($sumZ, hypot($sumX, $sumY)));
+            $lon = rad2deg(atan2($sumY, $sumX));
             return ['latitude' => $lat, 'longitude' => $lon];
         };
         $stormMotion = ['status' => 'insufficient_model_signal', 'direction_degrees' => null, 'speed_kmh' => null, 'displacement_km' => null];
