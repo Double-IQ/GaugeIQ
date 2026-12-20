@@ -31,11 +31,11 @@ final class WeatherMapCacheService
                 $type = (string)($countRow['frame_type'] ?? '');
                 if (isset($existingCounts[$type])) $existingCounts[$type] = (int)$countRow['total'];
             }
-            $modelCountQuery = $this->pdo->prepare('SELECT COUNT(*) FROM gaugeiq_weather_map_frames WHERE frame_type = 'past' AND file_url LIKE ?');
+            $modelCountQuery = $this->pdo->prepare("SELECT COUNT(*) FROM gaugeiq_weather_map_frames WHERE frame_type = 'past' AND file_url LIKE ?");
             $modelCountQuery->execute(['https://openmeteo.s3.amazonaws.com/data_spatial/' . self::MODEL_PATH . '/%']);
             $existingModelFrameCount = (int)$modelCountQuery->fetchColumn();
         } catch (Throwable) {
-            $existingCounts = ['past' => 0];
+            $existingCounts = ['past' => 0, 'future' => 0];
             $existingModelFrameCount = 0;
         }
         if ($lastTimestamp !== false && $lastTimestamp > time() - $intervalSeconds &&
