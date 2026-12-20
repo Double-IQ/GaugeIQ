@@ -20,6 +20,22 @@
       "expectedStatus": 200
     },
     {
+      "name": "Latest GaugeIQ release has its verified install package and checksum",
+      "type": "json",
+      "path": "/api/update-check.php",
+      "assertions": [
+        {
+          "path": "latest_version",
+          "op": "exists"
+        },
+        {
+          "path": "package_ready",
+          "op": "equals",
+          "value": true
+        }
+      ]
+    },
+    {
       "name": "Prepared EUMETSAT frames API responds",
       "type": "http",
       "path": "/api/weather-map-frames.php",
@@ -206,6 +222,40 @@
       "name": "Lightning feed health indicator is visible",
       "type": "visible",
       "selector": "#weatherMapLightningHealth"
+    },
+    {
+      "name": "Observed MTG-LI lightning feed is fresh",
+      "type": "json",
+      "path": "/api/weather-map-lightning.php?location_id=1",
+      "assertions": [
+        {
+          "path": "status",
+          "op": "equals",
+          "value": "ok"
+        },
+        {
+          "path": "feed_status",
+          "op": "equals",
+          "value": "online"
+        },
+        {
+          "path": "source_age_seconds",
+          "op": "max",
+          "value": 1800
+        },
+        {
+          "path": "generated_at",
+          "op": "exists"
+        },
+        {
+          "path": "count",
+          "op": "exists"
+        },
+        {
+          "path": "detections",
+          "op": "exists"
+        }
+      ]
     },
     {
       "name": "Satellite map has four real observation frames including the final frame",
