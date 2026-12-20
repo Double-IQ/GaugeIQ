@@ -6,6 +6,8 @@ final class GaugeIQUpdater
     private string $root;
     private string $storage;
     private string $githubToken = '';
+    /** @var resource|null Held for the full lifetime of an update. */
+    private $updateLockHandle = null;
 
     public function __construct(string $root)
     {
@@ -652,24 +654,35 @@ final class GaugeIQUpdater
             throw new RuntimeException('Unable to create the update workspace.');
         }
 
+        // Use an OS-managed advisory lock rather than the lock file's age.
+        // The previous timestamp-based lock could block updates for an hour
+        // after a PHP worker crashed or was terminated. flock() is released
+        // automatically when the process exits, so a stale file is harmless.
         $lock = $this->storage . '/update.lock';
-        if (is_file($lock) && (time() - (int)@filemtime($lock)) < 3600) {
+        $handle = @fopen($lock, 'c+');
+        if ($handle === false) {
+            throw new RuntimeException('Unable to open the GaugeIQ update lock.');
+        }
+        if (!flock($handle, LOCK_EX | LOCK_NB)) {
+            fclose($handle);
             throw new RuntimeException('Another GaugeIQ update is already in progress.');
         }
-        if (is_file($lock)) {
-            @unlink($lock);
-        }
-        $handle = @fopen($lock, 'x');
-        if ($handle === false) {
-            throw new RuntimeException('Unable to lock the GaugeIQ update process.');
-        }
+
+        ftruncate($handle, 0);
+        rewind($handle);
         fwrite($handle, (string)getmypid());
-        fclose($handle);
+        fflush($handle);
+        $this->updateLockHandle = $handle;
     }
 
     private function releaseLock(): void
     {
-        @unlink($this->storage . '/update.lock');
+        if (!is_resource($this->updateLockHandle)) {
+            return;
+        }
+        flock($this->updateLockHandle, LOCK_UN);
+        fclose($this->updateLockHandle);
+        $this->updateLockHandle = null;
     }
 
 
