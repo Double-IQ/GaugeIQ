@@ -76,13 +76,20 @@ jobs:
             if [ -n "$SCRIPT_PATH" ]; then
               SCRIPT="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "$BASE_URL/$SCRIPT_PATH" || true)"
             fi
-          DATA_READY="$(FRAMES="$FRAMES" PREFETCH="$PREFETCH" LIGHTNING="$LIGHTNING" python - <<'PY'
-          import json, os
+          FRAMES_FILE="$(mktemp)"
+          PREFETCH_FILE="$(mktemp)"
+          LIGHTNING_FILE="$(mktemp)"
+          printf '%s' "$FRAMES" > "$FRAMES_FILE"
+          printf '%s' "$PREFETCH" > "$PREFETCH_FILE"
+          printf '%s' "$LIGHTNING" > "$LIGHTNING_FILE"
+          DATA_READY="$(python - "$FRAMES_FILE" "$PREFETCH_FILE" "$LIGHTNING_FILE" <<'PY'
+          import json, sys
           from datetime import datetime, timezone
+          from pathlib import Path
           try:
-              frames = json.loads(os.environ["FRAMES"])
-              prefetch = json.loads(os.environ["PREFETCH"])
-              lightning = json.loads(os.environ["LIGHTNING"])
+              frames = json.loads(Path(sys.argv[1]).read_text())
+              prefetch = json.loads(Path(sys.argv[2]).read_text())
+              lightning = json.loads(Path(sys.argv[3]).read_text())
               age = float(frames["diagnostics"]["latestCommonAgeMinutes"])
               finished = datetime.fromisoformat(prefetch["finished_at"].replace("Z", "+00:00"))
               prefetch_age = (datetime.now(timezone.utc) - finished).total_seconds()
@@ -98,10 +105,11 @@ jobs:
                   and -120 <= lightning_age <= 1800
               )
               print("yes" if ready else "no")
-          except (KeyError, TypeError, ValueError, json.JSONDecodeError):
+          except (KeyError, TypeError, ValueError, json.JSONDecodeError, OSError):
               print("no")
           PY
           )"
+          rm -f "$FRAMES_FILE" "$PREFETCH_FILE" "$LIGHTNING_FILE"
             if grep -q 'id="weatherMapView"' <<< "$PAGE" &&
                grep -q 'id="weatherMapPrecipitationToggle"' <<< "$PAGE" &&
                grep -q 'id="weatherMapLightningToggle"' <<< "$PAGE" &&
