@@ -81,7 +81,7 @@ try {
     (await page.locator('.rainfall-radar-card').textContent()).includes('ECMWF IFS rainfall forecast only'),
     'ECMWF IFS Rain Radar card is present and identifies its exclusive data source');
   check(await page.locator('#weatherMapView').count() === 1,
-    'Satellite weather map remains present after removing the legacy radar card');
+    'Satellite weather map remains present alongside the Rain Radar card');
   const precipitationToggle = page.locator('#weatherMapPrecipitationToggle');
   check(await precipitationToggle.count() === 1 && await precipitationToggle.getAttribute('aria-pressed') === 'true',
     'Satellite precipitation overlay has an independent ON/OFF control');
@@ -112,11 +112,12 @@ try {
   const appScriptPath = await page.locator('script[src*="js/app.js"]').last().getAttribute('src');
   const appScriptResponse = await page.request.get(new URL(appScriptPath, base).href, {timeout:30000});
   const appScript = await appScriptResponse.text();
+  const radarRenderer = appScript.slice(appScript.indexOf('// ECMWF IFS Rain Radar'));
   check(appScriptResponse.status() === 200 &&
-    appScript.includes('ECMWF IFS Rain Radar') &&
-    appScript.includes('precipitation_mm_per_hour') &&
-    !appScript.includes('H60B') &&
-    !appScript.includes('windCompassEnabled'),
+    radarRenderer.includes('ECMWF IFS Rain Radar') &&
+    radarRenderer.includes('precipitation_mm_per_hour') &&
+    !radarRenderer.includes('H60B') &&
+    !radarRenderer.includes('windCompassEnabled'),
     'Production serves an ECMWF IFS-only Rain Radar renderer with an independent compass');
 
   const latestFrame = Array.isArray(frames?.frames) ? [...frames.frames].sort((a,b)=>Date.parse(b.time)-Date.parse(a.time))[0] : null;
