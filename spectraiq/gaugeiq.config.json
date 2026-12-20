@@ -20,6 +20,22 @@
       "expectedStatus": 200
     },
     {
+      "name": "Latest GaugeIQ release has its verified install package and checksum",
+      "type": "json",
+      "path": "/api/update-check.php",
+      "assertions": [
+        {
+          "path": "latest_version",
+          "op": "exists"
+        },
+        {
+          "path": "package_ready",
+          "op": "equals",
+          "value": true
+        }
+      ]
+    },
+    {
       "name": "Prepared EUMETSAT frames API responds",
       "type": "http",
       "path": "/api/weather-map-frames.php",
