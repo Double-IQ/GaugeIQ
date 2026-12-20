@@ -227,8 +227,7 @@ jobs:
                     prefetch: await get('/api/weather-map-prefetch-status.php'),
                     lightning: await get('/api/weather-map-lightning.php?location_id=1'),
                     page: {
-                      map: Boolean(document.querySelector('#weatherMapView')),
-                    })()
+                      map: Boolean(document.querySelector('#weatherMapView'))
                     }
                   };
                 });
@@ -261,7 +260,7 @@ jobs:
                   frameCount: frames.frames?.length,
                   precipitationFrames: frames.frames?.filter(frame => frame.precipitationAvailable === true).length,
                   prefetchStatus: state.prefetch.json?.status,
-                  lightningStatus: state.lightning.json?.feed_status
+                  lightningStatus: state.lightning.json?.feed_status,
                   challenge: !state.update.json || !state.frames.json || !state.h60b.json || !state.prefetch.json || !state.lightning.json
                 })}`);
               } catch (error) {
