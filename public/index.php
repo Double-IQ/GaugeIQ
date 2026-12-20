@@ -1390,6 +1390,21 @@ if ($current && !empty($current['observed_at'])) {
                 <?php endforeach; ?>
             </div>
             <?php endif; ?>
+            </div>
+            <?php if ($radarHasRainForecast): ?>
+            <div class="rainfall-radar-consistency">
+                <span class="rainfall-radar-consistency-dot" data-consistency="<?= htmlspecialchars($consistency, ENT_QUOTES) ?>"></span>
+                <div><strong>Forecast consistency · <?= htmlspecialchars($consistencyLabel, ENT_QUOTES) ?></strong><small>How the rain signal changes between the 3-hour forecast steps — not a probability.</small></div>
+            </div>
+            <?php endif; ?>
+            <p class="rainfall-nowcast-footnote">
+                <?= $nowcastUpdatedAt !== false ? 'ASSESSMENT ' . htmlspecialchars((new DateTimeImmutable('@' . $nowcastUpdatedAt))->setTimezone(new DateTimeZone($dashboardTimezone))->format('H:i'), ENT_QUOTES) . ' · ' : '' ?>
+                ECMWF IFS rainfall forecast only · minimum display threshold 0.2 mm/h
+            </p>
+            </div>
+            <div class="mth-footer radar-card-footer"><span>G-IQ // RADAR-01</span><button type="button" class="mth-compact-toggle radar-compact-toggle" id="radarCompactToggle" aria-expanded="<?= $radarInitiallyCompact ? 'false' : 'true' ?>" aria-controls="rainfallRadarContent" aria-label="<?= $radarInitiallyCompact ? 'Maximise rainfall radar' : 'Minimise rainfall radar' ?>" title="<?= $radarInitiallyCompact ? 'Maximise rainfall radar' : 'Minimise rainfall radar' ?>"><?= $radarInitiallyCompact ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>' : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>' ?></button><span>RAINFALL RADAR</span></div>
+        </article>
+    <?php endif; ?>
 
     <section id="weatherMapView" class="weather-map-dashboard-card card gaugeiq-dashboard-card-shell" aria-labelledby="interactiveWeatherMapsTitle">
         <header class="gaugeiq-weather-map-toolbar">
