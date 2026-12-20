@@ -298,23 +298,10 @@ try {
     // which an exact native grid exists. This prevents a cloud frame from
     // being published with a permanently transparent/missing rain layer.
     if (defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
-        $manifestUrl = 'https://raw.githubusercontent.com/Double-IQ/GaugeIQ/h60b-data/manifest.json';
-        $manifestCurl = curl_init($manifestUrl);
-        curl_setopt_array($manifestCurl, [
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_FOLLOWLOCATION => true,
-            CURLOPT_CONNECTTIMEOUT => 8,
-            CURLOPT_TIMEOUT => 20,
-            CURLOPT_USERAGENT => 'GaugeIQ-H60B-Frame-Selector/1.0',
-            CURLOPT_SSL_VERIFYPEER => true,
-            CURLOPT_SSL_VERIFYHOST => 2,
-        ]);
-        $manifestBody = curl_exec($manifestCurl);
-        $manifestStatus = (int)curl_getinfo($manifestCurl, CURLINFO_RESPONSE_CODE);
-        curl_close($manifestCurl);
-        $nativeManifest = is_string($manifestBody) && $manifestStatus === 200
-            ? json_decode($manifestBody, true)
-            : null;
+        require_once __DIR__ . '/../../app/GitHubH60BDataDownloader.php';
+        $githubToken = (string)($config['github_actions']['token'] ?? '');
+        $manifestBody = GitHubH60BDataDownloader::download('manifest.json', $githubToken);
+        $nativeManifest = is_string($manifestBody) ? json_decode($manifestBody, true) : null;
         $nativeTimes = [];
         foreach (is_array($nativeManifest['frames'] ?? null) ? $nativeManifest['frames'] : [] as $nativeFrame) {
             $nativeTime = (string)($nativeFrame['time'] ?? '');
