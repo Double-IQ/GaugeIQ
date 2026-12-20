@@ -80,7 +80,8 @@ jobs:
         run: |
           node --input-type=module <<'NODE'
           import { chromium } from 'playwright';
-          const base = process.env.GAUGEIQ_BASE_URL.replace(/\/$/, '');
+          let base = String(process.env.GAUGEIQ_BASE_URL || '').trim();
+          while (base.endsWith('/')) base = base.slice(0, -1);
           const browser = await chromium.launch({ headless: true });
           const page = await browser.newPage();
           try {
