@@ -408,8 +408,8 @@ protocolOptions.fileReaderConfig = {
         let precipitationEnabled = true;
         try { precipitationEnabled = localStorage.getItem(precipitationStorageKey) !== '0'; } catch (error) {}
         const lightningStorageKey = 'gaugeiqLightningLayerEnabled';
-        let lightningEnabled = false;
-        try { lightningEnabled = localStorage.getItem(lightningStorageKey) === '1'; } catch (error) {}
+        let lightningEnabled = true;
+        try { lightningEnabled = localStorage.getItem(lightningStorageKey) !== '0'; } catch (error) {}
         let lightningSourceReady = false;
         let lightningDetections = [];
         let lightningRefreshInProgress = false;
@@ -824,7 +824,7 @@ protocolOptions.fileReaderConfig = {
                 : 0;
             const observationDelayed = displayState === 'online' &&
                 latestObservationTimestamp > 0 &&
-                observationAgeMs >= 2 * 60 * 60 * 1000;
+                observationAgeMs >= 45 * 60 * 1000;
             if (observationDelayed) {
                 serverStatus.classList.add('is-delay');
                 serverStatus.textContent = 'DELAY';
@@ -1022,10 +1022,10 @@ protocolOptions.fileReaderConfig = {
                         : delayMinutes + ' min';
                     if (feedDelayLabel) feedDelayLabel.textContent = 'FEED DELAY · ' + delayText;
                     // Re-evaluate against the newest observation, never the older
-                    // frame selected for animation, and schedule the exact two-hour
+                    // frame selected for animation, and schedule the exact 45-minute
                     // transition even while playback is paused.
                     if (observationFreshnessTimer !== null) window.clearTimeout(observationFreshnessTimer);
-                    const remainingFreshMs = Math.max(0, latestFrameTimestamp + (2 * 60 * 60 * 1000) - Date.now());
+                    const remainingFreshMs = Math.max(0, latestFrameTimestamp + (45 * 60 * 1000) - Date.now());
                     observationFreshnessTimer = window.setTimeout(() => {
                         observationFreshnessTimer = null;
                         if (mapTileState === 'online') updateServerStatus('online');
