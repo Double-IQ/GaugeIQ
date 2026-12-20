@@ -1,14 +1,12 @@
 name: Production weather map browser test
 
 on:
-  workflow_run:
-    workflows: ["Publish production release from main"]
-    types: [completed]
+  release:
+    types: [published]
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/production-weather-map-radar-smoke.yml"
       - "tests/production-weather-smoke.mjs"
 
 permissions:
@@ -20,7 +18,6 @@ concurrency:
 
 jobs:
   production-prefetch-diagnostics:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'skipped'
     runs-on: ubuntu-latest
     steps:
       - name: Check out GaugeIQ
@@ -100,7 +97,19 @@ jobs:
                     available: frame.precipitationAvailable,
                     source: frame.precipitationSource
                   }))
-                } : frames
+                } : frames,
+                radar: (() => {
+                  try {
+                    const data = JSON.parse(document.querySelector('#rainfallRadarScanData')?.textContent || 'null');
+                    return data ? {
+                      status: data.status,
+                      progression_start_time: data.progression_start?.time,
+                      progression_end_time: data.progression_end?.time,
+                      progression_start_cells: data.progression_start?.rain_cells?.length ?? 0,
+                      progression_end_cells: data.progression_end?.rain_cells?.length ?? 0
+                    } : null;
+                  } catch { return null; }
+                })()
               };
             });
             console.log(JSON.stringify(diagnostics, null, 2));
@@ -110,7 +119,6 @@ jobs:
           NODE
 
   browser-smoke:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' || github.event.workflow_run.conclusion == 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -207,7 +215,7 @@ jobs:
                   Array.isArray(state.lightning.json?.detections) &&
                   state.lightning.json?.feed_status === 'online' &&
                   state.page.radarData?.status !== 'waiting' &&
-                  state.page.radarData?.current && state.page.radarData?.previous;
+                  state.page.radarData?.progression_start && state.page.radarData?.progression_end;
                 if (ready) {
                   console.log('Production release, ECMWF IFS Rain Radar, satellite map and four prepared EUMETSAT frames are ready.');
                   process.exitCode = 0;
@@ -225,7 +233,7 @@ jobs:
                   prefetchStatus: state.prefetch.json?.status,
                   lightningStatus: state.lightning.json?.feed_status,
                   radarStatus: state.page.radarData?.status,
-                  radarScans: Boolean(state.page.radarData?.current && state.page.radarData?.previous),
+                  radarProgression: Boolean(state.page.radarData?.progression_start && state.page.radarData?.progression_end),
                   challenge: !state.update.json || !state.frames.json || !state.h60b.json || !state.prefetch.json || !state.lightning.json
                 })}`);
               } catch (error) {

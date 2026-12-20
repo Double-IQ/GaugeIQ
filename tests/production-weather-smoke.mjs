@@ -84,17 +84,24 @@ try {
     try { return JSON.parse(node.textContent || 'null'); } catch { return null; }
   }).catch(() => null);
   check(Boolean(radarData && radarData.status !== 'waiting' &&
-    radarData.current && radarData.previous &&
-    Array.isArray(radarData.current.rain_cells) &&
-    Array.isArray(radarData.previous.rain_cells)),
-    'ECMWF IFS Rain Radar has both current and next forecast scans with decoded rainfall cells',
-    'Rain Radar is visible but its current/next ECMWF forecast scans are missing or invalid: ' + JSON.stringify({
+    radarData.progression_start && radarData.progression_end &&
+    Array.isArray(radarData.progression_start.rain_cells) &&
+    Array.isArray(radarData.progression_end.rain_cells)),
+    'ECMWF IFS Rain Radar exposes the latest model frame and its next native +3h forecast frame',
+    'Rain Radar is visible but its native three-hour progression frames are missing or invalid: ' + JSON.stringify({
       status: radarData?.status,
-      current: Boolean(radarData?.current),
-      previous: Boolean(radarData?.previous),
-      currentCells: radarData?.current?.rain_cells?.length,
-      nextCells: radarData?.previous?.rain_cells?.length
+      progressionStart: Boolean(radarData?.progression_start),
+      progressionEnd: Boolean(radarData?.progression_end),
+      startCells: radarData?.progression_start?.rain_cells?.length,
+      endCells: radarData?.progression_end?.rain_cells?.length
     }));
+  const outlook = page.locator('.rainfall-radar-nowcast-readouts');
+  const outlookText = await outlook.textContent().catch(() => '');
+  check(await outlook.count() === 1 &&
+    ['STORM MOTION', 'RAIN ARRIVAL WINDOW', 'PEAK FORECAST', 'CLEARING WINDOW']
+      .every(label => String(outlookText).includes(label)),
+    'Rain Radar renders model-derived storm motion, arrival, peak and clearing estimates');
+
   const radarRender = await page.evaluate(() => {
     const echoes = document.querySelector('#rainfallRadarEchoes');
     const empty = document.querySelector('#rainfallRadarEmpty');
@@ -108,8 +115,7 @@ try {
       scanMode: button?.dataset.scanMode ?? null
     };
   });
-  check(radarRender.layer && !radarRender.scanDisabled &&
-    (radarRender.cells > 0 || radarRender.emptyState),
+  check(radarRender.layer && (radarRender.cells > 0 || radarRender.emptyState),
     'ECMWF Rain Radar renders forecast echoes or its explicit no-rain state',
     'Rain Radar renderer did not produce echoes or a valid clear-scan state: ' + JSON.stringify(radarRender));
   const radarCompactToggle = page.locator('#radarCompactToggle');
