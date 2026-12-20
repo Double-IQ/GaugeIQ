@@ -432,7 +432,7 @@ protocolOptions.fileReaderConfig = {
 
         function applyLightningVisibility() {
             if (!lightningSourceReady) return;
-            ['gaugeiq-lightning-clusters', 'gaugeiq-lightning-points'].forEach(id => {
+            ['gaugeiq-lightning-glow', 'gaugeiq-lightning-clusters', 'gaugeiq-lightning-points'].forEach(id => {
                 if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', lightningEnabled ? 'visible' : 'none');
             });
         }
@@ -497,7 +497,7 @@ protocolOptions.fileReaderConfig = {
 
         function ensureLightningTopmost() {
             if (!lightningEnabled || !lightningSourceReady) return;
-            ['gaugeiq-lightning-clusters', 'gaugeiq-lightning-points'].forEach(id => {
+            ['gaugeiq-lightning-glow', 'gaugeiq-lightning-clusters', 'gaugeiq-lightning-points'].forEach(id => {
                 if (map.getLayer(id)) map.moveLayer(id);
             });
         }
@@ -545,8 +545,23 @@ protocolOptions.fileReaderConfig = {
                 type: 'geojson',
                 data: lightningFeatureCollection(lightningDetections),
                 cluster: true,
-                clusterRadius: 35,
+                clusterRadius: 8,
                 clusterMaxZoom: 4
+            });
+            // Lightning density uses overlapping, fixed-footprint circles.
+            // Strike count changes colour and glow only; it never changes radius.
+            // The soft pink underlay creates the halo around the brightest cores.
+            map.addLayer({
+                id: 'gaugeiq-lightning-glow',
+                type: 'circle',
+                source: 'gaugeiq-lightning-source',
+                filter: ['has', 'point_count'],
+                paint: {
+                    'circle-color': '#FF55C8',
+                    'circle-radius': 17,
+                    'circle-opacity': ['step', ['get', 'point_count'], 0.12, 5, 0.2, 15, 0.32, 40, 0.48, 100, 0.68, 250, 0.82],
+                    'circle-blur': 0.9
+                }
             });
             map.addLayer({
                 id: 'gaugeiq-lightning-clusters',
@@ -554,12 +569,24 @@ protocolOptions.fileReaderConfig = {
                 source: 'gaugeiq-lightning-source',
                 filter: ['has', 'point_count'],
                 paint: {
-                    'circle-color': '#8B35C9',
-                    'circle-radius': ['step', ['get', 'point_count'], 11, 10, 14, 50, 18, 200, 22],
-                    'circle-opacity': 0.88,
-                    'circle-stroke-color': '#E6B8FF',
-                    'circle-stroke-width': 1.2,
-                    'circle-blur': 0.12
+                    'circle-color': ['step', ['get', 'point_count'],
+                        '#7020A8',
+                        5, '#A52AAB',
+                        15, '#D52B9D',
+                        40, '#FF55C8',
+                        100, '#FF9BE8',
+                        250, '#FFFFFF'
+                    ],
+                    'circle-radius': 9,
+                    'circle-opacity': 0.9,
+                    'circle-stroke-color': ['step', ['get', 'point_count'],
+                        '#A52AAB',
+                        40, '#FF55C8',
+                        100, '#FF9BE8',
+                        250, '#FFFFFF'
+                    ],
+                    'circle-stroke-width': 1,
+                    'circle-blur': 0.18
                 }
             });
             map.addLayer({
