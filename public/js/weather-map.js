@@ -309,8 +309,8 @@ protocolOptions.fileReaderConfig = {
                 sources: {},
                 layers: []
             },
-            // Keep the base-map vector tile grid at 256 px rather than MapLibre's
-            // 512 px default. Weather overlays are independent raster sources.
+            // Use the 512 px map tile grid. Weather observation overlays
+            // remain independent raster sources with their own native tile size.
             center: [config.longitude, config.latitude],
             projection: { name: 'mercator' },
             zoom: savedMapZoom,
@@ -1734,7 +1734,7 @@ protocolOptions.fileReaderConfig = {
             map.addSource('gaugeiq-satellite-basemap-2016', {
                 type: 'raster',
                 tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],
-                tileSize: 256,
+                tileSize: 512,
                 maxzoom: 2,
                 attribution: 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)'
             });
