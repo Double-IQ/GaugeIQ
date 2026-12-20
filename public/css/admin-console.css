@@ -21,7 +21,16 @@
 .admin-notice p{margin:5px 0 0;color:var(--muted)}.admin-notice-success{border-color:#86c9a4}.admin-notice-error{border-color:#e5a1a1}
 .admin-panel,.admin-module{position:relative;min-width:0;overflow:hidden;border:1px solid var(--border);border-radius:22px;background:var(--card);color:var(--text);box-shadow:0 8px 30px rgba(17,24,39,.06)}
 .admin-monitor-panel{margin:0 0 16px;padding:22px}
-.admin-panel-heading,.admin-location-monitor-heading{display:flex;align-items:center;justify-content:space-between;gap:14px}
+/* Keep status badges on their own top-right row so they never compress the
+   explanatory copy or force long admin paragraphs into narrow columns. */
+.admin-panel-heading,.admin-location-monitor-heading{
+ display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0
+}
+.admin-panel-heading>.admin-status-pill,
+.admin-location-monitor-heading>.admin-status-pill{
+ order:-1;align-self:flex-end;max-width:100%;white-space:normal;text-align:right
+}
+.admin-panel-heading>div,.admin-location-monitor-heading>div{width:100%;min-width:0}
 .admin-panel-heading h2,.admin-module h2,.admin-updates-copy h2{margin:0;color:var(--text);font-size:22px;letter-spacing:-.02em}
 .admin-panel-heading .admin-muted{margin:5px 0 0}
 .admin-status-pill{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;padding:7px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--muted);font-size:11px;font-weight:800}
@@ -73,7 +82,7 @@
  .admin-header-online{padding:5px 7px;font-size:9px}
  .admin-brand{width:56px;height:56px}.admin-brand img{width:56px;height:56px}.admin-console-heading h1{font-size:23px}.admin-console-heading .admin-kicker{font-size:9px}.admin-user{font-size:11px}
  .admin-console-nav{grid-column:1/-1;flex-direction:row;justify-content:flex-end;min-width:0}.admin-console-link{flex:1;min-height:38px}
- .admin-monitor-panel{padding:17px}.admin-panel-heading{align-items:flex-start}.admin-panel-heading h2{font-size:20px}
+ .admin-monitor-panel{padding:17px}.admin-panel-heading h2{font-size:20px}
  .admin-metrics-grid{gap:7px;margin-top:13px}.admin-metric{padding:11px 9px}.admin-metric>span{font-size:10px}.admin-metric strong{font-size:19px}.admin-metric small{font-size:10px}
  .admin-module-grid{grid-auto-rows:170px;gap:9px}.admin-module{height:170px;min-height:0;padding:14px}.admin-module-icon{width:42px;height:42px;margin-bottom:12px}.admin-module h2{font-size:16px}
  .admin-module-actions{gap:6px}.admin-console-button{width:100%;min-height:38px;padding:9px 11px}
