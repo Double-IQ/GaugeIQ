@@ -1184,6 +1184,15 @@ if ($current && !empty($current['observed_at'])) {
              data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
              data-location-id="<?= $locationId ?>">
         </div>
+        <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles">Tiles: —/—</span><span id="weatherMapPrefetchLabel">Data: —</span></div>
+    </section>
+
+    <section class="weather-map-credits-card weather-map-layer-guide-card" aria-labelledby="weatherMapLayersTitle">
+        <div class="weather-map-credits-heading">
+            <span class="weather-map-credits-kicker">SATELLITE OBSERVATION GUIDE</span>
+            <h2 class="weather-map-credits-title" id="weatherMapLayersTitle">Understanding the Layers</h2>
+        </div>
+        <div class="weather-map-credits-content" id="weatherMapLayersContent">
         <div class="weather-map-legend-panel" aria-label="Map colour scales">
             <div class="weather-map-legend weather-map-lightning-legend">
                 <div class="weather-map-legend-title"><span>⚡</span> OBSERVED LIGHTNING <small>CLUSTER SIZE · STRIKE COUNT</small></div>
@@ -1207,15 +1216,7 @@ if ($current && !empty($current['observed_at'])) {
                 </div>
             </div>
         </div>
-        <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles">Tiles: —/—</span><span id="weatherMapPrefetchLabel">Data: —</span></div>
-    </section>
 
-    <section class="weather-map-credits-card weather-map-layer-guide-card" aria-labelledby="weatherMapLayersTitle">
-        <div class="weather-map-credits-heading">
-            <span class="weather-map-credits-kicker">SATELLITE OBSERVATION GUIDE</span>
-            <h2 class="weather-map-credits-title" id="weatherMapLayersTitle">Understanding the Layers</h2>
-        </div>
-        <div class="weather-map-credits-content" id="weatherMapLayersContent">
             <div class="weather-map-inline-attribution">
                 <p><strong>Cloud layer</strong><br>Shows observed cloud cover captured by the Meteosat satellite. It is an image of atmospheric conditions as detected at the observation time, not a forecast of where clouds will move.</p>
                 <p><strong>Precipitation layer</strong><br>Shows satellite-derived precipitation estimates. The H60B product uses measurements from the satellite's sensors and a retrieval algorithm to estimate rainfall rate. It is not a direct rain-gauge measurement, and estimates can be uncertain—especially over coastlines, beneath thick cloud, or where the product quality is low.</p>
