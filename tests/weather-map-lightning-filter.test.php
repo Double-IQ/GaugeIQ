@@ -8,6 +8,19 @@ $now = new DateTimeImmutable('2026-12-19T06:00:00Z');
 $stamp = static fn(int $offsetSeconds): string => $now->modify(($offsetSeconds >= 0 ? '+' : '') . $offsetSeconds . ' seconds')->format('Y-m-d\TH:i:s\Z');
 $bounds = [20.0, -40.0, 35.0, -25.0];
 
+foreach ([
+    -121 => false,
+    -120 => true,
+    0 => true,
+    1200 => true,
+    1800 => true,
+    1801 => false,
+] as $ageSeconds => $expectedFresh) {
+    if (WeatherMapLightningFilter::isFreshCoverageAge((int)$ageSeconds) !== $expectedFresh) {
+        throw new RuntimeException('Lightning feed freshness window mismatch at ' . $ageSeconds . ' seconds.');
+    }
+}
+
 $items = [
     ['id' => 'inside', 'time' => $stamp(-120), 'latitude' => -32.0, 'longitude' => 27.0],
     ['id' => 'edge-buffer', 'time' => $stamp(-180), 'latitude' => -32.0, 'longitude' => 19.7],
