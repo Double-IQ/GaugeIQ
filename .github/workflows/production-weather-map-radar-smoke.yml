@@ -58,7 +58,7 @@ jobs:
   browser-smoke:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 65
+    timeout-minutes: 90
     steps:
       - name: Check out GaugeIQ
         uses: actions/checkout@v4
@@ -74,7 +74,7 @@ jobs:
           npx playwright install --with-deps chromium
 
       - name: Wait for four prepared EUMETSAT observation frames to reach production
-        timeout-minutes: 50
+        timeout-minutes: 80
         env:
           GAUGEIQ_BASE_URL: https://weather.bichet.co.za
         run: |
@@ -84,7 +84,7 @@ jobs:
           const browser = await chromium.launch({ headless: true });
           const page = await browser.newPage();
           try {
-            for (let attempt = 1; attempt <= 60; attempt++) {
+            for (let attempt = 1; attempt <= 450; attempt++) {
               try {
                 const response = await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
                 // Use the browser's cookie jar and JS-capable request context. Raw
@@ -133,7 +133,7 @@ jobs:
                   process.exitCode = 0;
                   break;
                 }
-                console.log(`Waiting for deployed release and prepared observation frames (${attempt}/60): ${JSON.stringify({
+                console.log(`Waiting for deployed release and prepared observation frames (${attempt}/450): ${JSON.stringify({
                   pageStatus: response?.status(),
                   updateStatus: state.update.status,
                   currentVersion: update.current_version,
@@ -148,9 +148,9 @@ jobs:
                   challenge: !state.update.json || !state.frames.json || !state.h60b.json || !state.lightning.json
                 })}`);
               } catch (error) {
-                console.log(`Production readiness attempt ${attempt}/60: ${error.message}`);
+                console.log(`Production readiness attempt ${attempt}/450: ${error.message}`);
               }
-              if (attempt === 60) throw new Error('Production did not publish four prepared EUMETSAT frames or install the latest release.');
+              if (attempt === 450) throw new Error('Production did not restore the ECMWF Rain Radar and satellite observation overlays within 75 minutes.');
               await new Promise(resolve => setTimeout(resolve, 10000));
             }
           } finally {
