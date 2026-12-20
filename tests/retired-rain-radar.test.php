@@ -22,6 +22,12 @@ assertRetiredRadar(!str_contains($monitor, 'evaluateEcmwfRainfallOutlookAlert'),
 assertRetiredRadar(!is_file($root . '/app/WeatherMapRainfallNowcastService.php'), 'The retired ECMWF nowcast service must be deleted.');
 assertRetiredRadar(!is_file($root . '/cron/check-rainfall-nowcast.php'), 'The retired nowcast diagnostic cron must be deleted.');
 assertRetiredRadar(!is_file($root . '/public/api/rainfall-nowcast-diagnostic.php'), 'The retired radar diagnostic endpoint must be deleted.');
+assertRetiredRadar(!is_file($root . '/app/H60BRainAnalysisService.php'), 'The retired H60B radar analysis service must be deleted.');
+assertRetiredRadar(!is_file($root . '/app/H60BRainIntelligence.php'), 'The retired H60B radar tracking helpers must be deleted.');
+assertRetiredRadar(!is_file($root . '/public/api/h60b-rain-intelligence.php'), 'The retired H60B radar API must be deleted.');
+assertRetiredRadar(!is_file($root . '/cron/check-h60b.php'), 'The retired H60B radar refresh cron must be deleted.');
+assertRetiredRadar(!str_contains($monitor, 'H60BRainAnalysisService') && !str_contains($monitor, 'h60bRefreshLock'), 'The general monitor must not refresh retired H60B radar snapshots.');
+assertRetiredRadar(!str_contains(file_get_contents($root . '/app/H60BNativeGrid.php'), 'nearestWetPixels') && !str_contains(file_get_contents($root . '/app/H60BNativeGrid.php'), 'radar_pixels'), 'The native H60B grid reader must retain only Satellite View tile rendering.');
 
 assertRetiredRadar(str_contains($dashboard, 'weatherMapPrecipitationToggle'), 'Satellite precipitation must retain its independent map control.');
 assertRetiredRadar(str_contains($dashboard, 'weatherMapLightningToggle'), 'Lightning must retain its independent map control.');
