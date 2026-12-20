@@ -7,11 +7,16 @@ $source = file_get_contents($script);
 if (!is_string($source)) {
     throw new RuntimeException('Could not read the EUMETSAT prefetch script.');
 }
-preg_match_all("/require_once __DIR__ \\. '([^']+)'/", $source, $matches);
+$bootstrapEnd = strpos($source, '$pdo =');
+if ($bootstrapEnd === false) {
+    throw new RuntimeException('Could not locate the EUMETSAT prefetch bootstrap boundary.');
+}
+$bootstrap = substr($source, 0, $bootstrapEnd);
+preg_match_all("/require_once __DIR__ \\. '([^']+)'/", $bootstrap, $matches);
 foreach ($matches[1] ?? [] as $relativePath) {
     $dependency = dirname($script) . '/' . $relativePath;
     if (!is_file($dependency)) {
-        throw new RuntimeException('EUMETSAT prefetch dependency is missing: ' . $relativePath);
+        throw new RuntimeException('EUMETSAT prefetch bootstrap dependency is missing: ' . $relativePath);
     }
 }
-echo "EUMETSAT prefetch dependencies are present.\\n";
+echo "EUMETSAT prefetch bootstrap dependencies are present.\\n";
