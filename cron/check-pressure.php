@@ -99,7 +99,7 @@ if (!is_resource($h60bRefreshLock) || !flock($h60bRefreshLock, LOCK_EX | LOCK_NB
 try {
     $weatherMapCache = new WeatherMapCacheService($pdo, $config);
     if ($weatherMapCache->refreshScheduleIfDue(3600)) {
-        echo "Weather-map frame schedule refreshed (3 past + 3 future).\n";
+        echo "Weather-map frame schedule refreshed (4 past observations).\n";
     }
     $prefetchResult = $weatherMapCache->prefetchRegionalFramesIfDue(3600);
     if (!$prefetchResult['skipped']) {
