@@ -7630,8 +7630,8 @@ body.gaugeiq-menu-open{overflow:hidden}
 .weather-map-dashboard-card .weather-map-frame-info>span:last-child{text-align:right}
 .weather-map-legend-panel{
   display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;
-  padding:11px 12px 10px;background:rgba(4,15,34,.62);
-  border-top:1px solid rgba(104,163,218,.18);
+  margin:0 0 14px;padding:0 0 14px;
+  background:transparent;border:0;border-bottom:1px solid rgba(104,163,218,.18);
 }
 .weather-map-legend{min-width:0}
 .weather-map-legend-title{
