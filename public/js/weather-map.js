@@ -382,6 +382,7 @@ protocolOptions.fileReaderConfig = {
         let activeSources = [];
         let activeLayers = [];
         let activeLayerOpacities = [];
+        let activeLayerVariables = [];
         let animationSources = [];
         let animationLayers = [];
         let animationFrames = [];
@@ -402,6 +403,10 @@ protocolOptions.fileReaderConfig = {
         // MTG-LI detections are an independent overlay and health channel.
         const lightningToggle = document.getElementById('weatherMapLightningToggle');
         const lightningHealth = document.getElementById('weatherMapLightningHealth');
+        const precipitationToggle = document.getElementById('weatherMapPrecipitationToggle');
+        const precipitationStorageKey = 'gaugeiqPrecipitationLayerEnabled';
+        let precipitationEnabled = true;
+        try { precipitationEnabled = localStorage.getItem(precipitationStorageKey) !== '0'; } catch (error) {}
         const lightningStorageKey = 'gaugeiqLightningLayerEnabled';
         let lightningEnabled = false;
         try { lightningEnabled = localStorage.getItem(lightningStorageKey) === '1'; } catch (error) {}
@@ -736,6 +741,34 @@ protocolOptions.fileReaderConfig = {
             });
         }
 
+        function updatePrecipitationVisibility() {
+            if (precipitationToggle) {
+                precipitationToggle.setAttribute('aria-pressed', precipitationEnabled ? 'true' : 'false');
+                precipitationToggle.setAttribute('aria-label', (precipitationEnabled ? 'Hide' : 'Show') + ' satellite precipitation layer');
+                const state = precipitationToggle.querySelector('.gaugeiq-precipitation-toggle-state');
+                if (state) state.textContent = precipitationEnabled ? 'ON' : 'OFF';
+            }
+            activeLayers.forEach((id, index) => {
+                if (activeLayerVariables[index] !== 'precipitation' || !map.getLayer(id)) return;
+                map.setPaintProperty(id, 'raster-opacity',
+                    precipitationEnabled ? (activeLayerOpacities[index] ?? 1) : 0);
+            });
+            animationLayers.forEach(item => {
+                if (item.variable !== 'precipitation' || !map.getLayer(item.id)) return;
+                map.setPaintProperty(item.id, 'raster-opacity',
+                    precipitationEnabled ? (item.currentOpacity ?? 0) : 0);
+            });
+        }
+
+        if (precipitationToggle) {
+            precipitationToggle.addEventListener('click', () => {
+                precipitationEnabled = !precipitationEnabled;
+                try { localStorage.setItem(precipitationStorageKey, precipitationEnabled ? '1' : '0'); } catch (error) {}
+                updatePrecipitationVisibility();
+            });
+        }
+        updatePrecipitationVisibility();
+
         function updateServerStatus(state) {
             if (!serverStatus) return;
             mapTileState = state;
@@ -912,7 +945,8 @@ protocolOptions.fileReaderConfig = {
             animationCurrentFrame = 0;
             if (map.isStyleLoaded()) {
                 activeLayers.forEach((id, index) => {
-                    if (map.getLayer(id)) map.setPaintProperty(id, 'raster-opacity', activeLayerOpacities[index] ?? 1);
+                    if (map.getLayer(id)) map.setPaintProperty(id, 'raster-opacity',
+                        activeLayerVariables[index] === 'precipitation' && !precipitationEnabled ? 0 : (activeLayerOpacities[index] ?? 1));
                 });
             }
             animationToggle.disabled = false;
@@ -1020,7 +1054,9 @@ protocolOptions.fileReaderConfig = {
             animationLayers.forEach(item => {
                 if (!map.getLayer(item.id)) return;
                 const visible = blendIds ? blendIds.has(item.frameId) : item.frameId === frame.id;
-                map.setPaintProperty(item.id, 'raster-opacity', visible ? item.opacity * (blendIds ? 0.5 : 1) : 0);
+                item.currentOpacity = visible ? item.opacity * (blendIds ? 0.5 : 1) : 0;
+                map.setPaintProperty(item.id, 'raster-opacity',
+                    item.variable === 'precipitation' && !precipitationEnabled ? 0 : item.currentOpacity);
             });
             updateFrameLabel(index);
         }
@@ -1384,14 +1420,14 @@ protocolOptions.fileReaderConfig = {
                             type: 'raster',
                             source: sourceId,
                             paint: {
-                                'raster-opacity': 0.001,
+                                'raster-opacity': item.variable === 'precipitation' && !precipitationEnabled ? 0 : 0.001,
                                 'raster-opacity-transition': { duration: 0, delay: 0 }
                             }
                         });
 
                         animationSources.push(sourceId);
                         frame.sourceIds.push(sourceId);
-                        animationLayers.push({ id: layerId, frameId: frame.id, opacity: item.opacity });
+                        animationLayers.push({ id: layerId, frameId: frame.id, opacity: item.opacity, variable: item.variable, currentOpacity: 0.001 });
                         frame.layerIds.push(layerId);
                     });
                     ensureLightningTopmost();
@@ -1576,7 +1612,7 @@ protocolOptions.fileReaderConfig = {
                     id: layerId,
                     type: 'raster',
                     source: sourceId,
-                    paint: { 'raster-opacity': item.opacity * opacityScale }
+                    paint: { 'raster-opacity': item.variable === 'precipitation' && !precipitationEnabled ? 0 : item.opacity * opacityScale }
                 });
                 sourceIds.push(sourceId);
                 layerIds.push(layerId);
@@ -1622,6 +1658,7 @@ protocolOptions.fileReaderConfig = {
             activeSources = [];
             activeLayers = [];
             activeLayerOpacities = [];
+            activeLayerVariables = [];
 
             const variables = weatherVariables(selection);
             const isCombined = selection === 'precipitation_cloud_cover';
@@ -1664,6 +1701,7 @@ protocolOptions.fileReaderConfig = {
                         activeSources = cached.sourceIds;
                         activeLayers = cached.layerIds;
                         activeLayerOpacities = variables.map(item => item.opacity);
+                        activeLayerVariables = variables.map(item => item.variable);
                         const ageHours = Math.max(0, Math.floor((Date.now() - savedSnapshot.savedAt) / 3600000));
                         const ageLabel = ageHours < 1 ? 'less than an hour old'
                             : ageHours < 24 ? ageHours + ' hours old'
@@ -1678,11 +1716,13 @@ protocolOptions.fileReaderConfig = {
                         activeSources = latest.sourceIds;
                         activeLayers = latest.layerIds;
                         activeLayerOpacities = variables.map(item => item.opacity);
+                        activeLayerVariables = variables.map(item => item.variable);
                     }
 
                     waitForWeatherSources(latest.sourceIds, token, () => {
                         latest.layerIds.forEach((id, index) => {
-                            if (map.getLayer(id)) map.setPaintProperty(id, 'raster-opacity', variables[index].opacity);
+                            if (map.getLayer(id)) map.setPaintProperty(id, 'raster-opacity',
+                                variables[index].variable === 'precipitation' && !precipitationEnabled ? 0 : variables[index].opacity);
                         });
 
                         if (snapshotMatchesLatest) {
@@ -1695,6 +1735,7 @@ protocolOptions.fileReaderConfig = {
                             activeSources = latest.sourceIds;
                             activeLayers = latest.layerIds;
                             activeLayerOpacities = variables.map(item => item.opacity);
+                            activeLayerVariables = variables.map(item => item.variable);
                         }
 
                         if (isCombined) {
