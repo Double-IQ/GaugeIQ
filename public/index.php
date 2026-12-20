@@ -1356,10 +1356,10 @@ if ($current && !empty($current['observed_at'])) {
                         <div class="rainfall-radar-progression-heading"><strong>3-HOUR FORECAST MOVEMENT</strong><span id="rainfallRadarProgressionTime">MODEL STEP 0</span></div>
                         <div class="rainfall-radar-progression-controls">
                             <button type="button" id="rainfallRadarPlayButton" aria-pressed="false" disabled>PLAY</button>
-                            <input type="range" id="rainfallRadarProgressionSlider" min="0" max="180" step="1" value="0" aria-label="Move through the next three hours of the ECMWF rainfall forecast" disabled>
+                            <input type="range" id="rainfallRadarProgressionSlider" min="0" max="1" step="1" value="0" aria-label="Select one of the two available ECMWF model forecast steps" disabled>
                         </div>
-                        <div class="rainfall-radar-progression-labels"><span>START</span><span>+1H</span><span>+2H</span><span>+3H</span></div>
-                        <p>Spatial rainfall field evolves between the latest ECMWF model step and its three-hour forecast step.</p>
+                        <div class="rainfall-radar-progression-labels"><span>LATEST MODEL STEP</span><span>NEXT +3H MODEL STEP</span></div>
+                        <p>Discrete ECMWF IFS source frames only. No interpolated or synthetic rainfall positions.</p>
                     </div>
                 </div>
                 <div class="rainfall-radar-readouts">
