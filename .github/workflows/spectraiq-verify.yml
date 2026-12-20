@@ -90,14 +90,18 @@ jobs:
               frames = json.loads(Path(sys.argv[1]).read_text())
               prefetch = json.loads(Path(sys.argv[2]).read_text())
               lightning = json.loads(Path(sys.argv[3]).read_text())
+              now = datetime.now(timezone.utc)
               age = float(frames["diagnostics"]["latestCommonAgeMinutes"])
+              frame_time = datetime.fromisoformat(frames["frames"][0]["time"].replace("Z", "+00:00"))
+              frame_age = (now - frame_time).total_seconds()
               finished = datetime.fromisoformat(prefetch["finished_at"].replace("Z", "+00:00"))
-              prefetch_age = (datetime.now(timezone.utc) - finished).total_seconds()
+              prefetch_age = (now - finished).total_seconds()
               lightning_age = float(lightning["source_age_seconds"])
               ready = (
                   len(frames["frames"]) == 4
                   and all(frame.get("precipitationAvailable") is True for frame in frames["frames"])
-                  and age <= 45
+                  and age <= 35
+                  and -120 <= frame_age <= 2100
                   and prefetch.get("status") == "complete"
                   and 0 <= prefetch_age <= 3600
                   and lightning.get("status") == "ok"
