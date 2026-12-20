@@ -82,9 +82,9 @@ jobs:
           for attempt in {1..60}; do
             PAGE="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$GAUGEIQ_BASE_URL/" || true)"
             FRAMES="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$GAUGEIQ_BASE_URL/api/weather-map-frames.php?location_id=1" || true)"
-            if grep -q 'GAUGEIQ RAIN RADAR' <<< "$PAGE" &&
+            if ! grep -q 'GAUGEIQ RAIN RADAR' <<< "$PAGE" &&
               jq -e '.source == "EUMETSAT" and .sourceMode == "prepared-cache" and (.frames | length) == 4 and all(.frames[0:4][]; .type == "past" and .serverProxy == true)' <<< "$FRAMES" >/dev/null; then
-              echo "Production has four prepared EUMETSAT observation frames; continuing to test native NetCDF and precipitation tiles independently."
+              echo "Production has four prepared EUMETSAT observation frames and no obsolete Rain Radar card; continuing with satellite-map tests."
               exit 0
             fi
             echo "Waiting for four prepared EUMETSAT observation frames ($attempt/60)..."
