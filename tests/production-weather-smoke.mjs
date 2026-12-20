@@ -152,9 +152,11 @@ try {
   const pngTiles=tileResponses.filter(t=>t.status===200&&t.contentType.toLowerCase().includes('image/png')&&t.method==='GET'&&t.z==='2');
   const products=new Set(pngTiles.map(t=>t.variable));
   check(products.has('cloud_cover')&&products.has('precipitation'),'Browser downloads actual cloud and precipitation PNG tiles at zoom 2');
-  const detailedBasemapTiles = basemapResponses.filter(tile => tile.status === 200 &&
-    tile.contentType.toLowerCase().includes('image/jpeg') &&
-    /\\/3\\/\\d+\\/\\d+\\.jpg(?:\\?|$)/.test(new URL(tile.url).pathname));
+  const detailedBasemapTiles = basemapResponses.filter(tile => {
+    const pathParts = new URL(tile.url).pathname.split('/').filter(Boolean);
+    return tile.status === 200 && tile.contentType.toLowerCase().includes('image/jpeg') &&
+      pathParts.at(-3) === '3' && /^\\d+$/.test(pathParts.at(-2)) && /^\\d+\\.jpg$/.test(pathParts.at(-1));
+  });
   check(detailedBasemapTiles.length > 0,
     'Basemap downloads native EOx z3 imagery at fixed display zoom 2',
     'No successful native EOx z3 basemap tile was observed: ' + JSON.stringify(basemapResponses.slice(0, 8)));
