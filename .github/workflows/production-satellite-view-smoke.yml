@@ -1,4 +1,4 @@
-name: Production weather map browser test
+name: Production Satellite View browser test
 
 on:
   release:
@@ -10,6 +10,7 @@ on:
   push:
     branches: [main]
     paths:
+      - ".github/workflows/production-satellite-view-smoke.yml"
       - "tests/production-weather-smoke.mjs"
 
 permissions:
@@ -129,23 +130,8 @@ jobs:
                     source: frame.precipitationSource
                   }))
                 } : frames,
-                radar: (() => {
-                  try {
-                    const data = JSON.parse(document.querySelector('#rainfallRadarScanData')?.textContent || 'null');
-                    return data ? {
-                      status: data.status,
-                      progression_start_time: data.progression_start?.time,
-                      progression_end_time: data.progression_end?.time,
-                      progression_start_cells: data.progression_start?.rain_cells?.length ?? 0,
-                      progression_end_cells: data.progression_end?.rain_cells?.length ?? 0,
-                      progression_start_present: Boolean(data.progression_start),
-                      progression_end_present: Boolean(data.progression_end)
-                    } : null;
-                  } catch { return null; }
-                })(),
                 page: {
-                  map_present: Boolean(document.querySelector('#weatherMapView')),
-                  radar_present: document.body.innerText.includes('GAUGEIQ RAIN RADAR')
+                  map_present: Boolean(document.querySelector('#weatherMapView'))
                 },
                 readiness: {
                   release: Boolean(update.data && update.data.current_version === update.data.latest_version &&
@@ -156,9 +142,7 @@ jobs:
                       frame.type === 'past' && frame.serverProxy === true &&
                       frame.precipitationAvailable === true && frame.precipitationSource === 'H60B native NetCDF')),
                   prefetch: prefetch.data?.status === 'complete',
-                  lightning: Boolean(lightning.data?.feed_status === 'online' && Array.isArray(lightning.data?.detections)),
-                  radar: Boolean(document.querySelector('#rainfallRadarScanData') &&
-                    (() => { try { const data = JSON.parse(document.querySelector('#rainfallRadarScanData').textContent || 'null'); return data?.status !== 'waiting' && data?.progression_start && data?.progression_end; } catch { return false; } })())
+                  lightning: Boolean(lightning.data?.feed_status === 'online' && Array.isArray(lightning.data?.detections)) 
                 }
               };
             });
@@ -243,12 +227,7 @@ jobs:
                     prefetch: await get('/api/weather-map-prefetch-status.php'),
                     lightning: await get('/api/weather-map-lightning.php?location_id=1'),
                     page: {
-                      map: Boolean(document.querySelector('#weatherMapView')),
-                      radar: document.body.innerText.includes('GAUGEIQ RAIN RADAR'),
-                      radarData: (() => {
-                        try { return JSON.parse(document.querySelector('#rainfallRadarScanData')?.textContent || 'null'); }
-                        catch { return null; }
-                      })()
+                      map: Boolean(document.querySelector('#weatherMapView'))
                     }
                   };
                 });
@@ -258,18 +237,16 @@ jobs:
                   update.current_version === expectedVersion &&
                   update.latest_version === expectedVersion &&
                   update.update_available === false &&
-                  state.page.map && state.page.radar &&
+                  state.page.map &&
                   frames.source === 'EUMETSAT' && frames.sourceMode === 'prepared-cache' &&
                   Array.isArray(frames.frames) && frames.frames.length === 4 &&
                   frames.frames.every(frame => frame.type === 'past' && frame.serverProxy === true &&
                     frame.precipitationAvailable === true && frame.precipitationSource === 'H60B native NetCDF') &&
                   state.prefetch.json?.status === 'complete' &&
                   Array.isArray(state.lightning.json?.detections) &&
-                  state.lightning.json?.feed_status === 'online' &&
-                  state.page.radarData?.status !== 'waiting' &&
-                  state.page.radarData?.progression_start && state.page.radarData?.progression_end;
+                  state.lightning.json?.feed_status === 'online';
                 if (ready) {
-                  console.log('Production release, ECMWF IFS Rain Radar, satellite map and four prepared EUMETSAT frames are ready.');
+                  console.log('Production release, Satellite View and four prepared EUMETSAT observation frames are ready.');
                   process.exitCode = 0;
                   break;
                 }
@@ -284,14 +261,12 @@ jobs:
                   precipitationFrames: frames.frames?.filter(frame => frame.precipitationAvailable === true).length,
                   prefetchStatus: state.prefetch.json?.status,
                   lightningStatus: state.lightning.json?.feed_status,
-                  radarStatus: state.page.radarData?.status,
-                  radarProgression: Boolean(state.page.radarData?.progression_start && state.page.radarData?.progression_end),
                   challenge: !state.update.json || !state.frames.json || !state.h60b.json || !state.prefetch.json || !state.lightning.json
                 })}`);
               } catch (error) {
                 console.log(`Production readiness attempt ${attempt}/450: ${error.message}`);
               }
-              if (attempt === 450) throw new Error('Production did not restore the ECMWF Rain Radar and satellite observation overlays within 75 minutes.');
+              if (attempt === 450) throw new Error('Production did not restore Satellite View and its observation overlays within 75 minutes.');
               await new Promise(resolve => setTimeout(resolve, 10000));
             }
           } finally {

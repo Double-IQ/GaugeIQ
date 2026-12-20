@@ -30,6 +30,8 @@ $db = new Database($config);
 $pdo = $db->pdo();
 migrateDatabase($pdo);
 
+ // Remove stored payloads and alert settings belonging to the retired standalone Rain Radar.
+$pdo->exec("DELETE FROM gaugeiq_settings WHERE `key` LIKE 'weather_map_rainfall_nowcast%' OR `key` LIKE 'ecmwf_rainfall_alert_%'");
 // Remove snapshots written by the retired multi-source rain-confirmation engine.
 $pdo->exec("DELETE FROM gaugeiq_settings WHERE `key` IN ('rain_confirmation', 'rain_confirmation_location_2')");
 
@@ -55,7 +57,6 @@ foreach ($moonTideLocations as $moonTideLocationId) {
 }
 require_once __DIR__ . '/../app/H60BRainAnalysisService.php';
 require_once __DIR__ . '/../app/GitHubActionsScheduler.php';
-require_once __DIR__ . '/../app/WeatherMapRainfallNowcastService.php';
 $secondLocationEnabled = getGaugeIqSetting($pdo, 'second_location_enabled', '0') === '1';
 $monitorLocationIds = $secondLocationEnabled ? [1, 2] : [1];
 
@@ -100,7 +101,7 @@ if (!is_resource($h60bRefreshLock) || !flock($h60bRefreshLock, LOCK_EX | LOCK_NB
 try {
     $weatherMapCache = new WeatherMapCacheService($pdo, $config);
     if ($weatherMapCache->refreshScheduleIfDue(3600)) {
-        echo "Weather-map frame schedule refreshed (3 past + 3 future).\n";
+        echo "Weather-map frame schedule refreshed (4 past observations).\n";
     }
     $prefetchResult = $weatherMapCache->prefetchRegionalFramesIfDue(3600);
     if (!$prefetchResult['skipped']) {
@@ -134,31 +135,6 @@ try {
 // EUMETSAT observation frames are prepared by their own scheduled CLI job.
 // Keeping this network/image-processing workload out of the monitoring process
 // prevents satellite prefetch from delaying ordinary pressure and alert checks.
-
-foreach ($monitorLocationIds as $nowcastLocationId) {
-    try {
-        $rainfallNowcast = new WeatherMapRainfallNowcastService($pdo, $config, $nowcastLocationId);
-        $nowcastResult = $rainfallNowcast->refreshIfDue(3600);
-        if (!$nowcastResult['skipped']) {
-            $nowcastPayload = $nowcastResult['payload'] ?? [];
-            $encoding = is_array($nowcastPayload['encoding'] ?? null) ? $nowcastPayload['encoding'] : [];
-            echo sprintf(
-                "ECMWF rainfall outlook (Location %d): %s [frames=%d, cells=%d, type=%d, compression=%d, scale=%s, offset=%s]\n",
-                $nowcastLocationId,
-                (string)$nowcastResult['message'],
-                count($nowcastPayload['frames'] ?? []),
-                (int)($nowcastPayload['grid_cells_sampled'] ?? 0),
-                (int)($encoding['data_type'] ?? -1),
-                (int)($encoding['compression_type'] ?? -1),
-                (string)($encoding['scale_factor'] ?? 'n/a'),
-                (string)($encoding['add_offset'] ?? 'n/a')
-            );
-        }
-    } catch (Throwable $nowcastError) {
-        error_log('GaugeIQ ECMWF rainfall outlook failed for Location ' . $nowcastLocationId . ': ' . $nowcastError->getMessage());
-        fwrite(STDERR, "ECMWF rainfall outlook unavailable for Location {$nowcastLocationId} (monitoring continues): " . $nowcastError->getMessage() . "\n");
-    }
-}
 
 // GitHub's native scheduled events are currently unreliable. When a
 // fine-grained Actions token is configured, use this existing monitor cycle
@@ -375,83 +351,6 @@ function evaluateDailyForecastAlert(PDO $pdo, array $config, array $current, int
     }
 }
 
-function evaluateEcmwfRainfallOutlookAlert(PDO $pdo, array $config, int $locationId = 1): void
-{
-    if (getGaugeIqSetting($pdo, gaugeIqLocationSettingKey('ecmwf_rainfall_alert_enabled', $locationId), '0') !== '1') {
-        return;
-    }
-
-    $radiusKm = (int)getGaugeIqSetting($pdo, gaugeIqLocationSettingKey('ecmwf_rainfall_alert_radius_km', $locationId), '50');
-    if (!in_array($radiusKm, [15, 50, 100], true)) $radiusKm = 50;
-
-    $json = getGaugeIqSetting($pdo, gaugeIqLocationSettingKey('weather_map_rainfall_nowcast', $locationId), '');
-    $payload = is_string($json) && $json !== '' ? json_decode($json, true) : null;
-    if (!is_array($payload)) return;
-
-    $updatedAt = strtotime((string)($payload['updated_at'] ?? ''));
-    if ($updatedAt === false || $updatedAt < time() - 3 * 3600) return;
-
-    $candidates = [];
-    foreach (($payload['frames'] ?? []) as $frame) {
-        if (!is_array($frame) || !is_numeric($frame['nearest_rain_km'] ?? null)) continue;
-        $distance = (float)$frame['nearest_rain_km'];
-        if ($distance <= $radiusKm) {
-            $frameTime = strtotime((string)($frame['time'] ?? ''));
-            if ($frameTime !== false) $candidates[] = ['time' => $frameTime, 'distance' => $distance];
-        }
-    }
-    if ($candidates === []) return;
-
-    usort($candidates, static fn(array $a, array $b): int => $a['time'] <=> $b['time']);
-    $target = $candidates[0];
-    $lastSent = strtotime(getGaugeIqSetting($pdo, gaugeIqLocationSettingKey('ecmwf_rainfall_alert_last_sent_at', $locationId), ''));
-    if ($lastSent !== false && $lastSent >= time() - 3 * 3600) return;
-
-    try {
-        $timezoneName = getGaugeIqSetting($pdo, 'location_timezone' . ($locationId === 2 ? '_location_2' : ''), (string)($config['app']['timezone'] ?? 'UTC'));
-        $timezone = new DateTimeZone($timezoneName);
-    } catch (Throwable) {
-        $timezone = new DateTimeZone('UTC');
-    }
-    $locationName = $locationId === 2
-        ? getGaugeIqSetting($pdo, 'second_location_name', 'Location 2')
-        : getGaugeIqSetting($pdo, 'location_name', (string)($config['pressure']['location_name'] ?? 'your location'));
-    $forecastTime = (new DateTimeImmutable('@' . $target['time']))->setTimezone($timezone)->format('H:i');
-    $message = sprintf(
-        'ECMWF IFS forecasts rain within %d km of %s around %s. The nearest forecast rain is approximately %.0f km away. This is model guidance, not live radar.',
-        $radiusKm,
-        $locationName !== '' ? $locationName : 'your location',
-        $forecastTime,
-        $target['distance']
-    );
-
-    try {
-        $push = new PushService($config, $pdo);
-        $result = $push->sendDetailed(
-            'GaugeIQ rainfall outlook',
-            $message,
-            rtrim((string)$config['app']['base_url'], '/') . '/?location=' . $locationId
-        );
-        $sent = (int)($result['sent'] ?? 0);
-        $subscriptions = (int)($result['subscriptions'] ?? 0);
-        if ($sent > 0) {
-            setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('ecmwf_rainfall_alert_last_sent_at', $locationId), gmdate('c'));
-            setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('ecmwf_rainfall_alert_last_status', $locationId), 'Sent to ' . $sent . ' device(s): rain forecast within ' . $radiusKm . ' km around ' . $forecastTime . '.');
-            setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('ecmwf_rainfall_alert_last_error', $locationId), '');
-            printf("ECMWF rainfall alert: sent to %d device(s).\n", $sent);
-        } else {
-            $status = $subscriptions === 0
-                ? 'Rainfall condition matched, but no devices are subscribed.'
-                : 'Rainfall condition matched, but push delivery failed.';
-            setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('ecmwf_rainfall_alert_last_status', $locationId), $status);
-            printf("ECMWF rainfall alert: %s\n", $status);
-        }
-    } catch (Throwable $error) {
-        setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('ecmwf_rainfall_alert_last_error', $locationId), $error->getMessage());
-        error_log('GaugeIQ ECMWF rainfall alert failed: ' . $error->getMessage());
-    }
-}
-
 // Each location has its own hourly observations, backfill status, baseline,
 // alert rules and notification state. A failure at one location must not stop
 // the other location from being checked.
@@ -502,7 +401,6 @@ foreach ($monitorLocationIds as $locationId) {
         setGaugeIqStatus($pdo, 'monitor_last_error' . $statusSuffix, '');
 
         evaluateDailyForecastAlert($pdo, $config, $current, $locationId);
-        evaluateEcmwfRainfallOutlookAlert($pdo, $config, $locationId);
 
         $lookbackHours = max(1, min(168, (int)getGaugeIqSetting($pdo, gaugeIqLocationSettingKey('alert_lookback_hours', $locationId), '3')));
         $baseline = null;
