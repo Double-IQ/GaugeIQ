@@ -44,7 +44,7 @@ jobs:
           const browser = await chromium.launch({ headless: true });
           const page = await browser.newPage();
           try {
-            await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+            const navigationResponse = await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
             await page.waitForSelector('#weatherMapView', { timeout: 30000 }).catch(() => {});
             const diagnostics = await page.evaluate(async () => {
               const get = async path => {
@@ -106,13 +106,32 @@ jobs:
                       progression_start_time: data.progression_start?.time,
                       progression_end_time: data.progression_end?.time,
                       progression_start_cells: data.progression_start?.rain_cells?.length ?? 0,
-                      progression_end_cells: data.progression_end?.rain_cells?.length ?? 0
+                      progression_end_cells: data.progression_end?.rain_cells?.length ?? 0,
+                      progression_start_present: Boolean(data.progression_start),
+                      progression_end_present: Boolean(data.progression_end)
                     } : null;
                   } catch { return null; }
-                })()
+                })(),
+                page: {
+                  map_present: Boolean(document.querySelector('#weatherMapView')),
+                  radar_present: document.body.innerText.includes('GAUGEIQ RAIN RADAR')
+                },
+                readiness: {
+                  release: Boolean(update.data && update.data.current_version === update.data.latest_version &&
+                    update.data.update_available === false),
+                  frames: Boolean(frames.data && frames.data.source === 'EUMETSAT' &&
+                    frames.data.sourceMode === 'prepared-cache' && Array.isArray(frames.data.frames) &&
+                    frames.data.frames.length === 4 && frames.data.frames.every(frame =>
+                      frame.type === 'past' && frame.serverProxy === true &&
+                      frame.precipitationAvailable === true && frame.precipitationSource === 'H60B native NetCDF')),
+                  prefetch: prefetch.data?.status === 'complete',
+                  lightning: Boolean(lightning.data?.feed_status === 'online' && Array.isArray(lightning.data?.detections)),
+                  radar: Boolean(document.querySelector('#rainfallRadarScanData') &&
+                    (() => { try { const data = JSON.parse(document.querySelector('#rainfallRadarScanData').textContent || 'null'); return data?.status !== 'waiting' && data?.progression_start && data?.progression_end; } catch { return false; } })())
+                }
               };
             });
-            console.log(JSON.stringify(diagnostics, null, 2));
+            console.log(JSON.stringify({navigation_status: navigationResponse?.status(), ...diagnostics}, null, 2));
           } finally {
             await browser.close();
           }
