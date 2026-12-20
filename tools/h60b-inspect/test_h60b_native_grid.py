@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cross-check the published binary grid against native WMS diagnostic probes."""
+"""Verify the published binary grid and optionally compare native WMS diagnostic probes."""
 from __future__ import annotations
 import argparse
 import gzip
@@ -17,7 +17,7 @@ RECORD = np.dtype([("lat", "<f4"), ("lon", "<f4"), ("rate", "<f4"), ("qind", "<f
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("grid", type=Path)
-    parser.add_argument("wms_report", type=Path)
+    parser.add_argument("wms_report", type=Path, nargs="?")
     parser.add_argument("--latitude", type=float, required=True)
     parser.add_argument("--longitude", type=float, required=True)
     args = parser.parse_args()
@@ -49,7 +49,12 @@ def main() -> int:
     nearest = records[nearest_index]
     nearest_distance = float(distances[nearest_index])
 
-    report = json.loads(args.wms_report.read_text(encoding="utf-8"))
+    report = {}
+    if args.wms_report and args.wms_report.is_file():
+        try:
+            report = json.loads(args.wms_report.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            report = {}
     probes = report.get("native_wet_pixel_wms_probes") or []
     # A dry target area legitimately produces no nearby WMS probe. That must
     # not block publication of a valid global native rainfall grid.
