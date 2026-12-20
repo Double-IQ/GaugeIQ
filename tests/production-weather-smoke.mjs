@@ -95,6 +95,12 @@ try {
       startCells: radarData?.progression_start?.rain_cells?.length,
       endCells: radarData?.progression_end?.rain_cells?.length
     }));
+  const progressionStartTime = Date.parse(String(radarData?.progression_start?.time || ''));
+  const progressionEndTime = Date.parse(String(radarData?.progression_end?.time || ''));
+  check(Number.isFinite(progressionStartTime) && Number.isFinite(progressionEndTime) &&
+    Math.abs((progressionEndTime - progressionStartTime) / 3600000 - 3) < 0.01,
+    'Rain Radar progression uses two native ECMWF model steps exactly three hours apart');
+
   const outlook = page.locator('.rainfall-radar-nowcast-readouts');
   const outlookText = await outlook.textContent().catch(() => '');
   check(await outlook.count() === 1 &&
