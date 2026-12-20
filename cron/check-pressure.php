@@ -478,6 +478,19 @@ if ($successfulLocations === 0 || $failedLocations > 0) {
     exit(1);
 }
 
+// Prepare the observed EUMETSAT satellite frames from the existing cPanel
+// monitor schedule. This deployment has one established cron entry
+// (check-pressure.php); leaving the dedicated prefetch script unreferenced
+// means the published map silently ages even while H60B and lightning feeds
+// continue updating. The prefetcher has its own non-blocking lock and records
+// its own failure state, so a satellite-source problem cannot fail monitoring.
+try {
+    require __DIR__ . '/prefetch-eumetsat-observations.php';
+} catch (Throwable $satellitePrefetchError) {
+    error_log('GaugeIQ scheduled EUMETSAT observation preparation failed: ' . $satellitePrefetchError->getMessage());
+    fwrite(STDERR, "Satellite observation preparation failed (weather monitoring remains successful): " . $satellitePrefetchError->getMessage() . "\\n");
+}
+
 // Install published stable releases from the existing scheduled cPanel monitor.
 // No second cron entry is required for automatic application updates.
 require_once __DIR__ . '/update-release.php';
