@@ -95,12 +95,14 @@ try {
   const deployedScriptPath = await page.locator('script[src*="weather-map.js"]').last().getAttribute('src');
   const deployedScriptResponse = await page.request.get(new URL(deployedScriptPath, base).href, { timeout: 30000 });
   const deployedScript = await deployedScriptResponse.text();
-  const deployedMaxZooms = [...deployedScript.matchAll(/maxzoom:\s*(\d+)/g)].map(match => Number(match[1]));
+  const deployedMaxZooms = [...deployedScript.matchAll(/maxzoom:\\s*(\\d+)/g)].map(match => Number(match[1]));
+  const basemapSource = deployedScript.match(/map\\.addSource\\('gaugeiq-satellite-basemap-2016',\\s*\\{([\\s\\S]*?)\\n\\s*\\}\\);/);
   check(deployedScriptResponse.status() === 200 && deployedScript.includes('const probeZoom = 2') &&
-    deployedMaxZooms.length >= 3 && deployedMaxZooms.every(value => value === 2) &&
-    (deployedScript.match(/tileSize:\s*512/g) || []).length === 2 &&
-    deployedScript.includes("const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {}, addEventListener() {} };"),
-    'Production is serving the corrected z2-only map script with 512px observed tiles and safe optional controls');
+    basemapSource && basemapSource[1].includes('tileSize: 256') && /maxzoom:\\s*13/.test(basemapSource[1]) &&
+    deployedMaxZooms.includes(13) && deployedMaxZooms.filter(value => value !== 13).every(value => value === 2) &&
+    (deployedScript.match(/tileSize:\\s*512/g) || []).length >= 2 &&
+    deployedScript.includes("const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {}, addEventListener() {};"),
+    'Production serves the native-resolution EOx basemap while keeping observation overlays capped at z2 and safe optional controls');
 
   const hResponse = await page.request.get(base+'/api/h60b-rain-intelligence.php?location_id=1',{timeout:30000});
   const h60b = await hResponse.json().catch(()=>null);
