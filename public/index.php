@@ -1348,9 +1348,18 @@ if ($current && !empty($current['observed_at'])) {
                         </g>
                     </svg>
                     </div>
-                    <script type="application/json" id="rainfallRadarScanData"><?= json_encode(['mode' => 'forecast', 'status' => (string)($rainfallNowcast['status'] ?? 'waiting'), 'summary' => (string)($rainfallNowcast['summary'] ?? ''), 'forecast_consistency' => (string)($rainfallNowcast['forecast_consistency'] ?? 'not_assessed'), 'current' => $radarCurrentFrame, 'previous' => $nowcastFrames[1] ?? null, 'movement_trend' => (string)($rainfallNowcast['rain_footprint_trend'] ?? 'not_assessed')], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
+                    <script type="application/json" id="rainfallRadarScanData"><?= json_encode(['mode' => 'forecast', 'status' => (string)($rainfallNowcast['status'] ?? 'waiting'), 'summary' => (string)($rainfallNowcast['summary'] ?? ''), 'forecast_consistency' => (string)($rainfallNowcast['forecast_consistency'] ?? 'not_assessed'), 'current' => $radarCurrentFrame, 'previous' => $nowcastFrames[1] ?? null, 'progression_start' => isset($rainfallNowcast['current_frame']) && is_array($rainfallNowcast['current_frame']) ? $filterRadarFrameByDisplayThreshold($rainfallNowcast['current_frame']) : ($nowcastFrames[0] ?? null), 'progression_end' => isset($rainfallNowcast['current_frame']) && is_array($rainfallNowcast['current_frame']) ? ($nowcastFrames[0] ?? null) : ($nowcastFrames[1] ?? null), 'movement_trend' => (string)($rainfallNowcast['rain_footprint_trend'] ?? 'not_assessed')], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?></script>
                     <div class="rainfall-radar-legend">
                         <span><i class="rainfall-legend-low"></i>Light</span><span><i class="rainfall-legend-mid"></i>Moderate</span><span><i class="rainfall-legend-high"></i>Heavy+</span>
+                    </div>
+                    <div class="rainfall-radar-progression" aria-label="Three-hour ECMWF forecast progression">
+                        <div class="rainfall-radar-progression-heading"><strong>3-HOUR FORECAST MOVEMENT</strong><span id="rainfallRadarProgressionTime">MODEL STEP 0</span></div>
+                        <div class="rainfall-radar-progression-controls">
+                            <button type="button" id="rainfallRadarPlayButton" aria-pressed="false" disabled>PLAY</button>
+                            <input type="range" id="rainfallRadarProgressionSlider" min="0" max="180" step="1" value="0" aria-label="Move through the next three hours of the ECMWF rainfall forecast" disabled>
+                        </div>
+                        <div class="rainfall-radar-progression-labels"><span>START</span><span>+1H</span><span>+2H</span><span>+3H</span></div>
+                        <p>Spatial rainfall field evolves between the latest ECMWF model step and its three-hour forecast step.</p>
                     </div>
                 </div>
                 <div class="rainfall-radar-readouts">

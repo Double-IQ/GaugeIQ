@@ -2303,6 +2303,90 @@ updateNetworkDiagnostics();
     const radarCompassStatus = byId('rainfallRadarCompassStatus');
     const compactToggle = byId('radarCompactToggle');
     const rangeKm = 50;
+    const progressionStart = scans.progression_start;
+    const progressionEnd = scans.progression_end;
+    const progressionSlider = byId('rainfallRadarProgressionSlider');
+    const progressionPlay = byId('rainfallRadarPlayButton');
+    const progressionTime = byId('rainfallRadarProgressionTime');
+    let progressionTimer = null;
+
+    function interpolateForecastFrame(minutes) {
+        if (!progressionStart || !progressionEnd) return null;
+        const startCells = Array.isArray(progressionStart.rain_cells) ? progressionStart.rain_cells : [];
+        const endCells = Array.isArray(progressionEnd.rain_cells) ? progressionEnd.rain_cells : [];
+        const startByKey = new Map();
+        const endByKey = new Map();
+        const keyFor = cell => Number(cell.latitude).toFixed(4) + ':' + Number(cell.longitude).toFixed(4);
+        startCells.forEach(cell => startByKey.set(keyFor(cell), cell));
+        endCells.forEach(cell => endByKey.set(keyFor(cell), cell));
+        const fraction = Math.max(0, Math.min(1, Number(minutes) / 180));
+        const keys = new Set([...startByKey.keys(), ...endByKey.keys()]);
+        const cells = [];
+        for (const key of keys) {
+            const a = startByKey.get(key);
+            const b = endByKey.get(key);
+            const sample = a || b;
+            const rateA = Number(a?.precipitation_mm_per_hour ?? 0);
+            const rateB = Number(b?.precipitation_mm_per_hour ?? 0);
+            const rate = rateA + (rateB - rateA) * fraction;
+            if (!Number.isFinite(rate) || rate < 0.2) continue;
+            cells.push({
+                latitude: sample.latitude,
+                longitude: sample.longitude,
+                distance_km: sample.distance_km,
+                bearing_degrees: sample.bearing_degrees,
+                precipitation_mm_per_hour: rate
+            });
+        }
+        const localA = Number(progressionStart.local_precipitation_mm_per_hour ?? 0);
+        const localB = Number(progressionEnd.local_precipitation_mm_per_hour ?? 0);
+        const local = Math.max(0, localA + (localB - localA) * fraction);
+        const nearest = cells.reduce((best, cell) =>
+            !best || Number(cell.distance_km) < Number(best.distance_km) ? cell : best, null);
+        const startStamp = Date.parse(String(progressionStart.time || ''));
+        const endStamp = Date.parse(String(progressionEnd.time || ''));
+        const stamp = Number.isFinite(startStamp) && Number.isFinite(endStamp)
+            ? startStamp + (endStamp - startStamp) * fraction : NaN;
+        return {
+            rain_cells: cells,
+            local_precipitation_mm_per_hour: local,
+            nearest_rain_km: nearest ? nearest.distance_km : null,
+            nearest_rain_precipitation_mm_per_hour: nearest ? nearest.precipitation_mm_per_hour : null,
+            time: Number.isFinite(stamp) ? new Date(stamp).toISOString() : ''
+        };
+    }
+
+    function renderProgression() {
+        if (!progressionSlider) return;
+        const minutes = Number(progressionSlider.value);
+        const frame = interpolateForecastFrame(minutes);
+        if (!frame) return;
+        renderCells(frame);
+        const intensity = intensityForRate(frame.local_precipitation_mm_per_hour);
+        byId('rainfallRadarLocalAmount').textContent = intensity ? intensity.replace('_', ' ').toUpperCase() : '—';
+        byId('rainfallRadarNearestDistance').textContent = frame.nearest_rain_km === null
+            ? '—' : Math.round(Number(frame.nearest_rain_km)) + ' km';
+        byId('rainfallRadarNearestAmount').textContent = frame.nearest_rain_km === null
+            ? 'No forecast rain ≥ 0.2 mm/h'
+            : 'ECMWF IFS · ' + Number(frame.nearest_rain_precipitation_mm_per_hour).toFixed(2) + ' mm/h';
+        if (progressionTime) {
+            const label = Number.isFinite(Date.parse(frame.time))
+                ? new Date(frame.time).toLocaleTimeString('en-ZA', {
+                    timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+                }) + ' SAST'
+                : '+' + (minutes / 60).toFixed(1) + 'H';
+            progressionTime.textContent = '+' + (minutes / 60).toFixed(1) + 'H · ' + label;
+        }
+    }
+
+    function stopProgression() {
+        if (progressionTimer !== null) window.clearInterval(progressionTimer);
+        progressionTimer = null;
+        if (progressionPlay) {
+            progressionPlay.textContent = 'PLAY';
+            progressionPlay.setAttribute('aria-pressed', 'false');
+        }
+    }
     let scanMode = 'current';
     let compassEnabled = false;
     let compassListening = false;
@@ -2423,6 +2507,33 @@ updateNetworkDiagnostics();
     rangeButton.dataset.rangeKm = '50';
     rangeButton.disabled = true;
     updateScan();
+    if (progressionSlider && progressionStart && progressionEnd &&
+        Date.parse(String(progressionEnd.time || '')) > Date.parse(String(progressionStart.time || ''))) {
+        progressionSlider.disabled = false;
+        if (progressionPlay) progressionPlay.disabled = false;
+        progressionSlider.addEventListener('input', () => {
+            stopProgression();
+            renderProgression();
+        });
+        if (progressionPlay) progressionPlay.addEventListener('click', () => {
+            if (progressionTimer !== null) {
+                stopProgression();
+                return;
+            }
+            if (Number(progressionSlider.value) >= 180) progressionSlider.value = '0';
+            progressionPlay.textContent = 'PAUSE';
+            progressionPlay.setAttribute('aria-pressed', 'true');
+            progressionTimer = window.setInterval(() => {
+                const next = Math.min(180, Number(progressionSlider.value) + 1);
+                progressionSlider.value = String(next);
+                renderProgression();
+                if (next >= 180) stopProgression();
+            }, 100);
+        });
+        renderProgression();
+    } else if (progressionTime) {
+        progressionTime.textContent = 'FORECAST STEPS UNAVAILABLE';
+    }
 
     if (compactToggle) {
         const syncCompact = () => {
@@ -2459,6 +2570,7 @@ updateNetworkDiagnostics();
 
     function syncMotion() {
         const paused = document.visibilityState !== 'visible' || radarCard.classList.contains('is-compact');
+        if (paused) stopProgression();
         document.querySelectorAll('.rainfall-radar-sweep, .rainfall-radar-cell').forEach(element => {
             element.getAnimations().forEach(animation => paused ? animation.pause() : animation.play());
         });

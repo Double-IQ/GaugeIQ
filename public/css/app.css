@@ -8299,3 +8299,62 @@ body.gaugeiq-menu-open{overflow:hidden}
 }
 .gaugeiq-precipitation-toggle[aria-pressed="true"] .gaugeiq-precipitation-toggle-state{color:#b9f2ff}
 .gaugeiq-precipitation-toggle:focus-visible{outline:2px solid #68d2ff;outline-offset:2px}
+
+
+/* Three-hour ECMWF Rain Radar forecast progression */
+.rainfall-radar-progression {
+    margin: 14px 0 4px;
+    padding: 12px 13px;
+    border: 1px solid rgba(91, 151, 174, .24);
+    border-radius: 9px;
+    background: rgba(5, 22, 32, .42);
+}
+.rainfall-radar-progression-heading,
+.rainfall-radar-progression-controls,
+.rainfall-radar-progression-labels {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+.rainfall-radar-progression-heading {
+    color: #a9d2df;
+    font-size: .68rem;
+    letter-spacing: .09em;
+}
+.rainfall-radar-progression-heading span {
+    color: #58d7ed;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+}
+.rainfall-radar-progression-controls { margin-top: 10px; }
+.rainfall-radar-progression-controls button {
+    flex: 0 0 auto;
+    min-width: 58px;
+    padding: 7px 10px;
+    border: 1px solid rgba(76, 205, 231, .4);
+    border-radius: 5px;
+    background: rgba(38, 217, 248, .08);
+    color: #b9f4ff;
+    font: inherit;
+    font-size: .68rem;
+    letter-spacing: .08em;
+}
+.rainfall-radar-progression-controls button:disabled { opacity: .42; }
+.rainfall-radar-progression-controls input {
+    width: 100%;
+    min-width: 0;
+    accent-color: #26d9f8;
+}
+.rainfall-radar-progression-labels {
+    margin: 4px 0 0 68px;
+    color: #7f9fac;
+    font-size: .6rem;
+    letter-spacing: .06em;
+}
+.rainfall-radar-progression p {
+    margin: 8px 0 0;
+    color: #8daab7;
+    font-size: .66rem;
+    line-height: 1.45;
+}
