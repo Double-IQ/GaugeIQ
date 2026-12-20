@@ -53,10 +53,9 @@ jobs:
                 try { return { http_status: response.status, data: JSON.parse(body) }; }
                 catch { return { http_status: response.status, non_json: body.slice(0, 180) }; }
               };
-              const [update, prefetch, h60b, lightning, frames] = await Promise.all([
+              const [update, prefetch, lightning, frames] = await Promise.all([
                 get('/api/update-check.php'),
                 get('/api/weather-map-prefetch-status.php'),
-                get('/api/h60b-rain-intelligence.php?location_id=1'),
                 get('/api/weather-map-lightning.php?location_id=1'),
                 get('/api/weather-map-frames.php?location_id=1')
               ]);
@@ -75,14 +74,6 @@ jobs:
                   message: prefetch.data.message,
                   diagnostics: prefetch.data.diagnostics
                 } : prefetch,
-                h60b: h60b.data ? {
-                  status: h60b.data.status,
-                  measurement_source: h60b.data.measurement_source,
-                  numeric_rainfall_available: h60b.data.numeric_rainfall_available,
-                  updated_at: h60b.data.updated_at,
-                  published_at: h60b.data.published_at,
-                  observation_time: h60b.data.native_observation?.valid_at
-                } : h60b,
                 lightning: lightning.data ? {
                   feed_status: lightning.data.feed_status,
                   source_coverage_end: lightning.data.source_coverage_end,
@@ -98,18 +89,6 @@ jobs:
                     source: frame.precipitationSource
                   }))
                 } : frames,
-                radar: (() => {
-                  try {
-                    const data = JSON.parse(document.querySelector('#rainfallRadarScanData')?.textContent || 'null');
-                    return data ? {
-                      status: data.status,
-                      progression_start_time: data.progression_start?.time,
-                      progression_end_time: data.progression_end?.time,
-                      progression_start_cells: data.progression_start?.rain_cells?.length ?? 0,
-                      progression_end_cells: data.progression_end?.rain_cells?.length ?? 0
-                    } : null;
-                  } catch { return null; }
-                })()
               };
             });
             console.log(JSON.stringify(diagnostics, null, 2));
@@ -187,16 +166,11 @@ jobs:
                   return {
                     update: await get('/api/update-check.php'),
                     frames: await get('/api/weather-map-frames.php?location_id=1'),
-                    h60b: await get('/api/h60b-rain-intelligence.php?location_id=1'),
                     prefetch: await get('/api/weather-map-prefetch-status.php'),
                     lightning: await get('/api/weather-map-lightning.php?location_id=1'),
                     page: {
                       map: Boolean(document.querySelector('#weatherMapView')),
-                      radar: document.body.innerText.includes('GAUGEIQ RAIN RADAR'),
-                      radarData: (() => {
-                        try { return JSON.parse(document.querySelector('#rainfallRadarScanData')?.textContent || 'null'); }
-                        catch { return null; }
-                      })()
+                      rainRadarAbsent: !document.querySelector('.rainfall-radar-card') && !document.querySelector('#rainfallRadarScanData'),
                     }
                   };
                 });
@@ -206,7 +180,7 @@ jobs:
                   update.current_version === expectedVersion &&
                   update.latest_version === expectedVersion &&
                   update.update_available === false &&
-                  state.page.map && state.page.radar &&
+                  state.page.map && state.page.rainRadarAbsent &&
                   frames.source === 'EUMETSAT' && frames.sourceMode === 'prepared-cache' &&
                   Array.isArray(frames.frames) && frames.frames.length === 4 &&
                   frames.frames.every(frame => frame.type === 'past' && frame.serverProxy === true &&
@@ -214,10 +188,9 @@ jobs:
                   state.prefetch.json?.status === 'complete' &&
                   Array.isArray(state.lightning.json?.detections) &&
                   state.lightning.json?.feed_status === 'online' &&
-                  state.page.radarData?.status !== 'waiting' &&
-                  state.page.radarData?.progression_start && state.page.radarData?.progression_end;
+                  true;
                 if (ready) {
-                  console.log('Production release, ECMWF IFS Rain Radar, satellite map and four prepared EUMETSAT frames are ready.');
+                  console.log('Production release, satellite map and four prepared EUMETSAT observation frames are ready.');
                   process.exitCode = 0;
                   break;
                 }
@@ -232,14 +205,12 @@ jobs:
                   precipitationFrames: frames.frames?.filter(frame => frame.precipitationAvailable === true).length,
                   prefetchStatus: state.prefetch.json?.status,
                   lightningStatus: state.lightning.json?.feed_status,
-                  radarStatus: state.page.radarData?.status,
-                  radarProgression: Boolean(state.page.radarData?.progression_start && state.page.radarData?.progression_end),
-                  challenge: !state.update.json || !state.frames.json || !state.h60b.json || !state.prefetch.json || !state.lightning.json
+                  challenge: !state.update.json || !state.frames.json || !state.prefetch.json || !state.lightning.json
                 })}`);
               } catch (error) {
                 console.log(`Production readiness attempt ${attempt}/450: ${error.message}`);
               }
-              if (attempt === 450) throw new Error('Production did not restore the ECMWF Rain Radar and satellite observation overlays within 75 minutes.');
+              if (attempt === 450) throw new Error('Production did not publish the satellite observation overlays within 75 minutes.');
               await new Promise(resolve => setTimeout(resolve, 10000));
             }
           } finally {
