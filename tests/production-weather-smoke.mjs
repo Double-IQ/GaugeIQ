@@ -129,14 +129,18 @@ try {
     await progressionPlay.count() === 1 && !(await progressionPlay.isDisabled()),
     'Rain Radar exposes an enabled three-hour ECMWF forecast progression');
   if (await progressionSlider.count() === 1 && !(await progressionSlider.isDisabled())) {
-    await progressionSlider.evaluate(el => { el.value = '90'; el.dispatchEvent(new Event('input', {bubbles:true})); });
-    check((await page.locator('#rainfallRadarProgressionTime').textContent()).includes('+1.5H'),
-      'Rain Radar slider selects a point halfway through the three-hour model progression');
+    check(await progressionSlider.getAttribute('min') === '0' &&
+      await progressionSlider.getAttribute('max') === '1' &&
+      await progressionSlider.getAttribute('step') === '1',
+      'Rain Radar progression selects only the two native ECMWF model frames');
+    await progressionSlider.evaluate(el => { el.value = '1'; el.dispatchEvent(new Event('input', {bubbles:true})); });
+    check((await page.locator('#rainfallRadarProgressionTime').textContent()).includes('NEXT MODEL STEP'),
+      'Rain Radar identifies the next native +3h ECMWF model step');
     await progressionPlay.click();
-    await page.waitForTimeout(350);
+    await page.waitForTimeout(1900);
     await progressionPlay.click();
-    check(Number(await progressionSlider.inputValue()) > 90,
-      'Rain Radar playback advances the spatial forecast field through time');
+    check(await progressionSlider.inputValue() === '0',
+      'Rain Radar playback advances between the two actual ECMWF model frames without synthesizing intermediate weather');
   }
   const precipitationToggle = page.locator('#weatherMapPrecipitationToggle');
   check(await precipitationToggle.count() === 1 && await precipitationToggle.getAttribute('aria-pressed') === 'true',
