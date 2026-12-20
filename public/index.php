@@ -1188,10 +1188,10 @@ if ($current && !empty($current['observed_at'])) {
             <div class="weather-map-legend weather-map-lightning-legend">
                 <div class="weather-map-legend-title"><span>⚡</span> OBSERVED LIGHTNING <small>AGE · NEWEST TO OLDEST</small></div>
                 <div class="weather-map-legend-items">
-                    <span><i style="--legend-color:#FF38B8"></i>0–5 min</span>
-                    <span><i style="--legend-color:#E000FF"></i>5–10 min</span>
-                    <span><i style="--legend-color:#A020F0"></i>10–20 min</span>
-                    <span><i style="--legend-color:#7952A8"></i>20–60 min</span>
+                    <span><i class="lightning-age-0"></i>0–5 min</span>
+                    <span><i class="lightning-age-1"></i>5–10 min</span>
+                    <span><i class="lightning-age-2"></i>10–20 min</span>
+                    <span><i class="lightning-age-3"></i>20–60 min</span>
                 </div>
                 <div class="weather-map-legend-note">All strikes fade with age · nearly transparent at 60 min</div>
             </div>
