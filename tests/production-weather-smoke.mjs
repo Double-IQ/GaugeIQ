@@ -80,6 +80,21 @@ try {
     (await page.locator('.rainfall-radar-card').textContent()).includes('GAUGEIQ RAIN RADAR') &&
     (await page.locator('.rainfall-radar-card').textContent()).includes('ECMWF IFS rainfall forecast only'),
     'ECMWF IFS Rain Radar card is present and identifies its exclusive data source');
+  const radarData = await page.locator('#rainfallRadarScanData').evaluate(node => {
+    try { return JSON.parse(node.textContent || 'null'); } catch { return null; }
+  }).catch(() => null);
+  check(Boolean(radarData && radarData.status !== 'waiting' &&
+    radarData.current && radarData.previous &&
+    Array.isArray(radarData.current.rain_cells) &&
+    Array.isArray(radarData.previous.rain_cells)),
+    'ECMWF IFS Rain Radar has both current and next forecast scans with decoded rainfall cells',
+    'Rain Radar is visible but its current/next ECMWF forecast scans are missing or invalid: ' + JSON.stringify({
+      status: radarData?.status,
+      current: Boolean(radarData?.current),
+      previous: Boolean(radarData?.previous),
+      currentCells: radarData?.current?.rain_cells?.length,
+      nextCells: radarData?.previous?.rain_cells?.length
+    }));
   check(await page.locator('#weatherMapView').count() === 1,
     'Satellite weather map remains present alongside the Rain Radar card');
   const precipitationToggle = page.locator('#weatherMapPrecipitationToggle');
