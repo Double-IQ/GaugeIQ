@@ -12,6 +12,7 @@ $dashboardJs = file_get_contents($root . '/public/js/app.js');
 $dashboardCss = file_get_contents($root . '/public/css/app.css');
 $monitor = file_get_contents($root . '/cron/check-pressure.php');
 $weatherMapJs = file_get_contents($root . '/public/js/weather-map.js');
+$productionWorkflow = file_get_contents($root . '/.github/workflows/production-weather-map-smoke.yml');
 
 assertRetiredRadar(!str_contains($dashboard, 'rainfallRadar') && !str_contains($dashboard, 'rainfall-radar'), 'No Rain Radar markup or PHP rendering must remain on the dashboard.');
 assertRetiredRadar(!str_contains($dashboard, 'rainfallRadarScanData'), 'The dashboard must not embed retired radar forecast data.');
@@ -26,6 +27,9 @@ assertRetiredRadar(!is_file($root . '/app/H60BRainAnalysisService.php'), 'The re
 assertRetiredRadar(!is_file($root . '/app/H60BRainIntelligence.php'), 'The retired H60B radar tracking helpers must be deleted.');
 assertRetiredRadar(!is_file($root . '/public/api/h60b-rain-intelligence.php'), 'The retired H60B radar API must be deleted.');
 assertRetiredRadar(!is_file($root . '/cron/check-h60b.php'), 'The retired H60B radar refresh cron must be deleted.');
+assertRetiredRadar(!is_file($root . '/.github/workflows/production-weather-map-radar-smoke.yml'), 'The obsolete Rain Radar production workflow must be removed.');
+assertRetiredRadar(is_file($root . '/.github/workflows/production-weather-map-smoke.yml'), 'The satellite-only production verification workflow must remain.');
+assertRetiredRadar(!str_contains($productionWorkflow, 'h60b-rain-intelligence') && !str_contains($productionWorkflow, 'ECMWF IFS Rain Radar'), 'Production verification must no longer depend on the retired Rain Radar backend.');
 assertRetiredRadar(!str_contains($monitor, 'H60BRainAnalysisService') && !str_contains($monitor, 'h60bRefreshLock'), 'The general monitor must not refresh retired H60B radar snapshots.');
 assertRetiredRadar(!str_contains(file_get_contents($root . '/app/H60BNativeGrid.php'), 'nearestWetPixels') && !str_contains(file_get_contents($root . '/app/H60BNativeGrid.php'), 'radar_pixels'), 'The native H60B grid reader must retain only Satellite View tile rendering.');
 
