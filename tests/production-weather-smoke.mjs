@@ -80,6 +80,15 @@ try {
     (await page.locator('.rainfall-radar-card').textContent()).includes('GAUGEIQ RAIN RADAR') &&
     (await page.locator('.rainfall-radar-card').textContent()).includes('ECMWF IFS rainfall forecast only'),
     'ECMWF IFS Rain Radar card is present and identifies its exclusive data source');
+  const updateInfo = await page.evaluate(async () => {
+    try {
+      const response = await fetch('/api/update-check.php', {cache: 'no-store'});
+      return response.ok ? await response.json() : null;
+    } catch { return null; }
+  });
+  check(Boolean(updateInfo?.current_version && updateInfo?.package_ready === true),
+    'Production GaugeIQ installation and updater package are available');
+
   const radarData = await page.locator('#rainfallRadarScanData').evaluate(node => {
     try { return JSON.parse(node.textContent || 'null'); } catch { return null; }
   }).catch(() => null);
