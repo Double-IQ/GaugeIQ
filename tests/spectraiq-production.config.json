@@ -1,0 +1,65 @@
+{
+  "$schema": "../.spectraiq/schemas/config.schema.json",
+  "name": "GaugeIQ production satellite map and Rain Radar",
+  "baseUrl": "https://weather.bichet.co.za",
+  "timeoutMs": 30000,
+  "navigationTimeoutMs": 60000,
+  "failOnConsoleError": false,
+  "failOnPageError": true,
+  "failOnBadResponse": false,
+  "capture": {
+    "fullPage": true,
+    "onFailure": true,
+    "onSuccess": true
+  },
+  "checks": [
+    {
+      "name": "Production dashboard returns HTTP 200",
+      "type": "http",
+      "path": "/",
+      "expectedStatus": 200
+    },
+    {
+      "name": "Satellite map container is visible",
+      "type": "visible",
+      "selector": "#map"
+    },
+    {
+      "name": "Rendered MapLibre canvas is visible",
+      "type": "visible",
+      "selector": "#map canvas.maplibregl-canvas"
+    },
+    {
+      "name": "Rain Radar card is visible",
+      "type": "visible",
+      "selector": ".rainfall-radar-card"
+    },
+    {
+      "name": "Four prepared EUMETSAT observations are published",
+      "type": "json",
+      "path": "/api/weather-map-frames.php?location_id=1",
+      "assertions": [
+        {
+          "path": "source",
+          "op": "equals",
+          "value": "EUMETSAT"
+        },
+        {
+          "path": "sourceMode",
+          "op": "equals",
+          "value": "prepared-cache"
+        },
+        {
+          "path": "frames.0.type",
+          "op": "equals",
+          "value": "past"
+        },
+        {
+          "path": "frames.3.type",
+          "op": "equals",
+          "value": "past"
+        }
+      ]
+    }
+  ]
+}
