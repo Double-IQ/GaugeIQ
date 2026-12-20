@@ -112,6 +112,15 @@ try {
     (radarRender.cells > 0 || radarRender.emptyState),
     'ECMWF Rain Radar renders forecast echoes or its explicit no-rain state',
     'Rain Radar renderer did not produce echoes or a valid clear-scan state: ' + JSON.stringify(radarRender));
+  const radarCompactToggle = page.locator('#radarCompactToggle');
+  if (await radarCompactToggle.count() === 1 &&
+      await radarCompactToggle.getAttribute('aria-expanded') === 'false') {
+    await radarCompactToggle.click();
+    await page.waitForFunction(() => {
+      const card = document.querySelector('.rainfall-radar-card');
+      return Boolean(card && !card.classList.contains('is-compact'));
+    }, null, { timeout: 10000 });
+  }
   const scanButton = page.locator('#rainfallRadarScanButton');
   if (!radarRender.scanDisabled) {
     await scanButton.click();
