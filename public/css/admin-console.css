@@ -14,7 +14,7 @@
 .admin-console-heading{min-width:0}.admin-kicker{margin:0 0 5px;color:var(--muted);font-size:11px;font-weight:800;letter-spacing:.16em}
 .admin-console-heading h1{margin:0;color:var(--text);font-size:clamp(23px,4vw,32px);line-height:1.1;letter-spacing:-.035em}
 .admin-user,.admin-muted{color:var(--muted);font-size:13px;line-height:1.5}.admin-user{margin:6px 0 0}
-.admin-console-nav{display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:132px}
+.admin-console-nav{grid-column:2/-1;display:flex;flex-direction:row;justify-content:flex-end;align-items:stretch;gap:8px;min-width:0}
 .admin-console-link{display:inline-flex;justify-content:center;align-items:center;min-height:40px;padding:10px 14px;border:0;border-radius:12px;background:var(--accent);color:#fff;text-decoration:none;font:inherit;font-size:13px;font-weight:700;box-shadow:none}
 .admin-console-link.admin-signout{color:#fff}
 .admin-notice{margin:0 0 16px;padding:14px 16px;border:1px solid var(--border);border-radius:16px;background:var(--card);color:var(--text);font-size:14px;box-shadow:0 8px 30px rgba(17,24,39,.06)}
