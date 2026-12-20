@@ -403,37 +403,6 @@ if ($current && !empty($current['observed_at'])) {
         ? max(0.0, (float)$current['rainfall_mm'])
         : null;
 
-    $rainfallNowcast = null;
-    $nowcastIsStale = true;
-    try {
-        $nowcastStmt = $pdo->prepare("SELECT value FROM gaugeiq_settings WHERE `key` = ? LIMIT 1");
-        $nowcastStmt->execute([$locationId === 2 ? 'weather_map_rainfall_nowcast_location_2' : 'weather_map_rainfall_nowcast']);
-        $nowcastJson = $nowcastStmt->fetchColumn();
-        if (is_string($nowcastJson) && $nowcastJson !== '') {
-            $decodedNowcast = json_decode($nowcastJson, true);
-            $updatedTimestamp = is_array($decodedNowcast) ? strtotime((string)($decodedNowcast['updated_at'] ?? '')) : false;
-
-            if (is_array($decodedNowcast) && $updatedTimestamp !== false &&
-                $updatedTimestamp >= time() - 3 * 3600 && $updatedTimestamp <= time() + 900) {
-                // Use only fresh model data for plotted echoes and rainfall amounts.
-                $rainfallNowcast = $decodedNowcast;
-                $nowcastIsStale = false;
-            }
-        }
-    } catch (Throwable $nowcastReadError) {
-        // Keep the radar panel visible even when its scheduled payload cannot be read.
-    }
-    if (!is_array($rainfallNowcast)) {
-        $rainfallNowcast = [
-            'status' => 'waiting', 'frames' => [], 'updated_at' => null,
-            'schema_version' => 2, 'rain_footprint_trend' => 'not_assessed',
-            'forecast_consistency' => 'no_signal',
-        ];
-    }
-    // Rain Radar is exclusively an ECMWF forecast. EUMETSAT observations
-    // are consumed by Satellite View only and never enter forecast calculations.
-    $radarFeedHealthy = !$nowcastIsStale;
-    $radarFeedStatusLabel = $radarFeedHealthy ? 'ONLINE' : 'DELAY';
     $satelliteFeedHealthy = false;
     $satelliteFeedTitle = 'Satellite imagery feed unavailable or stale';
     try {
@@ -566,12 +535,9 @@ if ($current && !empty($current['observed_at'])) {
                 </div>
 
                 <div class="temperature-stability-row temperature-comfort-alerts-row temperature-comfort-below" data-weather-stability-alert-threshold="<?= $weatherStabilityAlertThreshold !== null ? htmlspecialchars((string)$weatherStabilityAlertThreshold, ENT_QUOTES) : '' ?>">
-                    <div class="top-status-indicators" aria-label="Scheduled updates, radar, satellite and compass location status">
+                    <div class="top-status-indicators" aria-label="Scheduled updates and satellite imagery status">
                         <span class="top-status-indicator <?= $lastMonitorAt === null ? 'is-off' : ($monitorHealthy ? 'is-on' : 'is-error') ?>" role="img" aria-label="Scheduled data update <?= $lastMonitorAt === null ? 'status unavailable' : ($monitorHealthy ? 'running normally' : 'overdue or failing') ?>" title="Scheduled data update: <?= $lastMonitorAt === null ? 'no successful run recorded' : ($monitorHealthy ? 'last successful run ' . date('d M, H:i', (int)strtotime($lastMonitorAt)) : 'last successful run ' . date('d M, H:i', (int)strtotime($lastMonitorAt)) . ($monitorError !== '' ? ' · latest run reported an error' : ' · overdue')) ?>">
                             <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 7v5h-5"/><path d="M4.9 19a9 9 0 0 0 14.2-2M4 17v-5h5"/><path d="M19.1 5A9 9 0 0 0 4.9 7"/></svg><span class="top-status-dash"></span>
-                        </span>
-                        <span class="top-status-indicator <?= $radarFeedHealthy ? 'is-on' : 'is-error' ?>" role="img" aria-label="ECMWF rain forecast <?= htmlspecialchars(strtolower($radarFeedStatusLabel), ENT_QUOTES) ?>" title="ECMWF rain forecast: <?= htmlspecialchars($radarFeedStatusLabel, ENT_QUOTES) ?>">
-                            <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12 20.5 7.5"/><path d="M12 12 4 7.5"/><path d="M12 12v9"/><path d="M3 12a9 9 0 0 1 18 0"/><path d="M6 12a6 6 0 0 1 12 0"/><circle cx="12" cy="12" r="1.5"/></svg><span class="top-status-dash"></span>
                         </span>
                         <span id="topSatelliteStatus" class="top-status-indicator <?= $satelliteFeedHealthy ? 'is-on' : 'is-error' ?>" role="img" aria-label="Satellite imagery feed <?= $satelliteFeedHealthy ? 'online' : 'offline' ?>" title="<?= htmlspecialchars($satelliteFeedTitle, ENT_QUOTES) ?>">
                             <svg class="top-status-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 3 3-3 3-3-3 3-3Z"/><path d="m5 9 3 3-3 3-3-3 3-3Z"/><path d="m19 9 3 3-3 3-3-3 3-3Z"/><path d="m12 16 3 3-3 3-3-3 3-3Z"/><path d="m8 12 4-4 4 4-4 4-4-4Z"/></svg><span class="top-status-dash"></span>
