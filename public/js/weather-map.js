@@ -489,6 +489,7 @@ protocolOptions.fileReaderConfig = {
                     properties: {
                         time: String(item.time),
                         age_bucket: ageBucket,
+                        age_minutes: ageMinutes,
                         radiance: Number(item.radiance || 0)
                     },
                     geometry: { type: 'Point', coordinates: [longitude, latitude] }
@@ -548,7 +549,10 @@ protocolOptions.fileReaderConfig = {
                 data: lightningFeatureCollection(lightningDetections),
                 cluster: true,
                 clusterRadius: 8,
-                clusterMaxZoom: 4
+                clusterMaxZoom: 4,
+                clusterProperties: {
+                    total_age_minutes: ['+', ['get', 'age_minutes']]
+                }
             });
             // Lightning density uses overlapping, fixed-footprint circles.
             // Strike count changes colour and glow only; it never changes radius.
@@ -561,7 +565,14 @@ protocolOptions.fileReaderConfig = {
                 paint: {
                     'circle-color': '#FF55C8',
                     'circle-radius': 8.5,
-                    'circle-opacity': ['step', ['get', 'point_count'], 0.12, 5, 0.2, 15, 0.32, 40, 0.48, 100, 0.68, 250, 0.82],
+                    'circle-opacity': ['*',
+                        ['step', ['get', 'point_count'], 0.12, 5, 0.2, 15, 0.32, 40, 0.48, 100, 0.68, 250, 0.82],
+                        ['interpolate', ['linear'],
+                            ['/', ['get', 'total_age_minutes'], ['max', 1, ['get', 'point_count']]],
+                            0, 1,
+                            60, 0.04
+                        ]
+                    ],
                     'circle-blur': 0.9
                 }
             });
@@ -580,7 +591,13 @@ protocolOptions.fileReaderConfig = {
                         250, '#FFFFFF'
                     ],
                     'circle-radius': 4.5,
-                    'circle-opacity': 0.9,
+                    'circle-opacity': ['*', 0.9,
+                        ['interpolate', ['linear'],
+                            ['/', ['get', 'total_age_minutes'], ['max', 1, ['get', 'point_count']]],
+                            0, 1,
+                            60, 0.04
+                        ]
+                    ],
                     'circle-stroke-color': ['step', ['get', 'point_count'],
                         '#A52AAB',
                         40, '#FF55C8',
@@ -617,6 +634,7 @@ protocolOptions.fileReaderConfig = {
                         '10-20', '#A020F0',
                         '#7952A8'
                     ],
+                    'icon-opacity': ['interpolate', ['linear'], ['get', 'age_minutes'], 0, 1, 60, 0.04],
                     'icon-halo-width': 1.4,
                     'icon-halo-blur': 1.2
                 }
