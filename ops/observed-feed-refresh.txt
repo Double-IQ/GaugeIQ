@@ -8,3 +8,4 @@ Manual refresh requested 2026-12-20T04:35Z.
 Manual observed-feed refresh request: 2026-12-20T05:58:00Z
 Manual observed-feed refresh request: 2026-12-20T10:49:00Z
 Manual observed-feed refresh request: triggered after production weather-map delay report.
+Manual observed-feed refresh request: publish regional lightning after decoder correction.
