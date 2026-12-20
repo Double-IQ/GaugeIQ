@@ -13,7 +13,6 @@ if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) define('GAUGEIQ_EUMETSAT_PREFETCH', t
 $config = require __DIR__ . '/../config/local.php';
 require_once __DIR__ . '/../app/Database.php';
 require_once __DIR__ . '/../app/WeatherMapRegionSettings.php';
-require_once __DIR__ . '/../app/H60BRainIntelligence.php';
 require_once __DIR__ . '/../app/H60BNativeGrid.php';
 require_once __DIR__ . '/../app/H60BNativeGridArchive.php';
 
@@ -315,37 +314,9 @@ $activeFrameTimesByRegion = [];
 $activePreparedMarkers = [];
 
 foreach ($locations as $locationId) {
-    // Refresh numeric H60B Rain Intelligence before satellite-map work.
-    // This keeps the radar independent: a missing/failed cloud or tile frame
-    // must never prevent the native rainfall snapshot and confirmation from updating.
-    try {
-        require_once __DIR__ . '/../app/H60BRainAnalysisService.php';
-        $rainAnalysis = new H60BRainAnalysisService($pdo, $config, $prefetchCacheRoot);
-        $rainSnapshot = $rainAnalysis->refresh((int)$locationId);
-        $prefetchDiagnostics['h60b_location_' . $locationId] = [
-            'status' => !empty($rainSnapshot['numeric_rainfall_available']) ? 'ready' : 'unavailable',
-            'updated_at' => $rainSnapshot['updated_at'] ?? null,
-            'observation_time' => $rainSnapshot['native_observation']['valid_at'] ?? null,
-            'measurement_source' => $rainSnapshot['measurement_source'] ?? null,
-        ];
-        $publishTileProgress();
-        printf(
-            "H60B Rain Intelligence Location %s: %s (wet frames=%d/4, motion=%s, confidence=%s).\n",
-            $locationId,
-            (string)$rainSnapshot['updated_at'],
-            (int)$rainSnapshot['wet_frame_count'],
-            (string)($rainSnapshot['motion']['status'] ?? 'unavailable'),
-            (string)($rainSnapshot['motion']['confidence'] ?? 'low')
-        );
-    } catch (Throwable $rainAnalysisError) {
-        $prefetchDiagnostics['h60b_location_' . $locationId] = [
-            'status' => 'error',
-            'message' => $rainAnalysisError->getMessage(),
-        ];
-        $publishTileProgress();
-        error_log('GaugeIQ H60B Rain Intelligence analysis failed for Location ' . $locationId . ': ' . $rainAnalysisError->getMessage());
-        fwrite(STDERR, "H60B Rain Intelligence unavailable for Location {$locationId} (previous snapshot retained): " . $rainAnalysisError->getMessage() . "\n");
-    }
+    // The satellite map renders precipitation directly from H60BNativeGridArchive.
+    // Do not require the optional Rain Intelligence service here: it is not part
+    // of this tile-preparation pipeline and must not block observed map frames.
 
     try {
         require_once __DIR__ . '/../app/RainConfirmationService.php';
