@@ -213,9 +213,48 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
     return is_string($result) && substr($result, 0, 8) === "\x89PNG\r\n\x1a\n" ? $result : null;
 };
 
+// EUMETSAT WMS occasionally returns transient 429/5xx HTML responses.
+// Retry only transient transport/service failures; never treat an error page
+// as an empty cloud or rainfall tile.
+$requestEumetsatPng = static function (string $url): array {
+    $last = ['png' => null, 'status' => 0, 'type' => '', 'error' => '', 'attempts' => 0];
+    $delays = [500000, 1000000, 2000000];
+    for ($attempt = 1; $attempt <= 4; $attempt++) {
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => 45,
+            CURLOPT_HTTPHEADER => ['Accept: image/png'],
+            CURLOPT_USERAGENT => 'GaugeIQ-WeatherMap/1.0',
+        ]);
+        $body = curl_exec($ch);
+        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $type = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+        $error = curl_error($ch);
+        curl_close($ch);
+
+        $isPng = is_string($body) && $status === 200 &&
+            stripos($type, 'image/png') !== false &&
+            substr($body, 0, 8) === "\x89PNG\r\n\x1a\n";
+        if ($isPng) {
+            return ['png' => $body, 'status' => $status, 'type' => $type, 'error' => '', 'attempts' => $attempt];
+        }
+
+        $last = ['png' => null, 'status' => $status, 'type' => $type, 'error' => $error, 'attempts' => $attempt];
+        $retryable = $status === 0 || in_array($status, [408, 425, 429, 500, 502, 503, 504], true);
+        if (!$retryable || $attempt >= 4) {
+            break;
+        }
+        usleep($delays[$attempt - 1]);
+    }
+    return $last;
+};
+
 // Fetch Natural Colour Enhanced RGB on the exact same Web Mercator tile bounds
 // as the cloud mask. A missing RGB tile is a preparation failure, never a fake mask.
-$fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y) use (&$downloadedTileRequests, &$downloadedBytes): ?string {
+$fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y) use (&$downloadedTileRequests, &$downloadedBytes, $requestEumetsatPng): ?string {
     $world = 20037508.342789244;
     $count = 1 << $z;
     $span = (2.0 * $world) / $count;
@@ -233,19 +272,9 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
         'time' => $time,
     ];
     $url = 'https://view.eumetsat.int/geoserver/ows?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 45,
-        CURLOPT_HTTPHEADER => ['Accept: image/png'],
-        CURLOPT_USERAGENT => 'GaugeIQ-WeatherMap/1.0',
-    ]);
-    $png = curl_exec($ch);
-    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $type = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-    curl_close($ch);
-    if (!is_string($png) || $status !== 200 || stripos($type, 'image/png') === false ||
-        substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") return null;
+    $response = $requestEumetsatPng($url);
+    $png = $response['png'];
+    if (!is_string($png)) return null;
     $downloadedTileRequests++;
     $downloadedBytes += strlen($png);
     return $png;
@@ -597,32 +626,19 @@ foreach ($locations as $locationId) {
                                     'time' => $time,
                                 ];
                                 $url = 'https://view.eumetsat.int/geoserver/ows?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
-                                $ch = curl_init($url);
-                                curl_setopt_array($ch, [
-                                    CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
-                                    CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 45,
-                                    CURLOPT_HTTPHEADER => ['Accept: image/png'],
-                                    CURLOPT_USERAGENT => 'GaugeIQ-WeatherMap/1.0',
-                                ]);
-                                $rawPng = curl_exec($ch);
-                                $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                                $type = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-                                $error = curl_error($ch);
-                                curl_close($ch);
-                                $isPng = is_string($rawPng) && substr($rawPng, 0, 8) === "\x89PNG\r\n\x1a\n";
-                                if (!is_string($rawPng) || $status !== 200 || stripos($type, 'image/png') === false || !$isPng) {
-                                    $sample = is_string($rawPng) ? substr($rawPng, 0, 1200) : '';
-                                    $sample = trim(html_entity_decode(strip_tags($sample), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-                                    $sample = preg_replace('/\s+/', ' ', $sample) ?? '';
-                                    if (strlen($sample) > 220) $sample = substr($sample, 0, 220) . '…';
-                                    $signature = is_string($rawPng) ? bin2hex(substr($rawPng, 0, 8)) : 'no-body';
+                                $response = $requestEumetsatPng($url);
+                                $rawPng = $response['png'];
+                                $status = (int)$response['status'];
+                                $type = (string)$response['type'];
+                                $error = (string)$response['error'];
+                                if (!is_string($rawPng)) {
+                                    $sample = '';
+                                    $signature = 'no-valid-png';
                                     throw new RuntimeException(
                                         'EUMETSAT prefetch rejected ' . $variable . ' tile ' . $z . '/' . $x . '/' . $y .
                                         ' (HTTP ' . $status . ', content-type ' . ($type !== '' ? $type : 'unknown') .
-                                        ', bytes ' . (is_string($rawPng) ? strlen($rawPng) : 0) .
-                                        ', PNG signature ' . $signature . ')' .
-                                        ($error !== '' ? '; cURL: ' . $error : '') .
-                                        ($sample !== '' ? '; response: ' . $sample : '')
+                                        ', bytes 0, attempts ' . (int)$response['attempts'] . ', PNG signature ' . $signature . ')' .
+                                        ($error !== '' ? '; cURL: ' . $error : '')
                                     );
                                 }
                                 $rawTmp = $rawPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
