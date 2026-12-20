@@ -226,8 +226,8 @@ $h60bCronCommand = $h60bPhpBinary . ' -q ' . escapeshellarg($h60bRefreshScript) 
     <div class="admin-panel-heading">
         <div>
             <p class="admin-kicker">NATIVE PRECIPITATION DATA</p>
-            <h2 id="h60bRefreshTitle">H60B Rain Radar refresh</h2>
-            <p class="admin-muted">This dedicated job runs every 15 minutes, checks that the H60B publisher is running, and refreshes the native NetCDF Rain Radar snapshot. If GitHub's scheduled events are delayed, it uses the configured github_actions.token fallback.</p>
+            <h2 id="h60bRefreshTitle">H60B Satellite Precipitation refresh</h2>
+            <p class="admin-muted">This dedicated job runs every 15 minutes, checks that the H60B publisher is running, and refreshes the native NetCDF satellite precipitation snapshot. If GitHub's scheduled events are delayed, it uses the configured github_actions.token fallback.</p>
         </div>
         <span class="admin-status-pill <?= $h60bHealth['status'] === 'online' ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= h(strtoupper($h60bHealth['status'])) ?></span>
     </div>
