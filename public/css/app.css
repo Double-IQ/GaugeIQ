@@ -7643,10 +7643,15 @@ body.gaugeiq-menu-open{overflow:hidden}
 .weather-map-legend-items{display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px}
 .weather-map-legend-items>span{display:inline-flex;align-items:center;gap:5px;color:#b7c9df;font-size:8px;white-space:nowrap}
 .weather-map-legend-items i{display:inline-block;width:8px;height:8px;border-radius:50%;box-shadow:0 0 6px currentColor}
-.weather-map-legend-items .lightning-age-0{background:#FF38B8;color:#FF38B8}
-.weather-map-legend-items .lightning-age-1{background:#E000FF;color:#E000FF}
-.weather-map-legend-items .lightning-age-2{background:#A020F0;color:#A020F0}
-.weather-map-legend-items .lightning-age-3{background:#7952A8;color:#7952A8}
+.weather-map-legend-items .lightning-density-1{background:#7020A8;color:#7020A8}
+.weather-map-legend-items .lightning-density-2{background:#A52AAB;color:#A52AAB}
+.weather-map-legend-items .lightning-density-3{background:#D52B9D;color:#D52B9D}
+.weather-map-legend-items .lightning-density-4{background:#FF55C8;color:#FF55C8}
+.weather-map-legend-items .lightning-density-5{background:#FF9BE8;color:#FF9BE8}
+.weather-map-legend-items .lightning-density-6{background:#FFFFFF;color:#FFFFFF}
+.weather-map-lightning-age-title{margin-top:10px}
+.weather-map-lightning-age-scale{display:flex;align-items:center;gap:8px;color:#b7c9df;font-size:7px;font-weight:700}
+.weather-map-lightning-age-scale i{display:block;flex:1;height:7px;border-radius:8px;background:linear-gradient(90deg,rgba(255,85,200,1),rgba(255,85,200,.04));box-shadow:0 0 7px rgba(255,85,200,.18)}
 .weather-map-legend-note{margin-top:7px;color:#819bb9;font-size:7px;line-height:1.35}
 .weather-map-precip-gradient{
   height:8px;border-radius:8px;
