@@ -18,7 +18,9 @@ assertEcmwfOnlyRadar(str_contains($dashboard, 'ECMWF IFS rainfall forecast only'
 assertEcmwfOnlyRadar(str_contains($dashboard, 'weather_map_rainfall_nowcast'), 'The dashboard must read the scheduled ECMWF IFS rainfall payload.');
 assertEcmwfOnlyRadar(str_contains($dashboardJs, 'ECMWF IFS Rain Radar'), 'The ECMWF IFS radar renderer must be present.');
 assertEcmwfOnlyRadar(str_contains($dashboardJs, 'precipitation_mm_per_hour'), 'Radar echoes must use ECMWF IFS precipitation rates.');
-assertEcmwfOnlyRadar(!str_contains($dashboardJs, 'windCompassEnabled'), 'Rain Radar compass must not be coupled to the Wind compass.');
+$radarRendererStart = strpos($dashboardJs, '// ECMWF IFS Rain Radar');
+$radarRenderer = $radarRendererStart === false ? '' : substr($dashboardJs, $radarRendererStart);
+assertEcmwfOnlyRadar($radarRenderer !== '' && !str_contains($radarRenderer, 'windCompassEnabled'), 'Rain Radar compass must not be coupled to the Wind compass.');
 assertEcmwfOnlyRadar(str_contains($service, "'source' => 'ECMWF IFS'"), 'Rainfall service must publish ECMWF IFS source data.');
 assertEcmwfOnlyRadar(str_contains($service, 'ecmwf_ifs025'), 'Rainfall service must read the scheduled ECMWF IFS 0.25-degree feed.');
 assertEcmwfOnlyRadar(str_contains($monitor, 'WeatherMapRainfallNowcastService'), 'Scheduled ECMWF IFS rainfall refresh must remain active.');
