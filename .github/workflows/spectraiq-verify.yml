@@ -54,7 +54,7 @@ jobs:
       - name: Install Chromium
         working-directory: .spectraiq
         run: npx playwright install --with-deps chromium
-      - name: Wait for the native-resolution basemap and Rain Radar to reach production
+      - name: Wait for the regional native-resolution basemap and all four H60B precipitation frames to reach production
         env:
           BASE_URL: https://weather.bichet.co.za
         shell: bash
@@ -73,14 +73,15 @@ jobs:
                grep -q 'FORECAST FOOTPRINT TREND' <<< "$PAGE" &&
                grep -q 'tileSize: 256' <<< "$SCRIPT" &&
                grep -q 'maxzoom: 13' <<< "$SCRIPT" &&
-               jq -e '.frames[0].precipitationAvailable == true and .frames[0].precipitationSource == "H60B native NetCDF" and .frames[0].precipitationThresholdMmPerHour == 0.2' <<< "$FRAMES" >/dev/null; then
-              echo "Production is serving native-resolution EOx basemap tiles and the expected H60B-backed satellite observations."
+               grep -q 'bounds: nextBounds' <<< "$SCRIPT" &&
+               jq -e '(.frames | length) == 4 and all(.frames[0:4][]; .precipitationAvailable == true and .precipitationSource == "H60B native NetCDF" and .precipitationThresholdMmPerHour == 0.2)' <<< "$FRAMES" >/dev/null; then
+              echo "Production is serving a region-bounded native-resolution EOx basemap and four timestamp-matched H60B-backed precipitation observations."
               exit 0
             fi
             echo "Waiting for the GaugeIQ release to reach production ($attempt/240)..."
             sleep 10
           done
-          echo "Production has not received the native-resolution basemap and Rain Radar release; browser verification cannot be signed off."
+          echo "Production has not received the regional basemap and four verified H60B precipitation frames; browser verification cannot be signed off."
           exit 1
       - name: Run GaugeIQ satellite verification
         run: node .spectraiq/src/cli.mjs --config spectraiq/gaugeiq.config.json --output spectraiq-evidence
