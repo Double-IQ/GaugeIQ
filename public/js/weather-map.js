@@ -457,6 +457,9 @@ protocolOptions.fileReaderConfig = {
                 refreshLightningData();
                 if (!lightningSourceReady) addLightningLayers();
                 else applyLightningVisibility();
+                // Satellite raster layers may have been added after the lightning
+                // source. Re-raise the vector overlay whenever the user enables it.
+                ensureLightningTopmost();
                 if (lightningRefreshTimer === null) {
                     lightningRefreshTimer = window.setInterval(refreshLightningData, 5 * 60 * 1000);
                 }
@@ -1268,6 +1271,9 @@ protocolOptions.fileReaderConfig = {
                     frameTime: String(item.time),
                     preparedAt: String(item.preparedAt || ''),
                     cloudStyleVersion: Number(item.cloudStyleVersion || 0),
+                    precipitationAvailable: item.precipitationAvailable === true,
+                    precipitationSource: item.precipitationSource || null,
+                    precipitationThresholdMmPerHour: Number(item.precipitationThresholdMmPerHour || 0),
                     url: item.url,
                     serverProxy: item.serverProxy === true,
                     // All observed frames are rendered only through GaugeIQ's server tile endpoint.
@@ -1308,7 +1314,7 @@ protocolOptions.fileReaderConfig = {
 
                 const variables = weatherVariables('precipitation_cloud_cover');
                 const variablesForFrame = frame => variables.filter(item =>
-                    item.variable !== 'precipitation' || frame.precipitationAvailable !== false
+                    item.variable !== 'precipitation' || frame.precipitationAvailable === true
                 );
                 const buildPreparedTileUrl = (frame, item, z = 0, x = 0, y = 0) => {
                     const tileUrl = new URL('/api/weather-map-observation-tile.php', window.location.origin);
