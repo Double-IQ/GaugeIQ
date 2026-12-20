@@ -8,6 +8,8 @@ function assertNativeGrid(bool $condition, string $message): void
     if (!$condition) throw new RuntimeException($message);
 }
 
+$timestamp = strtotime('2026-12-17T16:15:00Z');
+
 if (function_exists('imagecreatefromstring')) {
     $renderPath = sys_get_temp_dir() . '/gaugeiq-h60b-render-' . bin2hex(random_bytes(5)) . '.gz';
     $renderRecords = [
