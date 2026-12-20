@@ -341,7 +341,7 @@ protocolOptions.fileReaderConfig = {
             const sourceId = 'gaugeiq-satellite-basemap-2016';
             if (map.getLayer(sourceId)) map.removeLayer(sourceId);
             if (map.getSource(sourceId)) map.removeSource(sourceId);
-            map.addSource(sourceId, {
+            map.addSource('gaugeiq-satellite-basemap-2016', {
                 type: 'raster',
                 tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],
                 // Request detailed native imagery only inside the selected
