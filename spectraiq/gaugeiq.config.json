@@ -58,7 +58,8 @@
         },
         {
           "path": "frames.0.time",
-          "op": "exists"
+          "op": "maxAgeSeconds",
+          "value": 2100
         },
         {
           "path": "frames.3.time",
