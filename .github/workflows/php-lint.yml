@@ -52,6 +52,11 @@ jobs:
           php <<'PHP'
           require 'app/H60BRainAnalysisService.php';
           require 'app/H60BNativeGridArchive.php';
+          require 'app/GitHubH60BDataDownloader.php';
+          $apiLatest = GitHubH60BDataDownloader::downloadFromApi('latest.h60b.gz');
+          if (!is_string($apiLatest) || substr($apiLatest, 0, 2) !== "\\x1f\\x8b") {
+              throw new RuntimeException('GitHub API raw-blob endpoint could not deliver the published H60B grid.');
+          }
           $root = sys_get_temp_dir() . '/gaugeiq-h60b-live-' . getmypid();
           $service = new H60BRainAnalysisService(new PDO('sqlite::memory:'), [], $root);
           $method = new ReflectionMethod(H60BRainAnalysisService::class, 'nativeGridPath');
