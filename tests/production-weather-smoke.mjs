@@ -95,6 +95,32 @@ try {
       currentCells: radarData?.current?.rain_cells?.length,
       nextCells: radarData?.previous?.rain_cells?.length
     }));
+  const radarRender = await page.evaluate(() => {
+    const echoes = document.querySelector('#rainfallRadarEchoes');
+    const empty = document.querySelector('#rainfallRadarEmpty');
+    const button = document.querySelector('#rainfallRadarScanButton');
+    return {
+      layer: Boolean(echoes),
+      cells: echoes?.querySelectorAll('circle.rainfall-radar-cell').length ?? 0,
+      emptyState: Boolean(empty && !empty.hidden &&
+        empty.textContent.includes('No ECMWF IFS forecast precipitation')),
+      scanDisabled: button?.disabled ?? true,
+      scanMode: button?.dataset.scanMode ?? null
+    };
+  });
+  check(radarRender.layer && !radarRender.scanDisabled &&
+    (radarRender.cells > 0 || radarRender.emptyState),
+    'ECMWF Rain Radar renders forecast echoes or its explicit no-rain state',
+    'Rain Radar renderer did not produce echoes or a valid clear-scan state: ' + JSON.stringify(radarRender));
+  const scanButton = page.locator('#rainfallRadarScanButton');
+  if (!radarRender.scanDisabled) {
+    await scanButton.click();
+    check(await scanButton.getAttribute('data-scan-mode') === 'previous',
+      'Rain Radar switches to the next ECMWF forecast scan');
+    await scanButton.click();
+    check(await scanButton.getAttribute('data-scan-mode') === 'current',
+      'Rain Radar switches back to the first ECMWF forecast scan');
+  }
   check(await page.locator('#weatherMapView').count() === 1,
     'Satellite weather map remains present alongside the Rain Radar card');
   const precipitationToggle = page.locator('#weatherMapPrecipitationToggle');
