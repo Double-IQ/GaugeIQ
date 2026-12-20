@@ -1200,9 +1200,9 @@ if ($current && !empty($current['observed_at'])) {
                 <p><strong>Reading the rainfall estimate</strong><br>Precipitation colours represent estimated intensity, not guaranteed rainfall at the ground. Compare the layer with local recorded rainfall and forecast guidance before drawing conclusions. A single pixel or frame is not enough to confirm rainfall at a location.</p>
             </div>
         </div>
-        <footer class="mth-footer radar-card-footer">
+        <footer class="mth-footer weather-map-card-footer">
             <span>G-IQ // SAT-01</span>
-            <button type="button" class="mth-compact-toggle radar-compact-toggle" id="weatherMapLayersToggle" aria-expanded="true" aria-controls="weatherMapLayersContent" aria-label="Minimise Understanding the Layers" title="Minimise Understanding the Layers"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
+            <button type="button" class="mth-compact-toggle weather-map-compact-toggle" id="weatherMapLayersToggle" aria-expanded="true" aria-controls="weatherMapLayersContent" aria-label="Minimise Understanding the Layers" title="Minimise Understanding the Layers"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
             <span>OBSERVATION GUIDE</span>
         </footer>
     </section>
@@ -1446,9 +1446,9 @@ if ($current && !empty($current['observed_at'])) {
                 <p><strong>Slack-water information</strong><br>Slack-water timing and related coastal information are provided by Slackwater.</p>
             </div>
         </div>
-        <footer class="mth-footer radar-card-footer">
+        <footer class="mth-footer weather-map-card-footer">
             <span>G-IQ // DATA-01</span>
-            <button type="button" class="mth-compact-toggle radar-compact-toggle" id="weatherMapCreditsToggle" aria-expanded="true" aria-controls="weatherMapCreditsContent" aria-label="Minimise Credits &amp; Data Sources" title="Minimise Credits &amp; Data Sources"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
+            <button type="button" class="mth-compact-toggle weather-map-compact-toggle" id="weatherMapCreditsToggle" aria-expanded="true" aria-controls="weatherMapCreditsContent" aria-label="Minimise Credits &amp; Data Sources" title="Minimise Credits &amp; Data Sources"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
             <span>DATA TRANSPARENCY</span>
         </footer>
     </section>
