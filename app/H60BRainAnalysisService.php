@@ -220,41 +220,19 @@ final class H60BRainAnalysisService
             return $path;
         }
 
-        $url = 'https://raw.githubusercontent.com/Double-IQ/GaugeIQ/h60b-data/latest.h60b.gz';
-        $download = false;
-        if (function_exists('curl_init')) {
-            $curl = curl_init($url);
-            curl_setopt_array($curl, [
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_FOLLOWLOCATION => true,
-                CURLOPT_CONNECTTIMEOUT => 8,
-                CURLOPT_TIMEOUT => 25,
-                CURLOPT_USERAGENT => 'GaugeIQ-H60B-Native-Grid/1.0',
-                CURLOPT_SSL_VERIFYPEER => true,
-                CURLOPT_SSL_VERIFYHOST => 2,
-            ]);
-            $response = curl_exec($curl);
-            $status = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-            curl_close($curl);
-            if ($status === 200 && is_string($response)) $download = $response;
-        } else {
-            $context = stream_context_create([
-                'http' => [
-                    'timeout' => 25,
-                    'follow_location' => 1,
-                    'user_agent' => 'GaugeIQ-H60B-Native-Grid/1.0',
-                ],
-            ]);
-            $download = @file_get_contents($url, false, $context);
-        }
-        if (is_string($download) && strlen($download) > 20 &&
-            substr($download, 0, 2) === "\x1f\x8b") {
-            $temporary = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
-            if (file_put_contents($temporary, $download, LOCK_EX) === strlen($download) &&
-                @rename($temporary, $path)) {
+        require_once __DIR__ . '/GitHubH60BDataDownloader.php';
+        $token = (string)($this->config['github_actions']['token'] ?? '');
+        $temporary = $path . '.download';
+        $body = GitHubH60BDataDownloader::download('latest.h60b.gz', $token);
+        if (is_string($body) && strlen($body) > 100 &&
+            str_starts_with($body, "\x1f\x8b") &&
+            @file_put_contents($temporary, $body, LOCK_EX) !== false) {
+            @chmod($temporary, 0664);
+            if (@rename($temporary, $path)) {
                 return $path;
             }
-            @unlink($temporary);
+        }
+        @unlink($temporary);
         }
 
         return is_file($path) && (int)(filemtime($path) ?: 0) >= time() - 3 * 3600
