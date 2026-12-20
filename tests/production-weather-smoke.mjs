@@ -101,7 +101,7 @@ try {
     basemapSource && basemapSource[1].includes('tileSize: 256') && /maxzoom:\\s*13/.test(basemapSource[1]) &&
     deployedMaxZooms.includes(13) && deployedMaxZooms.filter(value => value !== 13).every(value => value === 2) &&
     (deployedScript.match(/tileSize:\\s*512/g) || []).length >= 2 &&
-    deployedScript.includes("const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {}, addEventListener() {};"),
+    deployedScript.includes("const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {}, addEventListener() {} };"),
     'Production serves the native-resolution EOx basemap while keeping observation overlays capped at z2 and safe optional controls');
 
   const hResponse = await page.request.get(base+'/api/h60b-rain-intelligence.php?location_id=1',{timeout:30000});
