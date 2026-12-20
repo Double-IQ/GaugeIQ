@@ -1184,6 +1184,25 @@ if ($current && !empty($current['observed_at'])) {
              data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
              data-location-id="<?= $locationId ?>">
         </div>
+        <div class="weather-map-legend-panel" aria-label="Map colour scales">
+            <div class="weather-map-legend weather-map-lightning-legend">
+                <div class="weather-map-legend-title"><span>⚡</span> OBSERVED LIGHTNING <small>AGE · NEWEST TO OLDEST</small></div>
+                <div class="weather-map-legend-items">
+                    <span><i style="--legend-color:#FF38B8"></i>0–5 min</span>
+                    <span><i style="--legend-color:#E000FF"></i>5–10 min</span>
+                    <span><i style="--legend-color:#A020F0"></i>10–20 min</span>
+                    <span><i style="--legend-color:#7952A8"></i>20–60 min</span>
+                </div>
+                <div class="weather-map-legend-note">All strikes fade with age · nearly transparent at 60 min</div>
+            </div>
+            <div class="weather-map-legend weather-map-precip-legend">
+                <div class="weather-map-legend-title"><span>🌧</span> SATELLITE PRECIPITATION <small>ESTIMATED INTENSITY</small></div>
+                <div class="weather-map-precip-gradient" aria-hidden="true"></div>
+                <div class="weather-map-legend-items weather-map-precip-labels">
+                    <span>Light</span><span>Moderate</span><span>Heavy</span><span>Very heavy</span><span>Extreme</span>
+                </div>
+            </div>
+        </div>
         <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles">Tiles: —/—</span><span id="weatherMapPrefetchLabel">Data: —</span></div>
     </section>
 
