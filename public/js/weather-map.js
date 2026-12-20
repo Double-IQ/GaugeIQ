@@ -476,11 +476,13 @@ protocolOptions.fileReaderConfig = {
                 const longitude = Number(item.longitude);
                 if (!Number.isFinite(timestamp) || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return [];
                 const age = Math.max(0, now - timestamp);
-                if (age > 30 * 60 * 1000 || timestamp > now + 60 * 1000) return [];
+                if (age > 60 * 60 * 1000 || timestamp > now + 60 * 1000) return [];
                 const ageMinutes = age / 60000;
                 const ageBucket = ageMinutes <= 5 ? '0-5'
                     : ageMinutes <= 10 ? '5-10'
-                    : ageMinutes <= 20 ? '10-20' : '20-30';
+                    : ageMinutes <= 20 ? '10-20'
+                    : ageMinutes <= 30 ? '20-30'
+                    : ageMinutes <= 45 ? '30-45' : '45-60';
                 return [{
                     type: 'Feature',
                     id: String(item.id || (timestamp + ':' + latitude + ':' + longitude)),
