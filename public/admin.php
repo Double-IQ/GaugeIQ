@@ -123,8 +123,14 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
     </a>
     <div class="admin-console-heading">
         <p class="admin-kicker">SYSTEM CONTROL CENTRE</p>
-        <h1>Administration</h1>
-        <p class="admin-user">Signed in as <?= h(AdminAuth::username()) ?></p>
+        <div class="admin-heading-title-row">
+            <h1>Administration</h1>
+            <span class="admin-header-online"><span aria-hidden="true"></span>ONLINE</span>
+        </div>
+    </div>
+    <div class="admin-header-account">
+        <span class="admin-header-version">GAUGЕIQ · VERSION <?= h(GaugeIQVersion::VERSION) ?></span>
+        <p class="admin-user">Signed in as <strong><?= h(AdminAuth::username()) ?></strong></p>
     </div>
     <nav class="admin-console-nav" aria-label="Admin navigation">
         <a class="admin-console-link" href="./">Back to GaugeIQ</a>
