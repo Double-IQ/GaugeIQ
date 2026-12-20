@@ -1329,10 +1329,10 @@ if ($current && !empty($current['observed_at'])) {
                         <circle cx="160" cy="160" r="143" fill="#0A202B" stroke="#315263" stroke-width="1.5"/>
                         <g clip-path="url(#rainfallRadarClip)">
                             <circle cx="160" cy="160" r="140" fill="url(#rainfallRadarBackground)"/>
-                            <circle class="rainfall-radar-range-ring" data-ring-km="15" cx="160" cy="160" r="42" fill="none" stroke="#376071" stroke-dasharray="3 4"/>
-                            <circle class="rainfall-radar-range-ring" data-ring-km="25" cx="160" cy="160" r="70" fill="none" stroke="#376071" stroke-dasharray="3 4"/>
-                            <circle class="rainfall-radar-range-ring" data-ring-km="50" cx="160" cy="160" r="140" fill="none" stroke="#376071" stroke-dasharray="3 4"/>
-                            <path d="M20 160H300 M160 20V300 M61 61L259 259 M259 61L61 259" stroke="#376071" stroke-opacity=".42" stroke-width="1"/>
+                            <ellipse class="rainfall-radar-range-ring" data-ring-km="15" cx="160" cy="160" rx="42" ry="24" fill="none" stroke="#376071" stroke-dasharray="3 4"/>
+                            <ellipse class="rainfall-radar-range-ring" data-ring-km="25" cx="160" cy="160" rx="70" ry="40" fill="none" stroke="#376071" stroke-dasharray="3 4"/>
+                            <ellipse class="rainfall-radar-range-ring" data-ring-km="50" cx="160" cy="160" rx="140" ry="78" fill="none" stroke="#376071" stroke-dasharray="3 4"/>
+                            <path d="M20 160H300 M160 82V238 M61 116L259 204 M259 116L61 204" stroke="#376071" stroke-opacity=".42" stroke-width="1"/>
                             <g id="rainfallRadarCompassLayer" transform="rotate(0 160 160)">
                                 <g id="rainfallRadarEchoes" class="rainfall-radar-cells"><?= $radarCellMarkup ?></g>
                                 <g class="rainfall-radar-sweep">
