@@ -1,4 +1,4 @@
-name: Production weather map and rain radar browser test
+name: Production weather map browser test
 
 on:
   workflow_run:
@@ -39,7 +39,7 @@ jobs:
             echo "Prefetch status endpoint unavailable: $PREFETCH"
           fi
 
-          echo "=== Live native H60B Rain Radar snapshot ==="
+          echo "=== Live native H60B Rain Intelligence snapshot ==="
           H60B="$(curl -sS --max-time 30 -H 'Cache-Control: no-cache' "$GAUGEIQ_BASE_URL/api/h60b-rain-intelligence.php?location_id=1" || true)"
           if jq -e . <<< "$H60B" >/dev/null 2>&1; then
             jq '{source,status,measurement_source,numeric_rainfall_available,updated_at,published_at,location_id,frame_count,wet_frame_count,native_observation:{valid_at:.native_observation.valid_at,coverage_radius_km:.native_observation.coverage_radius_km,wet_pixel_count_global:.native_observation.wet_pixel_count_global,wet_pixels_within_radius:.native_observation.wet_pixels_within_radius,nearest_wet_pixel:.native_observation.nearest_wet_pixel}}' <<< "$H60B"
@@ -82,9 +82,9 @@ jobs:
           for attempt in {1..60}; do
             PAGE="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$GAUGEIQ_BASE_URL/" || true)"
             FRAMES="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$GAUGEIQ_BASE_URL/api/weather-map-frames.php?location_id=1" || true)"
-            if grep -q 'GAUGEIQ RAIN RADAR' <<< "$PAGE" &&
+            if grep -q 'id="weatherMapView"' <<< "$PAGE" && ! grep -q 'GAUGEIQ RAIN RADAR' <<< "$PAGE" &&
               jq -e '.source == "EUMETSAT" and .sourceMode == "prepared-cache" and (.frames | length) == 4 and all(.frames[0:4][]; .type == "past" and .serverProxy == true)' <<< "$FRAMES" >/dev/null; then
-              echo "Production has four prepared EUMETSAT observation frames; continuing to test native NetCDF and precipitation tiles independently."
+              echo "Production has the satellite weather map and four prepared EUMETSAT observation frames; continuing to test native NetCDF and precipitation tiles independently."
               exit 0
             fi
             echo "Waiting for four prepared EUMETSAT observation frames ($attempt/60)..."
@@ -93,7 +93,7 @@ jobs:
           echo "Production did not publish four prepared EUMETSAT observation frames; browser smoke test cannot run."
           exit 1
 
-      - name: Test live production map and Rain Radar
+      - name: Test live production satellite map and precipitation overlay
         env:
           GAUGEIQ_BASE_URL: https://weather.bichet.co.za
         run: |
