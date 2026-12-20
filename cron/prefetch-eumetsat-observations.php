@@ -317,7 +317,7 @@ foreach ($locations as $locationId) {
     $nativeGridFingerprintsByTime = [];
     foreach ($schedule['frames'] as $nativeFrame) {
         $nativeTime = (string)($nativeFrame['time'] ?? '');
-        $nativePath = H60BNativeGridArchive::pathForObservation($nativeTime, $prefetchCacheRoot);
+        $nativePath = H60BNativeGridArchive::pathForObservation($nativeTime, $prefetchCacheRoot, (string)($config['github_actions']['token'] ?? ''));
         if (!is_string($nativePath) || $nativePath === '') {
             throw new RuntimeException('The exact native H60B NetCDF observation is missing for EUMETSAT frame ' . $nativeTime . '.');
         }
