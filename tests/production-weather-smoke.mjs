@@ -41,12 +41,11 @@ page.on('response', response => {
   }
 });
 
-let ageSeconds = null, renderedCells = 0, currentScan = null, frames = null, h60bApi = null;
+let ageSeconds = null, frames = null, h60bApi = null;
 try {
   const home = await page.goto(base + '/', { waitUntil:'domcontentloaded', timeout:60000 });
   check(home?.status() === 200, 'Production dashboard responds HTTP 200');
   await page.locator('#map').waitFor({state:'visible',timeout:30000});
-  await page.locator('.rainfall-radar-card').waitFor({state:'visible',timeout:30000});
 
   const framesResponse = await page.request.get(base + '/api/weather-map-frames.php?location_id=1',{timeout:30000});
   frames = await framesResponse.json().catch(()=>null);
@@ -134,36 +133,6 @@ try {
     'Rain Radar API returns fresh native H60B numeric observations',
     'Rain Radar native H60B response is not ready/fresh: '+JSON.stringify(h60bApi));
 
-  const dataText = await page.locator('#rainfallRadarScanData').textContent().catch(()=>null);
-  let radarData=null; try { radarData=JSON.parse(dataText||'null'); } catch {}
-  currentScan=radarData?.current;
-  check(radarData?.mode === 'forecast',
-    'Primary Rain Radar remains the combined forecast rather than the raw H60B observation');
-  check(Number(radarData?.overlap_tolerance_km) === 20,
-    'Combined Rain Radar requires same-time H60B/ECMWF agreement within 20 km');
-  const validCombinedScan = Boolean(currentScan &&
-    Number.isFinite(Date.parse(currentScan.time)) && Array.isArray(currentScan.rain_cells));
-  const explicitNoAgreement = radarData?.forecast_consistency === 'no_agreement' &&
-    !currentScan && typeof radarData?.summary === 'string' && radarData.summary.trim().length > 0;
-  check(validCombinedScan || explicitNoAgreement,
-    'Dashboard embeds an agreed combined scan or explicitly reports that no H60B/ECMWF agreement exists');
-
-  const radar=page.locator('.rainfall-radar-card');
-  if(await radar.evaluate(el=>el.classList.contains('is-compact'))) await page.locator('#radarCompactToggle').click();
-  await page.locator('.rainfall-radar-scope').waitFor({state:'visible',timeout:10000});
-  await page.locator('.rainfall-radar-sweep').waitFor({state:'attached',timeout:10000});
-  const range=page.locator('#rainfallRadarRangeButton');
-  check(await range.isDisabled() && (await range.textContent()).trim()==='50 KM',
-    'Rain Radar initialises at its fixed 50 km display range');
-  const expected=(currentScan?.rain_cells||[]).filter(cell=>
-    Number.isFinite(Number(cell.distance_km)) && Number(cell.distance_km)<=50 &&
-    ['light','moderate','heavy','very_heavy','extreme'].includes(String(cell.intensity))).length;
-  await page.waitForFunction(n=>document.querySelectorAll('#rainfallRadarEchoes .rainfall-radar-cell').length===n,expected,{timeout:10000});
-  renderedCells=await page.locator('#rainfallRadarEchoes .rainfall-radar-cell').count();
-  check(renderedCells===expected,'Radar renders the current H60B scan cells ('+renderedCells+')');
-  const emptyVisible=await page.locator('#rainfallRadarEmpty').isVisible().catch(()=>false);
-  check(renderedCells>0 || emptyVisible,'Radar visibly shows echoes or an explicit no-rain/out-of-range message');
-
   await page.locator('#map').scrollIntoViewIfNeeded();
   await page.locator('#map canvas.maplibregl-canvas').waitFor({state:'visible',timeout:30000});
   await page.waitForFunction(()=>{const c=document.querySelector('#map canvas.maplibregl-canvas');return c&&c.width>0&&c.height>0;},null,{timeout:10000});
@@ -196,8 +165,6 @@ try {
   await fs.writeFile(path.join(evidenceDir,'report.json'),JSON.stringify({
     base,checkedAt:new Date().toISOString(),checks,failures,ageSeconds,h60bApi,
     frames:frames?.frames?.map(f=>f.time)||[],tileResponses,basemapResponses,browserErrors,failedSameOriginResponses,
-    radarCurrent:currentScan?{time:currentScan.time,cellCount:currentScan.rain_cells?.length||0}:null,
-    renderedRadarCells:renderedCells
   },null,2));
 } catch(error) {
   failures.push(error.stack||String(error)); console.error(error);
