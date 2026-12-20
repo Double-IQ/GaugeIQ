@@ -178,7 +178,7 @@ $h60bCronCommand = $h60bPhpBinary . ' -q ' . escapeshellarg($h60bRefreshScript) 
 <section class="admin-panel admin-auto-update-panel" aria-labelledby="automaticUpdatesTitle">
     <div class="admin-panel-heading">
         <div><p class="admin-kicker">RELEASE MANAGEMENT</p><h2 id="automaticUpdatesTitle">Automatic release updates</h2>
-        <p class="admin-muted">The cPanel cron can run every five minutes. When this setting is off, GaugeIQ exits before contacting GitHub or installing anything. Manual updates remain available.</p></div>
+        <p class="admin-muted">The existing check-pressure.php cPanel cron installs published stable releases after a successful monitoring cycle. When this setting is off, GaugeIQ skips release checks and installation. Manual updates remain available.</p></div>
         <span class="admin-status-pill <?= $automaticReleaseUpdatesEnabled ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= $automaticReleaseUpdatesEnabled ? 'Automatic updates enabled' : 'Automatic updates paused' ?></span>
     </div>
     <form method="post" action="admin-auto-updates.php" class="admin-auto-update-form">
@@ -196,7 +196,7 @@ $h60bCronCommand = $h60bPhpBinary . ' -q ' . escapeshellarg($h60bRefreshScript) 
 <section class="admin-panel admin-monitor-panel" aria-labelledby="monitoringTitle">
     <div class="admin-panel-heading">
         <div><p class="admin-kicker">LIVE SYSTEM OVERVIEW</p><h2 id="monitoringTitle">System monitor</h2><p class="admin-muted">GaugeIQ's scheduled 15-minute background monitor.</p>
-        <p class="admin-muted">Set the existing check-pressure.php cron to minutes 12,27,42,57 each hour. For reliable publisher and release checks, add a fine-grained token with Contents read and Actions read/write permissions as github_actions.token in config/local.php. The H60B workflow starts the lightning publisher after it completes.</p></div>
+        <p class="admin-muted">Set the existing check-pressure.php cron to minutes 12,27,42,57 each hour. It also installs available stable releases when automatic updates are enabled. For observed-feed publisher fallback, add a fine-grained token with Contents read and Actions read/write permissions as github_actions.token in config/local.php. The H60B workflow starts the lightning publisher after it completes.</p></div>
         <span class="admin-status-pill <?= $monitorHealthy ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= $monitorHealthy ? 'Monitoring active' : 'Check required' ?></span>
     </div>
     <div class="admin-metrics-grid">
