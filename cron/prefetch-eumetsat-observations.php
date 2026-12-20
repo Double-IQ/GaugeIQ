@@ -240,12 +240,19 @@ $fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$down
         $valid = is_string($png) && $status === 200 &&
             stripos($type, 'image/png') !== false &&
             substr($png, 0, 8) === "\x89PNG\r\n\x1a\n";
+        $sample = '';
+        if (!$valid && is_string($png)) {
+            $sample = trim(html_entity_decode(strip_tags(substr($png, 0, 1200)), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+            $sample = preg_replace('/\\s+/', ' ', $sample) ?? '';
+            if (strlen($sample) > 220) $sample = substr($sample, 0, 220) . '…';
+        }
         $last = [
             'png' => $valid ? $png : null,
             'status' => $status,
             'type' => $type,
             'error' => $error,
             'attempts' => $attempt,
+            'sample' => $sample,
         ];
         if ($valid) {
             $downloadedTileRequests++;
@@ -630,32 +637,19 @@ foreach ($locations as $locationId) {
                                     'time' => $time,
                                 ];
                                 $url = 'https://view.eumetsat.int/geoserver/ows?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
-                                $ch = curl_init($url);
-                                curl_setopt_array($ch, [
-                                    CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
-                                    CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 45,
-                                    CURLOPT_HTTPHEADER => ['Accept: image/png'],
-                                    CURLOPT_USERAGENT => 'GaugeIQ-WeatherMap/1.0',
-                                ]);
-                                $rawPng = curl_exec($ch);
-                                $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-                                $type = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-                                $error = curl_error($ch);
-                                curl_close($ch);
-                                $isPng = is_string($rawPng) && substr($rawPng, 0, 8) === "\x89PNG\r\n\x1a\n";
-                                if (!is_string($rawPng) || $status !== 200 || stripos($type, 'image/png') === false || !$isPng) {
-                                    $sample = is_string($rawPng) ? substr($rawPng, 0, 1200) : '';
-                                    $sample = trim(html_entity_decode(strip_tags($sample), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
-                                    $sample = preg_replace('/\s+/', ' ', $sample) ?? '';
-                                    if (strlen($sample) > 220) $sample = substr($sample, 0, 220) . '…';
-                                    $signature = is_string($rawPng) ? bin2hex(substr($rawPng, 0, 8)) : 'no-body';
+                                $fetchResult = $fetchEumetsatPng($url);
+                                $rawPng = $fetchResult['png'] ?? null;
+                                $status = (int)($fetchResult['status'] ?? 0);
+                                $type = (string)($fetchResult['type'] ?? '');
+                                $error = (string)($fetchResult['error'] ?? '');
+                                if (!is_string($rawPng)) {
+                                    $signature = 'no-valid-png-after-' . (int)($fetchResult['attempts'] ?? 0) . '-attempts';
                                     throw new RuntimeException(
                                         'EUMETSAT prefetch rejected ' . $variable . ' tile ' . $z . '/' . $x . '/' . $y .
                                         ' (HTTP ' . $status . ', content-type ' . ($type !== '' ? $type : 'unknown') .
-                                        ', bytes ' . (is_string($rawPng) ? strlen($rawPng) : 0) .
-                                        ', PNG signature ' . $signature . ')' .
+                                        ', ' . $signature . ')' .
                                         ($error !== '' ? '; cURL: ' . $error : '') .
-                                        ($sample !== '' ? '; response: ' . $sample : '')
+                                        (!empty($fetchResult['sample']) ? '; response: ' . $fetchResult['sample'] : '')
                                     );
                                 }
                                 $rawTmp = $rawPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
@@ -663,8 +657,6 @@ foreach ($locations as $locationId) {
                                     @unlink($rawTmp);
                                     throw new RuntimeException('Could not save raw EUMETSAT source tile.');
                                 }
-                                $downloadedTileRequests++;
-                                $downloadedBytes += strlen($rawPng);
                             }
 
                             if ($variable === 'cloud_cover' && !$rawValid($satelliteRawPath, $expectedTilePixels)) {
