@@ -146,6 +146,12 @@ try {
     try {
       await page.waitForFunction(()=>document.querySelector('#weatherMapLightningHealth')?.textContent?.trim()==='FEED · ONLINE',null,{timeout:20000});
       check((await lightningHealth.textContent()).trim()==='FEED · ONLINE', 'Lightning overlay independently connects');
+      const lightningDetail = await lightningHealth.getAttribute('title');
+      const expectedLightningCount = Number(lightning?.count ?? lightning?.detections?.length ?? 0);
+      check(typeof lightningDetail === 'string' &&
+        lightningDetail.includes(expectedLightningCount + ' detections in this region'),
+        'Lightning overlay receives and reports the selected-region detection count',
+        'Lightning overlay detail did not match the live regional feed: ' + String(lightningDetail));
     } catch {
       warn('Lightning overlay did not reach FEED · ONLINE; continuing with H60B rainfall and satellite-map checks');
     }
