@@ -5,6 +5,11 @@ on:
     workflows: ["Publish production release from main"]
     types: [completed]
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/production-weather-map-radar-smoke.yml"
+      - "tests/production-weather-smoke.mjs"
 
 permissions:
   contents: read
