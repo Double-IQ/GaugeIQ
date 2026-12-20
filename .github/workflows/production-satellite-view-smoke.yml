@@ -85,10 +85,9 @@ jobs:
                 try { return { http_status: response.status, data: JSON.parse(body) }; }
                 catch { return { http_status: response.status, non_json: body.slice(0, 180) }; }
               };
-              const [update, prefetch, h60b, lightning, frames] = await Promise.all([
+              const [update, prefetch, lightning, frames] = await Promise.all([
                 get('/api/update-check.php'),
                 get('/api/weather-map-prefetch-status.php'),
-                get('/api/h60b-rain-intelligence.php?location_id=1'),
                 get('/api/weather-map-lightning.php?location_id=1'),
                 get('/api/weather-map-frames.php?location_id=1')
               ]);
@@ -107,14 +106,6 @@ jobs:
                   message: prefetch.data.message,
                   diagnostics: prefetch.data.diagnostics
                 } : prefetch,
-                h60b: h60b.data ? {
-                  status: h60b.data.status,
-                  measurement_source: h60b.data.measurement_source,
-                  numeric_rainfall_available: h60b.data.numeric_rainfall_available,
-                  updated_at: h60b.data.updated_at,
-                  published_at: h60b.data.published_at,
-                  observation_time: h60b.data.native_observation?.valid_at
-                } : h60b,
                 lightning: lightning.data ? {
                   feed_status: lightning.data.feed_status,
                   source_coverage_end: lightning.data.source_coverage_end,
@@ -223,11 +214,11 @@ jobs:
                   return {
                     update: await get('/api/update-check.php'),
                     frames: await get('/api/weather-map-frames.php?location_id=1'),
-                    h60b: await get('/api/h60b-rain-intelligence.php?location_id=1'),
                     prefetch: await get('/api/weather-map-prefetch-status.php'),
                     lightning: await get('/api/weather-map-lightning.php?location_id=1'),
                     page: {
-                      map: Boolean(document.querySelector('#weatherMapView'))
+                      map: Boolean(document.querySelector('#weatherMapView')),
+                      rainRadarAbsent: !document.querySelector('.rainfall-radar-card') && !document.querySelector('#rainfallRadarScanData')
                     }
                   };
                 });
@@ -237,7 +228,7 @@ jobs:
                   update.current_version === expectedVersion &&
                   update.latest_version === expectedVersion &&
                   update.update_available === false &&
-                  state.page.map &&
+                  state.page.map && state.page.rainRadarAbsent &&
                   frames.source === 'EUMETSAT' && frames.sourceMode === 'prepared-cache' &&
                   Array.isArray(frames.frames) && frames.frames.length === 4 &&
                   frames.frames.every(frame => frame.type === 'past' && frame.serverProxy === true &&
@@ -261,7 +252,7 @@ jobs:
                   precipitationFrames: frames.frames?.filter(frame => frame.precipitationAvailable === true).length,
                   prefetchStatus: state.prefetch.json?.status,
                   lightningStatus: state.lightning.json?.feed_status,
-                  challenge: !state.update.json || !state.frames.json || !state.h60b.json || !state.prefetch.json || !state.lightning.json
+                  challenge: !state.update.json || !state.frames.json || !state.prefetch.json || !state.lightning.json
                 })}`);
               } catch (error) {
                 console.log(`Production readiness attempt ${attempt}/450: ${error.message}`);
