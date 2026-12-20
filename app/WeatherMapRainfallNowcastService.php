@@ -250,11 +250,14 @@ final class WeatherMapRainfallNowcastService
             return ['latitude' => $lat, 'longitude' => $lon];
         };
         $stormMotion = ['status' => 'insufficient_model_signal', 'direction_degrees' => null, 'speed_kmh' => null, 'displacement_km' => null];
-        if (count($frameResults) >= 2) {
-            $firstCentroid = $weightedCentroid($frameResults[0]);
-            $lastCentroid = $weightedCentroid($frameResults[1]);
-            $firstTime = strtotime((string)$frameResults[0]['time']);
-            $lastTime = strtotime((string)$frameResults[1]['time']);
+        $motionFrames = $currentFrameResult !== null && isset($frameResults[0])
+            ? [$currentFrameResult, $frameResults[0]]
+            : array_slice($frameResults, 0, 2);
+        if (count($motionFrames) >= 2) {
+            $firstCentroid = $weightedCentroid($motionFrames[0]);
+            $lastCentroid = $weightedCentroid($motionFrames[1]);
+            $firstTime = strtotime((string)$motionFrames[0]['time']);
+            $lastTime = strtotime((string)$motionFrames[1]['time']);
             if ($firstCentroid !== null && $lastCentroid !== null && $firstTime !== false && $lastTime !== false && $lastTime > $firstTime) {
                 $lat1 = deg2rad($firstCentroid['latitude']);
                 $lat2 = deg2rad($lastCentroid['latitude']);
