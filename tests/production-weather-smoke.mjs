@@ -102,8 +102,10 @@ try {
     'Rain Radar progression uses two native ECMWF model steps exactly three hours apart');
 
   const radarCard = page.locator('.rainfall-radar-card');
-  check(await radarCard.count() === 1 && await radarCard.isVisible(),
-    'The ECMWF IFS Rain Radar card remains visible alongside Satellite View');
+  const radarTitle = await radarCard.locator('.rainfall-radar-title').innerText().catch(() => '');
+  check(await radarCard.count() === 1 && await radarCard.isVisible() &&
+    radarTitle.includes('GAUGEIQ RAIN RADAR') && radarTitle.includes('ECMWF RAINFALL FORECAST'),
+    'The ECMWF IFS Rain Radar card remains visible and clearly identified alongside Satellite View');
 
   const outlook = page.locator('.rainfall-radar-nowcast-readouts');
   const outlookText = await outlook.textContent().catch(() => '');
