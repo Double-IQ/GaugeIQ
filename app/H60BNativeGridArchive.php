@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 final class H60BNativeGridArchive
 {
-    public static function pathForObservation(string $time, string $cacheRoot): ?string
+    public static function pathForObservation(string $time, string $cacheRoot, string $token = ''): ?string
     {
         $date = DateTimeImmutable::createFromFormat(
             '!Y-m-d\\TH:i:s\\Z',
@@ -28,35 +28,8 @@ final class H60BNativeGridArchive
             return $path;
         }
 
-        $url = 'https://raw.githubusercontent.com/Double-IQ/GaugeIQ/h60b-data/observations/' . rawurlencode($filename);
-        $download = false;
-        if (function_exists('curl_init')) {
-            $curl = curl_init($url);
-            curl_setopt_array($curl, [
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_FOLLOWLOCATION => true,
-                CURLOPT_CONNECTTIMEOUT => 8,
-                CURLOPT_TIMEOUT => 45,
-                CURLOPT_USERAGENT => 'GaugeIQ-H60B-Native-Archive/1.0',
-                CURLOPT_SSL_VERIFYPEER => true,
-                CURLOPT_SSL_VERIFYHOST => 2,
-            ]);
-            $response = curl_exec($curl);
-            $status = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-            curl_close($curl);
-            if ($status === 200 && is_string($response)) {
-                $download = $response;
-            }
-        } else {
-            $context = stream_context_create([
-                'http' => [
-                    'timeout' => 45,
-                    'follow_location' => 1,
-                    'user_agent' => 'GaugeIQ-H60B-Native-Archive/1.0',
-                ],
-            ]);
-            $download = @file_get_contents($url, false, $context);
-        }
+        require_once __DIR__ . '/GitHubH60BDataDownloader.php';
+        $download = GitHubH60BDataDownloader::download('observations/' . $filename, $token);
 
         if (!is_string($download) || strlen($download) <= 20 ||
             substr($download, 0, 2) !== "\x1f\x8b") {
