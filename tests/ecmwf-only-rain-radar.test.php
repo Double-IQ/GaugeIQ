@@ -23,6 +23,9 @@ $radarRenderer = $radarRendererStart === false ? '' : substr($dashboardJs, $rada
 assertEcmwfOnlyRadar($radarRenderer !== '' && !str_contains($radarRenderer, 'windCompassEnabled'), 'Rain Radar compass must not be coupled to the Wind compass.');
 assertEcmwfOnlyRadar(str_contains($service, "'source' => 'ECMWF IFS'"), 'Rainfall service must publish ECMWF IFS source data.');
 assertEcmwfOnlyRadar(str_contains($service, 'ecmwf_ifs025'), 'Rainfall service must read the scheduled ECMWF IFS 0.25-degree feed.');
+assertEcmwfOnlyRadar(str_contains($service, 'curl_init($url)'), 'Rainfall service must fetch ECMWF frames directly from the allow-listed upstream object.');
+assertEcmwfOnlyRadar(str_contains($service, 'Direct ECMWF rainfall byte-range request failed'), 'Rainfall service must verify direct upstream byte-range responses.');
+assertEcmwfOnlyRadar(!str_contains($service, 'weather-map-proxy.php') && !str_contains($service, 'proxyUrl('), 'Rain Radar refresh must not loop through the public GaugeIQ proxy.');
 assertEcmwfOnlyRadar(str_contains($monitor, 'WeatherMapRainfallNowcastService'), 'Scheduled ECMWF IFS rainfall refresh must remain active.');
 assertEcmwfOnlyRadar(!str_contains($monitor, 'RainConfirmationService'), 'The radar must not depend on blended rain-confirmation logic.');
 
