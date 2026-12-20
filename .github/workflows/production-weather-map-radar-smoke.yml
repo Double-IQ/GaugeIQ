@@ -23,6 +23,11 @@ jobs:
           GAUGEIQ_BASE_URL: https://weather.bichet.co.za
         run: |
           set -euo pipefail
+          echo "=== Existing background monitor heartbeat ==="
+          PAGE="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "$GAUGEIQ_BASE_URL/" || true)"
+          MONITOR_LAST_SUCCESS="$(grep -o 'data-monitor-last-success-at="[^"]*"' <<< "$PAGE" | head -n 1 | cut -d '"' -f 2)"
+          echo "check-pressure.php last successful run: ${MONITOR_LAST_SUCCESS:-not exposed by dashboard response}"
+
           echo "=== Deployed GaugeIQ version ==="
           UPDATE="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "$GAUGEIQ_BASE_URL/api/update-check.php" || true)"
           if jq -e . <<< "$UPDATE" >/dev/null 2>&1; then
