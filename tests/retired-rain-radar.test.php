@@ -25,6 +25,8 @@ assertRetiredRadar(!str_contains($dashboard, 'rainfallRadar') && !str_contains($
 assertRetiredRadar(!str_contains($dashboardJs, 'rainfallRadar'), 'Dashboard JavaScript must not initialise the retired Rain Radar renderer.');
 assertRetiredRadar(!str_contains($dashboardCss, 'rainfall-radar') && !str_contains($dashboardCss, 'rainfall-nowcast-card'), 'Dashboard CSS must not retain retired radar or nowcast card styles.');
 assertRetiredRadar(!str_contains($admin, 'rainfall-verification.php'), 'Admin must not link to the deleted rainfall verification page.');
+assertRetiredRadar(!str_contains($admin, 'H60BRainIntelligence') && !str_contains($admin, 'h60b_rain_intelligence') && !str_contains($admin, 'h60bRefreshTitle') && !str_contains($admin, 'check-h60b.php'), 'Admin must not expose the retired H60B Rain Radar snapshot refresh panel.');
+assertRetiredRadar(str_contains($admin, 'Precipitation (H60B)'), 'Admin must retain the independent EUMETSAT Satellite View precipitation feed-health indicator.');
 assertRetiredRadar(!str_contains($monitor, 'WeatherMapRainfallNowcastService') && !str_contains($monitor, 'evaluateEcmwfRainfallOutlookAlert'), 'The scheduled monitor must not refresh or alert on the retired ECMWF Rain Radar.');
 assertRetiredRadar(!str_contains($weatherMapCache, 'FUTURE_FRAME_COUNT') && !str_contains($weatherMapCache, 'frame_type\' => \'future\''), 'The ECMWF map cache must schedule historical frames only, not Rain Radar forecast frames.');
 assertRetiredRadar(!str_contains($productionSmoke, 'rainfallRadar') && !str_contains($productionSmoke, 'Rain Radar') && !str_contains($productionSmoke, 'radarData'), 'Production browser smoke tests must not depend on the retired Rain Radar.');
