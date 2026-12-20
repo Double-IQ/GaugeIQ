@@ -43,6 +43,25 @@ try {
         'A fresh release metadata cache was not used by the update check.'
     );
 
+    $incompleteRelease = [
+        'latest_version' => '1.0.1000',
+        'release_tag' => 'v1.0.1000',
+        'release_url' => 'https://github.com/Double-IQ/GaugeIQ/releases/tag/v1.0.1000',
+        'package_url' => null,
+        'checksum_url' => null,
+        'assets_ready' => false,
+    ];
+    $writeMethod->invoke($updater, $incompleteRelease);
+    $readMethod = new ReflectionMethod(GaugeIQUpdater::class, 'readReleaseCache');
+    $readMethod->setAccessible(true);
+    $afterIncompleteWrite = $readMethod->invoke($updater);
+    assertGaugeUpdaterCache(
+        is_array($afterIncompleteWrite) &&
+        ($afterIncompleteWrite['release']['latest_version'] ?? '') === '1.0.999' &&
+        ($afterIncompleteWrite['release']['assets_ready'] ?? false) === true,
+        'An incomplete release overwrote the last verified package cache.'
+    );
+
     echo "GaugeIQ updater release-cache tests passed.\n";
 } finally {
     @unlink($root . '/storage/update/latest-release.json');

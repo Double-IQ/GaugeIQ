@@ -40,6 +40,9 @@ final class GaugeIQUpdater
 
     private function writeReleaseCache(array $release): void
     {
+        // GitHub Releases are created before the ZIP and checksum finish uploading.
+        // Never persist that temporary, incomplete state as the latest known release.
+        if (($release['assets_ready'] ?? false) !== true) return;
         if (!is_dir($this->storage) && !@mkdir($this->storage, 0750, true) && !is_dir($this->storage)) {
             return;
         }
@@ -67,7 +70,8 @@ final class GaugeIQUpdater
     {
         $cached = $this->readReleaseCache();
         $cacheAge = is_array($cached) ? max(0, time() - (int)$cached['fetched_at']) : PHP_INT_MAX;
-        if (!$forceRefresh && is_array($cached) && $cacheAge <= 300) {
+        $cachedReleaseReady = is_array($cached) && ($cached['release']['assets_ready'] ?? false) === true;
+        if (!$forceRefresh && $cachedReleaseReady && $cacheAge <= 300) {
             return $cached['release'];
         }
 
@@ -146,7 +150,7 @@ final class GaugeIQUpdater
             // A recent known-good release record keeps the Admin update panel
             // usable during temporary GitHub API outages. Installation below
             // always bypasses this fallback and resolves GitHub live.
-            if (!$forceRefresh && is_array($cached) && $cacheAge <= 86400) {
+            if (!$forceRefresh && $cachedReleaseReady && $cacheAge <= 86400) {
                 error_log('GaugeIQ release check used cached metadata after GitHub request failure: ' . implode(' ', array_unique($errors)));
                 return $cached['release'];
             }
