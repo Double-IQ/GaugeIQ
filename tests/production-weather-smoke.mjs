@@ -11,6 +11,7 @@ const checks = [];
 const tileResponses = [];
 const browserErrors = [];
 const failedSameOriginResponses = [];
+const basemapResponses = [];
 const check = (condition, pass, fail = pass) => {
   if (condition) { checks.push(pass); console.log('PASS ' + pass); }
   else { failures.push(fail); console.error('FAIL ' + fail); }
@@ -27,6 +28,9 @@ page.on('console', message => {
 });
 page.on('response', response => {
   const url = new URL(response.url());
+  if (url.hostname === 'tiles.maps.eox.at' && url.pathname.includes('/s2cloudless_3857/')) {
+    basemapResponses.push({status:response.status(),contentType:response.headers()['content-type'] || '',url:response.url()});
+  }
   if (url.origin === base && response.status() >= 400 && /weather-map-frames|weather-map-observation-tile|h60b-rain-intelligence|weather-map-proxy/.test(url.pathname)) failedSameOriginResponses.push({status:response.status(),url:response.url()});
   if (url.pathname.endsWith('/api/weather-map-observation-tile.php')) {
     response.text().catch(()=>'').then(body=>tileResponses.push({
@@ -91,12 +95,14 @@ try {
   const deployedScriptPath = await page.locator('script[src*="weather-map.js"]').last().getAttribute('src');
   const deployedScriptResponse = await page.request.get(new URL(deployedScriptPath, base).href, { timeout: 30000 });
   const deployedScript = await deployedScriptResponse.text();
-  const deployedMaxZooms = [...deployedScript.matchAll(/maxzoom:\s*(\d+)/g)].map(match => Number(match[1]));
+  const deployedMaxZooms = [...deployedScript.matchAll(/maxzoom:\\s*(\\d+)/g)].map(match => Number(match[1]));
+  const basemapSource = deployedScript.match(/map\\.addSource\\('gaugeiq-satellite-basemap-2016',\\s*\\{([\\s\\S]*?)\\n\\s*\\}\\);/);
   check(deployedScriptResponse.status() === 200 && deployedScript.includes('const probeZoom = 2') &&
-    deployedMaxZooms.length >= 3 && deployedMaxZooms.every(value => value === 2) &&
-    (deployedScript.match(/tileSize:\s*512/g) || []).length === 2 &&
+    basemapSource && basemapSource[1].includes('tileSize: 256') && /maxzoom:\\s*13/.test(basemapSource[1]) &&
+    deployedMaxZooms.includes(13) && deployedMaxZooms.filter(value => value !== 13).every(value => value === 2) &&
+    (deployedScript.match(/tileSize:\\s*512/g) || []).length >= 2 &&
     deployedScript.includes("const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {}, addEventListener() {} };"),
-    'Production is serving the corrected z2-only map script with 512px observed tiles and safe optional controls');
+    'Production serves the native-resolution EOx basemap while keeping observation overlays capped at z2 and safe optional controls');
 
   const hResponse = await page.request.get(base+'/api/h60b-rain-intelligence.php?location_id=1',{timeout:30000});
   const h60b = await hResponse.json().catch(()=>null);
@@ -146,6 +152,14 @@ try {
   const pngTiles=tileResponses.filter(t=>t.status===200&&t.contentType.toLowerCase().includes('image/png')&&t.method==='GET'&&t.z==='2');
   const products=new Set(pngTiles.map(t=>t.variable));
   check(products.has('cloud_cover')&&products.has('precipitation'),'Browser downloads actual cloud and precipitation PNG tiles at zoom 2');
+  const detailedBasemapTiles = basemapResponses.filter(tile => {
+    const pathParts = new URL(tile.url).pathname.split('/').filter(Boolean);
+    return tile.status === 200 && tile.contentType.toLowerCase().includes('image/jpeg') &&
+      pathParts.at(-3) === '3' && /^\\d+$/.test(pathParts.at(-2)) && /^\\d+\\.jpg$/.test(pathParts.at(-1));
+  });
+  check(detailedBasemapTiles.length > 0,
+    'Basemap downloads native EOx z3 imagery at fixed display zoom 2',
+    'No successful native EOx z3 basemap tile was observed: ' + JSON.stringify(basemapResponses.slice(0, 8)));
   check(tileResponses.every(t=>t.z==='2'),'Browser never requests observation tiles above zoom 2');
 
   if(latestFrame?.time){
@@ -160,7 +174,7 @@ try {
   await page.screenshot({path:path.join(evidenceDir,'dashboard.png'),fullPage:true});
   await fs.writeFile(path.join(evidenceDir,'report.json'),JSON.stringify({
     base,checkedAt:new Date().toISOString(),checks,failures,ageSeconds,h60bApi,
-    frames:frames?.frames?.map(f=>f.time)||[],tileResponses,browserErrors,failedSameOriginResponses,
+    frames:frames?.frames?.map(f=>f.time)||[],tileResponses,basemapResponses,browserErrors,failedSameOriginResponses,
     radarCurrent:currentScan?{time:currentScan.time,cellCount:currentScan.rain_cells?.length||0}:null,
     renderedRadarCells:renderedCells
   },null,2));
@@ -171,6 +185,6 @@ try {
 
 console.log('\n'+checks.length+' checks passed; '+failures.length+' failures.');
 if(failures.length){
-  await fs.writeFile(path.join(evidenceDir,'failure-report.json'),JSON.stringify({checks,failures,ageSeconds,h60bApi,tileResponses,browserErrors,failedSameOriginResponses},null,2));
+  await fs.writeFile(path.join(evidenceDir,'failure-report.json'),JSON.stringify({checks,failures,ageSeconds,h60bApi,tileResponses,basemapResponses,browserErrors,failedSameOriginResponses},null,2));
   process.exitCode=1;
 }

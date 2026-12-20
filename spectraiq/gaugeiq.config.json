@@ -8,7 +8,7 @@
   "failOnPageError": true,
   "failOnBadResponse": false,
   "capture": {
-    "fullPage": false,
+    "fullPage": true,
     "onFailure": true,
     "onSuccess": true
   },
@@ -189,6 +189,12 @@
       "name": "Satellite feed delay indicator is present",
       "type": "visible",
       "selector": "#weatherMapFeedDelay"
+    },
+    {
+      "name": "EOx basemap native z3 tile endpoint responds",
+      "type": "http",
+      "path": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/3/4/4.jpg",
+      "expectedStatus": 200
     },
     {
       "name": "Allow map and observation layers to initialise",
