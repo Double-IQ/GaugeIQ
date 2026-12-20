@@ -30,4 +30,4 @@ preg_match_all('/maxzoom:\\s*(\\d+)/', $source, $matches);
 $maxZooms = array_map('intval', $matches[1] ?? []);
 $assert($maxZooms !== [], 'Expected raster source maxzoom declarations.');
 $assert(max($maxZooms) === 2, 'Every weather raster source must be capped at zoom 2.');
-echo "Weather-map z2 source regression tests passed.\\n";
+echo "Weather-map z2 source regression tests passed.\n";
