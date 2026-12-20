@@ -1,16 +1,12 @@
-name: Production Satellite View browser test
+name: Production weather map browser test
 
 on:
   release:
     types: [published]
-  workflow_run:
-    workflows: ["Publish production release from main"]
-    types: [completed]
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - ".github/workflows/production-satellite-view-smoke.yml"
       - "tests/production-weather-smoke.mjs"
 
 permissions:
@@ -18,38 +14,10 @@ permissions:
 
 concurrency:
   group: gaugeiq-production-weather-smoke
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
-  release-check:
-    runs-on: ubuntu-latest
-    outputs:
-      should_run: ${{ steps.gate.outputs.should_run }}
-    steps:
-      - name: Run only for an actual published production release
-        id: gate
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          WORKFLOW_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
-          WORKFLOW_CREATED_AT: ${{ github.event.workflow_run.created_at }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [ "$EVENT_NAME" != "workflow_run" ]; then
-            echo "should_run=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          if [ "$WORKFLOW_CONCLUSION" != "success" ]; then
-            echo "should_run=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          PUBLISHED_AT="$(gh api repos/Double-IQ/GaugeIQ/releases/latest --jq .published_at)"
-          SHOULD_RUN="$(PUBLISHED_AT="$PUBLISHED_AT" node -e 'const p=Date.parse(process.env.PUBLISHED_AT || ""); const c=Date.parse(process.env.WORKFLOW_CREATED_AT || ""); process.stdout.write(String(Number.isFinite(p) && Number.isFinite(c) && p >= c));')"
-          echo "Latest release published_at=$PUBLISHED_AT; release workflow created_at=$WORKFLOW_CREATED_AT; should_run=$SHOULD_RUN"
-          echo "should_run=$SHOULD_RUN" >> "$GITHUB_OUTPUT"
-
   production-prefetch-diagnostics:
-    needs: release-check
-    if: needs.release-check.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out GaugeIQ
@@ -76,7 +44,7 @@ jobs:
           const browser = await chromium.launch({ headless: true });
           const page = await browser.newPage();
           try {
-            const navigationResponse = await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
+            await page.goto(base + '/', { waitUntil: 'domcontentloaded', timeout: 45000 });
             await page.waitForSelector('#weatherMapView', { timeout: 30000 }).catch(() => {});
             const diagnostics = await page.evaluate(async () => {
               const get = async path => {
@@ -85,10 +53,9 @@ jobs:
                 try { return { http_status: response.status, data: JSON.parse(body) }; }
                 catch { return { http_status: response.status, non_json: body.slice(0, 180) }; }
               };
-              const [update, prefetch, h60b, lightning, frames] = await Promise.all([
+              const [update, prefetch, lightning, frames] = await Promise.all([
                 get('/api/update-check.php'),
                 get('/api/weather-map-prefetch-status.php'),
-                get('/api/h60b-rain-intelligence.php?location_id=1'),
                 get('/api/weather-map-lightning.php?location_id=1'),
                 get('/api/weather-map-frames.php?location_id=1')
               ]);
@@ -107,14 +74,6 @@ jobs:
                   message: prefetch.data.message,
                   diagnostics: prefetch.data.diagnostics
                 } : prefetch,
-                h60b: h60b.data ? {
-                  status: h60b.data.status,
-                  measurement_source: h60b.data.measurement_source,
-                  numeric_rainfall_available: h60b.data.numeric_rainfall_available,
-                  updated_at: h60b.data.updated_at,
-                  published_at: h60b.data.published_at,
-                  observation_time: h60b.data.native_observation?.valid_at
-                } : h60b,
                 lightning: lightning.data ? {
                   feed_status: lightning.data.feed_status,
                   source_coverage_end: lightning.data.source_coverage_end,
@@ -130,31 +89,15 @@ jobs:
                     source: frame.precipitationSource
                   }))
                 } : frames,
-                page: {
-                  map_present: Boolean(document.querySelector('#weatherMapView'))
-                },
-                readiness: {
-                  release: Boolean(update.data && update.data.current_version === update.data.latest_version &&
-                    update.data.update_available === false),
-                  frames: Boolean(frames.data && frames.data.source === 'EUMETSAT' &&
-                    frames.data.sourceMode === 'prepared-cache' && Array.isArray(frames.data.frames) &&
-                    frames.data.frames.length === 4 && frames.data.frames.every(frame =>
-                      frame.type === 'past' && frame.serverProxy === true &&
-                      frame.precipitationAvailable === true && frame.precipitationSource === 'H60B native NetCDF')),
-                  prefetch: prefetch.data?.status === 'complete',
-                  lightning: Boolean(lightning.data?.feed_status === 'online' && Array.isArray(lightning.data?.detections)) 
-                }
               };
             });
-            console.log(JSON.stringify({navigation_status: navigationResponse?.status(), ...diagnostics}, null, 2));
+            console.log(JSON.stringify(diagnostics, null, 2));
           } finally {
             await browser.close();
           }
           NODE
 
   browser-smoke:
-    needs: release-check
-    if: needs.release-check.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
@@ -223,11 +166,11 @@ jobs:
                   return {
                     update: await get('/api/update-check.php'),
                     frames: await get('/api/weather-map-frames.php?location_id=1'),
-                    h60b: await get('/api/h60b-rain-intelligence.php?location_id=1'),
                     prefetch: await get('/api/weather-map-prefetch-status.php'),
                     lightning: await get('/api/weather-map-lightning.php?location_id=1'),
                     page: {
-                      map: Boolean(document.querySelector('#weatherMapView'))
+                      map: Boolean(document.querySelector('#weatherMapView')),
+                      rainRadarAbsent: !document.querySelector('.rainfall-radar-card') && !document.querySelector('#rainfallRadarScanData'),
                     }
                   };
                 });
@@ -237,7 +180,7 @@ jobs:
                   update.current_version === expectedVersion &&
                   update.latest_version === expectedVersion &&
                   update.update_available === false &&
-                  state.page.map &&
+                  state.page.map && state.page.rainRadarAbsent &&
                   frames.source === 'EUMETSAT' && frames.sourceMode === 'prepared-cache' &&
                   Array.isArray(frames.frames) && frames.frames.length === 4 &&
                   frames.frames.every(frame => frame.type === 'past' && frame.serverProxy === true &&
@@ -246,7 +189,7 @@ jobs:
                   Array.isArray(state.lightning.json?.detections) &&
                   state.lightning.json?.feed_status === 'online';
                 if (ready) {
-                  console.log('Production release, Satellite View and four prepared EUMETSAT observation frames are ready.');
+                  console.log('Production release, satellite map and four prepared EUMETSAT observation frames are ready.');
                   process.exitCode = 0;
                   break;
                 }
@@ -261,12 +204,12 @@ jobs:
                   precipitationFrames: frames.frames?.filter(frame => frame.precipitationAvailable === true).length,
                   prefetchStatus: state.prefetch.json?.status,
                   lightningStatus: state.lightning.json?.feed_status,
-                  challenge: !state.update.json || !state.frames.json || !state.h60b.json || !state.prefetch.json || !state.lightning.json
+                  challenge: !state.update.json || !state.frames.json || !state.prefetch.json || !state.lightning.json
                 })}`);
               } catch (error) {
                 console.log(`Production readiness attempt ${attempt}/450: ${error.message}`);
               }
-              if (attempt === 450) throw new Error('Production did not restore Satellite View and its observation overlays within 75 minutes.');
+              if (attempt === 450) throw new Error('Production did not publish the satellite observation overlays within 75 minutes.');
               await new Promise(resolve => setTimeout(resolve, 10000));
             }
           } finally {
