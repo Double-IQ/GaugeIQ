@@ -99,9 +99,15 @@ jobs:
                   return {
                     update: await get('/api/update-check.php'),
                     frames: await get('/api/weather-map-frames.php?location_id=1'),
+                    h60b: await get('/api/h60b-rain-intelligence.php?location_id=1'),
+                    lightning: await get('/api/weather-map-lightning.php?location_id=1'),
                     page: {
                       map: Boolean(document.querySelector('#weatherMapView')),
-                      radar: document.body.innerText.includes('GAUGEIQ RAIN RADAR')
+                      radar: document.body.innerText.includes('GAUGEIQ RAIN RADAR'),
+                      radarData: (() => {
+                        try { return JSON.parse(document.querySelector('#rainfallRadarScanData')?.textContent || 'null'); }
+                        catch { return null; }
+                      })()
                     }
                   };
                 });
@@ -113,7 +119,15 @@ jobs:
                   state.page.map && state.page.radar &&
                   frames.source === 'EUMETSAT' && frames.sourceMode === 'prepared-cache' &&
                   Array.isArray(frames.frames) && frames.frames.length === 4 &&
-                  frames.frames.every(frame => frame.type === 'past' && frame.serverProxy === true);
+                  frames.frames.every(frame => frame.type === 'past' && frame.serverProxy === true &&
+                    frame.precipitationAvailable === true && frame.precipitationSource === 'H60B native NetCDF') &&
+                  state.h60b.json?.status === 'ready' &&
+                  state.h60b.json?.numeric_rainfall_available === true &&
+                  state.h60b.json?.measurement_source === 'native_netcdf' &&
+                  Array.isArray(state.lightning.json?.detections) &&
+                  state.lightning.json?.feed_status === 'online' &&
+                  state.page.radarData?.status !== 'waiting' &&
+                  state.page.radarData?.current && state.page.radarData?.previous;
                 if (ready) {
                   console.log('Production release, ECMWF IFS Rain Radar, satellite map and four prepared EUMETSAT frames are ready.');
                   process.exitCode = 0;
@@ -126,7 +140,12 @@ jobs:
                   latestVersion: update.latest_version,
                   frameStatus: state.frames.status,
                   frameCount: frames.frames?.length,
-                  challenge: !state.update.json || !state.frames.json
+                  precipitationFrames: frames.frames?.filter(frame => frame.precipitationAvailable === true).length,
+                  h60bStatus: state.h60b.json?.status,
+                  lightningStatus: state.lightning.json?.feed_status,
+                  radarStatus: state.page.radarData?.status,
+                  radarScans: Boolean(state.page.radarData?.current && state.page.radarData?.previous),
+                  challenge: !state.update.json || !state.frames.json || !state.h60b.json || !state.lightning.json
                 })}`);
               } catch (error) {
                 console.log(`Production readiness attempt ${attempt}/60: ${error.message}`);
