@@ -54,8 +54,11 @@ jobs:
             echo "count=20" >> "$GITHUB_OUTPUT"
             echo "Backfilling native H60B history because fewer than eight frames are currently archived ($frame_count frames)."
           else
-            echo "count=4" >> "$GITHUB_OUTPUT"
-            echo "Refreshing the four newest observations so no 15-minute NetCDF frames are skipped ($frame_count frames currently archived)."
+            # The map publishes four observations at 30-minute cadence, while
+            # native H60B arrives every 15 minutes. Keep eight recent samples so
+            # every visible map frame can use its exact timestamp-matched grid.
+            echo "count=8" >> "$GITHUB_OUTPUT"
+            echo "Refreshing the eight newest observations to cover four 30-minute map frames ($frame_count frames currently archived)."
           fi
 
       - name: Download newest H60B observations
