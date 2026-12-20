@@ -68,6 +68,8 @@ jobs:
                   status: prefetch.data.status,
                   started_at: prefetch.data.started_at,
                   finished_at: prefetch.data.finished_at,
+                  stage: prefetch.data.stage,
+                  error: prefetch.data.error,
                   diagnostics: prefetch.data.diagnostics
                 } : prefetch,
                 h60b: h60b.data ? {
