@@ -41,7 +41,7 @@ jobs:
             exit 0
           fi
           PUBLISHED_AT="$(gh api repos/Double-IQ/GaugeIQ/releases/latest --jq .published_at)"
-          SHOULD_RUN="$(node -e 'const p=Date.parse(process.env.PUBLISHED_AT || ""); const c=Date.parse(process.env.WORKFLOW_CREATED_AT || ""); process.stdout.write(String(Number.isFinite(p) && Number.isFinite(c) && p >= c));')"
+          SHOULD_RUN="$(PUBLISHED_AT="$PUBLISHED_AT" node -e 'const p=Date.parse(process.env.PUBLISHED_AT || ""); const c=Date.parse(process.env.WORKFLOW_CREATED_AT || ""); process.stdout.write(String(Number.isFinite(p) && Number.isFinite(c) && p >= c));')"
           echo "Latest release published_at=$PUBLISHED_AT; release workflow created_at=$WORKFLOW_CREATED_AT; should_run=$SHOULD_RUN"
           echo "should_run=$SHOULD_RUN" >> "$GITHUB_OUTPUT"
 
