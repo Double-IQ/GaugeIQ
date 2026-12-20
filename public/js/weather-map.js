@@ -1894,16 +1894,11 @@ protocolOptions.fileReaderConfig = {
         }
     
 
-// Initialise the two maps independently: an error in the full weather map
-// must not prevent the standalone rainfall radar from starting (or vice versa).
+// Initialise the satellite weather map.
 try {
     createMap();
 } catch (error) {
     console.error('GaugeIQ weather map initialisation failed:', error);
-}
-try {
-} catch (error) {
-    console.error('GaugeIQ rainfall radar map initialisation failed:', error);
 }
 requestAnimationFrame(() => {
     if (window.GaugeIQWeatherMapResize) window.GaugeIQWeatherMapResize();
