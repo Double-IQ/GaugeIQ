@@ -3,6 +3,9 @@ name: Production weather map browser test
 on:
   release:
     types: [published]
+  workflow_run:
+    workflows: ["Publish production release from main"]
+    types: [completed]
   workflow_dispatch:
   push:
     branches: [main]
@@ -17,7 +20,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  release-check:
+    runs-on: ubuntu-latest
+    outputs:
+      should_run: ${{ steps.gate.outputs.should_run }}
+    steps:
+      - name: Run only for an actual published production release
+        id: gate
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          WORKFLOW_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          WORKFLOW_CREATED_AT: ${{ github.event.workflow_run.created_at }}
+        run: |
+          if [ "$EVENT_NAME" != "workflow_run" ]; then
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$WORKFLOW_CONCLUSION" != "success" ]; then
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          PUBLISHED_AT="$(gh api repos/Double-IQ/GaugeIQ/releases/latest --jq .published_at)"
+          SHOULD_RUN="$(node -e 'const p=Date.parse(process.env.PUBLISHED_AT || ""); const c=Date.parse(process.env.WORKFLOW_CREATED_AT || ""); process.stdout.write(String(Number.isFinite(p) && Number.isFinite(c) && p >= c));')"
+          echo "Latest release published_at=$PUBLISHED_AT; release workflow created_at=$WORKFLOW_CREATED_AT; should_run=$SHOULD_RUN"
+          echo "should_run=$SHOULD_RUN" >> "$GITHUB_OUTPUT"
+
   production-prefetch-diagnostics:
+    needs: release-check
+    if: needs.release-check.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Check out GaugeIQ
@@ -138,6 +168,8 @@ jobs:
           NODE
 
   browser-smoke:
+    needs: release-check
+    if: needs.release-check.outputs.should_run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
