@@ -213,9 +213,56 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
     return is_string($result) && substr($result, 0, 8) === "\x89PNG\r\n\x1a\n" ? $result : null;
 };
 
+$fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$downloadedTileRequests, &$downloadedBytes): array {
+    $last = ['png' => null, 'status' => 0, 'type' => '', 'error' => '', 'attempts' => 0];
+    $retryableStatuses = [0, 408, 425, 429, 500, 502, 503, 504];
+    $retryDelays = [1, 2, 4];
+    for ($attempt = 1; $attempt <= 4; $attempt++) {
+        $ch = curl_init($url);
+        if ($ch === false) {
+            $last['error'] = 'Could not initialize EUMETSAT tile request.';
+            $last['attempts'] = $attempt;
+            break;
+        }
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_CONNECTTIMEOUT => 10,
+            CURLOPT_TIMEOUT => $timeout,
+            CURLOPT_HTTPHEADER => ['Accept: image/png'],
+            CURLOPT_USERAGENT => 'GaugeIQ-WeatherMap/1.0',
+        ]);
+        $png = curl_exec($ch);
+        $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $type = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+        $error = curl_error($ch);
+        curl_close($ch);
+        $valid = is_string($png) && $status === 200 &&
+            stripos($type, 'image/png') !== false &&
+            substr($png, 0, 8) === "\x89PNG\r\n\x1a\n";
+        $last = [
+            'png' => $valid ? $png : null,
+            'status' => $status,
+            'type' => $type,
+            'error' => $error,
+            'attempts' => $attempt,
+        ];
+        if ($valid) {
+            $downloadedTileRequests++;
+            $downloadedBytes += strlen($png);
+            return $last;
+        }
+        if (!in_array($status, $retryableStatuses, true) || $attempt >= 4) {
+            break;
+        }
+        sleep($retryDelays[$attempt - 1] ?? 4);
+    }
+    return $last;
+};
+
 // Fetch Natural Colour Enhanced RGB on the exact same Web Mercator tile bounds
 // as the cloud mask. A missing RGB tile is a preparation failure, never a fake mask.
-$fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y) use (&$downloadedTileRequests, &$downloadedBytes): ?string {
+$fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y) use ($fetchEumetsatPng): ?string {
     $world = 20037508.342789244;
     $count = 1 << $z;
     $span = (2.0 * $world) / $count;
@@ -233,22 +280,8 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
         'time' => $time,
     ];
     $url = 'https://view.eumetsat.int/geoserver/ows?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false,
-        CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 45,
-        CURLOPT_HTTPHEADER => ['Accept: image/png'],
-        CURLOPT_USERAGENT => 'GaugeIQ-WeatherMap/1.0',
-    ]);
-    $png = curl_exec($ch);
-    $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $type = (string)curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
-    curl_close($ch);
-    if (!is_string($png) || $status !== 200 || stripos($type, 'image/png') === false ||
-        substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") return null;
-    $downloadedTileRequests++;
-    $downloadedBytes += strlen($png);
-    return $png;
+    $result = $fetchEumetsatPng($url);
+    return is_string($result['png'] ?? null) ? $result['png'] : null;
 };
 
 $activeFrameTimesByRegion = [];
