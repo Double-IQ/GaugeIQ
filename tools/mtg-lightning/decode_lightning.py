@@ -22,6 +22,10 @@ COLLECTION = "EO:EUM:DAT:0691"
 WINDOW_MINUTES = 30
 MAX_FUTURE_SECONDS = 60
 MAX_DETECTIONS = 50000
+# Match WeatherMapRegionSettings.DEFAULT_BOUNDS. The published shared-host feed
+# only needs the operational Southern Africa map envelope; the API applies the
+# selected location's tighter 4,000 km footprint after download.
+PUBLISH_BOUNDS = (-25.0, -45.0, 60.0, 5.0)  # west, south, east, north
 REQUIRED_VARIABLES = ("flash_time", "latitude", "longitude")
 
 
@@ -99,6 +103,9 @@ def decode_files(files: Iterable[Path], now: datetime | None = None) -> list[dic
                 if not (math.isfinite(latitude) and math.isfinite(longitude)):
                     continue
                 if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
+                    continue
+                west, south, east, north = PUBLISH_BOUNDS
+                if not (west <= longitude <= east and south <= latitude <= north):
                     continue
 
                 raw_id = optional.get("flash_id")

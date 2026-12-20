@@ -77,3 +77,20 @@ def test_decoder_uses_body_chunk_and_reads_source_coverage(tmp_path):
     start, end = source_coverage([body, body2, trail])
     assert start == "2026-12-18T11:50:00Z"
     assert end == "2026-12-18T12:10:00Z"
+
+
+def test_decoder_excludes_flashes_outside_operational_map_envelope(tmp_path):
+    source = tmp_path / "outside-region-BODY.nc"
+    with Dataset(source, "w", format="NETCDF4") as root:
+        root.createDimension("flashes", 1)
+        time = root.createVariable("flash_time", "f8", ("flashes",))
+        time.units = "seconds since 2000-01-01 00:00:00.0"
+        time.calendar = "standard"
+        time[:] = [850910400]
+        lat = root.createVariable("latitude", "f8", ("flashes",))
+        lat[:] = [10.0]
+        lon = root.createVariable("longitude", "f8", ("flashes",))
+        lon[:] = [80.0]
+
+    now = datetime(2026, 12, 18, 12, 5, tzinfo=timezone.utc)
+    assert decode_files([source], now) == []

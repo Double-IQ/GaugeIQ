@@ -19,6 +19,9 @@ on:
       - 'public/api/weather-map-frames.php'
       - 'public/api/weather-map-observation-tile.php'
       - 'public/js/weather-map.js'
+      - 'tools/mtg-lightning/decode_lightning.py'
+      - 'tools/mtg-lightning/test_decode_lightning.py'
+      - 'app/WeatherMapLightningFilter.php'
       - '.github/workflows/spectraiq-verify.yml'
   # No schedule or pull-request trigger. The browser suite runs only when its
   # diagnostic profile changes or is explicitly dispatched.
