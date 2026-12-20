@@ -49,6 +49,9 @@ jobs:
   production-prefetch-diagnostics:
     needs: release-check
     if: needs.release-check.outputs.should_run == 'true'
+    concurrency:
+      group: gaugeiq-production-smoke-diagnostics
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     steps:
       - name: Check out GaugeIQ
@@ -170,6 +173,9 @@ jobs:
   browser-smoke:
     needs: release-check
     if: needs.release-check.outputs.should_run == 'true'
+    concurrency:
+      group: gaugeiq-production-smoke-browser
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
