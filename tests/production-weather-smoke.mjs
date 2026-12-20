@@ -130,8 +130,8 @@ try {
   h60bApi = {httpStatus:hResponse.status(), status:h60b?.status, numericRainfallAvailable:h60b?.numeric_rainfall_available, measurementSource:h60b?.measurement_source, validAt:h60b?.native_observation?.valid_at, updatedAt:h60b?.updated_at, ageSeconds, message:h60b?.message};
   check(hResponse.status()===200 && h60b?.status==='ready' && h60b.numeric_rainfall_available===true &&
     h60b.measurement_source==='native_netcdf' && Number.isFinite(validAt) && ageSeconds>=-900 && ageSeconds<=10800,
-    'Rain Radar API returns fresh native H60B numeric observations',
-    'Rain Radar native H60B response is not ready/fresh: '+JSON.stringify(h60bApi));
+    'H60B API returns fresh native rainfall observations for the satellite precipitation layer',
+    'Native H60B rainfall response is not ready/fresh: '+JSON.stringify(h60bApi));
 
   await page.locator('#map').scrollIntoViewIfNeeded();
   await page.locator('#map canvas.maplibregl-canvas').waitFor({state:'visible',timeout:30000});
