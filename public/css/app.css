@@ -7600,3 +7600,73 @@ body.gaugeiq-menu-open{overflow:hidden}
 }
 .gaugeiq-precipitation-toggle[aria-pressed="true"] .gaugeiq-precipitation-toggle-state{color:#b9f2ff}
 .gaugeiq-precipitation-toggle:focus-visible{outline:2px solid #68d2ff;outline-offset:2px}
+
+
+/* Satellite View: clear control hierarchy, feed telemetry and colour keys. */
+.weather-map-dashboard-card .gaugeiq-weather-map-toolbar{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:14px;row-gap:10px;
+}
+.weather-map-dashboard-card .gaugeiq-weather-map-heading{min-width:0}
+.weather-map-dashboard-card .gaugeiq-weather-map-server-status{justify-self:end}
+.weather-map-dashboard-card .gaugeiq-weather-map-controls{
+  grid-column:1/-1;display:flex;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:8px;
+  padding-top:9px;border-top:1px solid rgba(104,163,218,.16);
+}
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-weather-map-action{
+  min-height:36px;padding:0 13px;border-radius:9px;font-size:10px;font-weight:800;letter-spacing:.06em;
+}
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-health{
+  margin-left:auto;padding:0 8px;min-height:28px;border-left:1px solid rgba(104,163,218,.2);
+}
+.weather-map-dashboard-card .weather-map-frame-info{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;
+  padding:9px 12px;margin:0;border-radius:0;
+}
+.weather-map-dashboard-card .weather-map-frame-info>span{
+  min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:8px;letter-spacing:.045em;line-height:1.4;
+}
+.weather-map-dashboard-card .weather-map-frame-info>span:nth-child(2){text-align:center}
+.weather-map-dashboard-card .weather-map-frame-info>span:last-child{text-align:right}
+.weather-map-legend-panel{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;
+  padding:11px 12px 10px;background:rgba(4,15,34,.62);
+  border-top:1px solid rgba(104,163,218,.18);
+}
+.weather-map-legend{min-width:0}
+.weather-map-legend-title{
+  display:flex;align-items:center;gap:6px;margin-bottom:9px;
+  color:#dceaff;font-size:8px;font-weight:800;letter-spacing:.075em;line-height:1.3;
+}
+.weather-map-legend-title>span{font-size:12px}
+.weather-map-legend-title small{margin-left:auto;color:#829bb9;font-size:7px;font-weight:600;letter-spacing:.045em;text-align:right}
+.weather-map-legend-items{display:flex;align-items:center;flex-wrap:wrap;gap:7px 10px}
+.weather-map-legend-items>span{display:inline-flex;align-items:center;gap:5px;color:#b7c9df;font-size:8px;white-space:nowrap}
+.weather-map-legend-items i{display:inline-block;width:8px;height:8px;border-radius:50%;box-shadow:0 0 6px currentColor}
+.weather-map-legend-items .lightning-age-0{background:#FF38B8;color:#FF38B8}
+.weather-map-legend-items .lightning-age-1{background:#E000FF;color:#E000FF}
+.weather-map-legend-items .lightning-age-2{background:#A020F0;color:#A020F0}
+.weather-map-legend-items .lightning-age-3{background:#7952A8;color:#7952A8}
+.weather-map-legend-note{margin-top:7px;color:#819bb9;font-size:7px;line-height:1.35}
+.weather-map-precip-gradient{
+  height:8px;border-radius:8px;
+  background:linear-gradient(90deg,#00E5FF 0%,#A6FF00 25%,#FF8C00 50%,#FFD000 75%,#FF3030 100%);
+  box-shadow:0 0 8px rgba(0,229,255,.12);
+}
+.weather-map-precip-labels{justify-content:space-between;gap:4px;margin-top:6px}
+.weather-map-precip-labels>span{font-size:7px}
+#weatherMapPrefetchStrip{padding:7px 12px 9px}
+:root[data-theme="light"] .weather-map-legend-panel{background:rgba(241,245,249,.92);border-top-color:rgba(45,78,110,.16)}
+:root[data-theme="light"] .weather-map-legend-title{color:#263b52}
+:root[data-theme="light"] .weather-map-legend-title small,
+:root[data-theme="light"] .weather-map-legend-note{color:#647b92}
+:root[data-theme="light"] .weather-map-legend-items>span{color:#435b73}
+@media(max-width:600px){
+ .weather-map-dashboard-card .gaugeiq-weather-map-toolbar{grid-template-columns:minmax(0,1fr) auto;column-gap:8px;row-gap:8px}
+ .weather-map-dashboard-card .gaugeiq-weather-map-controls{gap:6px;padding-top:8px}
+ .weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-weather-map-action{flex:1 1 125px;min-width:0;padding:0 8px}
+ .weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-health{flex:1 0 100%;margin:0;padding:5px 0 0;border-left:0;border-top:1px solid rgba(104,163,218,.16)}
+ .weather-map-legend-panel{grid-template-columns:1fr;gap:11px;padding:10px}
+ .weather-map-legend-title{margin-bottom:7px}
+ .weather-map-legend-items{gap:7px 9px}
+}
