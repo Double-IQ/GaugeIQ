@@ -33,6 +33,16 @@ final class GitHubH60BDataDownloader
                 if ($status === 200 && self::isGzip($body)) {
                     return $body;
                 }
+                if ($status === 200) {
+                    $blob = json_decode($body, true);
+                    if (is_array($blob) && ($blob['encoding'] ?? '') === 'base64' &&
+                        is_string($blob['content'] ?? null)) {
+                        $decoded = base64_decode(preg_replace('/\\s+/', '', $blob['content']), true);
+                        if (is_string($decoded) && self::isGzip($decoded)) {
+                            return $decoded;
+                        }
+                    }
+                }
             }
         } catch (Throwable) {
             // Continue to the raw-file fallback below.
