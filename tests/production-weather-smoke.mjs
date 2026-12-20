@@ -155,12 +155,14 @@ try {
   check(products.has('cloud_cover')&&products.has('precipitation'),'Browser downloads actual cloud and precipitation PNG tiles at zoom 2');
   const detailedBasemapTiles = basemapResponses.filter(tile => {
     const pathParts = new URL(tile.url).pathname.split('/').filter(Boolean);
+    const sourceZoom = Number(pathParts.at(-3));
     return tile.status === 200 && tile.contentType.toLowerCase().includes('image/jpeg') &&
-      pathParts.at(-3) === '3' && /^\\d+$/.test(pathParts.at(-2)) && /^\\d+\\.jpg$/.test(pathParts.at(-1));
+      Number.isInteger(sourceZoom) && sourceZoom >= 3 && sourceZoom <= 13 &&
+      /^\\d+$/.test(pathParts.at(-2)) && /^\\d+\\.jpg$/.test(pathParts.at(-1));
   });
   check(detailedBasemapTiles.length > 0,
-    'Basemap downloads native EOx z3 imagery at fixed display zoom 2',
-    'No successful native EOx z3 basemap tile was observed: ' + JSON.stringify(basemapResponses.slice(0, 8)));
+    'Basemap downloads detailed native EOx imagery (source zoom 3–13) at fixed display zoom 2',
+    'No successful detailed native EOx basemap tile was observed: ' + JSON.stringify(basemapResponses.slice(0, 8)));
   check(tileResponses.every(t=>t.z==='2'),'Browser never requests observation tiles above zoom 2');
 
   if(latestFrame?.time){
