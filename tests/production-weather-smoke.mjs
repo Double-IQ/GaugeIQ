@@ -76,6 +76,10 @@ try {
   else warn('MTG-LI lightning feed is unavailable or stale; independent of H60B rainfall verification: '+JSON.stringify({status:lightningResponse.status(),feed_status:lightning?.feed_status,source_coverage_end:lightning?.source_coverage_end,source_age_seconds:lightning?.source_age_seconds,response_body:lightningBody.slice(0,1200)}));
 
   await page.locator('#map canvas.maplibregl-canvas').waitFor({state:'visible',timeout:30000});
+  check(await page.locator('.rainfall-radar-card').count() === 0,
+    'Obsolete standalone ECMWF Rain Radar card is removed');
+  check(await page.locator('#weatherMap').count() === 1,
+    'Satellite weather map remains present after removing the legacy radar card');
   const precipitationToggle = page.locator('#weatherMapPrecipitationToggle');
   check(await precipitationToggle.count() === 1 && await precipitationToggle.getAttribute('aria-pressed') === 'true',
     'Satellite precipitation overlay has an independent ON/OFF control');
