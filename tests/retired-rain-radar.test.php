@@ -31,4 +31,4 @@ assertRetiredRadar(str_contains($dashboard, 'weatherMapPrecipitationToggle'), 'S
 assertRetiredRadar(str_contains($dashboard, 'weatherMapLightningToggle'), 'Lightning must retain its independent map control.');
 assertRetiredRadar(str_contains($weatherMapJs, 'ensureLightningTopmost();'), 'Lightning must remain independently layered above raster overlays.');
 
-echo "Retired Rain Radar removal and Satellite View preservation checks passed.\\n";
+echo "Retired Rain Radar removal and Satellite View preservation checks passed.\n";
