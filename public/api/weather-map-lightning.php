@@ -205,7 +205,7 @@ try {
     $coverageAge = $coverageEnd instanceof DateTimeImmutable
         ? $now->getTimestamp() - $coverageEnd->getTimestamp()
         : PHP_INT_MAX;
-    $feedStatus = ($coverageAge <= 1200 && $coverageAge >= -120) ? 'online' : 'delayed';
+    $feedStatus = WeatherMapLightningFilter::isFreshCoverageAge($coverageAge) ? 'online' : 'delayed';
 
     $detections = WeatherMapLightningFilter::filter($payload['detections'], $bounds, $now);
     [$west, $south, $east, $north] = WeatherMapLightningFilter::expandedBounds($bounds);
