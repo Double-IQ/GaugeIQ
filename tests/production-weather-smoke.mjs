@@ -157,7 +157,7 @@ try {
     const path = new URL(tile.url).pathname;
     return tile.status === 200 &&
       String(tile.contentType || '').toLowerCase().includes('image/jpeg') &&
-      /\\/g\\/(?:[3-9]|1[0-3])\\/\\d+\\/\\d+\\.jpg$/.test(path);
+      /\/g\/(?:[3-9]|1[0-3])\/\d+\/\d+\.jpg$/.test(path);
   });
   check(detailedBasemapTiles.length > 0,
     'Basemap downloads detailed native EOx imagery (source zoom 3–13) at fixed display zoom 2',
