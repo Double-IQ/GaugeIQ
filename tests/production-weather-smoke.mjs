@@ -101,6 +101,9 @@ try {
     Math.abs((progressionEndTime - progressionStartTime) / 3600000 - 3) < 0.01,
     'Rain Radar progression uses two native ECMWF model steps exactly three hours apart');
 
+  check(await page.locator('.rainfall-radar-card').count() === 1,
+    'The ECMWF IFS Rain Radar card remains present alongside Satellite View');
+
   const outlook = page.locator('.rainfall-radar-nowcast-readouts');
   const outlookText = await outlook.textContent().catch(() => '');
   check(await outlook.count() === 1 &&
