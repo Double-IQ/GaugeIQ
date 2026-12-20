@@ -47,9 +47,43 @@ jobs:
         run: php -l tests/weather-map-native-netcdf.test.php && php tests/weather-map-native-netcdf.test.php
       - name: Check H60B NetCDF publisher Python syntax
         run: python3 -m py_compile tools/h60b-inspect/fetch_h60b_sample.py tools/h60b-inspect/export_h60b_native_grid.py
-      - name: Validate live published H60B native grid through production downloader
+      - name: Validate live published H60B native grid and timestamped archive through production downloader
         run: |
-          php -r 'require "app/H60BRainAnalysisService.php"; $root = sys_get_temp_dir() . "/gaugeiq-h60b-live-" . getmypid(); $service = new H60BRainAnalysisService(new PDO("sqlite::memory:"), [], $root); $method = new ReflectionMethod(H60BRainAnalysisService::class, "nativeGridPath"); $method->setAccessible(true); $path = $method->invoke($service); if (!is_string($path)) { throw new RuntimeException("Production native H60B downloader could not fetch the published grid."); } $r = H60BNativeGrid::nearestWetPixels($path, ["east_london" => ["latitude" => -32.9870, "longitude" => 27.9325]], 50.0); $sample = $r["east_london"]; if (empty($sample["observation_time"]) || (int)$sample["wet_pixel_count_global"] < 1) { throw new RuntimeException("Production native H60B reader could not decode the published grid."); } echo json_encode($sample, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL; @unlink($path); @rmdir(dirname($path)); @rmdir($root);'
+          php <<'PHP'
+          require 'app/H60BRainAnalysisService.php';
+          require 'app/H60BNativeGridArchive.php';
+          $root = sys_get_temp_dir() . '/gaugeiq-h60b-live-' . getmypid();
+          $service = new H60BRainAnalysisService(new PDO('sqlite::memory:'), [], $root);
+          $method = new ReflectionMethod(H60BRainAnalysisService::class, 'nativeGridPath');
+          $method->setAccessible(true);
+          $path = $method->invoke($service);
+          if (!is_string($path)) {
+              throw new RuntimeException('Production native H60B downloader could not fetch the published latest grid.');
+          }
+          $locations = ['east_london' => ['latitude' => -32.9870, 'longitude' => 27.9325]];
+          $sample = H60BNativeGrid::nearestWetPixels($path, $locations, 50.0)['east_london'];
+          if (empty($sample['observation_time']) || (int)$sample['wet_pixel_count_global'] < 1) {
+              throw new RuntimeException('Production native H60B reader could not decode the published latest grid.');
+          }
+          $archivePath = H60BNativeGridArchive::pathForObservation($sample['observation_time'], $root);
+          if (!is_string($archivePath)) {
+              throw new RuntimeException('Production native H60B downloader could not fetch the exact timestamped archive grid.');
+          }
+          $archiveSample = H60BNativeGrid::nearestWetPixels($archivePath, $locations, 50.0)['east_london'];
+          if (($archiveSample['observation_time'] ?? null) !== $sample['observation_time']) {
+              throw new RuntimeException('Timestamped H60B archive grid does not match the latest native observation.');
+          }
+          echo json_encode([
+              'latest' => $sample,
+              'archive' => $archiveSample,
+              'archive_matches_latest' => true,
+          ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL;
+          @unlink($archivePath);
+          @unlink($path);
+          @rmdir(dirname($archivePath));
+          @rmdir(dirname($path));
+          @rmdir($root);
+          PHP
       - name: Run dew point alert regression tests
         run: php -l tests/dew-point-alerts.test.php && php tests/dew-point-alerts.test.php
       - name: Run independent location alert tests
