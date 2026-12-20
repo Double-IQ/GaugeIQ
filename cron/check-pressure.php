@@ -30,6 +30,8 @@ $db = new Database($config);
 $pdo = $db->pdo();
 migrateDatabase($pdo);
 
+ // Remove stored payloads and alert settings belonging to the retired standalone Rain Radar.
+$pdo->exec("DELETE FROM gaugeiq_settings WHERE `key` LIKE 'weather_map_rainfall_nowcast%' OR `key` LIKE 'ecmwf_rainfall_alert_%'");
 // Remove snapshots written by the retired multi-source rain-confirmation engine.
 $pdo->exec("DELETE FROM gaugeiq_settings WHERE `key` IN ('rain_confirmation', 'rain_confirmation_location_2')");
 
