@@ -18,9 +18,19 @@ $assert(
     preg_match('/minZoom:\\s*2,\\s*maxZoom:\\s*2/', $source) === 1,
     'The MapLibre view must remain locked to zoom 2.'
 );
+$basemapStart = strpos($source, "map.addSource('gaugeiq-satellite-basemap-2016'");
+$basemapEnd = $basemapStart === false ? false : strpos($source, '});', $basemapStart);
+$basemapSource = $basemapStart !== false && $basemapEnd !== false
+    ? substr($source, $basemapStart, $basemapEnd - $basemapStart)
+    : '';
+$assert(
+    str_contains($basemapSource, 'tileSize: 256') &&
+    preg_match('/maxzoom:\\s*13/', $basemapSource) === 1,
+    'The EOx basemap must use native 256px tiles and retain its detailed zoom pyramid.'
+);
 $assert(
     substr_count($source, 'tileSize: 512') >= 2,
-    'Both prepared EUMETSAT raster sources must use 512px tiles; additional 512px sources such as the basemap are permitted.'
+    'Both prepared EUMETSAT observation raster sources must retain 512px tiles.'
 );
 $assert(
     str_contains($source, "const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {}, addEventListener() {} };"),
@@ -29,5 +39,9 @@ $assert(
 preg_match_all('/maxzoom:\\s*(\\d+)/', $source, $matches);
 $maxZooms = array_map('intval', $matches[1] ?? []);
 $assert($maxZooms !== [], 'Expected raster source maxzoom declarations.');
-$assert(max($maxZooms) === 2, 'Every weather raster source must be capped at zoom 2.');
+$assert(
+    in_array(13, $maxZooms, true) && max($maxZooms) === 13 &&
+    count(array_filter($maxZooms, static fn (int $zoom): bool => $zoom === 2)) >= 2,
+    'The EOx basemap must retain native detail through z13 while the observation overlays stay capped at z2.'
+);
 echo "Weather-map z2 source regression tests passed.\n";
