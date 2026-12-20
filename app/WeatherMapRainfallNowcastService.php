@@ -425,6 +425,8 @@ final class WeatherMapRainfallNowcastService
             CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_TIMEOUT => 30,
             CURLOPT_USERAGENT => self::USER_AGENT,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_HTTPHEADER => ['Accept: application/octet-stream'],
             CURLOPT_RANGE => '0-0',
             CURLOPT_HEADERFUNCTION => static function ($handle, string $header) use (&$contentRange): int {
@@ -466,6 +468,8 @@ final class WeatherMapRainfallNowcastService
             CURLOPT_CONNECTTIMEOUT => 10,
             CURLOPT_TIMEOUT => 45,
             CURLOPT_USERAGENT => self::USER_AGENT,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_RANGE => $offset . '-' . ($offset + $length - 1),
             CURLOPT_HTTPHEADER => ['Accept: application/octet-stream'],
         ]);
