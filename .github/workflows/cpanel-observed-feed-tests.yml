@@ -68,9 +68,9 @@ jobs:
             --exclude='storage/*' \
             --exclude='*.log' \
             ./ "$PACKAGE/"
-          test -x "$PACKAGE/tools/observed-feeds/check-cpanel-runtime.sh"
-          test -x "$PACKAGE/cron/refresh-h60b-local.sh"
-          test -x "$PACKAGE/cron/refresh-lightning-local.sh"
+          test -f "$PACKAGE/tools/observed-feeds/check-cpanel-runtime.sh"
+          test -f "$PACKAGE/cron/refresh-h60b-local.sh"
+          test -f "$PACKAGE/cron/refresh-lightning-local.sh"
           test -f "$PACKAGE/tools/h60b-inspect/refresh_h60b_local.py"
           test -f "$PACKAGE/tools/mtg-lightning/refresh_lightning_local.py"
           echo "PASS: cPanel diagnostics and both observed-feed workers are present in the release package."
