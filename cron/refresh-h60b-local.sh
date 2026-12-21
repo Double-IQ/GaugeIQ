@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="$ROOT/config/observed-feeds.env"
-LOCK_DIR="$ROOT/storage/locks/h60b-refresh.lock"
+LOCK_FILE="$ROOT/storage/locks/h60b-refresh.lock"
 
 if [[ ! -r "$ENV_FILE" ]]; then
   echo "H60B refresh stopped: private config/observed-feeds.env is missing or unreadable." >&2
@@ -38,12 +38,20 @@ PATH="$(dirname "$PYTHON"):$PATH"
 export PATH
 
 mkdir -p "$ROOT/storage/locks"
-if ! mkdir "$LOCK_DIR" 2>/dev/null; then
-  echo "H60B refresh skipped: another local refresh is already running."
-  exit 0
+if ! command -v flock >/dev/null 2>&1; then
+  echo "H60B refresh stopped: the flock utility is required for crash-safe locking." >&2
+  exit 2
 fi
-trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
 
 echo "H60B target: $TARGET ($OUT)"
-"$PYTHON" "$ROOT/tools/h60b-inspect/refresh_h60b_local.py" \
-  --out "$OUT" --threshold 0.2 --keep 20
+# Kernel-managed locks are released automatically after process termination.
+if flock -n "$LOCK_FILE" "$PYTHON" "$ROOT/tools/h60b-inspect/refresh_h60b_local.py" --out "$OUT" --threshold 0.2 --keep 20; then
+  exit 0
+else
+  STATUS=$?
+  if [[ "$STATUS" -eq 1 ]]; then
+    echo "H60B refresh skipped: another local refresh is already running."
+    exit 0
+  fi
+  exit "$STATUS"
+fi
