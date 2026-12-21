@@ -118,8 +118,8 @@ def main() -> int:
                 if not samples:
                     raise RuntimeError(f"No .nc.gz samples found in {remote_path}; visible entries: {', '.join(names[:40])}")
                 newest_source = Path(samples[-1]).name
-                if args.count == 1 and args.known_source and newest_source == Path(args.known_source).name:
-                    print(f'No new H60B observation; newest source remains {newest_source}. Skipping download and decode.')
+                if args.count == 1 and args.known_source and newest_source <= Path(args.known_source).name:
+                    print(f'No newer H60B observation; newest source is {newest_source}. Skipping download and decode.')
                     set_workflow_output('new_observation', 'false')
                     return 0
                 set_workflow_output('new_observation', 'true')
