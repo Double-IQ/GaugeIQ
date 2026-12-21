@@ -28,6 +28,8 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 
 ## cPanel runtime and credential handling
 
+- The isolated shell integration test `tools/observed-feeds/test-cron-python-path.sh` exercises both cron entrypoints against a disposable fake virtual environment. It verifies that private settings are exported and that a console script beside the selected Python interpreter is discoverable; it uses no real credentials or source requests.
+
 - Production root: `/home/bicheveb/GaugeIQ`; public document root: `/home/bicheveb/GaugeIQ/public`.
 - PHP CLI: `/opt/cpanel/ea-php84/root/usr/bin/php`.
 - Private config: `config/local.php`; storage remains outside `public/`.
