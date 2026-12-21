@@ -21,4 +21,13 @@ $assert(
     str_contains($source, ".cloud-colour-v13"),
     'The cloud processing marker must invalidate previously cached 512px cloud tiles.'
 );
+$assert(
+    str_contains($source, '$expectedVerifyPixels = $verifyVariable === \'cloud_cover\' ? 1024 : 512;'),
+    'Publication verification must validate cloud tiles at 1024px and H60B precipitation tiles at 512px.'
+);
+$assert(
+    str_contains($source, ".cloud-colour-v13', 'v13'") &&
+    str_contains($source, '$cloudStyleVersion = $cloudSatelliteComplete ? 13 : 0;'),
+    'The stored cloud marker and published cloud style version must both be v13.'
+);
 echo "Weather-map cloud resolution tests passed.\n";

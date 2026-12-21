@@ -754,7 +754,7 @@ foreach ($locations as $locationId) {
             file_put_contents($path . '.precip-netcdf-v1', 'netcdf-v1:' . (string)$work['native_grid_fingerprint'], LOCK_EX);
             @unlink($path . '.precip-colour-v2');
         } else {
-            file_put_contents($path . '.cloud-colour-v12', 'v12', LOCK_EX);
+            file_put_contents($path . '.cloud-colour-v13', 'v13', LOCK_EX);
         }
         // Native NetCDF is the rainfall source for both map and radar; raw WMS
         // precipitation images are never retained or consumed as rainfall data.
@@ -781,13 +781,14 @@ foreach ($locations as $locationId) {
                     for ($verifyY = (int)$coverage['yMin']; $verifyY <= (int)$coverage['yMax']; $verifyY++) {
                         $verifyPath = $prefetchCacheRoot . '/' . $regionHash . '/' . $date->format('YmdHi') .
                             '/' . $verifyVariable . '/' . $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.png';
+                        $expectedVerifyPixels = $verifyVariable === 'cloud_cover' ? 1024 : 512;
                         $signature = is_file($verifyPath) && (int)(filesize($verifyPath) ?: 0) > 8
                             ? file_get_contents($verifyPath, false, null, 0, 8)
                             : false;
                         $size = is_file($verifyPath) ? @getimagesize($verifyPath) : false;
                         if ($signature !== "\x89PNG\r\n\x1a\n" || !is_array($size) ||
-                            (int)$size[0] !== 512 ||
-                            (int)$size[1] !== 512) {
+                            (int)$size[0] !== $expectedVerifyPixels ||
+                            (int)$size[1] !== $expectedVerifyPixels) {
                             throw new RuntimeException('Cannot publish observed frame ' . $time .
                                 ': missing or invalid ' . $verifyVariable . ' tile ' .
                                 $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.');
@@ -805,7 +806,7 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        $cloudStyleVersion = $cloudSatelliteComplete ? 12 : 0;
+        $cloudStyleVersion = $cloudSatelliteComplete ? 13 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
         $nativeFingerprint = (string)($nativeGridFingerprintsByTime[$time] ?? '');
         $previousMarkerMatches = is_array($previousMarker) &&
