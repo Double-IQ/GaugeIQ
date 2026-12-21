@@ -79,6 +79,18 @@ Create the file on the host with mode `600`. The placeholders above are document
 6. Only after both pipelines are stable, disable the corresponding GitHub Actions publisher schedules. Do not change the EUMETSAT cloud-image prefetch schedule, cloud processing, Satellite View presentation, or any unrelated feed.
 7. Only after the validation gates pass, add independent cPanel Cron UI entries for `cron/refresh-h60b-local.sh` and `cron/refresh-lightning-local.sh`, using the intervals and log paths specified in the final release instructions. No cron changes are required to review this development work.
 
+## Feed-by-feed rollback
+
+Rollback must remain independent for H60B and MTG-LI; a problem in one feed must not require reverting the other.
+
+1. In `config/local.php`, set only the affected feed's `observed_feeds.<feed>.local_only` value back to `false` (`h60b` or `lightning`). This restores that feed's existing GitHub-backed fallback without changing the other feed's mode.
+2. If the local worker itself is failing repeatedly, disable only its corresponding cPanel Cron UI entry. Do not remove the private environment file, virtual environment, local cache, or diagnostic output during incident triage.
+3. Confirm the affected public API/prefetch path is again serving the existing fallback and check its feed freshness/status before considering the rollback complete.
+4. Keep the GitHub publisher workflow enabled until the relevant local feed has passed its agreed observation period. If that workflow has already been retired, restore its schedule before relying on GitHub fallback.
+5. Preserve the last local payload and cron logs for diagnosis. Do not delete cache contents as part of rollback; cleanup is a separate, deliberate maintenance action.
+
+A rollback of one feed does not imply rollback of the other. Do not change Satellite View cloud imagery, its existing cron cadence, or unrelated application settings during this procedure.
+
 ## Acceptance criteria
 
 - No feed runtime request, acquisition, decode, or publication depends on GitHub Actions or GitHub data branches after cutover.
