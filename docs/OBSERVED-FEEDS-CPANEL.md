@@ -4,7 +4,7 @@ This page is retained as a short entry point for the cPanel runtime diagnostic. 
 
 ## Read-only host diagnostic
 
-The diagnostic is included at `tools/observed-feeds/check-cpanel-runtime.sh`. It checks cPanel host capabilities only; it does not download products, decode observations, modify caches, change production APIs, or test the lightning decoder.
+The diagnostic is included at `tools/observed-feeds/check-cpanel-runtime.sh`. It checks cPanel host capabilities only; it does not download products, decode observations, modify caches, change production APIs, or invoke the native lightning decoder.
 
 Run it from cPanel Cron Jobs with:
 
@@ -14,7 +14,7 @@ Run it from cPanel Cron Jobs with:
 
 Temporarily schedule it once, inspect the log in File Manager, and then remove the temporary diagnostic entry. Do not change existing production cron jobs.
 
-The diagnostic reports architecture/glibc, Python and its relevant modules, PHP CLI/extensions, storage write access, disk space, and whether credential variable names are present in the cron process environment. It never prints credential values.
+The diagnostic reports architecture/glibc, the selected Python interpreter and its relevant modules, EUMDAC CLI discovery, PHP CLI/extensions, storage write access, disk space, and whether the required credential variable names are present in the private environment file or current process environment. It never prints credential values.
 
 ## Current implementation status
 
