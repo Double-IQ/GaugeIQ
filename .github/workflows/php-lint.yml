@@ -41,10 +41,10 @@ jobs:
         run: php -l tests/retired-rain-radar.test.php && php tests/retired-rain-radar.test.php
       - name: Run native H60B grid reader tests
         run: php -l tests/h60b-native-grid.test.php && php tests/h60b-native-grid.test.php
-      - name: Run native NetCDF satellite integration tests
-        run: php -l tests/weather-map-native-netcdf.test.php && php tests/weather-map-native-netcdf.test.php
       - name: Run cloud observation resolution regression test
         run: php -l tests/weather-map-cloud-resolution.test.php && php tests/weather-map-cloud-resolution.test.php
+      - name: Run native NetCDF satellite integration tests
+        run: php -l tests/weather-map-native-netcdf.test.php && php tests/weather-map-native-netcdf.test.php
       - name: Run EUMETSAT prefetch dependency regression test
         run: php -l tests/weather-map-prefetch-dependencies.test.php && php tests/weather-map-prefetch-dependencies.test.php
       - name: Check H60B NetCDF publisher Python syntax
