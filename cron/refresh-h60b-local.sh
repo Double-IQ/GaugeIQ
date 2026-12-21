@@ -14,6 +14,11 @@ set -a
 # shellcheck disable=SC1090
 source "$ENV_FILE"
 set +a
+CACHE_ROOT="${GAUGEIQ_WEATHER_MAP_CACHE:-$ROOT/storage/weather-map-cache}"
+if [[ "$CACHE_ROOT" != /* ]]; then
+  echo "GAUGEIQ_WEATHER_MAP_CACHE must be an absolute path." >&2
+  exit 2
+fi
 PYTHON="${GAUGEIQ_PYTHON:-python3}"
 : "${HSAF_FTP_USER:?HSAF_FTP_USER is missing from the private observed-feed environment}"
 : "${HSAF_FTP_PASSWORD:?HSAF_FTP_PASSWORD is missing from the private observed-feed environment}"
@@ -31,5 +36,5 @@ fi
 trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
 
 "$PYTHON" "$ROOT/tools/h60b-inspect/refresh_h60b_local.py" \
-  --out "$ROOT/storage/weather-map-cache/eumetsat/native/observations" \
+  --out "$CACHE_ROOT/eumetsat/native/observations" \
   --threshold 0.2 --keep 20
