@@ -29,6 +29,7 @@ jobs:
 
       - name: Install NetCDF-C build dependencies
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends gcc pkg-config libnetcdf-dev
 
