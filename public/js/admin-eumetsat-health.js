@@ -63,9 +63,9 @@
         const commonAge = Number(diagnostics.latestCommonAgeMinutes);
         sharedAge.textContent = Number.isFinite(commonAge) ? formatAge(commonAge) : 'Unavailable';
 
-        const checkedAt = Date.parse(String(schedule?.refreshedAt || ''));
+        const checkedAt = Date.parse(String(schedule?.catalogueCheckedAt || schedule?.refreshedAt || ''));
         checked.textContent = Number.isFinite(checkedAt)
-            ? 'Catalogue checked · ' + new Date(checkedAt).toLocaleTimeString('en-ZA', {
+            ? 'Catalogue snapshot · ' + new Date(checkedAt).toLocaleTimeString('en-ZA', {
                 timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hour12: false
             }) + ' SAST'
             : 'Last checked unavailable';
@@ -113,7 +113,7 @@
 
     const refresh = async () => {
         try {
-            const response = await fetch('api/weather-map-frames.php?location_id=' + locationId, {
+            const response = await fetch('api/weather-map-frames.php?location_id=' + locationId + '&diagnostics=1', {
                 cache: 'no-store',
                 credentials: 'same-origin'
             });
