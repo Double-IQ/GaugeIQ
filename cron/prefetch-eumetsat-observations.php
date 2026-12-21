@@ -96,10 +96,11 @@ register_shutdown_function(static function () use ($statusPath, $prefetchStarted
 // Natural Colour Enhanced RGB. Clear land and sea are both fully transparent;
 // cloud pixels retain their real satellite RGB and share one opacity control.
 $recolourCloudMask = static function (string $png, ?string $satellitePng, string $time, int $z, int $tileX, int $tileY): ?string {
-    if (!function_exists('imagecreatefromstring') || !function_exists('imagepng') || !function_exists('imagecopyresampled')) return null;
+    if (!function_exists('imagecreatefromstring') || !function_exists('imagepng') || !function_exists('imagecopyresampled') || !is_string($satellitePng)) return null;
     $source = @imagecreatefromstring($png);
-    $satellite = is_string($satellitePng) ? @imagecreatefromstring($satellitePng) : false;
-    if ($source === false) {
+    $satellite = @imagecreatefromstring($satellitePng);
+    if ($source === false || $satellite === false) {
+        if ($source !== false) imagedestroy($source);
         if ($satellite !== false) imagedestroy($satellite);
         return null;
     }
@@ -140,7 +141,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
         $utc = (new DateTimeImmutable($time, new DateTimeZone('UTC')))
             ->setTimezone(new DateTimeZone('UTC'));
     } catch (Throwable $e) {
-        imagedestroy($source); if ($satellite !== false) imagedestroy($satellite); imagedestroy($target);
+        imagedestroy($source); imagedestroy($satellite); imagedestroy($target);
         return null;
     }
     $dayOfYear = (int)$utc->format('z') + 1;
@@ -179,7 +180,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
 
             // All remaining valid mask pixels are cloud. Keep the satellite RGB
             // even on the night side; brightness is image detail, not validity.
-            $sat = $satellite !== false ? imagecolorsforindex($satellite, imagecolorat($satellite, $px, $py)) : null;
+            $sat = imagecolorsforindex($satellite, imagecolorat($satellite, $px, $py));
             // Keep the mask-classified cloud even when the RGB product marks its
             // night-side sample transparent. Its RGB channels still carry useful
             // dark detail on some frames; the night lift below makes it visible.
@@ -196,10 +197,10 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
             // Full neutral-grey treatment below civil twilight, fading smoothly
             // back to the untouched natural-colour RGB by +8 degrees elevation.
             $nightBlend = max(0.0, min(1.0, (8.0 - $solarElevation) / 14.0));
-            $red = is_array($sat) ? (float)$sat['red'] : 220.0;
-            $green = is_array($sat) ? (float)$sat['green'] : 224.0;
-            $blue = is_array($sat) ? (float)$sat['blue'] : 230.0;
-            if (is_array($sat) && $nightBlend > 0.0) {
+            $red = (float)$sat['red'];
+            $green = (float)$sat['green'];
+            $blue = (float)$sat['blue'];
+            if ($nightBlend > 0.0) {
                 $luma = 0.2126 * $red + 0.7152 * $green + 0.0722 * $blue;
                 // Lift very dark cloud pixels to a visible grey while retaining
                 // luminance differences that preserve cloud texture.
@@ -222,7 +223,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
     imagepng($target);
     $result = ob_get_clean();
     imagedestroy($source);
-    if ($satellite !== false) imagedestroy($satellite);
+    imagedestroy($satellite);
     imagedestroy($target);
     return is_string($result) && substr($result, 0, 8) === "\x89PNG\r\n\x1a\n" ? $result : null;
 };
