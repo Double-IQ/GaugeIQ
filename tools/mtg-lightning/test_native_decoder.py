@@ -73,6 +73,7 @@ def test_native_decoder_masks_netcdf_default_fill_value(tmp_path):
         time.calendar = "standard"
         time[:] = [850910400]
         # Leave latitude unwritten so NetCDF supplies its type's default fill value.
+        root.createVariable("latitude", "f8", ("flashes",))
         longitude = root.createVariable("longitude", "f8", ("flashes",))
         longitude[:] = [27.5]
 
