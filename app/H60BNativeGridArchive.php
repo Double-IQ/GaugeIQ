@@ -86,7 +86,7 @@ final class H60BNativeGridArchive
         try {
             $header = '';
             while (strlen($header) < 20 && !gzeof($stream)) {
-                $chunk = gzread($stream, 20 - strlen($header));
+                $chunk = @gzread($stream, 20 - strlen($header));
                 if (!is_string($chunk) || $chunk === '') {
                     break;
                 }
