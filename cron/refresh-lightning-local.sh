@@ -46,11 +46,11 @@ fi
 
 echo "MTG-LI target: $TARGET ($OUT)"
 # Kernel-managed locks are released automatically after process termination.
-if flock -n "$LOCK_FILE" "$PYTHON" "$ROOT/tools/mtg-lightning/refresh_lightning_local.py" --out "$OUT" --lookback-minutes 40 --limit 6; then
+if flock -n -E 200 "$LOCK_FILE" "$PYTHON" "$ROOT/tools/mtg-lightning/refresh_lightning_local.py" --out "$OUT" --lookback-minutes 40 --limit 6; then
   exit 0
 else
   STATUS=$?
-  if [[ "$STATUS" -eq 1 ]]; then
+  if [[ "$STATUS" -eq 200 ]]; then
     echo "MTG-LI refresh skipped: another local refresh is already running."
     exit 0
   fi
