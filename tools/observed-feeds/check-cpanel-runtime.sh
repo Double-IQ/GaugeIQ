@@ -33,6 +33,34 @@ else
   warn "getconf is unavailable; glibc version cannot be identified."
 fi
 
+printf '\n[MTG-LI native decoder runtime]\n'
+DECODER="$ROOT/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
+NATIVE_LIB="$ROOT/tools/mtg-lightning/native/linux-x86_64/lib"
+MACHINE="$(uname -m 2>/dev/null || echo unavailable)"
+if [ "$MACHINE" = "x86_64" ]; then
+  ok "Host architecture matches the packaged x86_64 MTG-LI decoder."
+else
+  fail "Packaged MTG-LI decoder requires x86_64; host reports $MACHINE."
+fi
+if [ -x "$DECODER" ]; then
+  ok "Packaged MTG-LI native decoder exists and is executable."
+  if command -v ldd >/dev/null 2>&1; then
+    LDD_OUTPUT="$(LD_LIBRARY_PATH="$NATIVE_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$DECODER" 2>&1)"
+    printf '%s\n' "$LDD_OUTPUT"
+    if printf '%s\n' "$LDD_OUTPUT" | grep -q "not found"; then
+      fail "One or more MTG-LI native decoder shared libraries are missing."
+    elif printf '%s\n' "$LDD_OUTPUT" | grep -qi "not a dynamic executable"; then
+      warn "Native decoder is not dynamically linked; shared-library inspection was not applicable."
+    else
+      ok "MTG-LI native decoder shared-library dependencies resolve."
+    fi
+  else
+    warn "ldd is unavailable; native decoder shared-library compatibility cannot be inspected."
+  fi
+else
+  fail "Packaged MTG-LI native decoder is missing or not executable."
+fi
+
 printf '\n[Python runtime and packages]\n'
 PYTHON=""
 for candidate in "${GAUGEIQ_PYTHON:-${GAUGEIQ_PYTHON_BIN:-}}" python3 python; do
