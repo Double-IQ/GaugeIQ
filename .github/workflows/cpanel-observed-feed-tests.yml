@@ -8,6 +8,7 @@ on:
       - "tools/h60b-inspect/test_refresh_h60b_local.py"
       - "tools/mtg-lightning/refresh_lightning_local.py"
       - "tools/observed-feeds/check-cpanel-runtime.sh"
+      - "tools/observed-feeds/test-cron-python-path.sh"
       - ".github/workflows/cpanel-observed-feed-tests.yml"
   push:
     branches: [main]
@@ -38,6 +39,8 @@ jobs:
           bash -n cron/refresh-h60b-local.sh
           bash -n cron/refresh-lightning-local.sh
           bash -n tools/observed-feeds/check-cpanel-runtime.sh
+          bash -n tools/observed-feeds/test-cron-python-path.sh
+          bash tools/observed-feeds/test-cron-python-path.sh
       - name: Run isolated H60B publication tests
         run: |
           cd tools/h60b-inspect
