@@ -84,7 +84,6 @@ def main() -> int:
 
     with tempfile.TemporaryDirectory(prefix="gaugeiq-mtg-li-") as temporary:
         work = Path(temporary)
-        products_file = work / "products.txt"
         # EUMDAC authentication and acquisition happen on this cPanel host.
         run(["eumdac", "auth"], env=env)
         search = run([
@@ -94,7 +93,6 @@ def main() -> int:
         product_ids = [line.strip() for line in search.splitlines() if line.strip()]
         if not product_ids:
             raise RuntimeError("EUMETSAT returned no recent MTG-LI products.")
-        products_file.write_text("\n".join(product_ids) + "\n", encoding="utf-8")
 
         download_dir = work / "download"
         download_dir.mkdir()
