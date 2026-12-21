@@ -78,7 +78,7 @@ def test_native_decoder_masks_netcdf_default_fill_value(tmp_path):
         longitude[:] = [27.5]
 
     now = "2026-12-18T12:05:00Z"
-    output = tmp_path / "latest.json"
+    output = tmp_path / "nested" / "runtime" / "latest.json"
     subprocess.run([str(binary), "--input-dir", str(tmp_path), "--output", str(output), "--now-utc", now], check=True)
     native = json.loads(output.read_text())
     python_result = decode_files([body], datetime.fromisoformat(now.replace("Z", "+00:00")))
