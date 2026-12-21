@@ -96,7 +96,11 @@ done
 # Live cache writes require an explicit target selection and must honor custom cache roots.
 GAUGEIQ_OBSERVED_FEEDS_TARGET=live bash "$TEST_ROOT/cron/refresh-h60b-local.sh"
 GAUGEIQ_OBSERVED_FEEDS_TARGET=live bash "$TEST_ROOT/cron/refresh-lightning-local.sh"
-DIAGNOSTIC_OUTPUT="$(bash "$TEST_ROOT/tools/observed-feeds/check-cpanel-runtime.sh" 2>&1)"
+if ! DIAGNOSTIC_OUTPUT="$(bash "$TEST_ROOT/tools/observed-feeds/check-cpanel-runtime.sh" 2>&1)"; then
+  printf '%s\n' "$DIAGNOSTIC_OUTPUT" >&2
+  echo "Runtime diagnostic returned a failure in the isolated test environment." >&2
+  exit 21
+fi
 printf '%s\n' "$DIAGNOSTIC_OUTPUT" | grep -F "Host architecture matches the packaged x86_64 MTG-LI decoder." >/dev/null || {
   echo "Diagnostic did not validate the packaged MTG-LI decoder architecture." >&2
   exit 19
