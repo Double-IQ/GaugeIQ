@@ -96,8 +96,25 @@ final class H60BNativeGridArchive
                 return false;
             }
             $values = unpack('Ptimestamp/Vcount', substr($header, 8));
-            return (int)($values['timestamp'] ?? 0) === $expectedTimestamp &&
-                (int)($values['count'] ?? -1) >= 0;
+            $timestamp = (int)($values['timestamp'] ?? 0);
+            $count = (int)($values['count'] ?? -1);
+            if ($timestamp !== $expectedTimestamp || $count < 0 || $count > 20000000) {
+                return false;
+            }
+
+            // Validate every record, not just the header. Reading through EOF
+            // also makes zlib verify the gzip trailer/CRC before this archive
+            // can be treated as a usable local observation.
+            $remaining = $count * 16;
+            while ($remaining > 0) {
+                $chunk = gzread($stream, min(65536, $remaining));
+                if (!is_string($chunk) || $chunk === '') {
+                    return false;
+                }
+                $remaining -= strlen($chunk);
+            }
+            $extra = gzread($stream, 1);
+            return $extra === '' && gzeof($stream);
         } finally {
             gzclose($stream);
         }
