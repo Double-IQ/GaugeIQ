@@ -284,7 +284,8 @@ $fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$down
             $downloadedBytes += strlen($png);
             return $last;
         }
-        if (!in_array($status, $retryableStatuses, true) || $attempt >= 6) {
+        $retryableResponse = in_array($status, $retryableStatuses, true) || ($status === 200 && !$valid);
+        if (!$retryableResponse || $attempt >= 6) {
             break;
         }
         $retryDelay = null;
@@ -596,6 +597,7 @@ foreach ($locations as $locationId) {
                         $precipitationColourMarker = $path . '.precip-netcdf-v1';
                         $nativeFingerprint = (string)($nativeGridFingerprintsByTime[$time] ?? '');
                         $expectedTilePixels = $variable === 'cloud_cover' ? 1024 : 512;
+                        clearstatcache(true, $path);
                         $cachedImageSize = is_file($path) ? @getimagesize($path) : false;
                         $cachedTileReady = is_file($path) && filesize($path) > 8 &&
                             file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
@@ -801,6 +803,7 @@ foreach ($locations as $locationId) {
                         $verifyPath = $prefetchCacheRoot . '/' . $regionHash . '/' . $date->format('YmdHi') .
                             '/' . $verifyVariable . '/' . $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.png';
                         $expectedVerifyPixels = $verifyVariable === 'cloud_cover' ? 1024 : 512;
+                        clearstatcache(true, $verifyPath);
                         $signature = is_file($verifyPath) && (int)(filesize($verifyPath) ?: 0) > 8
                             ? file_get_contents($verifyPath, false, null, 0, 8)
                             : false;
@@ -808,9 +811,15 @@ foreach ($locations as $locationId) {
                         if ($signature !== "\x89PNG\r\n\x1a\n" || !is_array($size) ||
                             (int)$size[0] !== $expectedVerifyPixels ||
                             (int)$size[1] !== $expectedVerifyPixels) {
+                            $actualBytes = is_file($verifyPath) ? (int)(filesize($verifyPath) ?: 0) : 0;
+                            $actualDimensions = is_array($size)
+                                ? ((int)$size[0] . 'x' . (int)$size[1])
+                                : 'unreadable';
                             throw new RuntimeException('Cannot publish observed frame ' . $time .
                                 ': missing or invalid ' . $verifyVariable . ' tile ' .
-                                $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.');
+                                $verifyZoom . '/' . $verifyX . '/' . $verifyY .
+                                ' (exists=' . (is_file($verifyPath) ? 'yes' : 'no') .
+                                ', bytes=' . $actualBytes . ', dimensions=' . $actualDimensions . ').');
                         }
                     }
                 }
