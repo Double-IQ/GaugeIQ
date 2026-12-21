@@ -45,14 +45,18 @@ fi
 if [ -x "$DECODER" ]; then
   ok "Packaged MTG-LI native decoder exists and is executable."
   if command -v ldd >/dev/null 2>&1; then
-    LDD_OUTPUT="$(LD_LIBRARY_PATH="$NATIVE_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$DECODER" 2>&1)"
-    printf '%s\n' "$LDD_OUTPUT"
-    if printf '%s\n' "$LDD_OUTPUT" | grep -q "not found"; then
-      fail "One or more MTG-LI native decoder shared libraries are missing."
-    elif printf '%s\n' "$LDD_OUTPUT" | grep -qi "not a dynamic executable"; then
-      warn "Native decoder is not dynamically linked; shared-library inspection was not applicable."
+    if LDD_OUTPUT="$(LD_LIBRARY_PATH="$NATIVE_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$DECODER" 2>&1)"; then
+      printf '%s\\n' "$LDD_OUTPUT"
+      if printf '%s\\n' "$LDD_OUTPUT" | grep -q "not found"; then
+        fail "One or more MTG-LI native decoder shared libraries are missing."
+      elif printf '%s\\n' "$LDD_OUTPUT" | grep -qi "not a dynamic executable"; then
+        warn "Native decoder is not dynamically linked; shared-library inspection was not applicable."
+      else
+        ok "MTG-LI native decoder shared-library dependencies resolve."
+      fi
     else
-      ok "MTG-LI native decoder shared-library dependencies resolve."
+      printf '%s\\n' "$LDD_OUTPUT"
+      fail "Could not inspect MTG-LI native decoder shared-library dependencies."
     fi
   else
     warn "ldd is unavailable; native decoder shared-library compatibility cannot be inspected."
