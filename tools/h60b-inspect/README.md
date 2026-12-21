@@ -69,16 +69,20 @@ The automated sample for 15:00 UTC reported:
 
 ## Production native-grid pipeline
 
-The inspection workflow now runs at :09 and :39 UTC and publishes the newest successfully decoded native observation to the `h60b-data` branch. The branch is intentionally force-updated and contains only the latest compressed grid and its metadata; it is not a historical archive.
+### cPanel-local publisher (implemented; not yet scheduled in production)
 
-- `export_h60b_native_grid.py` decodes native `rr` using the file's scale/offset, preserves the `qind` quality index, geolocates every measurable pixel using the NetCDF geostationary projection, and exports pixels at or above 0.2 mm/h.
-- The compressed binary grid is published as `latest.h60b.gz`; the adjacent `latest.json` identifies its observation time, threshold, units and record format.
-- GaugeIQ's scheduled EUMETSAT prefetch job downloads and caches this grid. `H60BNativeGrid` finds the nearest measurable native pixel for each configured location within 50 km.
-- Rain Confirmation accepts H60B evidence only when `measurement_source=native_netcdf` and `numeric_rainfall_available=true`. It uses the native rainfall rate, pixel distance and qind quality index. Rendered WMS RGB responses are excluded from numeric confirmation.
-- If the native file is delayed or unavailable, GaugeIQ retains the visual WMS diagnostics but marks native numeric rainfall unavailable; it does not silently treat rendered colours as measurements.
+- `cron/refresh-h60b-local.sh` sources the private, ignored `config/observed-feeds.env` file and exports `HSAF_FTP_USER` and `HSAF_FTP_PASSWORD` to the Python worker. Optionally set `GAUGEIQ_PYTHON` to the interpreter containing `numpy`, `netCDF4` and `pyproj`.
+- `tools/h60b-inspect/refresh_h60b_local.py` reuses the authenticated H-SAF downloader and native-grid exporter, validates the `GIQH60B1` header, exact UTC timestamp and record count, and atomically publishes the exact-time grid into `storage/weather-map-cache/eumetsat/native/observations`.
+- The publisher retains the newest 20 timestamped observations by default. If the previous local metadata or archive is missing/corrupt, it forces a fresh source download instead of trusting the unchanged-source marker.
+- `cron/prefetch-eumetsat-observations.php` reads these exact-time files first. `observed_feeds.h60b.local_only` defaults to `false`, preserving the GitHub fallback. Once enabled after cPanel validation, a missing or invalid exact-time local file is unavailable and does not invoke the GitHub downloader.
+- The H60B worker has an independent lock under `storage/locks`; it does not depend on the MTG-LI worker or cloud-image prefetch.
 
-The latest-grid branch is public because the H-SAF product is freely redistributable under CC-BY-4.0. GaugeIQ must retain the H-SAF/EUMETSAT acknowledgement wherever native H60B data is presented.
+### Existing GitHub fallback (retained until cPanel validation)
 
+- `.github/workflows/h60b-inspect.yml` and its existing publication path remain in place during migration.
+- Do not disable the workflow or enable local-only mode until the cPanel worker has passed real H-SAF acquisition, decoder parity, exact-time cache, freshness and API-consumption checks.
+
+The local worker has isolated publisher-integrity tests, and the native decoder/exporter path is covered by the existing source-inspection tests. The actual cPanel host has not yet been validated. See `docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md` for the complete staged migration sequence.
 
 ### Follow-up sample: 17 December 2026, 16:15 UTC
 
