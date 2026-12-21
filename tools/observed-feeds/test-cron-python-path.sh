@@ -109,6 +109,14 @@ printf '%s\n' "$DIAGNOSTIC_OUTPUT" | grep -F "Packaged MTG-LI native decoder exi
   echo "Diagnostic did not find the packaged MTG-LI native decoder." >&2
   exit 20
 }
+printf '%s\n' "$DIAGNOSTIC_OUTPUT" | grep -F "Host glibc meets the native MTG-LI decoder minimum (2.28)." >/dev/null || {
+  echo "Diagnostic did not validate the native decoder glibc minimum." >&2
+  exit 22
+}
+printf '%s\n' "$DIAGNOSTIC_OUTPUT" | grep -F "MTG-LI native decoder shared-library dependencies resolve." >/dev/null || {
+  echo "Diagnostic did not validate the native decoder shared libraries." >&2
+  exit 23
+}
 printf '%s\n' "$DIAGNOSTIC_OUTPUT" | grep -F "Python interpreter found: $VENV_BIN/python" >/dev/null || {
   echo "Diagnostic did not select GAUGEIQ_PYTHON from the private environment file." >&2
   exit 10
