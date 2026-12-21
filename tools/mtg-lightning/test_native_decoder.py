@@ -31,6 +31,12 @@ def test_native_decoder_matches_python_reference(tmp_path):
         radiance = root.createVariable("radiance", "f4", ("flashes",), fill_value=-9999)
         radiance[:] = [1.25, 2.5, -9999]
 
+    body2 = tmp_path / "sample2-BODY.nc"
+    make_sample(body2)
+    with Dataset(body2, "a") as root:
+        root.time_coverage_start = "20261218120000"
+        root.time_coverage_end = "20261218121000"
+
     trail = tmp_path / "sample-TRAIL.nc"
     with Dataset(trail, "w", format="NETCDF4") as root:
         root.createDimension("time_bins", 2)
@@ -40,8 +46,8 @@ def test_native_decoder_matches_python_reference(tmp_path):
     output = tmp_path / "latest.json"
     subprocess.run([str(binary), "--input-dir", str(tmp_path), "--output", str(output), "--now-utc", now], check=True)
     native = json.loads(output.read_text())
-    python_detections = decode_files([body, trail], datetime.fromisoformat(now.replace("Z", "+00:00")))
-    coverage = source_coverage([body, trail])
+    python_detections = decode_files([body, body2, trail], datetime.fromisoformat(now.replace("Z", "+00:00")))
+    coverage = source_coverage([body, body2, trail])
 
     assert native["schema_version"] == 1
     assert native["source"] == "EUMETSAT MTG-LI Level 2 Lightning Flashes"
@@ -49,5 +55,5 @@ def test_native_decoder_matches_python_reference(tmp_path):
     assert native["generated_at"] == now
     assert (native["source_coverage_start"], native["source_coverage_end"]) == coverage
     assert native["window_minutes"] == 30
-    assert native["count"] == len(python_detections) == 2
+    assert native["count"] == len(python_detections) == 4
     assert native["detections"] == python_detections
