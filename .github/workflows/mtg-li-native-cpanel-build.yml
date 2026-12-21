@@ -26,7 +26,7 @@ jobs:
         run: |
           dnf install -y epel-release dnf-plugins-core
           dnf config-manager --set-enabled powertools
-          dnf install -y gcc pkgconf-pkg-config netcdf-devel patchelf zip tar gzip file binutils rpm
+          dnf install -y gcc pkgconf-pkg-config netcdf-devel patchelf zip tar gzip file binutils rpm jq
 
       - name: Compile against the glibc 2.28 baseline
         shell: bash
@@ -96,18 +96,13 @@ jobs:
             --input-dir /tmp/gaugeiq-empty \
             --output /tmp/gaugeiq-native-smoke.json \
             --now-utc 2026-12-18T12:05:00Z
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          payload = json.loads(Path("/tmp/gaugeiq-native-smoke.json").read_text())
-          assert payload["schema_version"] == 1
-          assert payload["count"] == 0
-          assert payload["generated_at"] == "2026-12-18T12:05:00Z"
-          print("Bundled native runtime smoke test passed.")
-          PY
-          ldd dist/bin/decode_lightning
-          readelf --version-info dist/bin/decode_lightning \
-            | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -n 1
+          jq -e '.schema_version == 1 and .count == 0 and .generated_at == "2026-12-18T12:05:00Z"' /tmp/gaugeiq-native-smoke.json
+          ldd dist/bin/decode_lightning | tee /tmp/gaugeiq-ldd.txt
+          ! grep -q 'not found' /tmp/gaugeiq-ldd.txt
+          grep 'libnetcdf.so' /tmp/gaugeiq-ldd.txt | grep -F "$PWD/dist/lib/"
+          max_glibc="$(readelf --version-info dist/bin/decode_lightning | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -n 1)"
+          printf 'Highest required GLIBC symbol: %s\n' "$max_glibc"
+          test "$(printf '%s\n' "$max_glibc" GLIBC_2.28 | sort -V | tail -n 1)" = "GLIBC_2.28"
 
       - name: Package runtime bundle
         run: |
