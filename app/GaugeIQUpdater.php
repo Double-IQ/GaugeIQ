@@ -918,6 +918,16 @@ final class GaugeIQUpdater
             throw new RuntimeException('The updated GaugeIQ version could not be verified.');
         }
 
+        // Verify the native decoder after the live tree has been swapped.
+        // This catches permission regressions before an update is reported successful.
+        $lightningDecoder = $this->root . '/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning';
+        clearstatcache(true, $lightningDecoder);
+        if (!is_file($lightningDecoder) ||
+            (fileperms($lightningDecoder) & 0777) !== 0750 ||
+            !is_executable($lightningDecoder)) {
+            throw new RuntimeException('The installed MTG lightning decoder does not have the required 0750 executable permissions.');
+        }
+
         $autoload = $this->root . '/vendor/autoload.php';
         if (!is_file($autoload)) {
             throw new RuntimeException('The updated GaugeIQ Web Push dependencies are missing.');
