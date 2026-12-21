@@ -314,24 +314,9 @@ $activeFrameTimesByRegion = [];
 $activePreparedMarkers = [];
 
 foreach ($locations as $locationId) {
-    // The satellite map renders precipitation directly from H60BNativeGridArchive.
-    // Do not require the optional Rain Intelligence service here: it is not part
-    // of this tile-preparation pipeline and must not block observed map frames.
-
-    try {
-        require_once __DIR__ . '/../app/RainConfirmationService.php';
-        $confirmation = (new RainConfirmationService($pdo, (int)$locationId))->refresh();
-        printf(
-            "Weighted rain confirmation Location %s: %s (weighted score=%s/100, sources=%s).\n",
-            $locationId,
-            (string)$confirmation['status'],
-            $confirmation['weighted_score'] === null ? 'n/a' : (string)$confirmation['weighted_score'],
-            implode(',', $confirmation['supporting_sources'])
-        );
-    } catch (Throwable $confirmationError) {
-        error_log('GaugeIQ weighted rain confirmation failed for Location ' . $locationId . ': ' . $confirmationError->getMessage());
-        fwrite(STDERR, "Weighted rain confirmation unavailable for Location {$locationId}; satellite publication remains valid.\n");
-    }
+    // Satellite frame preparation is independent of optional rain-intelligence
+    // services. Rain confirmation has its own execution path and must never be
+    // loaded from this EUMETSAT tile-publication cron.
 
     // Reuse the exact authoritative server-side timestamp selection used by
     // the public API. Buffer its JSON response instead of making an HTTP loopback.
