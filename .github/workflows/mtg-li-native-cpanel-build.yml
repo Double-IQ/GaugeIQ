@@ -143,6 +143,10 @@ jobs:
           target="tools/mtg-lightning/native/linux-x86_64"
           mkdir -p "$target"
           tar -xzf /tmp/gaugeiq-native-runtime/gaugeiq-native-mtg-li-glibc228-x86_64.tar.gz -C "$target"
+          # The build job may have finished after newer commits reached main.
+          # Rebase the vendor commit onto the latest branch tip before pushing.
+          git fetch origin "$GITHUB_REF_NAME"
+          git reset --hard "origin/$GITHUB_REF_NAME"
           cat > "$target/BUILD-INFO.txt" <<EOF
           Built from commit: $GITHUB_SHA
           Platform: Linux x86_64, glibc 2.28 baseline
