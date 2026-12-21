@@ -164,6 +164,19 @@ The WVI is rounded to one decimal place and limited to the 0–10 range. Missing
 
 The contributing-signal list is visible directly in the card. It omits signals at or below their configured trigger and displays only the positive excess, without exposing the raw cumulative movement or trigger values.
 
+## Observed satellite precipitation and lightning feeds
+
+GaugeIQ keeps Satellite View cloud imagery separate from its observed precipitation and lightning feeds.
+
+- **Satellite View:** EUMETSAT cloud imagery continues on the existing cPanel prefetch schedule. The cPanel-native observed-feed workers do not replace or reschedule this imagery pipeline.
+- **H60B precipitation:** `cron/refresh-h60b-local.sh` retrieves H-SAF NetCDF products using private credentials in `config/observed-feeds.env`, runs the existing exporter, validates the native `GIQH60B1` grid and timestamp, and publishes exact-time archives to `storage/weather-map-cache/eumetsat/native/observations`. It retains up to 20 observations by default.
+- **MTG-LI lightning:** `cron/refresh-lightning-local.sh` authenticates with EUMDAC, retrieves recent BODY NetCDF chunks from collection `EO:EUM:DAT:0691`, runs the packaged native decoder and publishes validated JSON to `storage/weather-map-cache/lightning/latest.json`.
+- Each worker has an independent lock. Publication uses a temporary file and atomic replacement so a failed refresh does not replace the last known-good payload.
+- Both PHP consumers have explicit local-only switches: `observed_feeds.h60b.local_only` and `observed_feeds.lightning.local_only`. They default to `false`; GitHub-backed fallback remains active until real cPanel parity, freshness and stability checks are complete. Do not enable either switch early.
+- The workers are **not yet production-scheduled**. Do not add their cron entries or disable the existing GitHub publishers until the cPanel host has passed the migration guide's validation sequence.
+
+See [the cPanel-native observed-feed migration guide](docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md) for private credential setup, dependencies, worker commands, validation and cutover requirements.
+
 ## Project status
 
 Foundation, Web Push delivery, SQLite/MySQL database support, first-run installation, humidity monitoring, wind speed monitoring, wind direction monitoring, configurable alert rules, cooldowns, alert-event storage, and the initial mobile alert settings screen are implemented. The dashboard includes a unified historical-plus-live timeline, recent alert history, light/dark/follow-device appearance controls, scheduled monitoring health information, and release update notifications. Production releases are packaged with Composer dependencies bundled.
