@@ -19,6 +19,15 @@ if [[ "$CACHE_ROOT" != /* ]]; then
   echo "GAUGEIQ_WEATHER_MAP_CACHE must be an absolute path." >&2
   exit 2
 fi
+# Default to an isolated staging tree: writing into the PHP cache would make
+# the existing prefetch consumer use local H60B immediately, even before the
+# explicit local-only switch is enabled. Live publication is opt-in.
+TARGET="${GAUGEIQ_OBSERVED_FEEDS_TARGET:-staging}"
+case "$TARGET" in
+  staging) OUT="$ROOT/storage/observed-feed-staging/h60b" ;;
+  live) OUT="$CACHE_ROOT/eumetsat/native/observations" ;;
+  *) echo "GAUGEIQ_OBSERVED_FEEDS_TARGET must be staging or live." >&2; exit 2 ;;
+esac
 PYTHON="${GAUGEIQ_PYTHON:-python3}"
 : "${HSAF_FTP_USER:?HSAF_FTP_USER is missing from the private observed-feed environment}"
 : "${HSAF_FTP_PASSWORD:?HSAF_FTP_PASSWORD is missing from the private observed-feed environment}"
@@ -35,6 +44,6 @@ if ! mkdir "$LOCK_DIR" 2>/dev/null; then
 fi
 trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
 
+echo "H60B target: $TARGET ($OUT)"
 "$PYTHON" "$ROOT/tools/h60b-inspect/refresh_h60b_local.py" \
-  --out "$CACHE_ROOT/eumetsat/native/observations" \
-  --threshold 0.2 --keep 20
+  --out "$OUT" --threshold 0.2 --keep 20
