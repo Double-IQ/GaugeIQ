@@ -9,8 +9,11 @@ if [[ ! -r "$ENV_FILE" ]]; then
   echo "MTG-LI refresh stopped: private config/observed-feeds.env is missing or unreadable." >&2
   exit 2
 fi
+# Export the private assignments to the Python/EUMDAC child process.
+set -a
 # shellcheck disable=SC1090
 source "$ENV_FILE"
+set +a
 PYTHON="${GAUGEIQ_PYTHON:-python3}"
 : "${EUMDAC_USER:?EUMDAC_USER is missing from the private observed-feed environment}"
 : "${EUMDAC_PW:?EUMDAC_PW is missing from the private observed-feed environment}"
