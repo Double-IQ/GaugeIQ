@@ -446,7 +446,19 @@ final class GaugeIQUpdater
             }
             $source = $this->root . '/' . $entry;
             $target = $backup . '/' . $entry;
-            if (is_dir($source)) {
+            if ($entry === 'tools' && is_dir($source)) {
+                // H60B inspection scripts are a temporary acquisition/diagnostic
+                // worker, not application state. Do not duplicate their large
+                // dependency/tool tree in every update rollback snapshot.
+                // Other native tools (including the MTG-LI decoder) retain the
+                // normal rollback behaviour.
+                if (!is_dir($target) && !mkdir($target, 0750, true) && !is_dir($target)) {
+                    throw new RuntimeException('Unable to create the update backup.');
+                }
+                foreach (array_diff(scandir($source) ?: [], ['.', '..', 'h60b-inspect']) as $toolEntry) {
+                    $this->copyTree($source . '/' . $toolEntry, $target . '/' . $toolEntry);
+                }
+            } elseif (is_dir($source)) {
                 $this->copyTree($source, $target);
             } elseif (is_file($source)) {
                 copy($source, $target);
@@ -477,6 +489,12 @@ final class GaugeIQUpdater
                 continue;
             }
             $path = $this->root . '/' . $entry;
+            // The H60B inspection worker is intentionally excluded from update
+            // backups. Keep the live tools tree during rollback and merge the
+            // backed-up tool files into it, leaving tools/h60b-inspect in place.
+            if ($entry === 'tools') {
+                continue;
+            }
             is_dir($path) ? $this->removeTree($path) : @unlink($path);
         }
         foreach (array_diff(scandir($backup) ?: [], ['.', '..']) as $entry) {
