@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="$ROOT/config/observed-feeds.env"
-LOCK_DIR="$ROOT/storage/locks/lightning-refresh.lock"
+LOCK_FILE="$ROOT/storage/locks/lightning-refresh.lock"
 
 if [[ ! -r "$ENV_FILE" ]]; then
   echo "MTG-LI refresh stopped: private config/observed-feeds.env is missing or unreadable." >&2
@@ -39,12 +39,20 @@ export PATH
 command -v eumdac >/dev/null 2>&1 || { echo "EUMDAC CLI is unavailable beside the configured Python interpreter or in PATH." >&2; exit 2; }
 
 mkdir -p "$ROOT/storage/locks"
-if ! mkdir "$LOCK_DIR" 2>/dev/null; then
-  echo "MTG-LI refresh skipped: another local refresh is already running."
-  exit 0
+if ! command -v flock >/dev/null 2>&1; then
+  echo "MTG-LI refresh stopped: the flock utility is required for crash-safe locking." >&2
+  exit 2
 fi
-trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
 
 echo "MTG-LI target: $TARGET ($OUT)"
-"$PYTHON" "$ROOT/tools/mtg-lightning/refresh_lightning_local.py" \
-  --out "$OUT" --lookback-minutes 40 --limit 6
+# Kernel-managed locks are released automatically after process termination.
+if flock -n "$LOCK_FILE" "$PYTHON" "$ROOT/tools/mtg-lightning/refresh_lightning_local.py" --out "$OUT" --lookback-minutes 40 --limit 6; then
+  exit 0
+else
+  STATUS=$?
+  if [[ "$STATUS" -eq 1 ]]; then
+    echo "MTG-LI refresh skipped: another local refresh is already running."
+    exit 0
+  fi
+  exit "$STATUS"
+fi
