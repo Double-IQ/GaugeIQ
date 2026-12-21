@@ -1,0 +1,27 @@
+name: Observed-feed cPanel diagnostic checks
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "tools/observed-feeds/**"
+      - "docs/OBSERVED-FEEDS-CPANEL.md"
+      - ".github/workflows/observed-feed-runtime-check.yml"
+  push:
+    branches:
+      - feature/cpanel-observed-feed-runtime-check
+    paths:
+      - "tools/observed-feeds/**"
+      - "docs/OBSERVED-FEEDS-CPANEL.md"
+      - ".github/workflows/observed-feed-runtime-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  shell-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate diagnostic shell syntax
+        run: bash -n tools/observed-feeds/check-cpanel-runtime.sh
