@@ -20,6 +20,7 @@ EUMDAC_PW='test-eumdac-password'
 GAUGEIQ_PYTHON='$VENV_BIN/python'
 GAUGEIQ_WEATHER_MAP_CACHE='$TEMP_ROOT/custom-weather-cache'
 GAUGEIQ_TEST_LOG='$TEMP_ROOT/python-args.log'
+GAUGEIQ_TEST_STARTED='$TEMP_ROOT/python-started'
 EOF
 
 cat > "$VENV_BIN/python" <<'PYTHON'
@@ -33,6 +34,10 @@ command -v eumdac >/dev/null 2>&1 || {
   echo "EUMDAC console script from the selected virtualenv is not on PATH." >&2
   exit 9
 }
+if [[ "${GAUGEIQ_TEST_HOLD:-0}" == "1" ]]; then
+  : > "$GAUGEIQ_TEST_STARTED"
+  sleep 2
+fi
 printf '%s\n' "$*" >> "$GAUGEIQ_TEST_LOG"
 exit 0
 PYTHON
@@ -54,6 +59,23 @@ grep -F -- "--out $TEST_ROOT/storage/observed-feed-staging/lightning" "$TEMP_ROO
   exit 12
 }
 
+# A concurrent invocation skips while the first owns the kernel lock.
+GAUGEIQ_TEST_HOLD=1 bash "$TEST_ROOT/cron/refresh-h60b-local.sh" &
+HOLDER_PID=$!
+for attempt in {1..40}; do
+  [[ -e "$TEMP_ROOT/python-started" ]] && break
+  sleep 0.05
+done
+[[ -e "$TEMP_ROOT/python-started" ]] || { echo "Lock-holder worker did not start." >&2; exit 15; }
+SECOND_OUTPUT="$(bash "$TEST_ROOT/cron/refresh-h60b-local.sh" 2>&1)"
+printf '%s\n' "$SECOND_OUTPUT" | grep -F "another local refresh is already running" >/dev/null || {
+  echo "Concurrent H60B worker did not skip on the held lock." >&2
+  kill "$HOLDER_PID" 2>/dev/null || true
+  exit 16
+}
+wait "$HOLDER_PID"
+bash "$TEST_ROOT/cron/refresh-h60b-local.sh"
+
 # Live cache writes require an explicit target selection and must honor custom cache roots.
 GAUGEIQ_OBSERVED_FEEDS_TARGET=live bash "$TEST_ROOT/cron/refresh-h60b-local.sh"
 GAUGEIQ_OBSERVED_FEEDS_TARGET=live bash "$TEST_ROOT/cron/refresh-lightning-local.sh"
@@ -70,4 +92,4 @@ grep -F -- "--out $TEMP_ROOT/custom-weather-cache/lightning" "$TEMP_ROOT/python-
   echo "Lightning worker ignored GAUGEIQ_WEATHER_MAP_CACHE in explicit live mode." >&2
   exit 14
 }
-printf 'PASS: both cPanel workers default to isolated staging; live cache writes require explicit opt-in.\n'
+printf 'PASS: staging defaults, explicit live opt-in, virtualenv selection, and crash-safe lock contention/release.\n'
