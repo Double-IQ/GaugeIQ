@@ -25,6 +25,18 @@ python -m pytest -q tools/mtg-lightning/test_decode_lightning.py
 python tools/mtg-lightning/decode_lightning.py --input-dir ./sample --output ./latest.json
 ```
 
+## Native decoder evaluation (isolated)
+
+`decode_lightning.c` is an experimental NetCDF-C implementation intended for the GaugeIQ cPanel host, where PHP subprocess functions and compiler/development packages are unavailable. It is built and tested separately from the production publisher.
+
+- It accepts the same already-downloaded NetCDF input directory and CLI arguments as the Python reference decoder.
+- It preserves the compact JSON schema, 30-minute window, South African publish bounds, BODY/root-dimension handling, scale/offset decoding, fill masking, flash IDs and BLAKE2s source IDs.
+- The isolated `.github/workflows/mtg-li-native-validation.yml` workflow compiles with strict warnings and compares native output with the Python reference decoder using generated NetCDF fixtures (6 tests passing).
+- The authenticated real-product check downloads an actual EUMETSAT BODY product and compares the complete JSON payload. The native decoder matched the Python reference exactly for a 114-flash sample, including IDs, coordinates, radiance, ordering and millisecond timestamps.
+- `.github/workflows/mtg-li-native-cpanel-build.yml` builds an x86_64 runtime on AlmaLinux 8 (glibc 2.28 baseline), bundles non-glibc dependencies and passes an isolated runtime smoke test. The packaged artifact is approximately 5.6 MB; its highest required GLIBC symbol is `GLIBC_2.2.5`.
+- The exact packaged artifact was also run against the downloaded real BODY sample with its bundled libraries and no `LD_LIBRARY_PATH`; its complete JSON output matched the Python reference exactly (114 flashes).
+- This native implementation does **not** change EUMDAC acquisition, the scheduled publisher, the `lightning-data` branch or the live PHP endpoint. It has not been uploaded to the actual cPanel account. Deployment still requires a cPanel execution test and a separately validated path for getting the NetCDF BODY files onto the server.
+
 ## Acquisition and publishing
 
 - EUMDAC 4.0 authentication uses the GitHub Actions secrets `EUMDAC_USER` and `EUMDAC_PW`; credentials never enter the repository or browser.

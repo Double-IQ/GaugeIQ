@@ -1,0 +1,118 @@
+name: Build cPanel-Compatible Native MTG-LI Decoder
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/native-mtg-li-decoder
+    paths:
+      - "tools/mtg-lightning/decode_lightning.c"
+      - ".github/workflows/mtg-li-native-cpanel-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: almalinux:8
+    timeout-minutes: 25
+    steps:
+      - name: Check out GaugeIQ
+        uses: actions/checkout@v4
+
+      - name: Install AlmaLinux 8 build dependencies
+        shell: bash
+        run: |
+          dnf install -y epel-release dnf-plugins-core
+          dnf config-manager --set-enabled powertools
+          dnf install -y gcc pkgconf-pkg-config netcdf-devel patchelf zip tar gzip file binutils rpm jq
+
+      - name: Compile against the glibc 2.28 baseline
+        shell: bash
+        run: |
+          mkdir -p dist/bin dist/lib dist/licenses
+          gcc -O2 -std=c11 -Wall -Wextra -Werror \
+            tools/mtg-lightning/decode_lightning.c \
+            -o dist/bin/decode_lightning \
+            $(pkg-config --cflags --libs netcdf) -lm
+          file dist/bin/decode_lightning
+          ldd dist/bin/decode_lightning
+
+      - name: Bundle non-glibc runtime libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          set -x
+          ldd dist/bin/decode_lightning \
+            | awk '/=> \// {print $3} /^\// {print $1}' \
+            | sort -u > /tmp/runtime-libraries.txt
+
+          while IFS= read -r library; do
+            name="$(basename "$library")"
+            case "$name" in
+              libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|librt.so.*|libresolv.so.*|libutil.so.*|libanl.so.*|ld-linux*.so.*|libnss_*.so.*)
+                continue
+                ;;
+            esac
+            cp -L "$library" "dist/lib/$name"
+          done < /tmp/runtime-libraries.txt
+
+          for library in dist/lib/*; do
+            patchelf --set-rpath '$ORIGIN' "$library"
+          done
+          patchelf --set-rpath '$ORIGIN/../lib' dist/bin/decode_lightning
+
+          while IFS= read -r library; do
+            test -e "$library" || continue
+            package="$(rpm -qf --qf '%{NAME}\n' "$library" 2>/dev/null || true)"
+            test -n "$package" || continue
+            rpm -ql "$package" 2>/dev/null \
+              | grep -Ei '/(LICENSE|COPYING|COPYRIGHT)(\.[^/]*)?$' \
+              | while IFS= read -r license; do
+                  test -f "$license" || continue
+                  cp -n "$license" "dist/licenses/$(basename "$package")-$(basename "$license")" || true
+                done || true
+          done < /tmp/runtime-libraries.txt
+
+          cat > dist/README-runtime.txt <<'EOF'
+          GaugeIQ native MTG-LI decoder
+          Platform: Linux x86_64, glibc 2.28 baseline (AlmaLinux 8)
+          Executable: bin/decode_lightning
+          Bundled NetCDF/HDF5 and other non-glibc runtime libraries: lib/
+          Run from cron or shell:
+            ./bin/decode_lightning --input-dir /absolute/path/to/netcdf --output /absolute/path/to/latest.json
+          Optional deterministic test clock:
+            --now-utc 2026-12-18T12:05:00Z
+          The host must provide glibc 2.28 or newer. Do not invoke through PHP exec/shell_exec.
+          This artifact is a decoder only; it does not acquire EUMETSAT data or publish the live feed.
+          EOF
+
+      - name: Verify isolated runtime and glibc baseline
+        shell: bash
+        run: |
+          mkdir -p /tmp/gaugeiq-empty
+          env -u LD_LIBRARY_PATH dist/bin/decode_lightning \
+            --input-dir /tmp/gaugeiq-empty \
+            --output /tmp/gaugeiq-native-smoke.json \
+            --now-utc 2026-12-18T12:05:00Z
+          jq -e '.schema_version == 1 and .count == 0 and .generated_at == "2026-12-18T12:05:00Z"' /tmp/gaugeiq-native-smoke.json
+          ldd dist/bin/decode_lightning | tee /tmp/gaugeiq-ldd.txt
+          ! grep -q 'not found' /tmp/gaugeiq-ldd.txt
+          grep 'libnetcdf.so' /tmp/gaugeiq-ldd.txt | grep -F "$PWD/dist/bin/../lib/"
+          max_glibc="$(readelf --version-info dist/bin/decode_lightning | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -n 1)"
+          printf 'Highest required GLIBC symbol: %s\n' "$max_glibc"
+          test "$(printf '%s\n' "$max_glibc" GLIBC_2.28 | sort -V | tail -n 1)" = "GLIBC_2.28"
+
+      - name: Package runtime bundle
+        run: |
+          tar -czf gaugeiq-native-mtg-li-glibc228-x86_64.tar.gz -C dist .
+          sha256sum gaugeiq-native-mtg-li-glibc228-x86_64.tar.gz
+
+      - name: Upload cPanel runtime artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaugeiq-native-mtg-li-glibc228-x86_64
+          path: gaugeiq-native-mtg-li-glibc228-x86_64.tar.gz
+          if-no-files-found: error
+          retention-days: 14
