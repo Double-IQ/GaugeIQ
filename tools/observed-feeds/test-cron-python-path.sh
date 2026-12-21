@@ -33,7 +33,7 @@ command -v eumdac >/dev/null 2>&1 || {
   echo "EUMDAC console script from the selected virtualenv is not on PATH." >&2
   exit 9
 }
-printf '%s\\n' "$*" >> "$GAUGEIQ_TEST_LOG"
+printf '%s\n' "$*" >> "$GAUGEIQ_TEST_LOG"
 exit 0
 PYTHON
 cat > "$VENV_BIN/eumdac" <<'EUMDAC'
@@ -45,8 +45,16 @@ chmod 0750 "$VENV_BIN/python" "$VENV_BIN/eumdac"
 bash "$TEST_ROOT/cron/refresh-h60b-local.sh"
 bash "$TEST_ROOT/cron/refresh-lightning-local.sh"
 DIAGNOSTIC_OUTPUT="$(bash "$TEST_ROOT/tools/observed-feeds/check-cpanel-runtime.sh" 2>&1)"
-printf '%s\\n' "$DIAGNOSTIC_OUTPUT" | grep -F "Python interpreter found: $VENV_BIN/python" >/dev/null || {
+printf '%s\n' "$DIAGNOSTIC_OUTPUT" | grep -F "Python interpreter found: $VENV_BIN/python" >/dev/null || {
   echo "Diagnostic did not select GAUGEIQ_PYTHON from the private environment file." >&2
   exit 10
 }
-printf 'PASS: both cPanel workers export private settings and discover virtualenv console scripts.\n'
+grep -F -- "--out $TEMP_ROOT/custom-weather-cache/eumetsat/native/observations" "$TEMP_ROOT/python-args.log" >/dev/null || {
+  echo "H60B worker ignored GAUGEIQ_WEATHER_MAP_CACHE." >&2
+  exit 11
+}
+grep -F -- "--out $TEMP_ROOT/custom-weather-cache/lightning" "$TEMP_ROOT/python-args.log" >/dev/null || {
+  echo "Lightning worker ignored GAUGEIQ_WEATHER_MAP_CACHE." >&2
+  exit 12
+}
+printf 'PASS: both cPanel workers export private settings, discover virtualenv scripts, and honor the configured cache directory.\n'
