@@ -114,6 +114,11 @@ fi
 if command -v df >/dev/null 2>&1; then
   df -h "$ROOT" 2>/dev/null | tail -n 1
 fi
+CACHE_ROOT="${GAUGEIQ_WEATHER_MAP_CACHE:-$ROOT/storage/weather-map-cache}"
+case "$CACHE_ROOT" in
+  /*) ok "Observed-feed cache root is absolute: $CACHE_ROOT" ;;
+  *) fail "GAUGEIQ_WEATHER_MAP_CACHE must be an absolute path." ;;
+esac
 
 printf '\n[Private observed-feed environment]\n'
 if [ -r "$ENV_FILE" ]; then
