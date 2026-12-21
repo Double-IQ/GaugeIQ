@@ -1,0 +1,54 @@
+# cPanel-native observed-feed migration
+
+## Scope and non-negotiable runtime boundary
+
+Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source control and release distribution only; GitHub Actions must not acquire, decode, publish, or serve runtime observations after cutover.
+
+- H-SAF H60B: cPanel retrieves native `.nc.gz` products over FTP, runs the existing NetCDF/pyproj exporter, and stores the exact-time `GIQH60B1` grids under the existing EUMETSAT cache tree.
+- EUMETSAT MTG-LI: cPanel authenticates to collection `EO:EUM:DAT:0691`, searches/downloads recent product archives, extracts BODY NetCDF chunks, runs the validated native Linux decoder, and stores the validated compact JSON locally.
+- Existing PHP APIs and map rendering remain the consumer contract. Local files are published atomically; incomplete refreshes never replace the last good observation.
+- Both pipelines have independent locks, logs, health timestamps, and schedules. Neither depends on the other or on Satellite View cloud imagery.
+- Existing GitHub-backed sources remain fallback until cPanel parity, freshness, and stability checks pass. Cutover is an explicit later change, not part of the initial deployment.
+
+## Verified current implementation
+
+### H60B
+
+- `tools/h60b-inspect/fetch_h60b_sample.py` already discovers the H-SAF FTP product directory and downloads newest `.nc.gz` files using `HSAF_FTP_USER` and `HSAF_FTP_PASSWORD`.
+- `tools/h60b-inspect/export_h60b_native_grid.py` already decodes `rr` and `qind`, applies the 0.2 mm/h threshold, geolocates native pixel centres, and writes the compact `GIQH60B1` archive format.
+- `app/H60BNativeGridArchive.php` already reads exact timestamped files from `<weather_map_cache>/eumetsat/native/observations`, but if a file is absent it downloads it from the GitHub `h60b-data` branch. A cPanel publisher can remove that runtime dependency simply by atomically placing validated exact-time files in this existing location; a later explicit local-only mode will prevent fallback after cutover.
+- `.github/workflows/h60b-inspect.yml` currently performs acquisition, decode, validation and publication to `h60b-data` every 30 minutes. That workflow must be retired from runtime only after local parity is established.
+
+### MTG-LI lightning
+
+- `tools/mtg-lightning/decode_lightning.py` is the Python reference decoder. It handles BODY chunks and outputs the API's compact JSON schema.
+- `tools/mtg-lightning/native/linux-x86_64` contains the separately validated packaged native decoder runtime. The exact packaged artifact matched the Python reference output for a real authenticated BODY sample (114 flashes). The actual cPanel host has not yet been proven compatible.
+- `.github/workflows/mtg-lightning-publish.yml` currently authenticates with EUMDAC 4.0, searches collection `EO:EUM:DAT:0691`, downloads recent products, extracts BODY files, decodes them, and publishes `data/latest.json` to `lightning-data`.
+- `public/api/weather-map-lightning.php` currently refreshes its local cache from the GitHub `lightning-data` branch when its cache is older than 120 seconds. A cPanel publisher can populate the existing `<weather_map_cache>/lightning/latest.json` cache atomically. Keep GitHub fallback until local acquisition and decoder parity have been demonstrated.
+
+## cPanel runtime and credential handling
+
+- Production root: `/home/bicheveb/GaugeIQ`; public document root: `/home/bicheveb/GaugeIQ/public`.
+- PHP CLI: `/opt/cpanel/ea-php84/root/usr/bin/php`.
+- Private config: `config/local.php`; storage remains outside `public/`.
+- Do not commit credentials, print credential values, or ask the account owner to paste secrets into chat. H-SAF FTP and EUMDAC credentials must be stored only in the private cPanel configuration or a private environment file outside the document root. Child-process environments must receive only the named credentials required by that worker.
+- The one-time runtime diagnostic in `tools/observed-feeds/check-cpanel-runtime.sh` is intentionally H60B-focused and read-only. Its absence from the current server copy is not evidence that the live application is unhealthy.
+
+## Safe delivery sequence
+
+1. Add cPanel workers and isolated tests on this branch; do not alter production APIs or existing cron entries.
+2. Validate H60B acquisition, decode, binary header/timestamp, and source parity on cPanel. Publish to a staging subdirectory first.
+3. Validate MTG-LI EUMDAC search/download, BODY extraction, native decoder execution and JSON parity on cPanel. Publish to a staging subdirectory first.
+4. Promote each independently validated feed to its existing local cache path using atomic rename. Continue GitHub fallback during observation.
+5. Add explicit local-only switches and test API behaviour against local files, including stale/missing/corrupt local data.
+6. Only after both pipelines are stable, disable the corresponding GitHub Actions publisher schedules. Do not change the EUMETSAT cloud-image prefetch schedule, cloud processing, Satellite View presentation, or any unrelated feed.
+7. Provide cPanel Cron UI entries only in the final release instructions. No cron changes are required to review or merge this development work.
+
+## Acceptance criteria
+
+- No feed runtime request, acquisition, decode, or publication depends on GitHub Actions or GitHub data branches after cutover.
+- Each feed has its own non-overlapping worker, source timestamp, successful refresh timestamp, bounded retention, and actionable failure log.
+- A failed or partial download/decode never overwrites the last known-good local payload.
+- H60B exact observation timestamps, native grid values, quality filter and 0.2 mm/h threshold remain unchanged.
+- MTG-LI payload schema, BODY-only selection, 30-minute window, South African publish bounds and detection identity remain unchanged.
+- Existing cloud imagery, its :09/:39 cPanel cadence, map appearance, user data and database remain untouched.
