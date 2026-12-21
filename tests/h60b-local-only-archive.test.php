@@ -47,6 +47,23 @@ try {
     $truncated = H60BNativeGridArchive::pathForObservation($time, $root, '', true);
     h60bArchiveAssert($truncated === null, 'Archive with a truncated record payload should return null.');
 
+    // Even a complete record payload is invalid when the gzip checksum fails.
+    $stream = gzopen($path, 'wb9');
+    if ($stream === false) {
+        throw new RuntimeException('Could not create H60B checksum fixture.');
+    }
+    gzwrite($stream, 'GIQH60B1' . pack('P', $timestamp) . pack('V', 1) . str_repeat("\\0", 16));
+    gzclose($stream);
+    $compressed = file_get_contents($path);
+    if (!is_string($compressed) || strlen($compressed) < 8) {
+        throw new RuntimeException('Could not read H60B checksum fixture.');
+    }
+    $checksumOffset = strlen($compressed) - 8;
+    $compressed[$checksumOffset] = chr(ord($compressed[$checksumOffset]) ^ 0xFF);
+    file_put_contents($path, $compressed);
+    $badChecksum = H60BNativeGridArchive::pathForObservation($time, $root, '', true);
+    h60bArchiveAssert($badChecksum === null, 'Archive with an invalid gzip checksum should return null.');
+
     // Corrupt local content must never be treated as a valid exact-time grid.
     file_put_contents($path, 'not-a-gzip-grid');
     $corrupt = H60BNativeGridArchive::pathForObservation($time, $root, '', true);
