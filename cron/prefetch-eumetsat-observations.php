@@ -746,6 +746,10 @@ foreach ($locations as $locationId) {
             @unlink($tmp);
             throw new RuntimeException('Could not atomically store recoloured EUMETSAT observation tile.');
         }
+        // The earlier cache-read pass may have cached a negative stat result for
+        // this path. Clear PHP's per-request stat cache after the atomic rename so
+        // the verification pass sees the newly published PNG, not that stale miss.
+        clearstatcache(true, $path);
         if ($variable === 'precipitation') {
             file_put_contents($path . '.precip-netcdf-v1', 'netcdf-v1:' . (string)$work['native_grid_fingerprint'], LOCK_EX);
             @unlink($path . '.precip-colour-v2');
