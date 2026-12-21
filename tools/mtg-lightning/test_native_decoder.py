@@ -57,3 +57,30 @@ def test_native_decoder_matches_python_reference(tmp_path):
     assert native["window_minutes"] == 30
     assert native["count"] == len(python_detections) == 4
     assert native["detections"] == python_detections
+
+def test_native_decoder_masks_netcdf_default_fill_value(tmp_path):
+    repo_root = Path(__file__).resolve().parents[2]
+    source = repo_root / "tools" / "mtg-lightning" / "decode_lightning.c"
+    binary = tmp_path / "decode_lightning"
+    build_native(source, binary)
+
+    from netCDF4 import Dataset
+    body = tmp_path / "default-fill-BODY.nc"
+    with Dataset(body, "w", format="NETCDF4") as root:
+        root.createDimension("flashes", 1)
+        time = root.createVariable("flash_time", "f8", ("flashes",))
+        time.units = "seconds since 2000-01-01 00:00:00.0"
+        time.calendar = "standard"
+        time[:] = [850910400]
+        # Leave latitude unwritten so NetCDF supplies its type's default fill value.
+        longitude = root.createVariable("longitude", "f8", ("flashes",))
+        longitude[:] = [27.5]
+
+    now = "2026-12-18T12:05:00Z"
+    output = tmp_path / "latest.json"
+    subprocess.run([str(binary), "--input-dir", str(tmp_path), "--output", str(output), "--now-utc", now], check=True)
+    native = json.loads(output.read_text())
+    python_result = decode_files([body], datetime.fromisoformat(now.replace("Z", "+00:00")))
+    assert python_result == []
+    assert native["count"] == 0
+    assert native["detections"] == []
