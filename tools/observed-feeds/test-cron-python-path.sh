@@ -26,9 +26,9 @@ cat > "$VENV_BIN/python" <<'PYTHON'
 #!/usr/bin/env bash
 set -euo pipefail
 : "${HSAF_FTP_USER:?private H-SAF credentials were not exported}"
-: "${HSAF_FTP_PASSWORD:?private H-SAF password was not exported}"
+: "${HSAF_FTP_PASSWORD:?private H-SAF password were not exported}"
 : "${EUMDAC_USER:?private EUMDAC credentials were not exported}"
-: "${EUMDAC_PW:?private EUMDAC password was not exported}"
+: "${EUMDAC_PW:?private EUMDAC password were not exported}"
 command -v eumdac >/dev/null 2>&1 || {
   echo "EUMDAC console script from the selected virtualenv is not on PATH." >&2
   exit 9
@@ -42,19 +42,32 @@ exit 0
 EUMDAC
 chmod 0750 "$VENV_BIN/python" "$VENV_BIN/eumdac"
 
+# Default invocation must write only to isolated staging, never the live PHP cache.
 bash "$TEST_ROOT/cron/refresh-h60b-local.sh"
 bash "$TEST_ROOT/cron/refresh-lightning-local.sh"
+grep -F -- "--out $TEST_ROOT/storage/observed-feed-staging/h60b" "$TEMP_ROOT/python-args.log" >/dev/null || {
+  echo "H60B worker did not default to its isolated staging directory." >&2
+  exit 11
+}
+grep -F -- "--out $TEST_ROOT/storage/observed-feed-staging/lightning" "$TEMP_ROOT/python-args.log" >/dev/null || {
+  echo "Lightning worker did not default to its isolated staging directory." >&2
+  exit 12
+}
+
+# Live cache writes require an explicit target selection and must honor custom cache roots.
+GAUGEIQ_OBSERVED_FEEDS_TARGET=live bash "$TEST_ROOT/cron/refresh-h60b-local.sh"
+GAUGEIQ_OBSERVED_FEEDS_TARGET=live bash "$TEST_ROOT/cron/refresh-lightning-local.sh"
 DIAGNOSTIC_OUTPUT="$(bash "$TEST_ROOT/tools/observed-feeds/check-cpanel-runtime.sh" 2>&1)"
 printf '%s\n' "$DIAGNOSTIC_OUTPUT" | grep -F "Python interpreter found: $VENV_BIN/python" >/dev/null || {
   echo "Diagnostic did not select GAUGEIQ_PYTHON from the private environment file." >&2
   exit 10
 }
 grep -F -- "--out $TEMP_ROOT/custom-weather-cache/eumetsat/native/observations" "$TEMP_ROOT/python-args.log" >/dev/null || {
-  echo "H60B worker ignored GAUGEIQ_WEATHER_MAP_CACHE." >&2
-  exit 11
+  echo "H60B worker ignored GAUGEIQ_WEATHER_MAP_CACHE in explicit live mode." >&2
+  exit 13
 }
 grep -F -- "--out $TEMP_ROOT/custom-weather-cache/lightning" "$TEMP_ROOT/python-args.log" >/dev/null || {
-  echo "Lightning worker ignored GAUGEIQ_WEATHER_MAP_CACHE." >&2
-  exit 12
+  echo "Lightning worker ignored GAUGEIQ_WEATHER_MAP_CACHE in explicit live mode." >&2
+  exit 14
 }
-printf 'PASS: both cPanel workers export private settings, discover virtualenv scripts, and honor the configured cache directory.\n'
+printf 'PASS: both cPanel workers default to isolated staging; live cache writes require explicit opt-in.\n'
