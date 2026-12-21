@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Read-only capability check for the cPanel observed-feed migration.
-# It creates only the temporary files used by the existing native decoder smoke test.
+# Read-only capability check for the H60B cPanel runtime migration.
+# It does not invoke or retest the separately prepared MTG-LI native decoder.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -22,23 +22,6 @@ if command -v getconf >/dev/null 2>&1; then
   printf 'glibc: %s\n' "$(getconf GNU_LIBC_VERSION 2>/dev/null || echo unavailable)"
 else
   warn "getconf is unavailable; glibc version cannot be identified."
-fi
-
-printf '\n[Native MTG-LI decoder]\n'
-NATIVE="$ROOT/tools/mtg-lightning/native/linux-x86_64"
-if [ -x "$NATIVE/bin/decode_lightning" ]; then
-  ok "Bundled x86_64 lightning decoder exists and is executable."
-  if [ -f "$NATIVE/verify-runtime.sh" ]; then
-    if /bin/bash "$NATIVE/verify-runtime.sh"; then
-      ok "Bundled native decoder smoke test passed."
-    else
-      fail "Bundled native decoder smoke test failed; see output above."
-    fi
-  else
-    warn "Native decoder verification script is missing."
-  fi
-else
-  fail "Bundled x86_64 native lightning decoder is missing or not executable."
 fi
 
 printf '\n[Python runtime and packages]\n'
