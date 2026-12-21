@@ -13,6 +13,15 @@ cp "$SOURCE_ROOT/cron/refresh-lightning-local.sh" "$TEST_ROOT/cron/"
 cp "$SOURCE_ROOT/tools/observed-feeds/check-cpanel-runtime.sh" "$TEST_ROOT/tools/observed-feeds/"
 mkdir -p "$TEST_ROOT/tools/mtg-lightning/native"
 cp -a "$SOURCE_ROOT/tools/mtg-lightning/native/linux-x86_64" "$TEST_ROOT/tools/mtg-lightning/native/"
+RUNTIME_OUTPUT="$(bash "$TEST_ROOT/tools/mtg-lightning/native/linux-x86_64/verify-runtime.sh" 2>&1)" || {
+  printf '%s\\n' "$RUNTIME_OUTPUT" >&2
+  echo "Packaged MTG-LI decoder smoke test failed in the CI host." >&2
+  exit 24
+}
+printf '%s\\n' "$RUNTIME_OUTPUT" | grep -F "PASS: native MTG-LI decoder runs on this cPanel host." >/dev/null || {
+  echo "Native decoder smoke test did not report success." >&2
+  exit 25
+}
 
 cat > "$TEST_ROOT/config/observed-feeds.env" <<EOF
 HSAF_FTP_USER='test-hsaf-user'
