@@ -22,12 +22,12 @@ $assert(
     'The browser-facing lightning response must not be cached as a stale feed.'
 );
 $assert(
-    str_contains($source, "$" + "localOnly = !empty($config['observed_feeds']['lightning']['local_only'])"),
+    str_contains($source, '$localOnly = !empty($config[\'observed_feeds\'][\'lightning\'][\'local_only\'])'),
     'Lightning API must expose an explicit local-only cutover switch.'
 );
 $assert(
-    str_contains($source, "if ($" + "payload === null && $" + "localOnly)") &&
+    str_contains($source, 'if ($payload === null && $localOnly)') &&
     str_contains($source, 'The local observed lightning feed is not available yet.'),
     'Local-only mode must fail closed when the cPanel cache is missing instead of falling back to GitHub.'
 );
-echo "Observed lightning feed cache tests passed.\n";
+echo "Observed lightning feed cache tests passed.\\n";
