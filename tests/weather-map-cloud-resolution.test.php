@@ -10,15 +10,15 @@ $assert = static function (bool $condition, string $message): void {
 };
 
 $assert(
-    str_contains($source, '$requestSize = 1024;'),
-    'Natural Colour Enhanced cloud imagery must be requested at 1024px.'
+    str_contains($source, '$requestSize = 512;'),
+    'Natural Colour Enhanced cloud imagery must be requested at 512px to avoid the observed 1024px WMS timeout.'
 );
 $assert(
     str_contains($source, '$expectedTilePixels = $variable === \'cloud_cover\' ? 1024 : 512;'),
     'Cloud mask tiles must use 1024px while native H60B precipitation remains at 512px.'
 );
 $assert(
-    str_contains($source, ".cloud-colour-v13"),
+    str_contains($source, ".cloud-colour-v14"),
     'The cloud processing marker must invalidate previously cached 512px cloud tiles.'
 );
 $assert(
@@ -27,7 +27,7 @@ $assert(
 );
 $assert(
     str_contains($source, ".cloud-colour-v13', 'v13'") &&
-    str_contains($source, '$cloudStyleVersion = $cloudSatelliteComplete ? 13 : 0;'),
+    str_contains($source, '$cloudStyleVersion = $cloudSatelliteComplete ? 14 : 0;'),
     'The stored cloud marker and published cloud style version must both be v13.'
 );
 echo "Weather-map cloud resolution tests passed.\n";
