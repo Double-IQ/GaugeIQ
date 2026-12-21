@@ -7,7 +7,7 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 - H-SAF H60B: cPanel retrieves native `.nc.gz` products over FTP, runs the existing NetCDF/pyproj exporter, and stores the exact-time `GIQH60B1` grids under the existing EUMETSAT cache tree.
 - EUMETSAT MTG-LI: cPanel authenticates to collection `EO:EUM:DAT:0691`, searches/downloads recent product archives, extracts BODY NetCDF chunks, runs the validated native Linux decoder, and stores the validated compact JSON locally.
 - Existing PHP APIs and map rendering remain the consumer contract. Local files are published atomically; incomplete refreshes never replace the last good observation.
-- Both pipelines have independent locks, logs, health timestamps, and schedules. Neither depends on the other or on Satellite View cloud imagery.
+- Both pipelines have independent lock directories and cron-managed output logs. Source timestamps are retained in their published metadata; H60B also records `local_published_at`. Neither pipeline depends on the other or on Satellite View cloud imagery.
 - Existing GitHub-backed sources remain fallback until cPanel parity, freshness, and stability checks pass. Cutover is an explicit later change, not part of the initial deployment.
 
 ## Verified current implementation
@@ -16,7 +16,7 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 
 - `tools/h60b-inspect/fetch_h60b_sample.py` already discovers the H-SAF FTP product directory and downloads newest `.nc.gz` files using `HSAF_FTP_USER` and `HSAF_FTP_PASSWORD`.
 - `tools/h60b-inspect/export_h60b_native_grid.py` already decodes `rr` and `qind`, applies the 0.2 mm/h threshold, geolocates native pixel centres, and writes the compact `GIQH60B1` archive format.
-- `tools/h60b-inspect/refresh_h60b_local.py`, invoked by `cron/refresh-h60b-local.sh`, now performs the cPanel acquisition/export/validation/publication cycle. It atomically writes exact-time files to `<weather_map_cache>/eumetsat/native/observations` and retains the newest 20 observations by default. `app/H60BNativeGridArchive.php` reads those files first; when `observed_feeds.h60b.local_only` is true, a missing or invalid exact-time file returns unavailable without invoking the GitHub downloader. The switch defaults to false.
+- `tools/h60b-inspect/refresh_h60b_local.py`, invoked by `cron/refresh-h60b-local.sh`, now performs the cPanel acquisition/export/validation/publication cycle. It atomically writes exact-time files to `<weather_map_cache>/eumetsat/native/observations` and retains the newest 20 observations by default. It records `local_published_at` in `latest.json`. `app/H60BNativeGridArchive.php` reads those files first; when `observed_feeds.h60b.local_only` is true, a missing or invalid exact-time file returns unavailable without invoking the GitHub downloader. The switch defaults to false.
 - `.github/workflows/h60b-inspect.yml` currently performs acquisition, decode, validation and publication to `h60b-data` every 30 minutes. That workflow must be retired from runtime only after local parity is established.
 
 ### MTG-LI lightning
@@ -24,15 +24,15 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 - `tools/mtg-lightning/decode_lightning.py` is the Python reference decoder. It handles BODY chunks and outputs the API's compact JSON schema.
 - `tools/mtg-lightning/native/linux-x86_64` contains the separately validated packaged native decoder runtime. The exact packaged artifact matched the Python reference output for a real authenticated BODY sample (114 flashes). The actual cPanel host has not yet been proven compatible.
 - `.github/workflows/mtg-lightning-publish.yml` currently authenticates with EUMDAC 4.0, searches collection `EO:EUM:DAT:0691`, downloads recent products, extracts BODY files, decodes them, and publishes `data/latest.json` to `lightning-data`.
-- `tools/mtg-lightning/refresh_lightning_local.py`, invoked by `cron/refresh-lightning-local.sh`, now performs EUMDAC acquisition, safe BODY archive extraction, native decoding, schema/count/freshness validation and atomic publication to `<weather_map_cache>/lightning/latest.json`. `public/api/weather-map-lightning.php` reads this cache when `observed_feeds.lightning.local_only` is true and fails closed if it is missing or invalid; the switch defaults to false. With local-only disabled, the existing GitHub fallback remains.
+- `tools/mtg-lightning/refresh_lightning_local.py`, invoked by `cron/refresh-lightning-local.sh`, now performs EUMDAC acquisition, safe BODY archive extraction, native decoding, schema/count/freshness validation and atomic publication to `<weather_map_cache>/lightning/latest.json`. The decoded payload retains `generated_at` and source coverage timestamps. `public/api/weather-map-lightning.php` reads this cache when `observed_feeds.lightning.local_only` is true and fails closed if it is missing or invalid; the switch defaults to false. With local-only disabled, the existing GitHub fallback remains.
 
 ## cPanel runtime and credential handling
 
 - Production root: `/home/bicheveb/GaugeIQ`; public document root: `/home/bicheveb/GaugeIQ/public`.
 - PHP CLI: `/opt/cpanel/ea-php84/root/usr/bin/php`.
 - Private config: `config/local.php`; storage remains outside `public/`.
-- Do not commit credentials, print credential values, or ask the account owner to paste secrets into chat. The new cron entrypoints read `config/observed-feeds.env`, which is outside the document root and excluded by `.gitignore`. It contains only private shell assignments for `HSAF_FTP_USER`, `HSAF_FTP_PASSWORD`, `EUMDAC_USER`, `EUMDAC_PW`, and optionally `GAUGEIQ_PYTHON` (the selected Python interpreter). The file must be created privately on cPanel with restrictive permissions (use mode `600`); no values belong in this repository. The cron entrypoints export the sourced assignments to the worker process, then each worker passes only the relevant source credentials to its child process. Use shell-quoted values in this file if a password contains spaces or shell metacharacters. The read-only diagnostic also checks that the file and required variable names are present without printing any values.
-- The one-time runtime diagnostic in `tools/observed-feeds/check-cpanel-runtime.sh` is intentionally H60B-focused and read-only. Its absence from the current server copy is not evidence that the live application is unhealthy.
+- Do not commit credentials, print credential values, or ask the account owner to paste secrets into chat. The new cron entrypoints read `config/observed-feeds.env`, which is outside the document root and excluded by `.gitignore`. It contains only private shell assignments for `HSAF_FTP_USER`, `HSAF_FTP_PASSWORD`, `EUMDAC_USER`, `EUMDAC_PW`, and optionally `GAUGEIQ_PYTHON` (the selected Python interpreter). The file must be created privately on cPanel with restrictive permissions (use mode `600`); no values belong in this repository. The cron entrypoints export the sourced assignments to child processes, resolve the configured Python executable, and prepend its directory to `PATH`. This is important when Python and the EUMDAC console script are installed in the same virtual environment. The lightning worker requires the `eumdac` command to be available beside that interpreter or elsewhere in `PATH`. Use shell-quoted values in this file if a password contains spaces or shell metacharacters. The read-only diagnostic checks for required variable names without printing any values.
+- The read-only diagnostic at `tools/observed-feeds/check-cpanel-runtime.sh` checks architecture/glibc, the selected Python runtime and H60B/EUMDAC dependencies, EUMDAC CLI discovery, PHP CLI/extensions, storage write access, and presence/permissions of the private environment file. It does not download products, decode live feeds, invoke the native lightning decoder, or modify production data.
 
 ## Safe delivery sequence
 
@@ -47,7 +47,7 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 ## Acceptance criteria
 
 - No feed runtime request, acquisition, decode, or publication depends on GitHub Actions or GitHub data branches after cutover.
-- Each feed has its own non-overlapping worker, source timestamp, successful refresh timestamp, bounded retention, and actionable failure log.
+- Each feed has its own non-overlapping worker, source timestamp, visible success/failure output for cron logs, and bounded retention. H60B additionally records its local publication timestamp.
 - A failed or partial download/decode never overwrites the last known-good local payload.
 - H60B exact observation timestamps, native grid values, quality filter and 0.2 mm/h threshold remain unchanged.
 - MTG-LI payload schema, BODY-only selection, 30-minute window, South African publish bounds and detection identity remain unchanged.
