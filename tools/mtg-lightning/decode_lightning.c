@@ -1,6 +1,7 @@
 #define _GNU_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #include <netcdf.h>
+#include <errno.h>
 #include <dirent.h>
 #include <math.h>
 #include <stdint.h>
@@ -102,14 +103,15 @@ static int decode(const char*path,double now){
 static char **paths=NULL;static size_t path_count=0,path_capacity=0;
 static int collect(const char*dir){DIR*d=opendir(dir);if(!d)return 0;struct dirent*e;int ok=1;while((e=readdir(d))){if(!strcmp(e->d_name,".")||!strcmp(e->d_name,".."))continue;char p[2048];if(snprintf(p,sizeof p,"%s/%s",dir,e->d_name)>=(int)sizeof p){ok=0;break;}struct stat st;if(stat(p,&st))continue;if(S_ISDIR(st.st_mode)){if(!collect(p)){ok=0;break;}}else if(S_ISREG(st.st_mode)){size_t n=strlen(e->d_name);if(n>=3&&(!strcasecmp(e->d_name+n-3,".nc")||(n>=4&&!strcasecmp(e->d_name+n-4,".nc4")))){if(path_count==path_capacity){size_t cap=path_capacity?path_capacity*2:32;char**next=realloc(paths,cap*sizeof *next);if(!next){ok=0;break;}paths=next;path_capacity=cap;}paths[path_count]=strdup(p);if(!paths[path_count]){ok=0;break;}path_count++;}}}closedir(d);return ok;}
 static int path_cmp(const void*a,const void*b){return strcmp(*(char*const*)a,*(char*const*)b);}
-static int scan(const char*dir,double now){if(!collect(dir))return 0;qsort(paths,path_count,sizeof *paths,path_cmp);int ok=1;for(size_t i=0;i<path_count;i++){if(!decode(paths[i],now)){ok=0;break;}}for(size_t i=0;i<path_count;i++)free(paths[i]);free(paths);paths=NULL;path_count=path_capacity=0;return ok;}
+static int scan(const char*dir,double now){if(!collect(dir))return 0;qsort(paths,path_count,sizeof *paths,path_cmp);int has_body=0;for(size_t i=0;i<path_count;i++){const char*b=strrchr(paths[i],'/');b=b?b+1:paths[i];if(strcasestr(b,"BODY")){has_body=1;break;}}int ok=1;for(size_t i=0;i<path_count;i++){const char*b=strrchr(paths[i],'/');b=b?b+1:paths[i];if(has_body&&!strcasestr(b,"BODY"))continue;if(!decode(paths[i],now)){ok=0;break;}}for(size_t i=0;i<path_count;i++)free(paths[i]);free(paths);paths=NULL;path_count=path_capacity=0;return ok;}
+static int ensure_parent(const char*path){char*copy=strdup(path);if(!copy)return 0;char*last=strrchr(copy,'/');if(!last){free(copy);return 1;}if(last==copy){free(copy);return 1;}*last=0;for(char*p=copy+1;*p;p++){if(*p=='/'){*p=0;if(mkdir(copy,0755)&&errno!=EEXIST){free(copy);return 0;}*p='/';}}if(mkdir(copy,0755)&&errno!=EEXIST){free(copy);return 0;}free(copy);return 1;}
 static void js(FILE*f,const char*s){fputc('"',f);for(;*s;s++){unsigned char c=(unsigned char)*s;if(c=='"'||c=='\\')fputc('\\',f);if(c<32)fprintf(f,"\\u%04x",c);else fputc(c,f);}fputc('"',f);}
 int main(int argc,char**argv){
  const char*input=NULL,*output=NULL;double now=(double)time(NULL);
  for(int i=1;i<argc;i++){if(!strcmp(argv[i],"--input-dir")&&i+1<argc)input=argv[++i];else if(!strcmp(argv[i],"--output")&&i+1<argc)output=argv[++i];else if(!strcmp(argv[i],"--now-utc")&&i+1<argc){int y,mo,d,h,mi,s;struct tm t={0};if(sscanf(argv[++i],"%4d-%2d-%2dT%2d:%2d:%2d",&y,&mo,&d,&h,&mi,&s)!=6)return 2;t.tm_year=y-1900;t.tm_mon=mo-1;t.tm_mday=d;t.tm_hour=h;t.tm_min=mi;t.tm_sec=s;now=(double)timegm(&t);}}
  if(!input||!output){fprintf(stderr,"Usage: %s --input-dir DIR --output FILE [--now-utc ISO]\n",argv[0]);return 2;}
  if(!scan(input,now)){fprintf(stderr,"Native MTG-LI decode failed or exceeded %d detections.\n",MAX_FLASHES);return 1;}
- qsort(items,used,sizeof *items,cmp);char generated[32];iso(floor(now),generated);char*dot=strchr(generated,'.');if(dot)strcpy(dot,"Z");
+ if(!ensure_parent(output)){perror("output directory");return 1;}qsort(items,used,sizeof *items,cmp);char generated[32];iso(floor(now),generated);char*dot=strchr(generated,'.');if(dot)strcpy(dot,"Z");
  char tmp[2048];snprintf(tmp,sizeof tmp,"%s.tmp.%ld",output,(long)getpid());FILE*f=fopen(tmp,"wb");if(!f){perror("output");return 1;}
  fprintf(f,"{\"schema_version\":1,\"source\":\"EUMETSAT MTG-LI Level 2 Lightning Flashes\",\"collection\":\"EO:EUM:DAT:0691\",\"generated_at\":\"%s\",\"source_coverage_start\":",generated);if(*coverage_start)js(f,coverage_start);else fputs("null",f);fputs(",\"source_coverage_end\":",f);if(*coverage_end)js(f,coverage_end);else fputs("null",f);fprintf(f,",\"window_minutes\":30,\"count\":%zu,\"detections\":[",used);
  for(size_t i=0;i<used;i++){Flash*x=&items[i];if(i)fputc(',',f);fputs("{\"id\":",f);js(f,x->id);fputs(",\"time\":",f);js(f,x->time);fprintf(f,",\"latitude\":%.5f,\"longitude\":%.5f",round(x->lat*1e5)/1e5,round(x->lon*1e5)/1e5);if(x->has_rad)fprintf(f,",\"radiance\":%.15g",x->rad);fputc('}',f);}
