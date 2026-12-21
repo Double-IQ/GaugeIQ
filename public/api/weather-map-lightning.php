@@ -212,7 +212,11 @@ try {
     $coverageAge = $coverageEnd instanceof DateTimeImmutable
         ? $now->getTimestamp() - $coverageEnd->getTimestamp()
         : PHP_INT_MAX;
-    $feedStatus = WeatherMapLightningFilter::isFreshCoverageAge($coverageAge) ? 'online' : 'delayed';
+    $coverageIsFresh = WeatherMapLightningFilter::isFreshCoverageAge($coverageAge);
+    if ($localOnly && !$coverageIsFresh) {
+        throw new RuntimeException('The local observed lightning feed is stale; waiting for a successful cPanel refresh.');
+    }
+    $feedStatus = $coverageIsFresh ? 'online' : 'delayed';
 
     $detections = WeatherMapLightningFilter::filter($payload['detections'], $bounds, $now);
     [$west, $south, $east, $north] = WeatherMapLightningFilter::expandedBounds($bounds);
