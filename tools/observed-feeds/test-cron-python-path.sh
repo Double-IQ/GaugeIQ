@@ -39,7 +39,7 @@ if [[ "${GAUGEIQ_TEST_HOLD:-0}" == "1" ]]; then
   sleep 2
 fi
 printf '%s\n' "$*" >> "$GAUGEIQ_TEST_LOG"
-exit 0
+exit "${GAUGEIQ_TEST_EXIT:-0}"
 PYTHON
 cat > "$VENV_BIN/eumdac" <<'EUMDAC'
 #!/usr/bin/env bash
@@ -75,6 +75,21 @@ printf '%s\n' "$SECOND_OUTPUT" | grep -F "another local refresh is already runni
 }
 wait "$HOLDER_PID"
 bash "$TEST_ROOT/cron/refresh-h60b-local.sh"
+
+# Worker failures must remain failures; only flock's reserved 200 means busy.
+for worker in refresh-h60b-local.sh refresh-lightning-local.sh; do
+  if GAUGEIQ_TEST_EXIT=23 bash "$TEST_ROOT/cron/$worker"; then
+    echo "$worker swallowed the worker's non-zero exit status." >&2
+    exit 17
+  else
+    worker_status=$?
+    [[ "$worker_status" -eq 23 ]] || {
+      echo "$worker returned $worker_status instead of the worker's exit status 23." >&2
+      exit 18
+    }
+  fi
+done
+
 
 # Live cache writes require an explicit target selection and must honor custom cache roots.
 GAUGEIQ_OBSERVED_FEEDS_TARGET=live bash "$TEST_ROOT/cron/refresh-h60b-local.sh"
