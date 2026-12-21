@@ -97,7 +97,7 @@ if [ -n "$PHP_BIN" ] && [ -x "$PHP_BIN" ]; then
     foreach (["curl", "ftp", "zlib", "openssl", "gd", "pdo_sqlite"] as $ext) {
       echo (extension_loaded($ext) ? "PASS  " : "MISS  "), "PHP extension: ", $ext, PHP_EOL;
     }
-    $disabled = array_filter(array_map("trim", explode(",", (string) ini_get("disable_functions")));
+    $disabled = array_filter(array_map("trim", explode(",", (string) ini_get("disable_functions"))));
     echo "Disabled process functions: ", $disabled ? implode(",", $disabled) : "(none reported)", PHP_EOL;
   ' 2>&1
 else
