@@ -115,7 +115,6 @@ def main() -> int:
         # Publish the exact-time archive member first, then update the latest
         # aliases and metadata. Consumers can never see a partial gzip file.
         atomic_copy(staged_grid, destination / filename)
-        atomic_copy(staged_grid, destination / "latest.h60b.gz")
         metadata["wet_pixel_count"] = count
         metadata["local_published_at"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
         temporary_metadata = destination / f"latest.json.tmp.{os.getpid()}"
