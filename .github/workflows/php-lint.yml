@@ -43,6 +43,8 @@ jobs:
         run: php -l tests/h60b-native-grid.test.php && php tests/h60b-native-grid.test.php
       - name: Run cloud observation resolution regression test
         run: php -l tests/weather-map-cloud-resolution.test.php && php tests/weather-map-cloud-resolution.test.php
+      - name: Run observed lightning feed cache regression test
+        run: php -l tests/weather-map-lightning-feed-cache.test.php && php tests/weather-map-lightning-feed-cache.test.php
       - name: Run native NetCDF satellite integration tests
         run: php -l tests/weather-map-native-netcdf.test.php && php tests/weather-map-native-netcdf.test.php
       - name: Run EUMETSAT prefetch dependency regression test
