@@ -43,6 +43,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set -x
           ldd dist/bin/decode_lightning \
             | awk '/=> \// {print $3} /^\// {print $1}' \
             | sort -u > /tmp/runtime-libraries.txt
@@ -71,7 +72,7 @@ jobs:
               | while IFS= read -r license; do
                   test -f "$license" || continue
                   cp -n "$license" "dist/licenses/$(basename "$package")-$(basename "$license")" || true
-                done
+                done || true
           done < /tmp/runtime-libraries.txt
 
           cat > dist/README-runtime.txt <<'EOF'
