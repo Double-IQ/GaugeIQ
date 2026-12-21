@@ -1,0 +1,31 @@
+name: cPanel observed-feed worker tests
+
+on:
+  pull_request:
+    paths:
+      - "tools/h60b-inspect/refresh_h60b_local.py"
+      - "tools/h60b-inspect/test_refresh_h60b_local.py"
+      - ".github/workflows/cpanel-observed-feed-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/h60b-inspect/refresh_h60b_local.py"
+      - "tools/h60b-inspect/test_refresh_h60b_local.py"
+      - ".github/workflows/cpanel-observed-feed-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  h60b-local-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile worker and run isolated publication tests
+        run: |
+          python -m py_compile tools/h60b-inspect/refresh_h60b_local.py
+          cd tools/h60b-inspect
+          python -m unittest -v test_refresh_h60b_local.py
