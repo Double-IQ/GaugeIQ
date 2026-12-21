@@ -52,11 +52,11 @@ jobs:
           frame_count="$(jq '.frames | length' <<< "$manifest")"
           published_source="$(curl -fsSL "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/h60b-data/latest.json" | jq -r '.source_file // empty' || true)"
           echo "known_source=$published_source" >> "$GITHUB_OUTPUT"
-          if (( frame_count < 8 )); then
+          if (( frame_count < 16 )); then
             echo "count=20" >> "$GITHUB_OUTPUT"
-            echo "Backfilling native H60B history because fewer than eight frames are currently archived ($frame_count frames)."
+            echo "Backfilling native H60B history because fewer than sixteen frames are currently archived ($frame_count frames)."
           else
-            # Existing archived frames already cover the visible 30-minute
+            # Existing archive already contains the sixteen-frame rolling history for the visible 30-minute
             # map history. Normal runs need only the single newest observation.
             echo "count=1" >> "$GITHUB_OUTPUT"
             echo "History already contains $frame_count frames; checking only the newest source observation."
