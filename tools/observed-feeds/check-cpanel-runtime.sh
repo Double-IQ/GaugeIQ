@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Read-only capability check for the H60B cPanel runtime migration.
-# It does not invoke or retest the separately prepared MTG-LI native decoder.
+# Read-only capability check for the cPanel observed-feed runtime.
+# It does not download products, alter caches, or invoke the MTG-LI native decoder.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -34,6 +34,10 @@ for candidate in "${GAUGEIQ_PYTHON:-${GAUGEIQ_PYTHON_BIN:-}}" python3 python; do
   fi
 done
 if [ -n "$PYTHON" ]; then
+  # Match the cron workers: console scripts installed in the selected
+  # interpreter's virtualenv must be discoverable for EUMDAC acquisition.
+  PATH="$(dirname "$PYTHON"):$PATH"
+  export PATH
   ok "Python interpreter found: $PYTHON"
   "$PYTHON" --version 2>&1
   "$PYTHON" - <<'PY'
@@ -58,9 +62,9 @@ PY
     warn "EUMDAC Python client is not installed."
   fi
   if command -v eumdac >/dev/null 2>&1; then
-    ok "EUMDAC command-line client is available in PATH."
+    ok "EUMDAC command-line client is available beside the selected Python interpreter or in PATH."
   else
-    warn "EUMDAC command-line client is not available in PATH."
+    warn "EUMDAC command-line client is not available beside the selected Python interpreter or in PATH."
   fi
   if "$PYTHON" -m pip --version >/dev/null 2>&1; then
     ok "Python pip is available."
@@ -68,7 +72,7 @@ PY
     warn "Python pip is unavailable for this interpreter."
   fi
 else
-  fail "No python3/python interpreter was found in the cron PATH."
+  fail "No configured Python interpreter or python3/python executable was found in the cron PATH."
 fi
 
 printf '\n[PHP CLI runtime]\n'
