@@ -7,7 +7,7 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 - H-SAF H60B: cPanel retrieves native `.nc.gz` products over FTP, runs the existing NetCDF/pyproj exporter, and stores the exact-time `GIQH60B1` grids under the existing EUMETSAT cache tree.
 - EUMETSAT MTG-LI: cPanel authenticates to collection `EO:EUM:DAT:0691`, searches/downloads recent product archives, extracts BODY NetCDF chunks, runs the validated native Linux decoder, and stores the validated compact JSON locally.
 - Existing PHP APIs and map rendering remain the consumer contract. Local files are published atomically; incomplete refreshes never replace the last good observation.
-- Both pipelines have independent lock directories and cron-managed output logs. Source timestamps are retained in their published metadata; H60B also records `local_published_at`. Neither pipeline depends on the other or on Satellite View cloud imagery.
+- Both pipelines use independent kernel-managed `flock` locks and cron-managed output logs. Locks are released automatically when a worker exits or is terminated, avoiding stale lock directories after a host interruption. Source timestamps are retained in their published metadata; H60B also records `local_published_at`. Neither pipeline depends on the other or on Satellite View cloud imagery.
 - Existing GitHub-backed sources remain fallback until cPanel parity, freshness, and stability checks pass. Cutover is an explicit later change, not part of the initial deployment.
 
 ## Verified current implementation
