@@ -72,7 +72,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq unzip
+          sudo apt-get install -y -qq unzip gcc pkg-config libnetcdf-dev
           find mtg-li-download -type f -iname '*.zip' -print0 | while IFS= read -r -d '' archive; do
             unzip -o "$archive" -d mtg-li-download/unpacked
           done
@@ -103,8 +103,35 @@ jobs:
           files = list(Path("mtg-li-download").rglob("*BODY*.nc"))
           print("BODY entries:", *(str(p) for p in files), sep="\n")
           PY
-          python tools/mtg-lightning/decode_lightning.py --input-dir mtg-li-download --output mtg-li-sample.json
+          NOW_UTC="$(date -u +'%Y-%m-%dT%H:%M:%SZ')"
+          echo "NATIVE_TEST_NOW=$NOW_UTC" >> "$GITHUB_ENV"
+          python tools/mtg-lightning/decode_lightning.py --input-dir mtg-li-download --output mtg-li-sample.json --now-utc "$NOW_UTC"
           cat mtg-li-sample.json
+
+
+      - name: Compare native decoder with the real BODY product
+        shell: bash
+        run: |
+          gcc -O2 -std=c11 -Wall -Wextra -Werror \
+            tools/mtg-lightning/decode_lightning.c \
+            -o /tmp/gaugeiq-native-decoder \
+            $(pkg-config --cflags --libs netcdf) -lm
+          /tmp/gaugeiq-native-decoder \
+            --input-dir mtg-li-download \
+            --output mtg-li-native-sample.json \
+            --now-utc "$NATIVE_TEST_NOW"
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          reference = json.loads(Path("mtg-li-sample.json").read_text())
+          native = json.loads(Path("mtg-li-native-sample.json").read_text())
+          if native != reference:
+              for key in reference:
+                  if native.get(key) != reference[key]:
+                      print(f"Mismatch in {key}: native={native.get(key)!r}; python={reference[key]!r}")
+              raise SystemExit("Native decoder does not yet match the real-product Python reference.")
+          print(f"Native decoder exactly matches the real BODY product: {native['count']} flashes.")
+          PY
 
       - name: Preserve downloaded sample and decoded output
         uses: actions/upload-artifact@v4
