@@ -1,0 +1,55 @@
+name: Native MTG-LI Decoder Validation
+
+on:
+  push:
+    branches:
+      - feature/native-mtg-li-decoder
+    paths:
+      - "tools/mtg-lightning/**"
+      - ".github/workflows/mtg-li-native-validation.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "tools/mtg-lightning/**"
+      - ".github/workflows/mtg-li-native-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-decoder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out GaugeIQ
+        uses: actions/checkout@v4
+
+      - name: Install NetCDF-C build dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gcc pkg-config libnetcdf-dev
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Python reference decoder test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install netCDF4 numpy pytest
+
+      - name: Compile native decoder with strict warnings
+        run: |
+          gcc -O2 -std=c11 -Wall -Wextra -Werror \
+            tools/mtg-lightning/decode_lightning.c \
+            -o /tmp/gaugeiq-decode-lightning \
+            $(pkg-config --cflags --libs netcdf) -lm
+
+      - name: Compare native output with Python reference
+        run: |
+          python -m pytest -q \
+            tools/mtg-lightning/test_decode_lightning.py \
+            tools/mtg-lightning/test_native_decoder.py
