@@ -364,7 +364,7 @@ foreach ($locations as $locationId) {
         $nativeTime = (string)($nativeFrame['time'] ?? '');
         // H60B is optional for this frame. Missing or delayed native rainfall
         // data disables only precipitation; it must not block cloud observations.
-        $nativePath = H60BNativeGridArchive::pathForObservation($nativeTime, $prefetchCacheRoot, (string)($config['github_actions']['token'] ?? ''));
+        $nativePath = H60BNativeGridArchive::pathForObservation(\n            $nativeTime,\n            $prefetchCacheRoot,\n            (string)($config['github_actions']['token'] ?? ''),\n            !empty($config['observed_feeds']['h60b']['local_only'])\n        );
         $fingerprint = is_string($nativePath) ? hash_file('sha256', $nativePath) : false;
         if (!is_string($fingerprint) || preg_match('/^[a-f0-9]{64}$/', $fingerprint) !== 1) {
             $nativePath = null;
