@@ -31,16 +31,16 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 - Production root: `/home/bicheveb/GaugeIQ`; public document root: `/home/bicheveb/GaugeIQ/public`.
 - PHP CLI: `/opt/cpanel/ea-php84/root/usr/bin/php`.
 - Private config: `config/local.php`; storage remains outside `public/`.
-- Do not commit credentials, print credential values, or ask the account owner to paste secrets into chat. H-SAF FTP and EUMDAC credentials must be stored only in the private cPanel configuration or a private environment file outside the document root. Child-process environments must receive only the named credentials required by that worker.
+- Do not commit credentials, print credential values, or ask the account owner to paste secrets into chat. The new cron entrypoints read `config/observed-feeds.env`, which is outside the document root and excluded by `.gitignore`. It contains only private shell assignments for `HSAF_FTP_USER`, `HSAF_FTP_PASSWORD`, `EUMDAC_USER`, `EUMDAC_PW`, and optionally `GAUGEIQ_PYTHON`. The file must be created privately on cPanel with restrictive permissions; no values belong in this repository. Each worker exports only its own named source credentials to its child process.
 - The one-time runtime diagnostic in `tools/observed-feeds/check-cpanel-runtime.sh` is intentionally H60B-focused and read-only. Its absence from the current server copy is not evidence that the live application is unhealthy.
 
 ## Safe delivery sequence
 
-1. Add cPanel workers and isolated tests on this branch; do not alter production APIs or existing cron entries.
+1. Add cPanel workers and isolated tests on this branch; do not alter production APIs or existing cron entries. The initial worker entrypoints are `cron/refresh-h60b-local.sh` and `cron/refresh-lightning-local.sh`.
 2. Validate H60B acquisition, decode, binary header/timestamp, and source parity on cPanel. Publish to a staging subdirectory first.
 3. Validate MTG-LI EUMDAC search/download, BODY extraction, native decoder execution and JSON parity on cPanel. Publish to a staging subdirectory first.
-4. Promote each independently validated feed to its existing local cache path using atomic rename. Continue GitHub fallback during observation.
-5. Add explicit local-only switches and test API behaviour against local files, including stale/missing/corrupt local data.
+4. Promote each independently validated feed to its existing local cache path using atomic rename. H60B writes exact-time files into `storage/weather-map-cache/eumetsat/native/observations`; MTG-LI writes `storage/weather-map-cache/lightning/latest.json`. Continue GitHub fallback during observation.
+5. Explicit local-only switches are now wired for H60B archive lookup and the MTG-LI API (`observed_feeds.h60b.local_only` and `observed_feeds.lightning.local_only`). They default to false and must not be enabled until the relevant local feed is validated. Test API behaviour against local files, including stale/missing/corrupt local data.
 6. Only after both pipelines are stable, disable the corresponding GitHub Actions publisher schedules. Do not change the EUMETSAT cloud-image prefetch schedule, cloud processing, Satellite View presentation, or any unrelated feed.
 7. Provide cPanel Cron UI entries only in the final release instructions. No cron changes are required to review or merge this development work.
 
