@@ -392,13 +392,14 @@ try {
         $eligibleTimes = $preparedTimes;
     }
 
-    // Always publish exactly four genuine observations. Prefer 30-minute
-    // spacing; fall back to hourly spacing when four recent half-hourly
-    // observations are unavailable. Never mix cadences or manufacture frames.
+    // Publish exactly four genuine observations on an hourly window.
+    // Each selected timestamp remains an exact match across EUMETSAT layers
+    // and the native H60B archive; the wider 30-minute slot tolerance only
+    // accommodates source cadence drift and never substitutes another layer's time.
     $latestPreparedObservation = max($eligibleTimes);
-    $maximumOffsetSeconds = 15 * 60;
-    $selectedCadenceSeconds = 1800;
-    $selectedCadenceLabel = 'approximately-30-minute';
+    $maximumOffsetSeconds = 30 * 60;
+    $selectedCadenceSeconds = 3600;
+    $selectedCadenceLabel = 'approximately-hourly-fallback';
     $selectCadence = static function (int $cadenceSeconds, int $frameCount) use (
         $eligibleTimes,
         $latestPreparedObservation,
@@ -427,17 +428,10 @@ try {
         return $selectedFrames;
     };
 
-    $selectedTimestamps = $selectCadence(1800, 4);
-    if ($selectedTimestamps === null) {
-        // Keep the same four-frame animation when half-hourly observations
-        // are unavailable; hourly spacing simply widens its time window.
-        $selectedCadenceSeconds = 3600;
-        $selectedCadenceLabel = 'approximately-hourly-fallback';
-        $selectedTimestamps = $selectCadence($selectedCadenceSeconds, 4);
-    }
+    $selectedTimestamps = $selectCadence($selectedCadenceSeconds, 4);
     if ($selectedTimestamps === null) {
         throw new RuntimeException(
-            'Four synchronised 30-minute or hourly observations are not available.'
+            'Four synchronised hourly observations are not available within the 30-minute slot tolerance.'
         );
     }
 
