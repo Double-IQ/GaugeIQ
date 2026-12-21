@@ -12,6 +12,7 @@ on:
       - ".github/workflows/cpanel-observed-feed-tests.yml"
       - ".github/workflows/publish-main-release.yml"
       - ".github/workflows/release.yml"
+      - "requirements-observed-feeds.txt"
   push:
     branches: [main]
     paths:
@@ -54,6 +55,12 @@ jobs:
         run: |
           cd tools/mtg-lightning
           python -m unittest -v test_refresh_lightning_local.py
+      - name: Validate the shared cPanel Python requirements
+        run: |
+          grep -Fxq 'eumdac==4.0.0' requirements-observed-feeds.txt
+          grep -Fxq 'numpy' requirements-observed-feeds.txt
+          grep -Fxq 'netCDF4' requirements-observed-feeds.txt
+          grep -Fxq 'pyproj' requirements-observed-feeds.txt
       - name: Verify observed-feed runtime files survive release packaging
         shell: bash
         run: |
