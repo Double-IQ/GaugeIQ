@@ -37,6 +37,16 @@ try {
     $resolved = H60BNativeGridArchive::pathForObservation($time, $root, '', true);
     h60bArchiveAssert($resolved === $path, 'Valid local observation should resolve in local-only mode.');
 
+    // A valid-looking header with a missing record payload must be rejected.
+    $stream = gzopen($path, 'wb9');
+    if ($stream === false) {
+        throw new RuntimeException('Could not create truncated H60B archive fixture.');
+    }
+    gzwrite($stream, 'GIQH60B1' . pack('P', $timestamp) . pack('V', 1));
+    gzclose($stream);
+    $truncated = H60BNativeGridArchive::pathForObservation($time, $root, '', true);
+    h60bArchiveAssert($truncated === null, 'Archive with a truncated record payload should return null.');
+
     // Corrupt local content must never be treated as a valid exact-time grid.
     file_put_contents($path, 'not-a-gzip-grid');
     $corrupt = H60BNativeGridArchive::pathForObservation($time, $root, '', true);
