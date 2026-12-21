@@ -21,4 +21,4 @@ $assert(
     str_contains($source, "'Cache-Control: no-store, max-age=0'"),
     'The browser-facing lightning response must not be cached as a stale feed.'
 );
-echo "Observed lightning feed cache tests passed.\\n";
+echo "Observed lightning feed cache tests passed.\n";
