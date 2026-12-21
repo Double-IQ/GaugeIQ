@@ -345,13 +345,13 @@ foreach ($locations as $locationId) {
     $nativeGridFingerprintsByTime = [];
     foreach ($schedule['frames'] as $nativeFrame) {
         $nativeTime = (string)($nativeFrame['time'] ?? '');
+        // H60B is optional for this frame. Missing or delayed native rainfall
+        // data disables only precipitation; it must not block cloud observations.
         $nativePath = H60BNativeGridArchive::pathForObservation($nativeTime, $prefetchCacheRoot, (string)($config['github_actions']['token'] ?? ''));
-        if (!is_string($nativePath) || $nativePath === '') {
-            throw new RuntimeException('The exact native H60B NetCDF observation is missing for EUMETSAT frame ' . $nativeTime . '.');
-        }
-        $fingerprint = hash_file('sha256', $nativePath);
+        $fingerprint = is_string($nativePath) ? hash_file('sha256', $nativePath) : false;
         if (!is_string($fingerprint) || preg_match('/^[a-f0-9]{64}$/', $fingerprint) !== 1) {
-            throw new RuntimeException('Could not fingerprint the native H60B NetCDF observation ' . $nativeTime . '.');
+            $nativePath = null;
+            $fingerprint = '';
         }
         $nativeGridPathsByTime[$nativeTime] = $nativePath;
         $nativeGridFingerprintsByTime[$nativeTime] = $fingerprint;
@@ -518,7 +518,12 @@ foreach ($locations as $locationId) {
     // separate Natural Colour RGB request is part of that tile, not another tile.
     $downloadedTileRequests = 0;
     $downloadedBytes = 0;
-    $totalDownloadRequests = $tilesPerFramePerLayer * 2 * count($schedule['frames']);
+    $totalDownloadRequests = 0;
+    foreach ($schedule['frames'] as $progressFrame) {
+        $progressTime = (string)($progressFrame['time'] ?? '');
+        $totalDownloadRequests += $tilesPerFramePerLayer *
+            (is_string($nativeGridPathsByTime[$progressTime] ?? null) ? 2 : 1);
+    }
     $locationProgress = [
         'location' => (string)$locationId, 'frame' => '', 'layer' => '', 'zoom' => null,
         'tile' => '', 'stage' => 'starting', 'downloaded_tiles' => 0,
@@ -547,6 +552,9 @@ foreach ($locations as $locationId) {
         ];
 
         foreach (['precipitation' => null, 'cloud_cover' => 'msg_fes:clm'] as $variable => $layer) {
+            if ($variable === 'precipitation' && !is_string($nativeGridPathsByTime[$time] ?? null)) {
+                continue;
+            }
             foreach ($tileCoverage as $coverage) {
                 $z = (int)$coverage['zoom'];
                 $count = 1 << $z;
@@ -760,6 +768,9 @@ foreach ($locations as $locationId) {
         $frameContentChanged = (bool)$frameWork[$time]['content_changed'];
         $cloudSatelliteComplete = (bool)$frameWork[$time]['cloud_satellite_complete'];
         foreach (['precipitation', 'cloud_cover'] as $verifyVariable) {
+            if ($verifyVariable === 'precipitation' && !is_string($nativeGridPathsByTime[$time] ?? null)) {
+                continue;
+            }
             foreach ($tileCoverage as $coverage) {
                 $verifyZoom = (int)$coverage['zoom'];
                 for ($verifyX = (int)$coverage['xMin']; $verifyX <= (int)$coverage['xMax']; $verifyX++) {
