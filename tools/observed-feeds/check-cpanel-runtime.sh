@@ -105,7 +105,7 @@ else
   warn "PHP CLI was not found in standard cPanel locations."
 fi
 
-printf '\n[GaugeIQ storage]\n'
+printf '\n[GaugeIQ storage and worker locking]\n'
 if [ -d "$ROOT/storage" ] && [ -w "$ROOT/storage" ]; then
   ok "GaugeIQ storage directory exists and is writable."
 else
@@ -113,6 +113,11 @@ else
 fi
 if command -v df >/dev/null 2>&1; then
   df -h "$ROOT" 2>/dev/null | tail -n 1
+fi
+if command -v flock >/dev/null 2>&1; then
+  ok "flock is available for crash-safe worker locking."
+else
+  fail "flock is unavailable; observed-feed workers will refuse to run without crash-safe locking."
 fi
 CACHE_ROOT="${GAUGEIQ_WEATHER_MAP_CACHE:-$ROOT/storage/weather-map-cache}"
 case "$CACHE_ROOT" in
