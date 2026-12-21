@@ -56,8 +56,9 @@ HSAF_FTP_PASSWORD='...'
 EUMDAC_USER='...'
 EUMDAC_PW='...'
 GAUGEIQ_PYTHON='/home/bicheveb/venvs/gaugeiq-observed-feeds/bin/python'
-# Only set this when config/local.php uses a non-default weather_map_cache.directory.
-GAUGEIQ_WEATHER_MAP_CACHE='/home/bicheveb/GaugeIQ/storage/weather-map-cache'
+# Uncomment only when config/local.php uses a non-default weather_map_cache.directory,
+# and replace this with that exact absolute directory.
+# GAUGEIQ_WEATHER_MAP_CACHE='/home/bicheveb/custom-weather-cache'
 ```
 
 Create the file on the host with mode `600`. The placeholders above are documentation only; never commit real values or send them in chat.
