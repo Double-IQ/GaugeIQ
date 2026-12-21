@@ -40,6 +40,12 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 
 Use one dedicated Python virtual environment for both workers. Keep it outside the public document root; it may be outside the application repository as well. Use the Python version supported by the cPanel host and confirm the native decoder's x86_64 Linux runtime is compatible before enabling the lightning worker.
 
+**Important for this account:** the owner does not have cPanel Terminal access. Do not make deployment depend on running shell commands interactively. First check whether cPanel exposes **Setup Python App** (or an equivalent Python application manager). If it does, create a private application/environment outside `public_html`, select a Python version supported by the host, and install the packages listed below through that interface's requirements-file/package-install control. Then set `GAUGEIQ_PYTHON` to the environment's exact `bin/python` path. The repository's read-only runtime diagnostic can be run later through a temporary, manually-triggered cPanel Cron UI entry; it is not a permanent scheduled job.
+
+If the hosting account has neither Terminal nor a Python application manager capable of creating a virtual environment and installing these packages, stop at this gate and ask the hosting provider to provision the environment or enable the feature. Do not install into system Python, improvise a public web installer, or enable either production worker without the required runtime.
+
+For hosts where shell access is available, the equivalent setup is:
+
 ```sh
 python3 -m venv /home/bicheveb/venvs/gaugeiq-observed-feeds
 /home/bicheveb/venvs/gaugeiq-observed-feeds/bin/python -m pip install --upgrade pip
