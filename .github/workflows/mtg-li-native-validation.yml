@@ -1,4 +1,5 @@
 name: Native MTG-LI Decoder Validation
+# Keeps the native C decoder isolated from the production EUMDAC publisher.
 
 on:
   push:
