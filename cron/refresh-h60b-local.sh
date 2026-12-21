@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+ENV_FILE="$ROOT/config/observed-feeds.env"
+LOCK_DIR="$ROOT/storage/locks/h60b-refresh.lock"
+PYTHON="${GAUGEIQ_PYTHON:-python3}"
+
+if [[ ! -r "$ENV_FILE" ]]; then
+  echo "H60B refresh stopped: private config/observed-feeds.env is missing or unreadable." >&2
+  exit 2
+fi
+# shellcheck disable=SC1090
+source "$ENV_FILE"
+: "${HSAF_FTP_USER:?HSAF_FTP_USER is missing from the private observed-feed environment}"
+: "${HSAF_FTP_PASSWORD:?HSAF_FTP_PASSWORD is missing from the private observed-feed environment}"
+command -v "$PYTHON" >/dev/null 2>&1 || { echo "Configured Python interpreter is unavailable." >&2; exit 2; }
+
+mkdir -p "$ROOT/storage/locks"
+if ! mkdir "$LOCK_DIR" 2>/dev/null; then
+  echo "H60B refresh skipped: another local refresh is already running."
+  exit 0
+fi
+trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
+
+exec "$PYTHON" "$ROOT/tools/h60b-inspect/refresh_h60b_local.py" \
+  --out "$ROOT/storage/weather-map-cache/eumetsat/native/observations" \
+  --threshold 0.2 --keep 20
