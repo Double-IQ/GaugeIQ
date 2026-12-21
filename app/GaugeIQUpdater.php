@@ -606,7 +606,18 @@ final class GaugeIQUpdater
         if (!copy($source, $target)) {
             throw new RuntimeException('Unable to install a release file.');
         }
-        @chmod($target, $this->fileMode($target));
+
+        // Application files normally use the restrictive 0640 mode, but the
+        // native MTG decoder must retain its executable bit after the staged
+        // tree is copied into the live installation.
+        $normalizedTarget = str_replace('\\\\', '/', $target);
+        $mode = str_ends_with(
+            $normalizedTarget,
+            '/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning'
+        ) ? 0750 : $this->fileMode($target);
+        if (!@chmod($target, $mode) || ($mode === 0750 && !is_executable($target))) {
+            throw new RuntimeException('Unable to apply the required permissions to a release file.');
+        }
     }
 
     private function download(string $url, string $target): void
