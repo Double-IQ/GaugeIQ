@@ -41,7 +41,8 @@ python tools/mtg-lightning/decode_lightning.py --input-dir ./sample --output ./l
 
 ### cPanel-local worker (implemented; not yet scheduled in production)
 
-- `cron/refresh-lightning-local.sh` sources the private, ignored `config/observed-feeds.env` file and exports its assignments to the worker process. Required names are `EUMDAC_USER` and `EUMDAC_PW`; optionally set `GAUGEIQ_PYTHON` to the Python interpreter containing EUMDAC.
+- `cron/refresh-lightning-local.sh` sources the private, ignored `config/observed-feeds.env` file and exports its assignments to the worker process. Required names are `EUMDAC_USER` and `EUMDAC_PW`; optionally set `GAUGEIQ_PYTHON` to the selected Python interpreter.
+- The cron entrypoint prepends the selected interpreter's directory to `PATH`, allowing the `eumdac` console script from that same virtual environment to be found. The worker requires the EUMDAC CLI to be available beside the selected interpreter or elsewhere in `PATH`.
 - `tools/mtg-lightning/refresh_lightning_local.py` authenticates with EUMDAC, searches collection `EO:EUM:DAT:0691` for recent products, downloads the bounded product set, safely extracts BODY NetCDF chunks, and runs the packaged native decoder.
 - The worker validates the JSON structure, detection count, and source coverage freshness (maximum 45 minutes), then atomically publishes `storage/weather-map-cache/lightning/latest.json`. A failed refresh leaves the last good file untouched.
 - The worker uses an independent lock under `storage/locks`; it does not depend on H60B or Satellite View.
