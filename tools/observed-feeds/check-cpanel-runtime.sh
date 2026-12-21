@@ -40,10 +40,10 @@ if command -v getconf >/dev/null 2>&1; then
       fail "Host glibc $GLIBC_VERSION is older than the native MTG-LI decoder minimum (2.28)."
     fi
   else
-    warn "Could not parse the host glibc version."
+    fail "Could not parse the host glibc version; native decoder compatibility cannot be established."
   fi
 else
-  warn "getconf is unavailable; glibc version cannot be identified."
+  fail "getconf is unavailable; native decoder glibc compatibility cannot be established."
 fi
 printf '\n[MTG-LI native decoder runtime]\n'
 DECODER="$ROOT/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
