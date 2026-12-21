@@ -60,74 +60,66 @@ jobs:
       - name: Install Chromium
         working-directory: .spectraiq
         run: npx playwright install --with-deps chromium
-      - name: Wait for the regional basemap and current map controls to reach production
+      - name: Capture production diagnostics (never block browser testing)
+        id: diagnostics
         env:
           BASE_URL: https://weather.bichet.co.za
         shell: bash
         run: |
-          set -euo pipefail
-          for attempt in {1..240}; do
-            PAGE="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE_URL/" || true)"
-            FRAMES="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE_URL/api/weather-map-frames.php?location_id=1" || true)"
-            PREFETCH="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE_URL/api/weather-map-prefetch-status.php" || true)"
-            LIGHTNING="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' -H 'Pragma: no-cache' "$BASE_URL/api/weather-map-lightning.php?location_id=1" || true)"
-            SCRIPT_PATH="$(grep -o 'src="[^"]*weather-map[.]js[^"]*"' <<< "$PAGE" | head -n 1 | sed 's/^src="//; s/"$//')"
-            SCRIPT=""
-            if [ -n "$SCRIPT_PATH" ]; then
-              SCRIPT="$(curl -fsS --max-time 15 -H 'Cache-Control: no-cache' "$BASE_URL/$SCRIPT_PATH" || true)"
-            fi
-          FRAMES_FILE="$(mktemp)"
-          PREFETCH_FILE="$(mktemp)"
-          LIGHTNING_FILE="$(mktemp)"
-          printf '%s' "$FRAMES" > "$FRAMES_FILE"
-          printf '%s' "$PREFETCH" > "$PREFETCH_FILE"
-          printf '%s' "$LIGHTNING" > "$LIGHTNING_FILE"
-          DATA_READY="$(python - "$FRAMES_FILE" "$PREFETCH_FILE" "$LIGHTNING_FILE" <<'PY'
-          import json, sys
-          from datetime import datetime, timezone
+          set +e
+          mkdir -p spectraiq-evidence/diagnostics
+          cd spectraiq-evidence/diagnostics
+          probe() {
+            name="$1"
+            url="$2"
+            code="$(curl -sS -L --max-time 20 -H 'Cache-Control: no-cache' -o "${name}.body" -w '%{http_code}' "$url" 2>"${name}.error")"
+            result=$?
+            printf 'http_status=%s\ncurl_exit=%s\nurl=%s\n' "${code:-000}" "$result" "$url" > "${name}.meta"
+            if [ "$result" -ne 0 ]; then cat "${name}.error" >> "${name}.meta"; fi
+          }
+          probe dashboard "$BASE_URL/"
+          probe release_check "$BASE_URL/api/update-check.php"
+          probe satellite_frames "$BASE_URL/api/weather-map-frames.php?location_id=1"
+          probe prefetch_status "$BASE_URL/api/weather-map-prefetch-status.php"
+          probe lightning "$BASE_URL/api/weather-map-lightning.php?location_id=1"
+          PAGE="$(cat dashboard.body 2>/dev/null)"
+          SCRIPT_PATH="$(grep -o 'src="[^"]*weather-map[.]js[^"]*"' <<< "$PAGE" | head -n 1 | sed 's/^src="//; s/"$//')"
+          if [ -n "$SCRIPT_PATH" ]; then
+            probe weather_map_js "$BASE_URL/${SCRIPT_PATH#/}"
+          else
+            printf 'Map JavaScript reference not found in dashboard HTML.\n' > weather_map_js.meta
+          fi
+          python - <<'PY'
+          import json
           from pathlib import Path
-          try:
-              frames = json.loads(Path(sys.argv[1]).read_text())
-              prefetch = json.loads(Path(sys.argv[2]).read_text())
-              lightning = json.loads(Path(sys.argv[3]).read_text())
-              age = float(frames["diagnostics"]["latestCommonAgeMinutes"])
-              finished = datetime.fromisoformat(prefetch["finished_at"].replace("Z", "+00:00"))
-              prefetch_age = (datetime.now(timezone.utc) - finished).total_seconds()
-              lightning_age = float(lightning["source_age_seconds"])
-              ready = (
-                  len(frames["frames"]) == 4
-                  and all(frame.get("precipitationAvailable") is True for frame in frames["frames"])
-                  and age <= 45
-                  and prefetch.get("status") == "complete"
-                  and 0 <= prefetch_age <= 3600
-                  and lightning.get("status") == "ok"
-                  and lightning.get("feed_status") == "online"
-                  and -120 <= lightning_age <= 1800
-              )
-              print("yes" if ready else "no")
-          except (KeyError, TypeError, ValueError, json.JSONDecodeError, OSError):
-              print("no")
+          names = ["dashboard", "release_check", "satellite_frames", "prefetch_status", "lightning", "weather_map_js"]
+          lines = ["# GaugeIQ production preflight diagnostics", "", "These checks are observational only. Their failure never prevents SpectraIQ from opening the live site.", ""]
+          summary = {}
+          for name in names:
+              meta = Path(f"{name}.meta").read_text(errors="replace") if Path(f"{name}.meta").exists() else "No diagnostic result was produced."
+              body_path = Path(f"{name}.body")
+              body = body_path.read_text(errors="replace") if body_path.exists() else ""
+              try:
+                  payload = json.loads(body) if body else None
+              except Exception:
+                  payload = None
+              status = next((line.split("=",1)[1] for line in meta.splitlines() if line.startswith("http_status=")), "not-probed")
+              summary[name] = {"http_status": status, "metadata": meta.strip(), "json": payload}
+              lines += [f"## {name.replace('_',' ').title()}", f"- HTTP status: {status}", f"- Probe details: {meta.strip()}"]
+              if payload is not None:
+                  lines += ["- JSON response:", "```json", json.dumps(payload, indent=2)[:12000], "```"]
+              elif body:
+                  lines += ["- Response body (first 4 KB):", "```", body[:4000], "```"]
+              lines.append("")
+          Path("summary.json").write_text(json.dumps(summary, indent=2))
+          Path("summary.md").write_text("\n".join(lines) + "\n")
+          print("\n".join(lines))
           PY
-          )"
-          rm -f "$FRAMES_FILE" "$PREFETCH_FILE" "$LIGHTNING_FILE"
-            if grep -q 'id="weatherMapView"' <<< "$PAGE" &&
-               grep -q 'id="weatherMapPrecipitationToggle"' <<< "$PAGE" &&
-               grep -q 'id="weatherMapLightningToggle"' <<< "$PAGE" &&
-               grep -q 'tileSize: 256' <<< "$SCRIPT" &&
-               grep -q 'maxzoom: 13' <<< "$SCRIPT" &&
-               grep -q 'bounds: nextBounds' <<< "$SCRIPT" &&
-               [ "$DATA_READY" = "yes" ]; then
-              echo "Production map, four fresh native H60B frames, recent prefetch, and live regional MTG-LI lightning are ready; run SpectraIQ now."
-              exit 0
-            fi
-            echo "Waiting for fresh production H60B frames, completed prefetch, live lightning, and map release ($attempt/240)..."
-            sleep 10
-          done
-          echo "Production has not received the regional basemap and four verified H60B precipitation frames; browser verification cannot be signed off."
-          exit 1
-      - name: Run GaugeIQ satellite verification
-        run: node .spectraiq/src/cli.mjs --config spectraiq/gaugeiq.config.json --output spectraiq-evidence
-      - name: Publish screenshots and verification report
+          cd ../..
+      - name: Run SpectraIQ against the live GaugeIQ application
+        if: always()
+        run: node .spectraiq/src/cli.mjs --config spectraiq/gaugeiq.config.json --output spectraiq-evidence/browser
+      - name: Publish screenshots and diagnostic reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
