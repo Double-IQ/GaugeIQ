@@ -141,6 +141,7 @@ def main() -> int:
         latest_alias = native / "latest.h60b.gz"
         if not latest_alias.is_file():
             raise RuntimeError("H60B exporter did not produce its latest binary alias.")
+        validate_grid(latest_alias, epoch)
         atomic_copy(latest_alias, destination / "latest.h60b.gz")
         metadata["wet_pixel_count"] = count
         metadata["local_published_at"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
