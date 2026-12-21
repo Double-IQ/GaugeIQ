@@ -74,7 +74,14 @@ try {
     // Decode the cached 8 MB feed only when it will actually be served. Keeping
     // an old decoded payload alive while decoding a replacement can multiply
     // memory use on shared PHP hosting and exhaust its request memory limit.
-    $payload = $cacheAge < 120 ? $readLightningCache($cacheFile) : null;
+    $localOnly = !empty($config['observed_feeds']['lightning']['local_only']);
+    $payload = $localOnly
+        ? $readLightningCache($cacheFile)
+        : ($cacheAge < 120 ? $readLightningCache($cacheFile) : null);
+
+    if ($payload === null && $localOnly) {
+        throw new RuntimeException('The local observed lightning feed is not available yet.');
+    }
 
     if ($payload === null) {
         $lock = @fopen($cacheFile . '.lock', 'c');
