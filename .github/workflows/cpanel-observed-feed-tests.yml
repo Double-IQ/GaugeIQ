@@ -39,3 +39,7 @@ jobs:
         run: |
           cd tools/h60b-inspect
           python -m unittest -v test_refresh_h60b_local.py
+      - name: Run isolated MTG-LI archive safety tests
+        run: |
+          cd tools/mtg-lightning
+          python -m unittest -v test_refresh_lightning_local.py
