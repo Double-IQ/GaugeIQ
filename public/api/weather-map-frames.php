@@ -287,45 +287,17 @@ try {
         $layerTimes[] = $available;
     }
 
-    $commonTimes = array_intersect_key($layerTimes[0], $layerTimes[1], $layerTimes[2]);
-    if ($commonTimes === []) throw new RuntimeException('EUMETSAT precipitation, cloud-mask and Natural Colour RGB observations have no common timestamps.');
+    // Satellite imagery freshness is governed by the cloud mask and Natural Colour RGB.
+    // H60B rainfall is an optional overlay with its own slower publication cadence;
+    // it must never hold the entire observed satellite animation several hours back.
+    $commonTimes = array_intersect_key($layerTimes[1], $layerTimes[2]);
+    if ($commonTimes === []) throw new RuntimeException('EUMETSAT cloud-mask and Natural Colour RGB observations have no common timestamps.');
     $availableTimes = array_map('intval', array_keys($commonTimes));
     sort($availableTimes, SORT_NUMERIC);
 
-    // The precipitation overlay is rendered from timestamped native H60B
-    // NetCDF grids, not from the visually similar WMS layer. The H60B archive
-    // is published at its own cadence; only select EUMETSAT observations for
-    // which an exact native grid exists. This prevents a cloud frame from
-    // being published with a permanently transparent/missing rain layer.
-    if (defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
-        require_once __DIR__ . '/../../app/GitHubH60BDataDownloader.php';
-        $githubToken = (string)($config['github_actions']['token'] ?? '');
-        $manifestBody = GitHubH60BDataDownloader::download('manifest.json', $githubToken);
-        $nativeManifest = is_string($manifestBody) ? json_decode($manifestBody, true) : null;
-        $nativeTimes = [];
-        foreach (is_array($nativeManifest['frames'] ?? null) ? $nativeManifest['frames'] : [] as $nativeFrame) {
-            $nativeTime = (string)($nativeFrame['time'] ?? '');
-            $nativeDate = DateTimeImmutable::createFromFormat(
-                '!Y-m-d\\TH:i:s\\Z',
-                $nativeTime,
-                new DateTimeZone('UTC')
-            );
-            if ($nativeDate && $nativeDate->format('Y-m-d\\TH:i:s\\Z') === $nativeTime) {
-                $nativeTimes[$nativeDate->getTimestamp()] = true;
-            }
-        }
-        if (($nativeManifest['source'] ?? '') !== 'H-SAF H60B native NetCDF' || $nativeTimes === []) {
-            throw new RuntimeException('The timestamped native H60B NetCDF archive is unavailable; refusing to publish cloud-only observation frames.');
-        }
-        $availableTimes = array_values(array_filter(
-            $availableTimes,
-            static fn(int $timestamp): bool => isset($nativeTimes[$timestamp])
-        ));
-        sort($availableTimes, SORT_NUMERIC);
-        if (count($availableTimes) < 4) {
-            throw new RuntimeException('Fewer than four exact timestamp matches exist between EUMETSAT observations and native H60B NetCDF.');
-        }
-    }
+    // H60B native NetCDF is deliberately not part of satellite frame selection.
+    // Its exact-time availability controls only the precipitation overlay.
+    // This keeps cloud imagery current while the separate rainfall archive catches up.
 
     // Diagnostics report the newest common catalogue observation, but public
     // clients must only be given frames that are already fully prepared.
