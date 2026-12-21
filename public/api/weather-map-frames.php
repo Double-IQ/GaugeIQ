@@ -130,6 +130,22 @@ try {
 
         $latestTimestamp = max($timestamps);
         $latestTime = gmdate('Y-m-d\\TH:i:s\\Z', $latestTimestamp);
+
+        // Feed freshness comes from the scheduled catalogue check, not the
+        // prepared animation's shared frame time. Read its atomic diagnostic
+        // snapshot so cloud and H60B retain independent timestamps without
+        // making an upstream WMS request from this public endpoint.
+        $statusPath = dirname(__DIR__, 2) . '/storage/eumetsat-prefetch-status.json';
+        $statusContents = is_file($statusPath) ? file_get_contents($statusPath) : false;
+        $prefetchStatus = is_string($statusContents) ? json_decode($statusContents, true) : null;
+        $locationDiagnostics = is_array($prefetchStatus['diagnostics'][(string)$locationId] ?? null)
+            ? $prefetchStatus['diagnostics'][(string)$locationId]
+            : [];
+        $latestByLayer = is_array($locationDiagnostics['latestByLayer'] ?? null)
+            ? $locationDiagnostics['latestByLayer']
+            : [];
+        $catalogueCheckedAt = (string)($locationDiagnostics['catalogueCheckedAt'] ?? '');
+
         echo json_encode([
             'source' => 'EUMETSAT',
             'sourceMode' => 'prepared-cache',
@@ -138,12 +154,11 @@ try {
             'frames' => $frames,
             'refreshedAt' => gmdate('Y-m-d\\TH:i:s\\Z'),
             'diagnostics' => [
-                // The prepared set contains only timestamps shared by all
-                // required products. Reporting that common timestamp for both
-                // feeds is conservative and never overstates freshness.
-                'latestByLayer' => ['msg_fes:clm' => $latestTime, 'msg_fes:h60b' => $latestTime],
-                'latestCommon' => $latestTime,
-                'latestCommonAgeMinutes' => max(0, (int)floor((time() - $latestTimestamp) / 60)),
+                'latestByLayer' => $latestByLayer,
+                'latestCommon' => $locationDiagnostics['latestCommon'] ?? $latestTime,
+                'latestCommonAgeMinutes' => $locationDiagnostics['latestCommonAgeMinutes'] ?? max(0, (int)floor((time() - $latestTimestamp) / 60)),
+                'catalogueCheckedAt' => $catalogueCheckedAt !== '' ? $catalogueCheckedAt : null,
+                'latestLayerAgeMinutes' => $locationDiagnostics['latestLayerAgeMinutes'] ?? [],
             ],
             'serverProxy' => true,
         ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
