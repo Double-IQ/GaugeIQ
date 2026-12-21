@@ -173,7 +173,7 @@ GaugeIQ keeps Satellite View cloud imagery separate from its observed precipitat
 - **MTG-LI lightning:** `cron/refresh-lightning-local.sh` authenticates with EUMDAC, retrieves recent BODY NetCDF chunks from collection `EO:EUM:DAT:0691`, runs the packaged native decoder and publishes validated JSON to `storage/weather-map-cache/lightning/latest.json`.
 - Each worker has an independent lock. Publication uses a temporary file and atomic replacement so a failed refresh does not replace the last known-good payload.
 - Both PHP consumers have explicit local-only switches: `observed_feeds.h60b.local_only` and `observed_feeds.lightning.local_only`. They default to `false`; GitHub-backed fallback remains active until real cPanel parity, freshness and stability checks are complete. Do not enable either switch early.
-- The workers are **not yet production-scheduled**. Do not add their cron entries or disable the existing GitHub publishers until the cPanel host has passed the migration guide's validation sequence.
+- The workers are **not yet production-scheduled**. They default to isolated `storage/observed-feed-staging/` directories; writing into the live PHP cache requires explicitly setting `GAUGEIQ_OBSERVED_FEEDS_TARGET=live` in the private environment. Do not add their cron entries or disable the existing GitHub publishers until the cPanel host has passed the migration guide's validation sequence.
 
 See [the cPanel-native observed-feed migration guide](docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md) for private credential setup, dependencies, worker commands, validation and cutover requirements.
 
