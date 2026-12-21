@@ -35,7 +35,7 @@ try {
     // frame set. They must not depend on a live WMS catalogue request: the
     // prefetch worker owns catalogue discovery and only publishes after every
     // PNG tile has been downloaded, processed and verified.
-    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
+    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH') && !filter_var($_GET['diagnostics'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
         $preparedDirectory = $directory . '/prepared';
         $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
         $publishedSetPath = $preparedDirectory . '/published-set-' . $regionHash . '.json';
@@ -459,6 +459,7 @@ try {
         'cadenceIntervalMinutes' => (int)($selectedCadenceSeconds / 60),
         'frames' => $frames,
         'refreshedAt' => gmdate('Y-m-d\TH:i:s\Z'),
+        'catalogueCheckedAt' => gmdate('Y-m-d\\TH:i:s\\Z', (int)filemtime($capabilitiesPath)),
         'diagnostics' => [
             'latestByLayer' => $layerLatestTimestamps,
             'latestCommon' => $commonLatestTimestamp,
