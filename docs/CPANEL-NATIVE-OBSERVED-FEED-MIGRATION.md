@@ -48,6 +48,14 @@ Use one dedicated Python virtual environment for both workers. Keep it outside t
 
 Remove this temporary diagnostic entry after reviewing its log.
 
+After the Python environment is installed and the package has been updated, run the separate native-decoder smoke test once:
+
+```sh
+/bin/bash /home/bicheveb/GaugeIQ/tools/mtg-lightning/native/linux-x86_64/verify-runtime.sh >> /home/bicheveb/GaugeIQ/storage/mtg-li-native-runtime-check.log 2>&1
+```
+
+This creates an empty temporary input folder, verifies the bundled decoder can execute on the host, and removes the temporary folder. It does not read or alter production lightning data. A passing smoke test is still not a substitute for the later real BODY NetCDF parity test.
+
 If the hosting account has neither Terminal nor a Python application manager capable of creating a virtual environment and installing these packages, stop at this gate and ask the hosting provider to provision the environment or enable the feature. Do not install into system Python, improvise a public web installer, or enable either production worker without the required runtime.
 
 For hosts where shell access is available, the equivalent setup is:
