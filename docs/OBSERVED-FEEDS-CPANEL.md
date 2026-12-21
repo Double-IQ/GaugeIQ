@@ -2,7 +2,7 @@
 
 The H60B precipitation and MTG-LI lightning feeds are being moved to independent cPanel acquisition, decoding, local storage and API-serving jobs. GitHub Actions must not be part of either feed's runtime path.
 
-Before enabling either new pipeline, verify the actual cPanel host. This check is deliberately read-only with respect to GaugeIQ production data.
+Before enabling either new pipeline, verify the actual cPanel host. This check is deliberately read-only with respect to GaugeIQ production data. It checks H60B/PHP host capabilities only and does not rerun the separately prepared MTG-LI native decoder smoke test.
 
 ## Run the one-time diagnostic from cPanel
 
@@ -22,7 +22,6 @@ Open the log file from cPanel File Manager:
 
 The script reports:
 - Host architecture and glibc version.
-- Whether the already-bundled native MTG-LI decoder passes its empty-input smoke test.
 - Python interpreter and availability of \`numpy\`, \`netCDF4\`, \`pyproj\`, \`eumdac\`, and \`pip\`.
 - PHP CLI version, relevant PHP extensions and disabled process functions.
 - GaugeIQ storage write access and available disk space.
@@ -36,7 +35,7 @@ The repository already contains a bundled x86_64/glibc 2.28 MTG-LI decoder, but 
 
 The H60B pipeline currently downloads registered H-SAF FTP products and uses Python \`numpy\`, \`netCDF4\` and \`pyproj\` to export geolocated native grids. The live prefetch job currently obtains those grids from the GitHub \`h60b-data\` branch.
 
-The runtime report tells us whether cPanel can run the existing Python toolchain, and whether the already-built native lightning decoder is compatible with the actual host. It prevents us from guessing about shared-hosting capabilities.
+The runtime report tells us whether cPanel can run the existing H60B Python toolchain and provides the PHP, storage and credential-environment facts needed to design the local acquisition job. The MTG-LI native decoder has its own separate validation path; this diagnostic deliberately does not run or repeat that lightning test.
 
 ## Migration safety rules
 
