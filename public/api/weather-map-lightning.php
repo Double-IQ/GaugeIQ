@@ -113,7 +113,7 @@ try {
                     }
 
                     if ($payload === null) {
-                        $url = 'https://raw.githubusercontent.com/Double-IQ/GaugeIQ/lightning-data/data/latest.json';
+                        $url = 'https://raw.githubusercontent.com/Double-IQ/GaugeIQ/lightning-data/data/latest.json?v=' . gmdate('YmdHi');
                         $body = false;
                         $httpCode = 0;
                         $curlError = '';
@@ -129,7 +129,7 @@ try {
                                 CURLOPT_SSL_VERIFYPEER => true,
                                 CURLOPT_SSL_VERIFYHOST => 2,
                                 CURLOPT_USERAGENT => 'GaugeIQ-Lightning/1.2',
-                                CURLOPT_HTTPHEADER => ['Accept: application/json'],
+                                CURLOPT_HTTPHEADER => ['Accept: application/json', 'Cache-Control: no-cache', 'Pragma: no-cache'],
                             ]);
                             $body = curl_exec($ch);
                             $httpCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -141,7 +141,7 @@ try {
                                     'timeout' => 12,
                                     'follow_location' => 1,
                                     'ignore_errors' => true,
-                                    'header' => "Accept: application/json\r\nUser-Agent: GaugeIQ-Lightning/1.2\r\n",
+                                    'header' => "Accept: application/json\r\nUser-Agent: GaugeIQ-Lightning/1.2\r\nCache-Control: no-cache\r\nPragma: no-cache\r\n",
                                 ],
                             ]);
                             $body = @file_get_contents($url, false, $context);
