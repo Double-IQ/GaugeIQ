@@ -35,4 +35,13 @@ $assert(
     str_contains($source, '$cloudStyleVersion = $cloudSatelliteComplete ? 14 : 0;'),
     'The stored cloud marker and published cloud style version must both be v14.'
 );
+$assert(
+    str_contains($source, '$retryableResponse = in_array($status, $retryableStatuses, true) || ($status === 200 && !$valid);'),
+    'Transient HTTP 200 responses containing an invalid PNG must be retried rather than aborting the entire observed frame set.'
+);
+$assert(
+    str_contains($source, 'clearstatcache(true, $verifyPath);') &&
+    str_contains($source, '$actualDimensions'),
+    'Tile publication verification must refresh filesystem metadata and report exact missing-tile diagnostics.'
+);
 echo "Weather-map cloud resolution tests passed.\n";
