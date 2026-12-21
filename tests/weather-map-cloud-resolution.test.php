@@ -14,6 +14,11 @@ $assert(
     'Natural Colour Enhanced cloud imagery must be requested at 512px to avoid the observed 1024px WMS timeout.'
 );
 $assert(
+    str_contains($source, 'imagecopyresampled($resampled, $satellite') &&
+    str_contains($source, '$requestSize = 512;'),
+    'The 512px Natural Colour image must be resampled to align with the 1024px cloud mask.'
+);
+$assert(
     str_contains($source, '$expectedTilePixels = $variable === \'cloud_cover\' ? 1024 : 512;'),
     'Cloud mask tiles must use 1024px while native H60B precipitation remains at 512px.'
 );
