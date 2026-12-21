@@ -30,4 +30,9 @@ $assert(
     str_contains($source, 'The local observed lightning feed is not available yet.'),
     'Local-only mode must fail closed when the cPanel cache is missing instead of falling back to GitHub.'
 );
+$assert(
+    str_contains($source, 'if ($localOnly && !$coverageIsFresh)') &&
+    str_contains($source, 'The local observed lightning feed is stale; waiting for a successful cPanel refresh.'),
+    'Local-only mode must fail closed on stale source coverage instead of serving an old local payload indefinitely.'
+);
 echo "Observed lightning feed cache tests passed.\n";
