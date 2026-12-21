@@ -88,6 +88,7 @@ def main() -> int:
                         help="optional exact FTP directory; otherwise discover the H60B data folder")
     parser.add_argument("--count", type=int, default=1,
                         help="download this many newest observations (1-12), oldest first")
+    parser.add_argument('--known-source', default='', help='published H60B source filename; skip normal runs when unchanged')
     args = parser.parse_args()
     if args.count < 1 or args.count > 20:
         parser.error("--count must be between 1 and 20")
@@ -98,6 +99,11 @@ def main() -> int:
         parser.error("Set HSAF_FTP_USER and HSAF_FTP_PASSWORD in your environment; credentials are not stored in this script.")
 
     args.out.mkdir(parents=True, exist_ok=True)
+    def set_workflow_output(name: str, value: str) -> None:
+        output_path = os.environ.get('GITHUB_OUTPUT')
+        if output_path:
+            with open(output_path, 'a', encoding='utf-8') as output:
+                output.write(f'{name}={value}\\n')
     partial = None
     saved: list[Path] = []
     for attempt in range(1, 4):
@@ -111,6 +117,12 @@ def main() -> int:
                 samples = sorted(n for n in names if n.lower().endswith(".nc.gz"))
                 if not samples:
                     raise RuntimeError(f"No .nc.gz samples found in {remote_path}; visible entries: {', '.join(names[:40])}")
+                newest_source = Path(samples[-1]).name
+                if args.count == 1 and args.known_source and newest_source == Path(args.known_source).name:
+                    print(f'No new H60B observation; newest source remains {newest_source}. Skipping download and decode.')
+                    set_workflow_output('new_observation', 'false')
+                    return 0
+                set_workflow_output('new_observation', 'true')
                 chosen_samples = samples[-args.count:]
                 for chosen in chosen_samples:
                     target = args.out / Path(chosen).name
