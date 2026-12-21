@@ -10,7 +10,7 @@ on:
       - "tools/h60b-inspect/**"
       - ".github/workflows/h60b-inspect.yml"
   schedule:
-    # Poll every 15 minutes, offset from the hour to avoid the busiest scheduler boundary.
+    # Poll every 15 minutes; push changes to this workflow also provide an immediate recovery run.
     - cron: "8,23,38,53 * * * *"
 
 concurrency:
