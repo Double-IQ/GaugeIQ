@@ -113,28 +113,6 @@ jobs:
           tar -czf gaugeiq-native-mtg-li-glibc228-x86_64.tar.gz -C dist .
           sha256sum gaugeiq-native-mtg-li-glibc228-x86_64.tar.gz
 
-      - name: Vendor unpacked runtime into GaugeIQ repository
-        shell: bash
-        run: |
-          set -euo pipefail
-          target="tools/mtg-lightning/native/linux-x86_64"
-          mkdir -p "$target"
-          cp -a dist/. "$target/"
-          cat > "$target/BUILD-INFO.txt" <<EOF
-          Built from commit: $GITHUB_SHA
-          Platform: Linux x86_64, glibc 2.28 baseline
-          Runtime: native MTG-LI NetCDF decoder with bundled non-glibc libraries
-          EOF
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "$target"
-          if git diff --cached --quiet; then
-            echo "Runtime bundle is already current."
-          else
-            git commit -m "Vendor cPanel native MTG-LI runtime"
-            git push origin HEAD:"$GITHUB_REF_NAME"
-          fi
-
       - name: Upload cPanel runtime artifact
         uses: actions/upload-artifact@v4
         with:
@@ -142,3 +120,40 @@ jobs:
           path: gaugeiq-native-mtg-li-glibc228-x86_64.tar.gz
           if-no-files-found: error
           retention-days: 14
+
+  vendor:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      contents: write
+    steps:
+      - name: Check out GaugeIQ
+        uses: actions/checkout@v4
+
+      - name: Download cPanel runtime artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: gaugeiq-native-mtg-li-glibc228-x86_64
+          path: /tmp/gaugeiq-native-runtime
+
+      - name: Vendor runtime into repository
+        shell: bash
+        run: |
+          set -euo pipefail
+          target="tools/mtg-lightning/native/linux-x86_64"
+          mkdir -p "$target"
+          tar -xzf /tmp/gaugeiq-native-runtime/gaugeiq-native-mtg-li-glibc228-x86_64.tar.gz -C "$target"
+          cat > "$target/BUILD-INFO.txt" <<EOF
+          Built from commit: $GITHUB_SHA
+          Platform: Linux x86_64, glibc 2.28 baseline
+          Runtime: native MTG-LI NetCDF decoder with bundled non-glibc libraries
+          EOF
+          git add "$target"
+          if git diff --cached --quiet; then
+            echo "Runtime bundle is already current."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Vendor cPanel native MTG-LI runtime"
+            git push origin HEAD:"$GITHUB_REF_NAME"
+          fi
