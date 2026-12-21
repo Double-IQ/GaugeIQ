@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 final class H60BNativeGridArchive
 {
-    public static function pathForObservation(string $time, string $cacheRoot, string $token = ''): ?string
+    public static function pathForObservation(string $time, string $cacheRoot, string $token = '', bool $localOnly = false): ?string
     {
         $date = DateTimeImmutable::createFromFormat(
             '!Y-m-d\\TH:i:s\\Z',
@@ -26,6 +26,12 @@ final class H60BNativeGridArchive
         $path = $directory . '/' . $filename;
         if (self::matchesObservation($path, $date->getTimestamp())) {
             return $path;
+        }
+
+        // Once local-only mode is enabled, a missing exact-time grid is unavailable;
+        // never silently reintroduce a GitHub runtime dependency.
+        if ($localOnly) {
+            return null;
         }
 
         require_once __DIR__ . '/GitHubH60BDataDownloader.php';
