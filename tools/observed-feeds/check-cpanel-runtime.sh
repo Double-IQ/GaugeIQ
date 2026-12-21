@@ -4,6 +4,15 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ENV_FILE="$ROOT/config/observed-feeds.env"
+# Match the cron workers' private configuration so the diagnostic tests the
+# same selected interpreter. Values are never printed.
+if [ -r "$ENV_FILE" ]; then
+  set -a
+  # shellcheck disable=SC1090
+  source "$ENV_FILE"
+  set +a
+fi
 PASS=0
 WARN=0
 FAIL=0
@@ -107,7 +116,6 @@ if command -v df >/dev/null 2>&1; then
 fi
 
 printf '\n[Private observed-feed environment]\n'
-ENV_FILE="$ROOT/config/observed-feeds.env"
 if [ -r "$ENV_FILE" ]; then
   ok "Private config/observed-feeds.env exists and is readable."
   if command -v stat >/dev/null 2>&1; then
