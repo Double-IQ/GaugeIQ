@@ -1,13 +1,14 @@
 # H-SAF H60B sample inspection tools
 
-These are isolated diagnostics; they do not modify GaugeIQ's live rainfall pipeline.
+These tools support both isolated H60B source diagnostics and GaugeIQ's cPanel-local native-grid publisher. Only the refresh worker publishes the live cache; the inspection and GeoTIFF utilities remain diagnostic.
 
 ## Source
 H-SAF registered FTP: `ftphsaf.meteoam.it`
 The downloader discovers the H60B directory from the authenticated FTP account.
 
 ## Scripts
-- `fetch_h60b_sample.py` — discovers the H60B directory and downloads the newest `.nc.gz` sample.
+- `fetch_h60b_sample.py` — discovers the H60B directory and downloads the newest `.nc.gz` sample; reused by the cPanel-local publisher.
+- `refresh_h60b_local.py` — validates and atomically publishes timestamped `GIQH60B1` native grids into the existing local observation cache, retaining the newest 20 by default.
 - `inspect_h60b_gzip.py` — checks gzip integrity, decompresses the NetCDF file, and reports file/header details.
 - `decode_h60b.py` — decodes `rr`, applies the file-declared missing markers and scale/offset, summarizes `qind`, and geolocates requested points using the file's geostationary projection and `nx`/`ny` scan angles. Writes a CSV grid and JSON metadata.
 - `export_h60b_geotiff.py` — exports rainfall and quality grids as north-up GeoTIFF files in the H60B geostationary CRS, then reopens them to verify dimensions and projection.
