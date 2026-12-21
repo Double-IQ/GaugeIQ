@@ -10,8 +10,8 @@ on:
       - "tools/h60b-inspect/**"
       - ".github/workflows/h60b-inspect.yml"
   schedule:
-    # Poll every 15 minutes; push changes to this workflow also provide an immediate recovery run.
-    - cron: "8,23,38,53 * * * *"
+    # Match GaugeIQ's 30-minute satellite prefetch cadence; no 15-minute H60B polling.
+    - cron: "8,38 * * * *"
 
 concurrency:
   group: hsaf-h60b-native-publish
