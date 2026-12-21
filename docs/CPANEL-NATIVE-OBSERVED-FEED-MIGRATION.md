@@ -16,7 +16,7 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 
 - `tools/h60b-inspect/fetch_h60b_sample.py` already discovers the H-SAF FTP product directory and downloads newest `.nc.gz` files using `HSAF_FTP_USER` and `HSAF_FTP_PASSWORD`.
 - `tools/h60b-inspect/export_h60b_native_grid.py` already decodes `rr` and `qind`, applies the 0.2 mm/h threshold, geolocates native pixel centres, and writes the compact `GIQH60B1` archive format.
-- `app/H60BNativeGridArchive.php` already reads exact timestamped files from `<weather_map_cache>/eumetsat/native/observations`, but if a file is absent it downloads it from the GitHub `h60b-data` branch. A cPanel publisher can remove that runtime dependency simply by atomically placing validated exact-time files in this existing location; a later explicit local-only mode will prevent fallback after cutover.
+- `tools/h60b-inspect/refresh_h60b_local.py`, invoked by `cron/refresh-h60b-local.sh`, now performs the cPanel acquisition/export/validation/publication cycle. It atomically writes exact-time files to `<weather_map_cache>/eumetsat/native/observations` and retains the newest 20 observations by default. `app/H60BNativeGridArchive.php` reads those files first; when `observed_feeds.h60b.local_only` is true, a missing or invalid exact-time file returns unavailable without invoking the GitHub downloader. The switch defaults to false.
 - `.github/workflows/h60b-inspect.yml` currently performs acquisition, decode, validation and publication to `h60b-data` every 30 minutes. That workflow must be retired from runtime only after local parity is established.
 
 ### MTG-LI lightning
@@ -24,7 +24,7 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 - `tools/mtg-lightning/decode_lightning.py` is the Python reference decoder. It handles BODY chunks and outputs the API's compact JSON schema.
 - `tools/mtg-lightning/native/linux-x86_64` contains the separately validated packaged native decoder runtime. The exact packaged artifact matched the Python reference output for a real authenticated BODY sample (114 flashes). The actual cPanel host has not yet been proven compatible.
 - `.github/workflows/mtg-lightning-publish.yml` currently authenticates with EUMDAC 4.0, searches collection `EO:EUM:DAT:0691`, downloads recent products, extracts BODY files, decodes them, and publishes `data/latest.json` to `lightning-data`.
-- `public/api/weather-map-lightning.php` currently refreshes its local cache from the GitHub `lightning-data` branch when its cache is older than 120 seconds. A cPanel publisher can populate the existing `<weather_map_cache>/lightning/latest.json` cache atomically. Keep GitHub fallback until local acquisition and decoder parity have been demonstrated.
+- `tools/mtg-lightning/refresh_lightning_local.py`, invoked by `cron/refresh-lightning-local.sh`, now performs EUMDAC acquisition, safe BODY archive extraction, native decoding, schema/count/freshness validation and atomic publication to `<weather_map_cache>/lightning/latest.json`. `public/api/weather-map-lightning.php` reads this cache when `observed_feeds.lightning.local_only` is true and fails closed if it is missing or invalid; the switch defaults to false. With local-only disabled, the existing GitHub fallback remains.
 
 ## cPanel runtime and credential handling
 
@@ -40,9 +40,9 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 2. Validate H60B acquisition, decode, binary header/timestamp, and source parity on cPanel. Publish to a staging subdirectory first.
 3. Validate MTG-LI EUMDAC search/download, BODY extraction, native decoder execution and JSON parity on cPanel. Publish to a staging subdirectory first.
 4. Promote each independently validated feed to its existing local cache path using atomic rename. H60B writes exact-time files into `storage/weather-map-cache/eumetsat/native/observations`; MTG-LI writes `storage/weather-map-cache/lightning/latest.json`. Continue GitHub fallback during observation.
-5. Explicit local-only switches are now wired for H60B archive lookup and the MTG-LI API (`observed_feeds.h60b.local_only` and `observed_feeds.lightning.local_only`). They default to false and must not be enabled until the relevant local feed is validated. Test API behaviour against local files, including stale/missing/corrupt local data.
+5. Explicit local-only switches are wired for H60B archive lookup and the MTG-LI API (`observed_feeds.h60b.local_only` and `observed_feeds.lightning.local_only`). Both default to false and must not be enabled until the relevant local feed is validated. H60B fails closed when the exact local observation is missing or invalid; lightning fails closed when the local JSON cache is missing or invalid. Exercise these paths on cPanel before cutover.
 6. Only after both pipelines are stable, disable the corresponding GitHub Actions publisher schedules. Do not change the EUMETSAT cloud-image prefetch schedule, cloud processing, Satellite View presentation, or any unrelated feed.
-7. Provide cPanel Cron UI entries only in the final release instructions. No cron changes are required to review or merge this development work.
+7. Only after the validation gates pass, add independent cPanel Cron UI entries for `cron/refresh-h60b-local.sh` and `cron/refresh-lightning-local.sh`, using the intervals and log paths specified in the final release instructions. No cron changes are required to review this development work.
 
 ## Acceptance criteria
 
