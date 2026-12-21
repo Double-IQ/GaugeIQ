@@ -1,3 +1,4 @@
+/* Native MTG-LI decoder; runtime vendoring is performed by a host runner. */
 /* Native cPanel runtime build source; keep this file in the build trigger set. */
 #define _GNU_SOURCE
 #define _POSIX_C_SOURCE 200809L
