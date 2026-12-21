@@ -103,7 +103,7 @@ def main() -> int:
         output_path = os.environ.get('GITHUB_OUTPUT')
         if output_path:
             with open(output_path, 'a', encoding='utf-8') as output:
-                output.write(f'{name}={value}\\n')
+                output.write(f'{name}={value}\n')
     partial = None
     saved: list[Path] = []
     for attempt in range(1, 4):
