@@ -36,6 +36,30 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 - Do not commit credentials, print credential values, or ask the account owner to paste secrets into chat. The new cron entrypoints read `config/observed-feeds.env`, which is outside the document root and excluded by `.gitignore`. It contains only private shell assignments for `HSAF_FTP_USER`, `HSAF_FTP_PASSWORD`, `EUMDAC_USER`, `EUMDAC_PW`, and optionally `GAUGEIQ_PYTHON` (the selected Python interpreter). The file must be created privately on cPanel with restrictive permissions (use mode `600`); no values belong in this repository. The cron entrypoints export the sourced assignments to child processes, resolve the configured Python executable, and prepend its directory to `PATH`. This is important when Python and the EUMDAC console script are installed in the same virtual environment. The lightning worker requires the `eumdac` command to be available beside that interpreter or elsewhere in `PATH`. Use shell-quoted values in this file if a password contains spaces or shell metacharacters. The read-only diagnostic checks for required variable names without printing any values.
 - The read-only diagnostic at `tools/observed-feeds/check-cpanel-runtime.sh` checks architecture/glibc, the selected Python runtime and H60B/EUMDAC dependencies, EUMDAC CLI discovery, PHP CLI/extensions, storage write access, and presence/permissions of the private environment file. It does not download products, decode live feeds, invoke the native lightning decoder, or modify production data.
 
+### Python environment preparation
+
+Use one dedicated Python virtual environment for both workers. Keep it outside the public document root; it may be outside the application repository as well. Use the Python version supported by the cPanel host and confirm the native decoder's x86_64 Linux runtime is compatible before enabling the lightning worker.
+
+```sh
+python3 -m venv /home/bicheveb/venvs/gaugeiq-observed-feeds
+/home/bicheveb/venvs/gaugeiq-observed-feeds/bin/python -m pip install --upgrade pip
+/home/bicheveb/venvs/gaugeiq-observed-feeds/bin/python -m pip install "eumdac==4.0.0" numpy netCDF4 pyproj
+```
+
+Set `GAUGEIQ_PYTHON` in the private environment file to the absolute path of that environment's `bin/python`. The worker prepends the interpreter's directory to `PATH`, so the `eumdac` console script installed by the same pip environment is used. Do not install packages into cPanel's system Python. Run the read-only diagnostic after creating the environment; it should report the selected interpreter, importable modules, and EUMDAC command.
+
+The private environment file uses shell assignment syntax (quote values containing spaces or shell metacharacters):
+
+```sh
+HSAF_FTP_USER='...'
+HSAF_FTP_PASSWORD='...'
+EUMDAC_USER='...'
+EUMDAC_PW='...'
+GAUGEIQ_PYTHON='/home/bicheveb/venvs/gaugeiq-observed-feeds/bin/python'
+```
+
+Create the file on the host with mode `600`. The placeholders above are documentation only; never commit real values or send them in chat.
+
 ## Safe delivery sequence
 
 1. Add cPanel workers and isolated tests on this branch; do not alter production APIs or existing cron entries. The initial worker entrypoints are `cron/refresh-h60b-local.sh` and `cron/refresh-lightning-local.sh`.
