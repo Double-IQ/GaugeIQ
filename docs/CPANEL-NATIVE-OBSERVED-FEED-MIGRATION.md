@@ -40,7 +40,13 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 
 Use one dedicated Python virtual environment for both workers. Keep it outside the public document root; it may be outside the application repository as well. Use the Python version supported by the cPanel host and confirm the native decoder's x86_64 Linux runtime is compatible before enabling the lightning worker.
 
-**Important for this account:** the owner does not have cPanel Terminal access. Do not make deployment depend on running shell commands interactively. First check whether cPanel exposes **Setup Python App** (or an equivalent Python application manager). If it does, create a private application/environment outside `public_html`, select a Python version supported by the host, and install the packages listed below through that interface's requirements-file/package-install control. Then set `GAUGEIQ_PYTHON` to the environment's exact `bin/python` path. The repository's read-only runtime diagnostic can be run later through a temporary, manually-triggered cPanel Cron UI entry; it is not a permanent scheduled job.
+**Important for this account:** the owner does not have cPanel Terminal access. Do not make deployment depend on running shell commands interactively. First check whether cPanel exposes **Setup Python App** (or an equivalent Python application manager). If it does, create a private application/environment outside `public_html`, select a Python version supported by the host, and install the packages listed below through that interface's requirements-file/package-install control. Then set `GAUGEIQ_PYTHON` to the environment's exact `bin/python` path. The repository's read-only runtime diagnostic can be run later through a temporary, manually-triggered cPanel Cron UI entry; it is not a permanent scheduled job. Because these shell files are stored as ordinary repository files rather than relying on executable permission bits, invoke them explicitly through Bash. For the diagnostic, the cPanel Cron UI command is:
+
+```sh
+/bin/bash /home/bicheveb/GaugeIQ/tools/observed-feeds/check-cpanel-runtime.sh >> /home/bicheveb/GaugeIQ/storage/observed-feed-runtime-check.log 2>&1
+```
+
+Remove this temporary diagnostic entry after reviewing its log.
 
 If the hosting account has neither Terminal nor a Python application manager capable of creating a virtual environment and installing these packages, stop at this gate and ask the hosting provider to provision the environment or enable the feature. Do not install into system Python, improvise a public web installer, or enable either production worker without the required runtime.
 
@@ -77,7 +83,12 @@ Create the file on the host with mode `600`. The placeholders above are document
 4. Promote each independently validated feed to its existing local cache path using atomic rename. H60B writes exact-time files into `storage/weather-map-cache/eumetsat/native/observations`; MTG-LI writes `storage/weather-map-cache/lightning/latest.json`. Continue GitHub fallback during observation.
 5. Explicit local-only switches are wired for H60B archive lookup and the MTG-LI API (`observed_feeds.h60b.local_only` and `observed_feeds.lightning.local_only`). Both default to false and must not be enabled until the relevant local feed is validated. H60B fails closed when the exact local observation is missing or invalid; lightning fails closed when the local JSON cache is missing or invalid. Exercise these paths on cPanel before cutover.
 6. Only after both pipelines are stable, disable the corresponding GitHub Actions publisher schedules. Do not change the EUMETSAT cloud-image prefetch schedule, cloud processing, Satellite View presentation, or any unrelated feed.
-7. Only after the validation gates pass, add independent cPanel Cron UI entries for `cron/refresh-h60b-local.sh` and `cron/refresh-lightning-local.sh`, using the intervals and log paths specified in the final release instructions. No cron changes are required to review this development work.
+7. Only after the validation gates pass, add independent cPanel Cron UI entries. Invoke each worker through Bash and keep its log under the private GaugeIQ storage directory:
+
+   - H60B command: `/bin/bash /home/bicheveb/GaugeIQ/cron/refresh-h60b-local.sh >> /home/bicheveb/GaugeIQ/storage/h60b-local-refresh.log 2>&1`
+   - MTG-LI command: `/bin/bash /home/bicheveb/GaugeIQ/cron/refresh-lightning-local.sh >> /home/bicheveb/GaugeIQ/storage/lightning-local-refresh.log 2>&1`
+
+   Choose each schedule only after the real cPanel run establishes source update cadence and execution duration; do not copy or alter the existing EUMETSAT cloud-image :09/:39 schedule. No cron changes are required to review this development work.
 
 ## Feed-by-feed rollback
 
