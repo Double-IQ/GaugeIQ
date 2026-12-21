@@ -47,6 +47,7 @@ jobs:
           bash -n cron/refresh-lightning-local.sh
           bash -n tools/observed-feeds/check-cpanel-runtime.sh
           bash -n tools/observed-feeds/test-cron-python-path.sh
+          bash -n tools/mtg-lightning/native/linux-x86_64/verify-runtime.sh
           bash tools/observed-feeds/test-cron-python-path.sh
       - name: Run isolated H60B publication tests
         run: |
