@@ -26,7 +26,7 @@ fi
 
 printf '\n[Python runtime and packages]\n'
 PYTHON=""
-for candidate in "${GAUGEIQ_PYTHON_BIN:-}" python3 python; do
+for candidate in "${GAUGEIQ_PYTHON:-${GAUGEIQ_PYTHON_BIN:-}}" python3 python; do
   [ -n "$candidate" ] || continue
   if command -v "$candidate" >/dev/null 2>&1; then
     PYTHON="$(command -v "$candidate")"
@@ -56,6 +56,11 @@ PY
     ok "EUMDAC Python client is importable."
   else
     warn "EUMDAC Python client is not installed."
+  fi
+  if command -v eumdac >/dev/null 2>&1; then
+    ok "EUMDAC command-line client is available in PATH."
+  else
+    warn "EUMDAC command-line client is not available in PATH."
   fi
   if "$PYTHON" -m pip --version >/dev/null 2>&1; then
     ok "Python pip is available."
@@ -97,12 +102,30 @@ if command -v df >/dev/null 2>&1; then
   df -h "$ROOT" 2>/dev/null | tail -n 1
 fi
 
-printf '\n[Credential configuration]\n'
+printf '\n[Private observed-feed environment]\n'
+ENV_FILE="$ROOT/config/observed-feeds.env"
+if [ -r "$ENV_FILE" ]; then
+  ok "Private config/observed-feeds.env exists and is readable."
+  if command -v stat >/dev/null 2>&1; then
+    MODE="$(stat -c '%a' "$ENV_FILE" 2>/dev/null || true)"
+    if [ -n "$MODE" ]; then
+      printf 'Environment file permissions: %s\n' "$MODE"
+      case "$MODE" in
+        600|400|640|440) ok "Private environment file permissions are restrictive." ;;
+        *) warn "Review environment file permissions; 600 is recommended." ;;
+      esac
+    fi
+  fi
+else
+  warn "Private config/observed-feeds.env is missing or unreadable."
+fi
 for name in HSAF_FTP_USER HSAF_FTP_PASSWORD EUMDAC_USER EUMDAC_PW; do
-  if printenv "$name" >/dev/null 2>&1; then
-    ok "$name is present in this cron environment (value intentionally hidden)."
+  if printenv "$name" >/dev/null 2>&1 || {
+    [ -r "$ENV_FILE" ] && grep -Eq "^[[:space:]]*(export[[:space:]]+)?${name}=" "$ENV_FILE"
+  }; then
+    ok "$name is configured (value intentionally hidden)."
   else
-    warn "$name is not exported in this cron environment (value not inspected elsewhere)."
+    warn "$name is not configured in the private file or current process environment."
   fi
 done
 
