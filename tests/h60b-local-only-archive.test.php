@@ -52,7 +52,7 @@ try {
     if ($stream === false) {
         throw new RuntimeException('Could not create H60B checksum fixture.');
     }
-    gzwrite($stream, 'GIQH60B1' . pack('P', $timestamp) . pack('V', 1) . str_repeat("\\0", 16));
+    gzwrite($stream, 'GIQH60B1' . pack('P', $timestamp) . pack('V', 1) . str_repeat("\0", 16));
     gzclose($stream);
     $compressed = file_get_contents($path);
     if (!is_string($compressed) || strlen($compressed) < 8) {
