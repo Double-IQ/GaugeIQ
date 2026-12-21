@@ -14,6 +14,11 @@ set -a
 # shellcheck disable=SC1090
 source "$ENV_FILE"
 set +a
+CACHE_ROOT="${GAUGEIQ_WEATHER_MAP_CACHE:-$ROOT/storage/weather-map-cache}"
+if [[ "$CACHE_ROOT" != /* ]]; then
+  echo "GAUGEIQ_WEATHER_MAP_CACHE must be an absolute path." >&2
+  exit 2
+fi
 PYTHON="${GAUGEIQ_PYTHON:-python3}"
 : "${EUMDAC_USER:?EUMDAC_USER is missing from the private observed-feed environment}"
 : "${EUMDAC_PW:?EUMDAC_PW is missing from the private observed-feed environment}"
@@ -33,5 +38,5 @@ fi
 trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
 
 "$PYTHON" "$ROOT/tools/mtg-lightning/refresh_lightning_local.py" \
-  --out "$ROOT/storage/weather-map-cache/lightning" \
+  --out "$CACHE_ROOT/lightning" \
   --lookback-minutes 40 --limit 6
