@@ -32,7 +32,7 @@ echo "Automatic release update setting tests passed.\n";
 $updaterSource = (string)file_get_contents(__DIR__ . '/../app/GaugeIQUpdater.php');
 assertAutomaticUpdates(
     str_contains($updaterSource, "['.', '..', 'h60b-inspect']") &&
-    str_contains($updaterSource, "if ($entry === 'tools')") &&
+    str_contains($updaterSource, "if (\$entry === 'tools')") &&
     str_contains($updaterSource, "leaving tools/h60b-inspect in place"),
     'H60B inspection workers must be excluded from update backups and preserved during rollback.'
 );
