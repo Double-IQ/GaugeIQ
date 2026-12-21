@@ -18,7 +18,12 @@ PYTHON="${GAUGEIQ_PYTHON:-python3}"
 : "${EUMDAC_USER:?EUMDAC_USER is missing from the private observed-feed environment}"
 : "${EUMDAC_PW:?EUMDAC_PW is missing from the private observed-feed environment}"
 command -v "$PYTHON" >/dev/null 2>&1 || { echo "Configured Python interpreter is unavailable." >&2; exit 2; }
-command -v eumdac >/dev/null 2>&1 || { echo "EUMDAC CLI is unavailable on this cPanel host." >&2; exit 2; }
+PYTHON="$(command -v "$PYTHON")"
+# A virtualenv's EUMDAC console script is installed beside its Python binary.
+# Put that directory first so the worker invokes the matching EUMDAC install.
+PATH="$(dirname "$PYTHON"):$PATH"
+export PATH
+command -v eumdac >/dev/null 2>&1 || { echo "EUMDAC CLI is unavailable beside the configured Python interpreter or in PATH." >&2; exit 2; }
 
 mkdir -p "$ROOT/storage/locks"
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
