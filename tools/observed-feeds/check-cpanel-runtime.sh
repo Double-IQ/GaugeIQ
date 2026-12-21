@@ -28,11 +28,23 @@ printf 'Architecture: %s\n' "$(uname -m 2>/dev/null || echo unavailable)"
 printf 'Kernel: %s\n' "$(uname -srm 2>/dev/null || echo unavailable)"
 
 if command -v getconf >/dev/null 2>&1; then
-  printf 'glibc: %s\n' "$(getconf GNU_LIBC_VERSION 2>/dev/null || echo unavailable)"
+  GLIBC_INFO="$(getconf GNU_LIBC_VERSION 2>/dev/null || true)"
+  printf 'glibc: %s\\n' "${GLIBC_INFO:-unavailable}"
+  GLIBC_VERSION="${GLIBC_INFO#* }"
+  if [[ "$GLIBC_VERSION" =~ ^([0-9]+)\\.([0-9]+) ]]; then
+    GLIBC_MAJOR="${BASH_REMATCH[1]}"
+    GLIBC_MINOR="${BASH_REMATCH[2]}"
+    if (( GLIBC_MAJOR > 2 || (GLIBC_MAJOR == 2 && GLIBC_MINOR >= 28) )); then
+      ok "Host glibc meets the native MTG-LI decoder minimum (2.28)."
+    else
+      fail "Host glibc $GLIBC_VERSION is older than the native MTG-LI decoder minimum (2.28)."
+    fi
+  else
+    warn "Could not parse the host glibc version."
+  fi
 else
   warn "getconf is unavailable; glibc version cannot be identified."
 fi
-
 printf '\n[MTG-LI native decoder runtime]\n'
 DECODER="$ROOT/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
 NATIVE_LIB="$ROOT/tools/mtg-lightning/native/linux-x86_64/lib"
