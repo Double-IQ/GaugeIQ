@@ -18,6 +18,8 @@ HSAF_FTP_PASSWORD='test-hsaf-password'
 EUMDAC_USER='test-eumdac-user'
 EUMDAC_PW='test-eumdac-password'
 GAUGEIQ_PYTHON='$VENV_BIN/python'
+GAUGEIQ_WEATHER_MAP_CACHE='$TEMP_ROOT/custom-weather-cache'
+GAUGEIQ_TEST_LOG='$TEMP_ROOT/python-args.log'
 EOF
 
 cat > "$VENV_BIN/python" <<'PYTHON'
@@ -31,6 +33,7 @@ command -v eumdac >/dev/null 2>&1 || {
   echo "EUMDAC console script from the selected virtualenv is not on PATH." >&2
   exit 9
 }
+printf '%s\\n' "$*" >> "$GAUGEIQ_TEST_LOG"
 exit 0
 PYTHON
 cat > "$VENV_BIN/eumdac" <<'EUMDAC'
