@@ -19,7 +19,7 @@
 #define SOUTH -45.0
 #define NORTH -20.0
 
-typedef struct { char *id,*key,*time; double lat,lon,rad,epoch; int has_rad; } Flash;
+typedef struct { char *id,*key,*time; double lat,lon,rad,epoch; size_t order; int has_rad; } Flash;
 static Flash *items=NULL;
 static size_t used=0,capacity=0;
 static char coverage_start[32]="",coverage_end[32]="";
@@ -77,8 +77,8 @@ static int time_origin(const char*u,double*out){
 }
 static void iso(double e,char out[32]){time_t s=(time_t)floor(e);int ms=(int)llround((e-floor(e))*1000);if(ms==1000){s++;ms=0;}struct tm t;if(!gmtime_r(&s,&t)||!strftime(out,24,"%Y-%m-%dT%H:%M:%S",&t)){out[0]=0;return;}size_t n=strlen(out);snprintf(out+n,32-n,".%03dZ",ms);}
 static void coverage(int id,const char*n,char*dst){char b[64],v[32];if(!text_attr(id,NC_GLOBAL,n,b,sizeof b)||strlen(b)!=14)return;struct tm t={0};if(sscanf(b,"%4d%2d%2d%2d%2d%2d",&t.tm_year,&t.tm_mon,&t.tm_mday,&t.tm_hour,&t.tm_min,&t.tm_sec)!=6)return;t.tm_year-=1900;t.tm_mon--;time_t x=timegm(&t);struct tm z;if(!gmtime_r(&x,&z)||!strftime(v,sizeof v,"%Y-%m-%dT%H:%M:%SZ",&z))return;if(!*dst||(strcmp(n,"time_coverage_start")==0?strcmp(v,dst)<0:strcmp(v,dst)>0))strcpy(dst,v);}
-static int cmp(const void*a,const void*b){const Flash*x=a,*y=b;return x->epoch<y->epoch?1:x->epoch>y->epoch?-1:strcmp(x->id,y->id);}
-static int add(Flash f){for(size_t i=0;i<used;i++)if(!strcmp(items[i].key,f.key)){free(f.id);free(f.key);free(f.time);return 1;}if(used>=MAX_FLASHES)return 0;if(used==capacity){size_t c=capacity?capacity*2:1024;Flash*p=realloc(items,c*sizeof *p);if(!p)return 0;items=p;capacity=c;}items[used++]=f;return 1;}
+static int cmp(const void*a,const void*b){const Flash*x=a,*y=b;if(x->epoch<y->epoch)return 1;if(x->epoch>y->epoch)return -1;return x->order<y->order?-1:x->order>y->order?1:0;}
+static int add(Flash f){for(size_t i=0;i<used;i++)if(!strcmp(items[i].key,f.key)){free(f.id);free(f.key);free(f.time);return 1;}if(used>=MAX_FLASHES)return 0;if(used==capacity){size_t c=capacity?capacity*2:1024;Flash*p=realloc(items,c*sizeof *p);if(!p)return 0;items=p;capacity=c;}f.order=used;items[used++]=f;return 1;}
 static int flash_id(int id,int var,size_t i,char*out,size_t cap){nc_type t;if(nc_inq_vartype(id,var,&t)!=NC_NOERR)return 0;size_t ix[1]={i};if(t==NC_UINT64){unsigned long long v;if(nc_get_var1_ulonglong(id,var,ix,&v)!=NC_NOERR)return 0;snprintf(out,cap,"%llu",v);}else if(t==NC_INT64){long long v;if(nc_get_var1_longlong(id,var,ix,&v)!=NC_NOERR)return 0;snprintf(out,cap,"%lld",v);}else{double v;if(nc_get_var1_double(id,var,ix,&v)!=NC_NOERR||!isfinite(v))return 0;snprintf(out,cap,"%.0f",v);}return 1;}
 static int decode(const char*path,double now){
  int root;if(nc_open(path,NC_NOWRITE,&root)!=NC_NOERR)return 1;coverage(root,"time_coverage_start",coverage_start);coverage(root,"time_coverage_end",coverage_end);
@@ -99,7 +99,10 @@ static int decode(const char*path,double now){
  }
  nc_close(root);return 1;
 }
-static int scan(const char*dir,double now){DIR*d=opendir(dir);if(!d)return 0;struct dirent*e;int ok=1;while((e=readdir(d))){if(!strcmp(e->d_name,".")||!strcmp(e->d_name,".."))continue;char p[2048];if(snprintf(p,sizeof p,"%s/%s",dir,e->d_name)>=(int)sizeof p){ok=0;break;}struct stat st;if(stat(p,&st))continue;if(S_ISDIR(st.st_mode)){if(!scan(p,now)){ok=0;break;}}else if(S_ISREG(st.st_mode)){size_t n=strlen(e->d_name);if(n>=3&&(!strcasecmp(e->d_name+n-3,".nc")||(n>=4&&!strcasecmp(e->d_name+n-4,".nc4")))){if(!decode(p,now)){ok=0;break;}}}}closedir(d);return ok;}
+static char **paths=NULL;static size_t path_count=0,path_capacity=0;
+static int collect(const char*dir){DIR*d=opendir(dir);if(!d)return 0;struct dirent*e;int ok=1;while((e=readdir(d))){if(!strcmp(e->d_name,".")||!strcmp(e->d_name,".."))continue;char p[2048];if(snprintf(p,sizeof p,"%s/%s",dir,e->d_name)>=(int)sizeof p){ok=0;break;}struct stat st;if(stat(p,&st))continue;if(S_ISDIR(st.st_mode)){if(!collect(p)){ok=0;break;}}else if(S_ISREG(st.st_mode)){size_t n=strlen(e->d_name);if(n>=3&&(!strcasecmp(e->d_name+n-3,".nc")||(n>=4&&!strcasecmp(e->d_name+n-4,".nc4")))){if(path_count==path_capacity){size_t cap=path_capacity?path_capacity*2:32;char**next=realloc(paths,cap*sizeof *next);if(!next){ok=0;break;}paths=next;path_capacity=cap;}paths[path_count]=strdup(p);if(!paths[path_count]){ok=0;break;}path_count++;}}}closedir(d);return ok;}
+static int path_cmp(const void*a,const void*b){return strcmp(*(char*const*)a,*(char*const*)b);}
+static int scan(const char*dir,double now){if(!collect(dir))return 0;qsort(paths,path_count,sizeof *paths,path_cmp);int ok=1;for(size_t i=0;i<path_count;i++){if(!decode(paths[i],now)){ok=0;break;}}for(size_t i=0;i<path_count;i++)free(paths[i]);free(paths);paths=NULL;path_count=path_capacity=0;return ok;}
 static void js(FILE*f,const char*s){fputc('"',f);for(;*s;s++){unsigned char c=(unsigned char)*s;if(c=='"'||c=='\\')fputc('\\',f);if(c<32)fprintf(f,"\\u%04x",c);else fputc(c,f);}fputc('"',f);}
 int main(int argc,char**argv){
  const char*input=NULL,*output=NULL;double now=(double)time(NULL);
