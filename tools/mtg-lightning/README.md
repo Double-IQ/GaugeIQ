@@ -25,6 +25,15 @@ python -m pytest -q tools/mtg-lightning/test_decode_lightning.py
 python tools/mtg-lightning/decode_lightning.py --input-dir ./sample --output ./latest.json
 ```
 
+## Native decoder evaluation (isolated)
+
+`decode_lightning.c` is an experimental NetCDF-C implementation intended for the GaugeIQ cPanel host, where PHP subprocess functions and compiler/development packages are unavailable. It is built and tested separately from the production publisher.
+
+- It accepts the same already-downloaded NetCDF input directory and CLI arguments as the Python reference decoder.
+- It preserves the compact JSON schema, 30-minute window, South African publish bounds, BODY/root-dimension handling, scale/offset decoding, fill masking, flash IDs and BLAKE2s source IDs.
+- The isolated `.github/workflows/mtg-li-native-validation.yml` workflow compiles with strict warnings and compares native output byte-for-field with the Python reference decoder using generated NetCDF fixtures.
+- This native implementation does **not** change EUMDAC acquisition, the scheduled publisher, the `lightning-data` branch or the live PHP endpoint. Do not deploy it until parity tests pass and a glibc 2.28-compatible runtime bundle has been built and tested on the cPanel host.
+
 ## Acquisition and publishing
 
 - EUMDAC 4.0 authentication uses the GitHub Actions secrets `EUMDAC_USER` and `EUMDAC_PW`; credentials never enter the repository or browser.
