@@ -107,13 +107,13 @@ final class H60BNativeGridArchive
             // can be treated as a usable local observation.
             $remaining = $count * 16;
             while ($remaining > 0) {
-                $chunk = gzread($stream, min(65536, $remaining));
+                $chunk = @gzread($stream, min(65536, $remaining));
                 if (!is_string($chunk) || $chunk === '') {
                     return false;
                 }
                 $remaining -= strlen($chunk);
             }
-            $extra = gzread($stream, 1);
+            $extra = @gzread($stream, 1);
             return $extra === '' && gzeof($stream);
         } finally {
             gzclose($stream);
