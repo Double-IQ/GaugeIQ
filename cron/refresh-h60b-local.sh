@@ -45,11 +45,11 @@ fi
 
 echo "H60B target: $TARGET ($OUT)"
 # Kernel-managed locks are released automatically after process termination.
-if flock -n "$LOCK_FILE" "$PYTHON" "$ROOT/tools/h60b-inspect/refresh_h60b_local.py" --out "$OUT" --threshold 0.2 --keep 20; then
+if flock -n -E 200 "$LOCK_FILE" "$PYTHON" "$ROOT/tools/h60b-inspect/refresh_h60b_local.py" --out "$OUT" --threshold 0.2 --keep 20; then
   exit 0
 else
   STATUS=$?
-  if [[ "$STATUS" -eq 1 ]]; then
+  if [[ "$STATUS" -eq 200 ]]; then
     echo "H60B refresh skipped: another local refresh is already running."
     exit 0
   fi
