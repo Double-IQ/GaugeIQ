@@ -96,7 +96,7 @@ register_shutdown_function(static function () use ($statusPath, $prefetchStarted
 // Natural Colour Enhanced RGB. Clear land and sea are both fully transparent;
 // cloud pixels retain their real satellite RGB and share one opacity control.
 $recolourCloudMask = static function (string $png, ?string $satellitePng, string $time, int $z, int $tileX, int $tileY): ?string {
-    if (!function_exists('imagecreatefromstring') || !function_exists('imagepng') || !is_string($satellitePng)) return null;
+    if (!function_exists('imagecreatefromstring') || !function_exists('imagepng') || !function_exists('imagecopyresampled') || !is_string($satellitePng)) return null;
     $source = @imagecreatefromstring($png);
     $satellite = @imagecreatefromstring($satellitePng);
     if ($source === false || $satellite === false) {
@@ -106,10 +106,26 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
     }
     $width = imagesx($source);
     $height = imagesy($source);
-    if (imagesx($satellite) !== $width || imagesy($satellite) !== $height) {
-        imagedestroy($source);
+    // EUMETSAT's 1024px Natural Colour request repeatedly timed out while the
+    // same observation was available at 512px. Upscale the 512px source locally
+    // so the cloud overlay remains aligned with the 1024px classification mask.
+    if ($satellite !== false && (imagesx($satellite) !== $width || imagesy($satellite) !== $height)) {
+        $resampled = imagecreatetruecolor($width, $height);
+        if ($resampled === false) {
+            imagedestroy($source);
+            imagedestroy($satellite);
+            return null;
+        }
+        imagealphablending($resampled, false);
+        imagesavealpha($resampled, true);
+        if (!imagecopyresampled($resampled, $satellite, 0, 0, 0, 0, $width, $height, imagesx($satellite), imagesy($satellite))) {
+            imagedestroy($source);
+            imagedestroy($satellite);
+            imagedestroy($resampled);
+            return null;
+        }
         imagedestroy($satellite);
-        return null;
+        $satellite = $resampled;
     }
     $target = imagecreatetruecolor($width, $height);
     imagealphablending($target, false);
@@ -296,7 +312,7 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
     $maxX = $minX + $span;
     $maxY = $world - $y * $span;
     $minY = $maxY - $span;
-    $requestSize = 1024;
+    $requestSize = 512;
     $params = [
         'service' => 'WMS', 'version' => '1.3.0', 'request' => 'GetMap',
         'layers' => 'msg_fes:rgb_naturalenhncd', 'styles' => '', 'format' => 'image/png',
@@ -576,7 +592,7 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
                         $path = $directory . '/' . $y . '.png';
-                        $cloudColourMarker = $path . '.cloud-colour-v13';
+                        $cloudColourMarker = $path . '.cloud-colour-v14';
                         $precipitationColourMarker = $path . '.precip-netcdf-v1';
                         $nativeFingerprint = (string)($nativeGridFingerprintsByTime[$time] ?? '');
                         $expectedTilePixels = $variable === 'cloud_cover' ? 1024 : 512;
@@ -754,7 +770,7 @@ foreach ($locations as $locationId) {
             file_put_contents($path . '.precip-netcdf-v1', 'netcdf-v1:' . (string)$work['native_grid_fingerprint'], LOCK_EX);
             @unlink($path . '.precip-colour-v2');
         } else {
-            file_put_contents($path . '.cloud-colour-v13', 'v13', LOCK_EX);
+            file_put_contents($path . '.cloud-colour-v14', 'v14', LOCK_EX);
         }
         // Native NetCDF is the rainfall source for both map and radar; raw WMS
         // precipitation images are never retained or consumed as rainfall data.
@@ -809,7 +825,7 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        $cloudStyleVersion = $cloudSatelliteComplete ? 13 : 0;
+        $cloudStyleVersion = $cloudSatelliteComplete ? 14 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
         $nativeFingerprint = (string)($nativeGridFingerprintsByTime[$time] ?? '');
         $previousMarkerMatches = is_array($previousMarker) &&
