@@ -328,6 +328,14 @@ final class GaugeIQUpdater
         }
         $zip->close();
 
+        // The updater streams ZIP entries into newly-created files, which means
+        // the server umask strips Git's executable bit. Restore the one native
+        // runtime executable explicitly before the staged release can be swapped in.
+        $lightningDecoder = $stage . '/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning';
+        if (!is_file($lightningDecoder) || !@chmod($lightningDecoder, 0750) || !is_executable($lightningDecoder)) {
+            throw new RuntimeException('The MTG lightning decoder could not be installed with executable permissions. The existing GaugeIQ installation was left unchanged.');
+        }
+
         $backup = $this->storage . '/backup-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(3));
         if (!mkdir($backup, 0750, true) && !is_dir($backup)) {
             throw new RuntimeException('Unable to create the update backup.');
