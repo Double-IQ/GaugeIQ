@@ -41,6 +41,8 @@ def test_native_decoder_matches_python_reference(tmp_path):
     with Dataset(trail, "w", format="NETCDF4") as root:
         root.createDimension("time_bins", 2)
         root.createVariable("l2_flashes_per_second", "u2", ("time_bins",))[:] = [0, 0]
+        root.time_coverage_start = "20261218000000"
+        root.time_coverage_end = "20261219000000"
 
     now = "2026-12-18T12:05:00Z"
     output = tmp_path / "latest.json"
