@@ -11,6 +11,8 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 [ "$(uname -m)" = "x86_64" ] || fail "This runtime requires Linux x86_64."
 [ -x "$BIN" ] || fail "Decoder missing or not executable: $BIN"
 [ -d "$LIB" ] || fail "Bundled library directory is missing."
+LD_LIBRARY_PATH="$LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH
 
 glibc="$(getconf GNU_LIBC_VERSION 2>/dev/null | awk '{print $2}')"
 [ -n "$glibc" ] || fail "Could not determine the host glibc version."
