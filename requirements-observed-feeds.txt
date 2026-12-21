@@ -1,0 +1,6 @@
+# Dependencies for GaugeIQ's cPanel-native H60B and MTG-LI observed-feed workers.
+# Install this file into one private cPanel Python application/virtual environment.
+eumdac==4.0.0
+numpy
+netCDF4
+pyproj
