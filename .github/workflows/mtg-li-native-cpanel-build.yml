@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
+      - main
       - feature/native-mtg-li-decoder
       - feature/vendor-native-mtg-li-runtime
     paths:
@@ -11,7 +12,7 @@ on:
       - ".github/workflows/mtg-li-native-cpanel-build.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
