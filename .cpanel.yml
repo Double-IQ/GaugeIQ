@@ -1,0 +1,4 @@
+---
+deployment:
+  tasks:
+    - /bin/chmod 0750 /home/bicheveb/GaugeIQ/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning
