@@ -47,6 +47,8 @@ jobs:
         run: php -l tests/weather-map-native-netcdf.test.php && php tests/weather-map-native-netcdf.test.php
       - name: Run EUMETSAT prefetch dependency regression test
         run: php -l tests/weather-map-prefetch-dependencies.test.php && php tests/weather-map-prefetch-dependencies.test.php
+      - name: Run independent EUMETSAT health timestamp regression test
+        run: php -l tests/eumetsat-health-independent-feed-times.test.php && php tests/eumetsat-health-independent-feed-times.test.php
       - name: Check H60B NetCDF publisher Python syntax
         run: python3 -m py_compile tools/h60b-inspect/fetch_h60b_sample.py tools/h60b-inspect/export_h60b_native_grid.py
       - name: Validate live published H60B native grid and timestamped archive through production downloader
