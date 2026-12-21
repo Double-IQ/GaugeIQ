@@ -7,9 +7,10 @@ trap 'rm -rf "$TEMP_ROOT"' EXIT
 
 TEST_ROOT="$TEMP_ROOT/GaugeIQ"
 VENV_BIN="$TEMP_ROOT/venv/bin"
-mkdir -p "$TEST_ROOT/cron" "$TEST_ROOT/config" "$TEST_ROOT/storage" "$VENV_BIN"
+mkdir -p "$TEST_ROOT/cron" "$TEST_ROOT/config" "$TEST_ROOT/storage" "$TEST_ROOT/tools/observed-feeds" "$VENV_BIN"
 cp "$SOURCE_ROOT/cron/refresh-h60b-local.sh" "$TEST_ROOT/cron/"
 cp "$SOURCE_ROOT/cron/refresh-lightning-local.sh" "$TEST_ROOT/cron/"
+cp "$SOURCE_ROOT/tools/observed-feeds/check-cpanel-runtime.sh" "$TEST_ROOT/tools/observed-feeds/"
 
 cat > "$TEST_ROOT/config/observed-feeds.env" <<EOF
 HSAF_FTP_USER='test-hsaf-user'
@@ -40,4 +41,9 @@ chmod 0750 "$VENV_BIN/python" "$VENV_BIN/eumdac"
 
 bash "$TEST_ROOT/cron/refresh-h60b-local.sh"
 bash "$TEST_ROOT/cron/refresh-lightning-local.sh"
+DIAGNOSTIC_OUTPUT="$(bash "$TEST_ROOT/tools/observed-feeds/check-cpanel-runtime.sh" 2>&1)"
+printf '%s\\n' "$DIAGNOSTIC_OUTPUT" | grep -F "Python interpreter found: $VENV_BIN/python" >/dev/null || {
+  echo "Diagnostic did not select GAUGEIQ_PYTHON from the private environment file." >&2
+  exit 10
+}
 printf 'PASS: both cPanel workers export private settings and discover virtualenv console scripts.\n'
