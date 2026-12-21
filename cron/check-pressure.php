@@ -110,6 +110,13 @@ if ($githubActionsToken !== '') {
         error_log('GaugeIQ observed-feed publisher dispatch failed: ' . $dispatchError->getMessage());
         fwrite(STDERR, "Observed-feed publisher dispatch unavailable (last published data retained): " . $dispatchError->getMessage() . "\n");
     }
+} else {
+    // Never silently skip the only cPanel fallback when GitHub's native
+    // scheduled event is delayed. This makes missing deployment configuration
+    // visible in the existing monitor log without requiring another cron.
+    $message = 'Observed-feed publisher fallback not configured: github_actions.token is empty in config/local.php; native GitHub schedule remains the only publisher trigger.';
+    error_log('GaugeIQ ' . $message);
+    fwrite(STDERR, $message . "\n");
 }
 function setGaugeIqStatus(PDO $pdo, string $key, string $value): void
 {
