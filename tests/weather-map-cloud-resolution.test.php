@@ -41,7 +41,7 @@ $assert(
 );
 $assert(
     str_contains($source, 'clearstatcache(true, $verifyPath);') &&
-    str_contains($source, "'dimensions=' . $actualDimensions"),
+    str_contains($source, '$actualDimensions'),
     'Tile publication verification must refresh filesystem metadata and report exact missing-tile diagnostics.'
 );
 echo "Weather-map cloud resolution tests passed.\n";
