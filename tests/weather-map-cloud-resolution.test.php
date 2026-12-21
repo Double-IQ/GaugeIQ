@@ -25,4 +25,4 @@ $assert(
     str_contains($source, "'width' => (string)$requestSize, 'height' => (string)$requestSize"),
     'The Natural Colour Enhanced WMS request must use its configured 1024px dimensions.'
 );
-echo "Weather-map cloud resolution tests passed.\\n";
+echo "Weather-map cloud resolution tests passed.\n";
