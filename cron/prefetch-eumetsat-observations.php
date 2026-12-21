@@ -96,20 +96,35 @@ register_shutdown_function(static function () use ($statusPath, $prefetchStarted
 // Natural Colour Enhanced RGB. Clear land and sea are both fully transparent;
 // cloud pixels retain their real satellite RGB and share one opacity control.
 $recolourCloudMask = static function (string $png, ?string $satellitePng, string $time, int $z, int $tileX, int $tileY): ?string {
-    if (!function_exists('imagecreatefromstring') || !function_exists('imagepng') || !is_string($satellitePng)) return null;
+    if (!function_exists('imagecreatefromstring') || !function_exists('imagepng') || !function_exists('imagecopyresampled')) return null;
     $source = @imagecreatefromstring($png);
-    $satellite = @imagecreatefromstring($satellitePng);
-    if ($source === false || $satellite === false) {
-        if ($source !== false) imagedestroy($source);
+    $satellite = is_string($satellitePng) ? @imagecreatefromstring($satellitePng) : false;
+    if ($source === false) {
         if ($satellite !== false) imagedestroy($satellite);
         return null;
     }
     $width = imagesx($source);
     $height = imagesy($source);
-    if (imagesx($satellite) !== $width || imagesy($satellite) !== $height) {
-        imagedestroy($source);
+    // EUMETSAT's 1024px Natural Colour request repeatedly timed out while the
+    // same observation was available at 512px. Upscale the 512px source locally
+    // so the cloud overlay remains aligned with the 1024px classification mask.
+    if ($satellite !== false && (imagesx($satellite) !== $width || imagesy($satellite) !== $height)) {
+        $resampled = imagecreatetruecolor($width, $height);
+        if ($resampled === false) {
+            imagedestroy($source);
+            imagedestroy($satellite);
+            return null;
+        }
+        imagealphablending($resampled, false);
+        imagesavealpha($resampled, true);
+        if (!imagecopyresampled($resampled, $satellite, 0, 0, 0, 0, $width, $height, imagesx($satellite), imagesy($satellite))) {
+            imagedestroy($source);
+            imagedestroy($satellite);
+            imagedestroy($resampled);
+            return null;
+        }
         imagedestroy($satellite);
-        return null;
+        $satellite = $resampled;
     }
     $target = imagecreatetruecolor($width, $height);
     imagealphablending($target, false);
@@ -125,7 +140,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
         $utc = (new DateTimeImmutable($time, new DateTimeZone('UTC')))
             ->setTimezone(new DateTimeZone('UTC'));
     } catch (Throwable $e) {
-        imagedestroy($source); imagedestroy($satellite); imagedestroy($target);
+        imagedestroy($source); if ($satellite !== false) imagedestroy($satellite); imagedestroy($target);
         return null;
     }
     $dayOfYear = (int)$utc->format('z') + 1;
@@ -164,7 +179,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
 
             // All remaining valid mask pixels are cloud. Keep the satellite RGB
             // even on the night side; brightness is image detail, not validity.
-            $sat = imagecolorsforindex($satellite, imagecolorat($satellite, $px, $py));
+            $sat = $satellite !== false ? imagecolorsforindex($satellite, imagecolorat($satellite, $px, $py)) : null;
             // Keep the mask-classified cloud even when the RGB product marks its
             // night-side sample transparent. Its RGB channels still carry useful
             // dark detail on some frames; the night lift below makes it visible.
@@ -181,10 +196,10 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
             // Full neutral-grey treatment below civil twilight, fading smoothly
             // back to the untouched natural-colour RGB by +8 degrees elevation.
             $nightBlend = max(0.0, min(1.0, (8.0 - $solarElevation) / 14.0));
-            $red = (float)$sat['red'];
-            $green = (float)$sat['green'];
-            $blue = (float)$sat['blue'];
-            if ($nightBlend > 0.0) {
+            $red = is_array($sat) ? (float)$sat['red'] : 220.0;
+            $green = is_array($sat) ? (float)$sat['green'] : 224.0;
+            $blue = is_array($sat) ? (float)$sat['blue'] : 230.0;
+            if (is_array($sat) && $nightBlend > 0.0) {
                 $luma = 0.2126 * $red + 0.7152 * $green + 0.0722 * $blue;
                 // Lift very dark cloud pixels to a visible grey while retaining
                 // luminance differences that preserve cloud texture.
@@ -207,7 +222,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
     imagepng($target);
     $result = ob_get_clean();
     imagedestroy($source);
-    imagedestroy($satellite);
+    if ($satellite !== false) imagedestroy($satellite);
     imagedestroy($target);
     return is_string($result) && substr($result, 0, 8) === "\x89PNG\r\n\x1a\n" ? $result : null;
 };
@@ -296,7 +311,7 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
     $maxX = $minX + $span;
     $maxY = $world - $y * $span;
     $minY = $maxY - $span;
-    $requestSize = 1024;
+    $requestSize = 512;
     $params = [
         'service' => 'WMS', 'version' => '1.3.0', 'request' => 'GetMap',
         'layers' => 'msg_fes:rgb_naturalenhncd', 'styles' => '', 'format' => 'image/png',
@@ -576,7 +591,7 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
                         $path = $directory . '/' . $y . '.png';
-                        $cloudColourMarker = $path . '.cloud-colour-v13';
+                        $cloudColourMarker = $path . '.cloud-colour-v14';
                         $precipitationColourMarker = $path . '.precip-netcdf-v1';
                         $nativeFingerprint = (string)($nativeGridFingerprintsByTime[$time] ?? '');
                         $expectedTilePixels = $variable === 'cloud_cover' ? 1024 : 512;
@@ -754,7 +769,7 @@ foreach ($locations as $locationId) {
             file_put_contents($path . '.precip-netcdf-v1', 'netcdf-v1:' . (string)$work['native_grid_fingerprint'], LOCK_EX);
             @unlink($path . '.precip-colour-v2');
         } else {
-            file_put_contents($path . '.cloud-colour-v13', 'v13', LOCK_EX);
+            file_put_contents($path . '.cloud-colour-v14', 'v14', LOCK_EX);
         }
         // Native NetCDF is the rainfall source for both map and radar; raw WMS
         // precipitation images are never retained or consumed as rainfall data.
@@ -809,7 +824,7 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        $cloudStyleVersion = $cloudSatelliteComplete ? 13 : 0;
+        $cloudStyleVersion = $cloudSatelliteComplete ? 14 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
         $nativeFingerprint = (string)($nativeGridFingerprintsByTime[$time] ?? '');
         $previousMarkerMatches = is_array($previousMarker) &&
