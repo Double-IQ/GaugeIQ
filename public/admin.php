@@ -181,7 +181,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 
 <section class="admin-panel admin-monitor-panel" aria-labelledby="monitoringTitle">
     <div class="admin-panel-heading">
-        <div><p class="admin-kicker">SYSTEM STATUS</p><h2 id="monitoringTitle">System monitor</h2><p class="admin-muted">Checks GaugeIQ's scheduled monitoring and active alert rules every 15 minutes.</p></div>
+        <div><p class="admin-kicker">SYSTEM STATUS</p><h2 id="monitoringTitle">Climate monitor</h2><p class="admin-muted">Checks GaugeIQ's scheduled monitoring and active alert rules every 15 minutes.</p></div>
         <span class="admin-status-pill <?= $monitorHealthy ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= $monitorHealthy ? 'Monitoring active' : 'Check required' ?></span>
     </div>
     <div class="admin-metrics-grid">
