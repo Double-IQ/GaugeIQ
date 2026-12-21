@@ -36,7 +36,8 @@ $prefetchLock = fopen($prefetchCacheRoot . '/prefetch.lock', 'c');
 if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
     if (is_resource($prefetchLock)) fclose($prefetchLock);
     error_log('GaugeIQ EUMETSAT prefetch skipped: another run is still active.');
-    echo "EUMETSAT_PREFETCH_SKIPPED_LOCK_BUSY\n";
+    echo "EUMETSAT_PREFETCH_SKIPPED_LOCK_BUSY
+";
     return;
 }
 
@@ -225,7 +226,9 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
     imagedestroy($source);
     imagedestroy($satellite);
     imagedestroy($target);
-    return is_string($result) && substr($result, 0, 8) === "\x89PNG\r\n\x1a\n" ? $result : null;
+    return is_string($result) && substr($result, 0, 8) === "\x89PNG\r
+\x1a
+" ? $result : null;
 };
 
 $fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$downloadedTileRequests, &$downloadedBytes): array {
@@ -264,7 +267,9 @@ $fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$down
         curl_close($ch);
         $valid = is_string($png) && $status === 200 &&
             stripos($type, 'image/png') !== false &&
-            substr($png, 0, 8) === "\x89PNG\r\n\x1a\n";
+            substr($png, 0, 8) === "\x89PNG\r
+\x1a
+";
         $sample = '';
         if (!$valid && is_string($png)) {
             $sample = trim(html_entity_decode(strip_tags(substr($png, 0, 1200)), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
@@ -364,7 +369,12 @@ foreach ($locations as $locationId) {
         $nativeTime = (string)($nativeFrame['time'] ?? '');
         // H60B is optional for this frame. Missing or delayed native rainfall
         // data disables only precipitation; it must not block cloud observations.
-        $nativePath = H60BNativeGridArchive::pathForObservation(\n            $nativeTime,\n            $prefetchCacheRoot,\n            (string)($config['github_actions']['token'] ?? ''),\n            !empty($config['observed_feeds']['h60b']['local_only'])\n        );
+        $nativePath = H60BNativeGridArchive::pathForObservation(
+            $nativeTime,
+            $prefetchCacheRoot,
+            (string)($config['github_actions']['token'] ?? ''),
+            !empty($config['observed_feeds']['h60b']['local_only'])
+        );
         $fingerprint = is_string($nativePath) ? hash_file('sha256', $nativePath) : false;
         if (!is_string($fingerprint) || preg_match('/^[a-f0-9]{64}$/', $fingerprint) !== 1) {
             $nativePath = null;
@@ -453,7 +463,8 @@ foreach ($locations as $locationId) {
         'diagnostics' => $prefetchDiagnostics,
     ]);
     printf(
-        "EUMETSAT catalogue Location %s: cloud latest %s; precipitation latest %s; latest common %s (%s min old).\n",
+        "EUMETSAT catalogue Location %s: cloud latest %s; precipitation latest %s; latest common %s (%s min old).
+",
         $locationId,
         (string)($latestByLayer['msg_fes:clm'] ?? 'unknown'),
         (string)($latestByLayer['msg_fes:h60b'] ?? 'unknown'),
@@ -461,7 +472,8 @@ foreach ($locations as $locationId) {
         (string)($diagnostics['latestCommonAgeMinutes'] ?? 'unknown')
     );
     foreach ($schedule['frames'] as $scheduledFrame) {
-        printf("EUMETSAT selected frame Location %s: %s\n", $locationId, (string)($scheduledFrame['time'] ?? 'unknown'));
+        printf("EUMETSAT selected frame Location %s: %s
+", $locationId, (string)($scheduledFrame['time'] ?? 'unknown'));
     }
     $bounds = WeatherMapRegionSettings::get($pdo, (int)$locationId, $config);
     [$west, $south, $east, $north] = $bounds;
@@ -600,7 +612,9 @@ foreach ($locations as $locationId) {
                         clearstatcache(true, $path);
                         $cachedImageSize = is_file($path) ? @getimagesize($path) : false;
                         $cachedTileReady = is_file($path) && filesize($path) > 8 &&
-                            file_get_contents($path, false, null, 0, 8) === "\x89PNG\r\n\x1a\n" &&
+                            file_get_contents($path, false, null, 0, 8) === "\x89PNG\r
+\x1a
+" &&
                             is_array($cachedImageSize) &&
                             (int)$cachedImageSize[0] === $expectedTilePixels &&
                             (int)$cachedImageSize[1] === $expectedTilePixels &&
@@ -618,7 +632,9 @@ foreach ($locations as $locationId) {
                             $satelliteRawPath = $path . '.raw-satellite.png';
                             $rawValid = static function (string $file, int $pixels): bool {
                                 if (!is_file($file) || (int)(filesize($file) ?: 0) <= 8 ||
-                                    file_get_contents($file, false, null, 0, 8) !== "\x89PNG\r\n\x1a\n") return false;
+                                    file_get_contents($file, false, null, 0, 8) !== "\x89PNG\r
+\x1a
+") return false;
                                 $size = @getimagesize($file);
                                 return is_array($size) && (int)$size[0] === $pixels && (int)$size[1] === $pixels;
                             };
@@ -741,16 +757,22 @@ foreach ($locations as $locationId) {
                 // an older precipitation tile as a substitute.
                 continue;
             }
-            if (!is_string($recoloured) || substr($recoloured, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+            if (!is_string($recoloured) || substr($recoloured, 0, 8) !== "\x89PNG\r
+\x1a
+") {
                 throw new RuntimeException('Native H60B NetCDF renderer did not produce tile ' . $time . ' ' . $nativeTileKey . '.');
             }
         } else {
             $rawPng = is_file($work['raw_path']) ? file_get_contents($work['raw_path']) : false;
-            if (!is_string($rawPng) || substr($rawPng, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+            if (!is_string($rawPng) || substr($rawPng, 0, 8) !== "\x89PNG\r
+\x1a
+") {
                 throw new RuntimeException('Staged raw cloud source PNG is missing or invalid for ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
             }
             $satellitePng = is_file($work['satellite_raw_path']) ? file_get_contents($work['satellite_raw_path']) : false;
-            if (!is_string($satellitePng) || substr($satellitePng, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+            if (!is_string($satellitePng) || substr($satellitePng, 0, 8) !== "\x89PNG\r
+\x1a
+") {
                 throw new RuntimeException('Staged Natural Colour RGB PNG is missing or invalid for cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
             }
             $recoloured = $recolourCloudMask($rawPng, $satellitePng, $time, $z, $x, $y);
@@ -808,7 +830,9 @@ foreach ($locations as $locationId) {
                             ? file_get_contents($verifyPath, false, null, 0, 8)
                             : false;
                         $size = is_file($verifyPath) ? @getimagesize($verifyPath) : false;
-                        if ($signature !== "\x89PNG\r\n\x1a\n" || !is_array($size) ||
+                        if ($signature !== "\x89PNG\r
+\x1a
+" || !is_array($size) ||
                             (int)$size[0] !== $expectedVerifyPixels ||
                             (int)$size[1] !== $expectedVerifyPixels) {
                             $actualBytes = is_file($verifyPath) ? (int)(filesize($verifyPath) ?: 0) : 0;
@@ -866,7 +890,8 @@ foreach ($locations as $locationId) {
             @unlink($tmp);
             throw new RuntimeException('Could not publish EUMETSAT prepared-frame marker.');
         }
-        printf("EUMETSAT frame prepared: Location %s, %s\n", $locationId, $time);
+        printf("EUMETSAT frame prepared: Location %s, %s
+", $locationId, $time);
         $locationProgress['stage'] = 'frame ready';
         $publishTileProgress();
     }
