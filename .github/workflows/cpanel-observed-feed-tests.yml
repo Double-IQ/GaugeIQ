@@ -10,6 +10,8 @@ on:
       - "tools/observed-feeds/check-cpanel-runtime.sh"
       - "tools/observed-feeds/test-cron-python-path.sh"
       - ".github/workflows/cpanel-observed-feed-tests.yml"
+      - ".github/workflows/publish-main-release.yml"
+      - ".github/workflows/release.yml"
   push:
     branches: [main]
     paths:
@@ -20,6 +22,8 @@ on:
       - "tools/observed-feeds/check-cpanel-runtime.sh"
       - "tools/observed-feeds/test-cron-python-path.sh"
       - ".github/workflows/cpanel-observed-feed-tests.yml"
+      - ".github/workflows/publish-main-release.yml"
+      - ".github/workflows/release.yml"
 
 permissions:
   contents: read
@@ -50,3 +54,23 @@ jobs:
         run: |
           cd tools/mtg-lightning
           python -m unittest -v test_refresh_lightning_local.py
+      - name: Verify observed-feed runtime files survive release packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE="$RUNNER_TEMP/gaugeiq-release-package"
+          mkdir -p "$PACKAGE"
+          rsync -a \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='config/local.php' \
+            --exclude='config/installed.lock' \
+            --exclude='storage/*' \
+            --exclude='*.log' \
+            ./ "$PACKAGE/"
+          test -x "$PACKAGE/tools/observed-feeds/check-cpanel-runtime.sh"
+          test -x "$PACKAGE/cron/refresh-h60b-local.sh"
+          test -x "$PACKAGE/cron/refresh-lightning-local.sh"
+          test -f "$PACKAGE/tools/h60b-inspect/refresh_h60b_local.py"
+          test -f "$PACKAGE/tools/mtg-lightning/refresh_lightning_local.py"
+          echo "PASS: cPanel diagnostics and both observed-feed workers are present in the release package."
