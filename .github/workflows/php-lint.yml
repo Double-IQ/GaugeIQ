@@ -41,6 +41,8 @@ jobs:
         run: php -l tests/retired-rain-radar.test.php && php tests/retired-rain-radar.test.php
       - name: Run native H60B grid reader tests
         run: php -l tests/h60b-native-grid.test.php && php tests/h60b-native-grid.test.php
+      - name: Run H60B local-only archive tests
+        run: php -l tests/h60b-local-only-archive.test.php && php tests/h60b-local-only-archive.test.php
       - name: Run cloud observation resolution regression test
         run: php -l tests/weather-map-cloud-resolution.test.php && php tests/weather-map-cloud-resolution.test.php
       - name: Run observed lightning feed cache regression test
