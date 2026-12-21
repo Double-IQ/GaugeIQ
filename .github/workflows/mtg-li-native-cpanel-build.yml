@@ -61,7 +61,7 @@ jobs:
           for library in dist/lib/*; do
             patchelf --set-rpath '$ORIGIN' "$library"
           done
-          patchelf --set-rpath '$ORIGIN/lib' dist/bin/decode_lightning
+          patchelf --set-rpath '$ORIGIN/../lib' dist/bin/decode_lightning
 
           while IFS= read -r library; do
             test -e "$library" || continue
@@ -99,7 +99,7 @@ jobs:
           jq -e '.schema_version == 1 and .count == 0 and .generated_at == "2026-12-18T12:05:00Z"' /tmp/gaugeiq-native-smoke.json
           ldd dist/bin/decode_lightning | tee /tmp/gaugeiq-ldd.txt
           ! grep -q 'not found' /tmp/gaugeiq-ldd.txt
-          grep 'libnetcdf.so' /tmp/gaugeiq-ldd.txt | grep -F "$PWD/dist/lib/"
+          grep 'libnetcdf.so' /tmp/gaugeiq-ldd.txt | grep -F "$PWD/dist/bin/../lib/"
           max_glibc="$(readelf --version-info dist/bin/decode_lightning | grep -o 'GLIBC_[0-9.]*' | sort -Vu | tail -n 1)"
           printf 'Highest required GLIBC symbol: %s\n' "$max_glibc"
           test "$(printf '%s\n' "$max_glibc" GLIBC_2.28 | sort -V | tail -n 1)" = "GLIBC_2.28"
