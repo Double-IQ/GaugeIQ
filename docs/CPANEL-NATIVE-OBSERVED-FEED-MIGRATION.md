@@ -28,7 +28,7 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 
 ## cPanel runtime and credential handling
 
-- The isolated shell integration test `tools/observed-feeds/test-cron-python-path.sh` exercises both cron entrypoints against a disposable fake virtual environment. It verifies that private settings are exported, that a console script beside the selected Python interpreter is discoverable, that overlapping runs skip safely, and that genuine worker failures retain their non-zero exit status; it uses no real credentials or source requests.
+- The tracked `requirements-observed-feeds.txt` file defines the one shared environment's packages (`eumdac==4.0.0`, `numpy`, `netCDF4`, and `pyproj`). The isolated shell integration test `tools/observed-feeds/test-cron-python-path.sh` exercises both cron entrypoints against a disposable fake virtual environment. It verifies that private settings are exported, that a console script beside the selected Python interpreter is discoverable, that overlapping runs skip safely, and that genuine worker failures retain their non-zero exit status; it uses no real credentials or source requests.
 
 - Production root: `/home/bicheveb/GaugeIQ`; public document root: `/home/bicheveb/GaugeIQ/public`.
 - PHP CLI: `/opt/cpanel/ea-php84/root/usr/bin/php`.
@@ -40,7 +40,7 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 
 Use one dedicated Python virtual environment for both workers. Keep it outside the public document root; it may be outside the application repository as well. Use the Python version supported by the cPanel host and confirm the native decoder's x86_64 Linux runtime is compatible before enabling the lightning worker.
 
-**Important for this account:** the owner does not have cPanel Terminal access. Do not make deployment depend on running shell commands interactively. First check whether cPanel exposes **Setup Python App** (or an equivalent Python application manager). If it does, create a private application/environment outside `public_html`, select a Python version supported by the host, and install the packages listed below through that interface's requirements-file/package-install control. Then set `GAUGEIQ_PYTHON` to the environment's exact `bin/python` path. The repository's read-only runtime diagnostic can be run later through a temporary, manually-triggered cPanel Cron UI entry; it is not a permanent scheduled job. Because these shell files are stored as ordinary repository files rather than relying on executable permission bits, invoke them explicitly through Bash. For the diagnostic, the cPanel Cron UI command is:
+**Important for this account:** the owner does not have cPanel Terminal access. Do not make deployment depend on running shell commands interactively. First check whether cPanel exposes **Setup Python App** (or an equivalent Python application manager). If it does, create a private application/environment outside `public_html`, select a Python version supported by the host, and set its requirements-file field to the repository's `requirements-observed-feeds.txt` file (use `/home/bicheveb/GaugeIQ/requirements-observed-feeds.txt` if the interface requires an absolute path). Then set `GAUGEIQ_PYTHON` to the environment's exact `bin/python` path. The repository's read-only runtime diagnostic can be run later through a temporary, manually-triggered cPanel Cron UI entry; it is not a permanent scheduled job. Because these shell files are stored as ordinary repository files rather than relying on executable permission bits, invoke them explicitly through Bash. For the diagnostic, the cPanel Cron UI command is:
 
 ```sh
 /bin/bash /home/bicheveb/GaugeIQ/tools/observed-feeds/check-cpanel-runtime.sh >> /home/bicheveb/GaugeIQ/storage/observed-feed-runtime-check.log 2>&1
@@ -55,7 +55,7 @@ For hosts where shell access is available, the equivalent setup is:
 ```sh
 python3 -m venv /home/bicheveb/venvs/gaugeiq-observed-feeds
 /home/bicheveb/venvs/gaugeiq-observed-feeds/bin/python -m pip install --upgrade pip
-/home/bicheveb/venvs/gaugeiq-observed-feeds/bin/python -m pip install "eumdac==4.0.0" numpy netCDF4 pyproj
+/home/bicheveb/venvs/gaugeiq-observed-feeds/bin/python -m pip install -r /home/bicheveb/GaugeIQ/requirements-observed-feeds.txt
 ```
 
 Set `GAUGEIQ_PYTHON` in the private environment file to the absolute path of that environment's `bin/python`. The worker prepends the interpreter's directory to `PATH`, so the `eumdac` console script installed by the same pip environment is used. Do not install packages into cPanel's system Python. Run the read-only diagnostic after creating the environment; it should report the selected interpreter, importable modules, and EUMDAC command.
