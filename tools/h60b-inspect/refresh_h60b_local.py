@@ -73,8 +73,28 @@ def main() -> int:
     known_source = ""
     if latest_metadata.is_file():
         try:
-            known_source = str(json.loads(latest_metadata.read_text(encoding="utf-8")).get("source_file", ""))
-        except (OSError, json.JSONDecodeError):
+            previous = json.loads(latest_metadata.read_text(encoding="utf-8"))
+            previous_source = str(previous.get("source_file", ""))
+            previous_filename = str(previous.get("observation_binary_file", ""))
+            previous_time = datetime.fromisoformat(
+                str(previous.get("observation_time", "")).replace("Z", "+00:00")
+            )
+            previous_path = destination / previous_filename
+            if (
+                previous_source
+                and previous_filename
+                and Path(previous_filename).name == previous_filename
+                and previous_time.tzinfo is not None
+                and previous_path.is_file()
+                and validate_grid(
+                    previous_path,
+                    int(previous_time.astimezone(timezone.utc).timestamp()),
+                ) >= 0
+            ):
+                known_source = previous_source
+        except (OSError, ValueError, KeyError, TypeError, json.JSONDecodeError, RuntimeError):
+            # If the last local archive is absent or corrupt, force a fresh
+            # download even when the FTP listing itself has not advanced.
             known_source = ""
 
     with tempfile.TemporaryDirectory(prefix="gaugeiq-h60b-") as temporary:
