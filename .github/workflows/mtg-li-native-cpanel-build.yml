@@ -28,7 +28,7 @@ jobs:
         run: |
           dnf install -y epel-release dnf-plugins-core
           dnf config-manager --set-enabled powertools
-          dnf install -y gcc pkgconf-pkg-config netcdf-devel patchelf zip tar gzip file binutils rpm jq
+          dnf install -y gcc pkgconf-pkg-config netcdf-devel patchelf zip tar gzip file binutils rpm jq git
 
       - name: Compile against the glibc 2.28 baseline
         shell: bash
