@@ -97,11 +97,11 @@ done
 GAUGEIQ_OBSERVED_FEEDS_TARGET=live bash "$TEST_ROOT/cron/refresh-h60b-local.sh"
 GAUGEIQ_OBSERVED_FEEDS_TARGET=live bash "$TEST_ROOT/cron/refresh-lightning-local.sh"
 DIAGNOSTIC_OUTPUT="$(bash "$TEST_ROOT/tools/observed-feeds/check-cpanel-runtime.sh" 2>&1)"
-printf '%s\\n' "$DIAGNOSTIC_OUTPUT" | grep -F "Host architecture matches the packaged x86_64 MTG-LI decoder." >/dev/null || {
+printf '%s\n' "$DIAGNOSTIC_OUTPUT" | grep -F "Host architecture matches the packaged x86_64 MTG-LI decoder." >/dev/null || {
   echo "Diagnostic did not validate the packaged MTG-LI decoder architecture." >&2
   exit 19
 }
-printf '%s\\n' "$DIAGNOSTIC_OUTPUT" | grep -F "Packaged MTG-LI native decoder exists and is executable." >/dev/null || {
+printf '%s\n' "$DIAGNOSTIC_OUTPUT" | grep -F "Packaged MTG-LI native decoder exists and is executable." >/dev/null || {
   echo "Diagnostic did not find the packaged MTG-LI native decoder." >&2
   exit 20
 }
