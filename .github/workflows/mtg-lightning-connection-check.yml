@@ -9,6 +9,7 @@ on:
       - feature/native-mtg-li-decoder
     paths:
       - ".github/workflows/mtg-lightning-connection-check.yml"
+      - "tools/mtg-lightning/decode_lightning.c"
 
 permissions:
   contents: read
