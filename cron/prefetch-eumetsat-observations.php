@@ -718,7 +718,10 @@ foreach ($locations as $locationId) {
                 }
                 $recoloured = $nativeRenderedTilesByTime[$time][$nativeTileKey] ?? null;
             } else {
-                throw new RuntimeException('The exact native H60B NetCDF grid is missing for ' . $time . '; refusing to publish a cloud-only frame.');
+                // A missing exact-time H60B grid means rainfall is unavailable
+                // for this frame. Keep the cloud observation and never reuse
+                // an older precipitation tile as a substitute.
+                continue;
             }
             if (!is_string($recoloured) || substr($recoloured, 0, 8) !== "\x89PNG\r\n\x1a\n") {
                 throw new RuntimeException('Native H60B NetCDF renderer did not produce tile ' . $time . ' ' . $nativeTileKey . '.');
