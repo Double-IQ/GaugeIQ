@@ -11,6 +11,8 @@ mkdir -p "$TEST_ROOT/cron" "$TEST_ROOT/config" "$TEST_ROOT/storage" "$TEST_ROOT/
 cp "$SOURCE_ROOT/cron/refresh-h60b-local.sh" "$TEST_ROOT/cron/"
 cp "$SOURCE_ROOT/cron/refresh-lightning-local.sh" "$TEST_ROOT/cron/"
 cp "$SOURCE_ROOT/tools/observed-feeds/check-cpanel-runtime.sh" "$TEST_ROOT/tools/observed-feeds/"
+mkdir -p "$TEST_ROOT/tools/mtg-lightning/native"
+cp -a "$SOURCE_ROOT/tools/mtg-lightning/native/linux-x86_64" "$TEST_ROOT/tools/mtg-lightning/native/"
 
 cat > "$TEST_ROOT/config/observed-feeds.env" <<EOF
 HSAF_FTP_USER='test-hsaf-user'
@@ -95,6 +97,14 @@ done
 GAUGEIQ_OBSERVED_FEEDS_TARGET=live bash "$TEST_ROOT/cron/refresh-h60b-local.sh"
 GAUGEIQ_OBSERVED_FEEDS_TARGET=live bash "$TEST_ROOT/cron/refresh-lightning-local.sh"
 DIAGNOSTIC_OUTPUT="$(bash "$TEST_ROOT/tools/observed-feeds/check-cpanel-runtime.sh" 2>&1)"
+printf '%s\\n' "$DIAGNOSTIC_OUTPUT" | grep -F "Host architecture matches the packaged x86_64 MTG-LI decoder." >/dev/null || {
+  echo "Diagnostic did not validate the packaged MTG-LI decoder architecture." >&2
+  exit 19
+}
+printf '%s\\n' "$DIAGNOSTIC_OUTPUT" | grep -F "Packaged MTG-LI native decoder exists and is executable." >/dev/null || {
+  echo "Diagnostic did not find the packaged MTG-LI native decoder." >&2
+  exit 20
+}
 printf '%s\n' "$DIAGNOSTIC_OUTPUT" | grep -F "Python interpreter found: $VENV_BIN/python" >/dev/null || {
   echo "Diagnostic did not select GAUGEIQ_PYTHON from the private environment file." >&2
   exit 10
