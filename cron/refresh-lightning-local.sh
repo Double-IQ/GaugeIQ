@@ -4,7 +4,6 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="$ROOT/config/observed-feeds.env"
 LOCK_DIR="$ROOT/storage/locks/lightning-refresh.lock"
-PYTHON="${GAUGEIQ_PYTHON:-python3}"
 
 if [[ ! -r "$ENV_FILE" ]]; then
   echo "MTG-LI refresh stopped: private config/observed-feeds.env is missing or unreadable." >&2
@@ -12,6 +11,7 @@ if [[ ! -r "$ENV_FILE" ]]; then
 fi
 # shellcheck disable=SC1090
 source "$ENV_FILE"
+PYTHON="${GAUGEIQ_PYTHON:-python3}"
 : "${EUMDAC_USER:?EUMDAC_USER is missing from the private observed-feed environment}"
 : "${EUMDAC_PW:?EUMDAC_PW is missing from the private observed-feed environment}"
 command -v "$PYTHON" >/dev/null 2>&1 || { echo "Configured Python interpreter is unavailable." >&2; exit 2; }
@@ -24,6 +24,6 @@ if ! mkdir "$LOCK_DIR" 2>/dev/null; then
 fi
 trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
 
-exec "$PYTHON" "$ROOT/tools/mtg-lightning/refresh_lightning_local.py" \
+"$PYTHON" "$ROOT/tools/mtg-lightning/refresh_lightning_local.py" \
   --out "$ROOT/storage/weather-map-cache/lightning" \
   --lookback-minutes 40 --limit 6
