@@ -18,6 +18,10 @@ PYTHON="${GAUGEIQ_PYTHON:-python3}"
 : "${HSAF_FTP_USER:?HSAF_FTP_USER is missing from the private observed-feed environment}"
 : "${HSAF_FTP_PASSWORD:?HSAF_FTP_PASSWORD is missing from the private observed-feed environment}"
 command -v "$PYTHON" >/dev/null 2>&1 || { echo "Configured Python interpreter is unavailable." >&2; exit 2; }
+PYTHON="$(command -v "$PYTHON")"
+# Keep helper executables from the selected virtualenv available to child tools.
+PATH="$(dirname "$PYTHON"):$PATH"
+export PATH
 
 mkdir -p "$ROOT/storage/locks"
 if ! mkdir "$LOCK_DIR" 2>/dev/null; then
