@@ -63,7 +63,7 @@
         const commonAge = Number(diagnostics.latestCommonAgeMinutes);
         sharedAge.textContent = Number.isFinite(commonAge) ? formatAge(commonAge) : 'Unavailable';
 
-        const checkedAt = Date.parse(String(schedule?.refreshedAt || ''));
+        const checkedAt = Date.parse(String(diagnostics.catalogueCheckedAt || ''));
         checked.textContent = Number.isFinite(checkedAt)
             ? 'Catalogue checked · ' + new Date(checkedAt).toLocaleTimeString('en-ZA', {
                 timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hour12: false
