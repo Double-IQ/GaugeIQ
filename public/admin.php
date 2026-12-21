@@ -236,7 +236,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
                         <small id="eumetsatRainTime">Latest observation —</small>
                     </div>
                     <div class="eumetsat-health-feed eumetsat-health-shared">
-                        <span class="eumetsat-health-feed-name">Latest shared observation</span>
+                        <span class="eumetsat-health-feed-name">Latest cloud/RGB match</span>
                         <strong id="eumetsatSharedAge">—</strong>
                         <small id="eumetsatHealthChecked">Last checked —</small>
                     </div>
