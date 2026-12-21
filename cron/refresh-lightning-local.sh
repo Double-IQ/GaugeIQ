@@ -19,6 +19,14 @@ if [[ "$CACHE_ROOT" != /* ]]; then
   echo "GAUGEIQ_WEATHER_MAP_CACHE must be an absolute path." >&2
   exit 2
 fi
+# Default to staging so a validation run cannot make the public API consume
+# local data merely because its existing cache is fresh.
+TARGET="${GAUGEIQ_OBSERVED_FEEDS_TARGET:-staging}"
+case "$TARGET" in
+  staging) OUT="$ROOT/storage/observed-feed-staging/lightning" ;;
+  live) OUT="$CACHE_ROOT/lightning" ;;
+  *) echo "GAUGEIQ_OBSERVED_FEEDS_TARGET must be staging or live." >&2; exit 2 ;;
+esac
 PYTHON="${GAUGEIQ_PYTHON:-python3}"
 : "${EUMDAC_USER:?EUMDAC_USER is missing from the private observed-feed environment}"
 : "${EUMDAC_PW:?EUMDAC_PW is missing from the private observed-feed environment}"
@@ -37,6 +45,6 @@ if ! mkdir "$LOCK_DIR" 2>/dev/null; then
 fi
 trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
 
+echo "MTG-LI target: $TARGET ($OUT)"
 "$PYTHON" "$ROOT/tools/mtg-lightning/refresh_lightning_local.py" \
-  --out "$CACHE_ROOT/lightning" \
-  --lookback-minutes 40 --limit 6
+  --out "$OUT" --lookback-minutes 40 --limit 6
