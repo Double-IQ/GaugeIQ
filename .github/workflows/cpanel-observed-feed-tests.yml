@@ -82,4 +82,6 @@ jobs:
           test -f "$PACKAGE/tools/h60b-inspect/refresh_h60b_local.py"
           test -f "$PACKAGE/tools/mtg-lightning/refresh_lightning_local.py"
           test -f "$PACKAGE/requirements-observed-feeds.txt"
+          test -f "$PACKAGE/tools/mtg-lightning/native/linux-x86_64/verify-runtime.sh"
+          test -x "$PACKAGE/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
           echo "PASS: cPanel diagnostics and both observed-feed workers are present in the release package."
