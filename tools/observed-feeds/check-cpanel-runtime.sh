@@ -29,9 +29,9 @@ printf 'Kernel: %s\n' "$(uname -srm 2>/dev/null || echo unavailable)"
 
 if command -v getconf >/dev/null 2>&1; then
   GLIBC_INFO="$(getconf GNU_LIBC_VERSION 2>/dev/null || true)"
-  printf 'glibc: %s\\n' "${GLIBC_INFO:-unavailable}"
+  printf 'glibc: %s\n' "${GLIBC_INFO:-unavailable}"
   GLIBC_VERSION="${GLIBC_INFO#* }"
-  if [[ "$GLIBC_VERSION" =~ ^([0-9]+)\\.([0-9]+) ]]; then
+  if [[ "$GLIBC_VERSION" =~ ^([0-9]+)\.([0-9]+) ]]; then
     GLIBC_MAJOR="${BASH_REMATCH[1]}"
     GLIBC_MINOR="${BASH_REMATCH[2]}"
     if (( GLIBC_MAJOR > 2 || (GLIBC_MAJOR == 2 && GLIBC_MINOR >= 28) )); then
@@ -58,16 +58,16 @@ if [ -x "$DECODER" ]; then
   ok "Packaged MTG-LI native decoder exists and is executable."
   if command -v ldd >/dev/null 2>&1; then
     if LDD_OUTPUT="$(LD_LIBRARY_PATH="$NATIVE_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$DECODER" 2>&1)"; then
-      printf '%s\\n' "$LDD_OUTPUT"
-      if printf '%s\\n' "$LDD_OUTPUT" | grep -q "not found"; then
+      printf '%s\n' "$LDD_OUTPUT"
+      if printf '%s\n' "$LDD_OUTPUT" | grep -q "not found"; then
         fail "One or more MTG-LI native decoder shared libraries are missing."
-      elif printf '%s\\n' "$LDD_OUTPUT" | grep -qi "not a dynamic executable"; then
+      elif printf '%s\n' "$LDD_OUTPUT" | grep -qi "not a dynamic executable"; then
         warn "Native decoder is not dynamically linked; shared-library inspection was not applicable."
       else
         ok "MTG-LI native decoder shared-library dependencies resolve."
       fi
     else
-      printf '%s\\n' "$LDD_OUTPUT"
+      printf '%s\n' "$LDD_OUTPUT"
       fail "Could not inspect MTG-LI native decoder shared-library dependencies."
     fi
   else
