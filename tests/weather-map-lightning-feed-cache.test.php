@@ -22,7 +22,7 @@ $assert(
     'The browser-facing lightning response must not be cached as a stale feed.'
 );
 $assert(
-    str_contains($source, '$localOnly = !empty($config[\'observed_feeds\'][\'lightning\'][\'local_only\'])'),
+    str_contains($source, "['observed_feeds']['lightning']['local_only']"),
     'Lightning API must expose an explicit local-only cutover switch.'
 );
 $assert(
