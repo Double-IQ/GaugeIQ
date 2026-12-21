@@ -27,7 +27,7 @@ static char coverage_start[32]="",coverage_end[32]="";
 /* BLAKE2s with digest_size=4, matching hashlib.blake2s(filename, digest_size=4). */
 static const uint32_t IV[8]={0x6A09E667,0xBB67AE85,0x3C6EF372,0xA54FF53A,0x510E527F,0x9B05688C,0x1F83D9AB,0x5BE0CD19};
 static const uint8_t SIGMA[10][16]={
-{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15},{14,10,4,8,9,15,13,6,1,12,11,7,5,3},
+{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15},{14,10,4,8,9,15,13,6,1,12,0,2,11,7,5,3},
 {11,8,12,0,5,2,15,13,10,14,3,6,7,1,9,4},{7,9,3,1,13,12,11,14,2,6,5,10,4,0,15,8},
 {9,0,5,7,2,4,10,15,14,1,11,12,6,8,3,13},{2,12,6,10,0,11,8,3,4,13,7,5,15,14,1,9},
 {12,5,1,15,14,13,4,10,0,7,6,3,9,2,8,11},{13,11,7,14,12,1,3,9,5,0,15,4,8,6,2,10},
@@ -47,11 +47,26 @@ static void source_hash(const char*s,char out[9]){uint8_t d[4];blake4((const uin
 static int text_attr(int id,int var,const char*n,char*b,size_t cap){size_t z=0;if(nc_inq_attlen(id,var,n,&z)!=NC_NOERR||z>=cap||nc_get_att_text(id,var,n,b)!=NC_NOERR)return 0;b[z]=0;return 1;}
 static double attr(int id,int var,const char*n,double fallback){double v;return nc_get_att_double(id,var,n,&v)==NC_NOERR?v:fallback;}
 static double scale_value(int id,int var,double v){return v*attr(id,var,"scale_factor",1.0)+attr(id,var,"add_offset",0.0);}
-static int missing(int id,int var,double v){
- if(!isfinite(v))return 1;
- size_t n=0;if(nc_inq_attlen(id,var,"_FillValue",&n)==NC_NOERR&&nc_get_att_double(id,var,"_FillValue",&v)==NC_NOERR)return 1;
- double fill;if(nc_get_att_double(id,var,"_FillValue",&fill)==NC_NOERR&&v==fill)return 1;
- if(nc_inq_attlen(id,var,"missing_value",&n)==NC_NOERR&&n){double *a=malloc(n*sizeof *a);if(a){if(nc_get_att_double(id,var,"missing_value",a)==NC_NOERR){for(size_t i=0;i<n;i++)if(v==a[i]){free(a);return 1;}}free(a);}}
+static int missing(int id,int var,double raw){
+ if(!isfinite(raw))return 1;
+ double fill;
+ if(nc_get_att_double(id,var,"_FillValue",&fill)==NC_NOERR&&raw==fill)return 1;
+ size_t n=0;
+ if(nc_inq_attlen(id,var,"missing_value",&n)==NC_NOERR&&n){
+  double*a=malloc(n*sizeof *a);
+  if(a){if(nc_get_att_double(id,var,"missing_value",a)==NC_NOERR){for(size_t i=0;i<n;i++)if(raw==a[i]){free(a);return 1;}}free(a);}
+ }
+ int no_fill=0;nc_type type;
+ if(nc_inq_vartype(id,var,&type)==NC_NOERR&&nc_inq_var_fill(id,var,&no_fill,NULL)==NC_NOERR&&!no_fill){
+  switch(type){
+   case NC_BYTE:return raw==NC_FILL_BYTE; case NC_UBYTE:return raw==NC_FILL_UBYTE;
+   case NC_SHORT:return raw==NC_FILL_SHORT; case NC_USHORT:return raw==NC_FILL_USHORT;
+   case NC_INT:return raw==NC_FILL_INT; case NC_UINT:return raw==NC_FILL_UINT;
+   case NC_INT64:return raw==(double)NC_FILL_INT64; case NC_UINT64:return raw==(double)NC_FILL_UINT64;
+   case NC_FLOAT:return raw==NC_FILL_FLOAT; case NC_DOUBLE:return raw==NC_FILL_DOUBLE;
+   default:break;
+  }
+ }
  return 0;
 }
 static int time_origin(const char*u,double*out){
