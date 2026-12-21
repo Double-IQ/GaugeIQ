@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - feature/mtg-lightning-decoder
+      - feature/native-mtg-li-decoder
     paths:
       - ".github/workflows/mtg-lightning-connection-check.yml"
 
