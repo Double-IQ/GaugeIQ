@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SOURCE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+TEMP_ROOT="$(mktemp -d)"
+trap 'rm -rf "$TEMP_ROOT"' EXIT
+
+TEST_ROOT="$TEMP_ROOT/GaugeIQ"
+VENV_BIN="$TEMP_ROOT/venv/bin"
+mkdir -p "$TEST_ROOT/cron" "$TEST_ROOT/config" "$TEST_ROOT/storage" "$VENV_BIN"
+cp "$SOURCE_ROOT/cron/refresh-h60b-local.sh" "$TEST_ROOT/cron/"
+cp "$SOURCE_ROOT/cron/refresh-lightning-local.sh" "$TEST_ROOT/cron/"
+
+cat > "$TEST_ROOT/config/observed-feeds.env" <<EOF
+HSAF_FTP_USER='test-hsaf-user'
+HSAF_FTP_PASSWORD='test-hsaf-password'
+EUMDAC_USER='test-eumdac-user'
+EUMDAC_PW='test-eumdac-password'
+GAUGEIQ_PYTHON='$VENV_BIN/python'
+EOF
+
+cat > "$VENV_BIN/python" <<'PYTHON'
+#!/usr/bin/env bash
+set -euo pipefail
+: "${HSAF_FTP_USER:?private H-SAF credentials were not exported}"
+: "${HSAF_FTP_PASSWORD:?private H-SAF password was not exported}"
+: "${EUMDAC_USER:?private EUMDAC credentials were not exported}"
+: "${EUMDAC_PW:?private EUMDAC password was not exported}"
+command -v eumdac >/dev/null 2>&1 || {
+  echo "EUMDAC console script from the selected virtualenv is not on PATH." >&2
+  exit 9
+}
+exit 0
+PYTHON
+cat > "$VENV_BIN/eumdac" <<'EUMDAC'
+#!/usr/bin/env bash
+exit 0
+EUMDAC
+chmod 0750 "$VENV_BIN/python" "$VENV_BIN/eumdac"
+
+bash "$TEST_ROOT/cron/refresh-h60b-local.sh"
+bash "$TEST_ROOT/cron/refresh-lightning-local.sh"
+printf 'PASS: both cPanel workers export private settings and discover virtualenv console scripts.\n'
