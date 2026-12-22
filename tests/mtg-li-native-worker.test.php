@@ -100,7 +100,7 @@ try {
     }
 
     $stalePayload = $validPayload;
-    $stalePayload['source_coverage_end'] = $now->modify('-60 minutes')->format('Y-m-d\\TH:i:s\\Z');
+    $stalePayload['source_coverage_end'] = $now->modify('-61 minutes')->format('Y-m-d\\TH:i:s\\Z');
     file_put_contents($staged, json_encode($stalePayload, JSON_THROW_ON_ERROR));
     [$staleStatus] = runPhpScript($publisher, [$staged, $cache]);
     if ($staleStatus === 0 || file_get_contents($cache . '/latest.json') !== $publishedBefore) {
