@@ -26,7 +26,7 @@ jobs:
         run: |
           dnf install -y epel-release dnf-plugins-core
           dnf config-manager --set-enabled powertools
-          dnf install -y gcc netcdf-devel proj-devel zlib-devel pkgconf-pkg-config patchelf file binutils python3 python3-pip
+          dnf install -y gcc netcdf-devel proj-devel zlib-devel pkgconf-pkg-config patchelf file binutils
       - name: Compile against glibc 2.28
         shell: bash
         run: |
@@ -71,15 +71,19 @@ jobs:
           test -s /usr/share/proj/proj.db
           mkdir -p dist/proj-data
           cp /usr/share/proj/proj.db dist/proj-data/proj.db
+      - name: Set up Python for CI parity test
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Verify native decoder against the reference exporter
         shell: bash
         run: |
           set -euo pipefail
-          python3 -m pip install --disable-pip-version-check numpy netCDF4 pyproj
+          python -m pip install --disable-pip-version-check numpy netCDF4 pyproj
           mkdir -p tools/h60b-inspect/native/linux-x86_64/bin tools/h60b-inspect/native/linux-x86_64/proj-data
           cp dist/bin/decode_h60b tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b
           cp dist/proj-data/proj.db tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db
-          LD_LIBRARY_PATH="$PWD/dist/lib" python3 tools/h60b-inspect/test_native_h60b_parity.py
+          LD_LIBRARY_PATH="$PWD/dist/lib" python tools/h60b-inspect/test_native_h60b_parity.py
       - name: Upload decoder artifact
         uses: actions/upload-artifact@v4
         with:
