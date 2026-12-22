@@ -33,7 +33,6 @@ on:
       - ".github/workflows/cpanel-observed-feed-tests.yml"
       - ".github/workflows/publish-main-release.yml"
       - ".github/workflows/release.yml"
-      - "requirements-observed-feeds.txt"
 
 permissions:
   contents: read
