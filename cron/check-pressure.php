@@ -37,7 +37,7 @@ migrateDatabase($pdo);
  // Remove settings and snapshots left by retired rainfall radar/nowcast engines.
 $pdo->exec("DELETE FROM gaugeiq_settings WHERE `key` LIKE 'weather_map_rainfall_nowcast%' OR `key` LIKE 'ecmwf_rainfall_alert_%' OR `key` LIKE 'h60b_rain_intelligence%' OR `key` IN ('rain_confirmation', 'rain_confirmation_location_2')");
 
-// Generate the complete Moon & Tide snapshot on the same hourly server
+// This Climate monitor is scheduled hourly; Moon & Tide snapshots use the same hourly server
 // schedule as GaugeIQ's weather data. A failed refresh leaves the previous
 // snapshot untouched so clients can continue using the last successful cycle.
 require_once __DIR__ . '/../app/MoonTideSnapshotService.php';
