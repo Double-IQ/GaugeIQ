@@ -70,7 +70,7 @@ The automated sample for 15:00 UTC reported:
 
 ## Production native-grid pipeline
 
-### cPanel-local publisher (implemented; not yet scheduled in production)
+### cPanel-local publisher (Python prototype; superseded by native runtime work)
 
 - `cron/refresh-h60b-local.sh` sources the private, ignored `config/observed-feeds.env` file and exports `HSAF_FTP_USER` and `HSAF_FTP_PASSWORD` to the Python worker. Optionally set `GAUGEIQ_PYTHON` to the interpreter containing `numpy`, `netCDF4` and `pyproj`; the entrypoint resolves it and prepends its directory to `PATH` so helper executables in the same virtual environment remain available. It defaults to `storage/observed-feed-staging/h60b`; set `GAUGEIQ_OBSERVED_FEEDS_TARGET=live` only when intentionally publishing to the PHP cache.
 - `tools/h60b-inspect/refresh_h60b_local.py` reuses the authenticated H-SAF downloader and native-grid exporter, validates the `GIQH60B1` header, exact UTC timestamp and record count, and atomically publishes the exact-time grid into `storage/weather-map-cache/eumetsat/native/observations`.
@@ -95,3 +95,11 @@ The retry-enabled workflow successfully fetched the next native sample:
 - WMS GetFeatureInfo returned rendered RGB `94,193,191` at the target and `0,0,0` at all five native wet-pixel probes.
 
 This confirms the WMS RGB response cannot be converted into rainfall rates: at the same timestamp it does not reproduce the native rr/qind values, including directly over wet pixels.
+
+
+### Native cPanel implementation
+
+- `tools/h60b-inspect/native/decode_h60b.c` is the native NetCDF/PROJ/zlib decoder. It reads the source `rr`, `qind`, `nx`, and `ny` arrays, applies rainfall scale/offset and missing-value filters, geolocates valid wet pixels, and writes the same `GIQH60B1` archive format consumed by GaugeIQ.
+- `.github/workflows/h60b-native-cpanel-build.yml` builds the decoder against the AlmaLinux 8 / glibc 2.28 baseline, bundles non-glibc shared libraries, and vendors the runtime into `tools/h60b-inspect/native/linux-x86_64` on this PR branch.
+- `cron/refresh-h60b-native-local.sh` is the Python-free cPanel acquisition entrypoint. It uses the host's curl command for authenticated passive FTP, decodes the newest H60B NetCDF file with the bundled native executable, publishes the local cache, and retains 20 timestamped observations. It defaults to isolated staging; live publication is explicit.
+- This is not production-ready until the native decoder passes source-fixture parity tests and the packaged runtime has been built and exercised on the target cPanel host. The native worker is not scheduled and no PHP local-only switch is enabled.
