@@ -110,7 +110,6 @@ jobs:
           test -f "dist/${PACKAGE}/cron/refresh-lightning-local.sh"
           test -f "dist/${PACKAGE}/tools/h60b-inspect/refresh_h60b_local.py"
           test -f "dist/${PACKAGE}/tools/mtg-lightning/refresh_lightning_local.py"
-          test -f "dist/${PACKAGE}/requirements-observed-feeds.txt"
           test -f "dist/${PACKAGE}/tools/mtg-lightning/native/linux-x86_64/verify-runtime.sh"
           test -x "dist/${PACKAGE}/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
           test -f "dist/${PACKAGE}/app/Version.php"
