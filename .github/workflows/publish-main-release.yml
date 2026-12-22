@@ -111,7 +111,7 @@ jobs:
           extensions: curl, mbstring, openssl, pdo_sqlite, pdo_mysql, zip
           tools: composer
 
-      - name: Download the matching H60B native runtime
+      - name: Download a verified compatible H60B native runtime
         if: steps.target.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -120,33 +120,41 @@ jobs:
         run: |
           set -euo pipefail
           RUNTIME_DIR="$RUNNER_TEMP/gaugeiq-h60b-runtime"
+          RUNS="$(gh run list --workflow h60b-native-cpanel-build.yml --branch main --limit 50 --json databaseId,headSha,status,conclusion)"
+          mkdir -p "$RUNTIME_DIR"
           RUN_ID=""
-          for attempt in {1..30}; do
-            RUNS="$(gh run list --workflow h60b-native-cpanel-build.yml --commit "$TARGET_SHA" --limit 10 --json databaseId,status,conclusion)"
-            RUN_ID="$(jq -r '[.[] | select(.status == "completed" and .conclusion == "success")][0].databaseId // empty' <<< "$RUNS")"
-            if [[ -n "$RUN_ID" ]]; then
-              break
+
+          # Reuse only a successful, retained artifact from an ancestor commit whose
+          # decoder source and build workflow are byte-for-byte identical to this target.
+          while read -r CANDIDATE_RUN CANDIDATE_SHA; do
+            [[ -n "$CANDIDATE_RUN" && -n "$CANDIDATE_SHA" ]] || continue
+            git merge-base --is-ancestor "$CANDIDATE_SHA" "$TARGET_SHA" || continue
+            git diff --quiet "$CANDIDATE_SHA" "$TARGET_SHA" -- \
+              tools/h60b-inspect/native/decode_h60b.c \
+              .github/workflows/h60b-native-cpanel-build.yml || continue
+
+            rm -rf "$RUNTIME_DIR"
+            mkdir -p "$RUNTIME_DIR"
+            if gh run download "$CANDIDATE_RUN" --name gaugeiq-native-h60b-glibc228-x86_64 --dir "$RUNTIME_DIR"; then
+              if [[ -s "$RUNTIME_DIR/bin/decode_h60b" && -s "$RUNTIME_DIR/proj-data/proj.db" && -d "$RUNTIME_DIR/lib" ]]; then
+                RUN_ID="$CANDIDATE_RUN"
+                echo "Reusing verified H60B runtime from successful ancestor run $RUN_ID ($CANDIDATE_SHA); decoder source and build workflow match $TARGET_SHA."
+                break
+              fi
             fi
-            FAILED="$(jq -r '[.[] | select(.status == "completed" and .conclusion != "success")][0].databaseId // empty' <<< "$RUNS")"
-            if [[ -n "$FAILED" ]]; then
-              echo "The H60B native runtime build for $TARGET_SHA failed (run $FAILED)." >&2
-              exit 1
-            fi
-            echo "Waiting for the H60B native runtime build for $TARGET_SHA ($attempt/30)..."
-            sleep 10
-          done
+          done < <(jq -r '[.[] | select(.status == "completed" and .conclusion == "success")] | sort_by(.databaseId) | reverse | .[] | "\(.databaseId) \(.headSha)"' <<< "$RUNS")
+
           if [[ -z "$RUN_ID" ]]; then
-            echo "No successful H60B native runtime build found for $TARGET_SHA." >&2
+            echo "No retained successful H60B runtime artifact is compatible with $TARGET_SHA. A fresh native build is required." >&2
             exit 1
           fi
-          mkdir -p "$RUNTIME_DIR"
-          gh run download "$RUN_ID" --name gaugeiq-native-h60b-glibc228-x86_64 --dir "$RUNTIME_DIR"
+
           # GitHub artifact ZIPs do not reliably preserve executable mode bits.
           chmod 0755 "$RUNTIME_DIR/bin/decode_h60b"
           test -x "$RUNTIME_DIR/bin/decode_h60b"
           test -s "$RUNTIME_DIR/proj-data/proj.db"
           test -d "$RUNTIME_DIR/lib"
-          echo "Verified H60B runtime artifact from run $RUN_ID for $TARGET_SHA."
+          echo "Verified H60B runtime artifact from run $RUN_ID for unchanged native decoder inputs."
 
       - name: Build and verify the installable release package
         if: steps.target.outputs.publish == 'true'
