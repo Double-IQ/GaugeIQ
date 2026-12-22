@@ -14,7 +14,7 @@ if (!str_contains($source, '$requiredTimestamp = $anchorTimestamp - ($slot * $se
     !str_contains($source, 'isset($availableTimestampSet[$requiredTimestamp])')) {
     throw new RuntimeException('Observed-frame selection must require exact hourly timestamp matches.');
 }
-if (!str_contains($source, "'selectedCadenceSeconds = 3600")) {
+if (!str_contains($source, '$selectedCadenceSeconds = 3600')) {
     throw new RuntimeException('Observed-frame cadence must remain exactly 60 minutes.');
 }
 
