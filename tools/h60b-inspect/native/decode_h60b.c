@@ -69,6 +69,9 @@ int main(int argc,char **argv) {
   double *nx=malloc(cols*sizeof(double)), *ny=malloc(rows*sizeof(double));
   if(!rr||!q||!nx||!ny) fail("out of memory");
   if(nc_get_var_float(ncid,rrid,rr)||nc_get_var_float(ncid,qid,q)||nc_get_var_double(ncid,nxid,nx)||nc_get_var_double(ncid,nyid,ny)) fail("NetCDF variable read failed");
+  int rrhf=0,rrhm=0,qhf=0,qhm=0; float rrf=0,rrm=0,qf=0,qm=0;
+  read_markers(ncid,rrid,&rrhf,&rrf,&rrhm,&rrm);
+  read_markers(ncid,qid,&qhf,&qf,&qhm,&qm);
   double scale=1,offset=0,height=35785831.0;
   attr_double(ncid,rrid,"scale_factor",1,&scale); attr_double(ncid,rrid,"add_offset",0,&offset);
   attr_double(ncid,NC_GLOBAL,"satellite_altitude",35785831.0,&height);
@@ -96,7 +99,7 @@ int main(int argc,char **argv) {
   if(fwrite(MAGIC,1,8,bin)!=8||fwrite(&epoch,8,1,bin)!=1||fwrite(&n,4,1,bin)!=1) fail("header write failed");
   for(size_t r=0;r<rows;r++) for(size_t c=0;c<cols;c++) {
     size_t i=r*cols+c; float rate=rr[i]*scale+(float)offset;
-    if(!isfinite(rr[i])||invalid_value(ncid,rrid,rr[i])||!isfinite(rate)||rate<threshold||!isfinite(q[i])||invalid_value(ncid,qid,q[i])||q[i]<0) continue;
+    if(!isfinite(rr[i])||invalid_value(rr[i],rrhf,rrf,rrhm,rrm)||!isfinite(rate)||rate<threshold||!isfinite(q[i])||invalid_value(q[i],qhf,qf,qhm,qm)||q[i]<0) continue;
     PJ_COORD in=proj_coord(nx[c]*height,ny[r]*height,0,0), o=proj_trans(tr,PJ_FWD,in);
     if(!isfinite(o.xy.x)||!isfinite(o.xy.y)||fabs(o.xy.x)>180||fabs(o.xy.y)>90) continue;
     record_t rec={(float)o.xy.y,(float)o.xy.x,rate,q[i]};
