@@ -80,7 +80,12 @@ LIGHTNING_LIB="$ROOT/tools/mtg-lightning/native/linux-x86_64/lib"
 EUMDAC_ROOT="$ROOT/tools/mtg-lightning/native/linux-x86_64/eumdac"
 EUMDAC_BIN="$(find "$EUMDAC_ROOT" -type f -name eumdac -perm /111 -print -quit 2>/dev/null || true)"
 
-check_binary "Native H60B NetCDF/PROJ decoder" "$H60B_BIN" "$H60B_LIB"\nif [ -s "$ROOT/tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db" ]; then\n  ok "Bundled PROJ datum database is present."\nelse\n  fail "Bundled PROJ datum database is missing."\nfi
+check_binary "Native H60B NetCDF/PROJ decoder" "$H60B_BIN" "$H60B_LIB"
+if [ -s "$ROOT/tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db" ]; then
+  ok "Bundled PROJ datum database is present for offline geolocation."
+else
+  fail "Bundled PROJ datum database is missing."
+fi
 check_binary "Native MTG-LI lightning decoder" "$LIGHTNING_BIN" "$LIGHTNING_LIB"
 if [ -n "$EUMDAC_BIN" ]; then
   check_binary "Official EUMDAC 4 standalone client" "$EUMDAC_BIN" "$(dirname "$EUMDAC_BIN")"
