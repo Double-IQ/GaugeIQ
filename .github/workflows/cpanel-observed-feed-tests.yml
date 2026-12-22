@@ -1,5 +1,5 @@
 name: cPanel observed-feed worker tests
-# Final PR verification: exercise both Python-free cPanel cron entrypoints and release packaging.
+# Final PR verification: validate both Python-free workers, archive CRC handling, and release packaging on the final branch head.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
