@@ -16,7 +16,7 @@
 #include <unistd.h>
 
 #define MAX_FLASHES 50000
-#define WINDOW 1800.0
+#define WINDOW 3600.0
 #define WEST -5.0
 #define EAST 55.0
 #define SOUTH -45.0
@@ -115,7 +115,7 @@ int main(int argc,char**argv){
  if(!scan(input,now)){fprintf(stderr,"Native MTG-LI decode failed or exceeded %d detections.\n",MAX_FLASHES);return 1;}
  if(!ensure_parent(output)){perror("output directory");return 1;}qsort(items,used,sizeof *items,cmp);char generated[32];iso(floor(now),generated);char*dot=strchr(generated,'.');if(dot)strcpy(dot,"Z");
  char tmp[2048];snprintf(tmp,sizeof tmp,"%s.tmp.%ld",output,(long)getpid());FILE*f=fopen(tmp,"wb");if(!f){perror("output");return 1;}
- fprintf(f,"{\"schema_version\":1,\"source\":\"EUMETSAT MTG-LI Level 2 Lightning Flashes\",\"collection\":\"EO:EUM:DAT:0691\",\"generated_at\":\"%s\",\"source_coverage_start\":",generated);if(*coverage_start)js(f,coverage_start);else fputs("null",f);fputs(",\"source_coverage_end\":",f);if(*coverage_end)js(f,coverage_end);else fputs("null",f);fprintf(f,",\"window_minutes\":30,\"count\":%zu,\"detections\":[",used);
+ fprintf(f,"{\"schema_version\":1,\"source\":\"EUMETSAT MTG-LI Level 2 Lightning Flashes\",\"collection\":\"EO:EUM:DAT:0691\",\"generated_at\":\"%s\",\"source_coverage_start\":",generated);if(*coverage_start)js(f,coverage_start);else fputs("null",f);fputs(",\"source_coverage_end\":",f);if(*coverage_end)js(f,coverage_end);else fputs("null",f);fprintf(f,",\"window_minutes\":60,\"count\":%zu,\"detections\":[",used);
  for(size_t i=0;i<used;i++){Flash*x=&items[i];if(i)fputc(',',f);fputs("{\"id\":",f);js(f,x->id);fputs(",\"time\":",f);js(f,x->time);fprintf(f,",\"latitude\":%.5f,\"longitude\":%.5f",round(x->lat*1e5)/1e5,round(x->lon*1e5)/1e5);if(x->has_rad)fprintf(f,",\"radiance\":%.15g",x->rad);fputc('}',f);}
  fputs("]}\n",f);int ok=!ferror(f);if(fclose(f)!=0)ok=0;if(!ok||rename(tmp,output)){perror("write output");unlink(tmp);return 1;}
  printf("Decoded %zu observed flashes.\n",used);for(size_t i=0;i<used;i++){free(items[i].id);free(items[i].key);free(items[i].time);}free(items);return 0;
