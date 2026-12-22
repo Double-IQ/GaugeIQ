@@ -29,7 +29,10 @@ case "$TARGET" in
 esac
 
 mkdir -p "$ROOT/storage/locks" "$OUT"
-if ! flock -n -E 200 "$LOCK_FILE" true; then
+exec 9>"$LOCK_FILE"
+if flock -n -E 200 9; then
+  :
+else
   status=$?
   [[ "$status" -eq 200 ]] && { echo "H60B refresh skipped: another local refresh is already running."; exit 0; }
   exit "$status"
