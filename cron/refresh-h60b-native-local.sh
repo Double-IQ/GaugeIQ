@@ -140,27 +140,58 @@ done
 VALIDATOR="$ROOT/tools/h60b-inspect/validate_native_grid.php"
 [[ -f "$VALIDATOR" ]] || fail "H60B archive validator is missing."
 matched=0
-while IFS= read -r product; do
+published=0
+missing=0
+failed=0
+for frame_time in "${FRAME_TIMES[@]}"; do
+  stamp="${frame_time:0:4}${frame_time:5:2}${frame_time:8:2}T${frame_time:11:2}00Z"
+  date_part="${stamp:0:8}"
+  hour_part="${stamp:9:4}"
+  product="$(grep -E "_${date_part}_${hour_part}_" "$LISTING" | LC_ALL=C sort | head -n 1 || true)"
+  if [[ -z "$product" ]]; then
+    missing=$((missing + 1))
+    echo "H60B exact frame unavailable: $stamp (no matching native product)."
+    continue
+  fi
   product="${product##*/}"
-  [[ "$product" =~ _([0-9]{8})_([0-9]{4})_ ]] || continue
-  stamp="${BASH_REMATCH[1]}T${BASH_REMATCH[2]}Z"
-  [[ -n "${TARGET_STAMPS[$stamp]:-}" ]] || continue
   matched=$((matched + 1))
   archive="$OUT/$stamp.h60b.gz"
   if [[ -s "$archive" ]] && "$PHP_BIN" "$VALIDATOR" "$archive" "$product" >/dev/null 2>&1; then
+    published=$((published + 1))
     echo "H60B exact frame already verified: $stamp"
     continue
   fi
-  download="$WORK/$product"
-  curl --silent --show-error --fail --ftp-pasv --retry 2 --retry-delay 5 \
-    --netrc-file "$NETRC" "ftp://$HOST$FOUND/$product" -o "$download"
-  [[ -s "$download" ]] || fail "downloaded H60B product is empty: $product"
-  "$DECODER" "$download" "$OUT" 0.2
-  "$PHP_BIN" "$VALIDATOR" "$archive" "$product"
-done < <(grep -E '\.nc\.gz$' "$LISTING" | LC_ALL=C sort)
 
-# Missing exact products are optional: their corresponding precipitation frame
-# remains unavailable, while all cloud frames continue to publish.
-echo "H60B exact-frame refresh complete: $matched matching product(s) for four scheduled frames."
+  download="$WORK/$product"
+  if ! curl --silent --show-error --fail --ftp-pasv --retry 2 --retry-delay 5 \
+      --netrc-file "$NETRC" "ftp://$HOST$FOUND/$product" -o "$download"; then
+    failed=$((failed + 1))
+    echo "H60B exact frame download failed: $stamp; continuing with the remaining scheduled frames." >&2
+    continue
+  fi
+  if [[ ! -s "$download" ]]; then
+    failed=$((failed + 1))
+    echo "H60B exact frame download was empty: $stamp; continuing with the remaining scheduled frames." >&2
+    continue
+  fi
+  if ! "$DECODER" "$download" "$OUT" 0.2; then
+    failed=$((failed + 1))
+    echo "H60B exact frame decode failed: $stamp; continuing with the remaining scheduled frames." >&2
+    continue
+  fi
+  if ! "$PHP_BIN" "$VALIDATOR" "$archive" "$product"; then
+    failed=$((failed + 1))
+    echo "H60B exact frame validation failed: $stamp; continuing with the remaining scheduled frames." >&2
+    continue
+  fi
+  published=$((published + 1))
+done
+
+# Missing products are normal optional-feed gaps. A failed transfer/decode is
+# reported only after all other exact scheduled frames have been attempted.
+echo "H60B exact-frame refresh complete: $published published/verified, $missing missing, $failed failed, four scheduled frames."
+if [[ "$failed" -gt 0 ]]; then
+  exit 1
+fi
 find "$OUT" -maxdepth 1 -type f -name '????????T????Z.h60b.gz' -printf '%f\n' \
   | LC_ALL=C sort -r | tail -n +21 | while IFS= read -r old; do rm -f -- "$OUT/$old"; done
