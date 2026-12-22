@@ -21,6 +21,7 @@ jobs:
     steps:
       - name: Install verification tools
         run: |
+          dnf install -y epel-release dnf-plugins-core
           dnf install -y curl jq tar gzip file binutils patchelf
       - name: Download the official EUMDAC 4.0.0 Linux standalone package
         shell: bash
