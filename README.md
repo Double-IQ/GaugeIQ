@@ -181,3 +181,7 @@ See [the cPanel-native observed-feed migration guide](docs/CPANEL-NATIVE-OBSERVE
 ## Project status
 
 Foundation, Web Push delivery, SQLite/MySQL database support, first-run installation, humidity monitoring, wind speed monitoring, wind direction monitoring, configurable alert rules, cooldowns, alert-event storage, and the initial mobile alert settings screen are implemented. The dashboard includes a unified historical-plus-live timeline, recent alert history, light/dark/follow-device appearance controls, scheduled monitoring health information, and release update notifications. Production releases are packaged with Composer dependencies bundled.
+
+## Admin system logs
+
+Administrators can open **Administration → Configuration → System logs** to inspect files stored directly in `storage/logs/`. The viewer is read-only, requires an authenticated admin session, lists only regular files in that directory (not subdirectories or symlinks), and displays a bounded tail of the selected file to avoid loading unbounded log data into the browser.
