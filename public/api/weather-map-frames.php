@@ -379,13 +379,13 @@ try {
         $eligibleTimes = $preparedTimes;
     }
 
-    // Always publish exactly four genuine observations. Prefer 30-minute
-    // spacing; fall back to hourly spacing when four recent half-hourly
-    // observations are unavailable. Never mix cadences or manufacture frames.
+    // Publish exactly four genuine hourly observations. Optional native
+    // precipitation and lightning workers use these same exact UTC timestamps.
+    // Never mix cadences, substitute nearby frames, or manufacture observations.
     $latestPreparedObservation = max($eligibleTimes);
     $maximumOffsetSeconds = 15 * 60;
-    $selectedCadenceSeconds = 1800;
-    $selectedCadenceLabel = 'approximately-30-minute';
+    $selectedCadenceSeconds = 3600;
+    $selectedCadenceLabel = 'approximately-hourly';
     $selectCadence = static function (int $cadenceSeconds, int $frameCount) use (
         $eligibleTimes,
         $latestPreparedObservation,
@@ -414,14 +414,7 @@ try {
         return $selectedFrames;
     };
 
-    $selectedTimestamps = $selectCadence(1800, 4);
-    if ($selectedTimestamps === null) {
-        // Keep the same four-frame animation when half-hourly observations
-        // are unavailable; hourly spacing simply widens its time window.
-        $selectedCadenceSeconds = 3600;
-        $selectedCadenceLabel = 'approximately-hourly-fallback';
-        $selectedTimestamps = $selectCadence($selectedCadenceSeconds, 4);
-    }
+    $selectedTimestamps = $selectCadence($selectedCadenceSeconds, 4);
     if ($selectedTimestamps === null) {
         throw new RuntimeException(
             'Four synchronised 30-minute or hourly observations are not available.'
