@@ -33,7 +33,7 @@ CACHE_ROOT="${GAUGEIQ_WEATHER_MAP_CACHE:-$ROOT/storage/weather-map-cache}"
 TARGET="${GAUGEIQ_OBSERVED_FEEDS_TARGET:-live}"
 case "$TARGET" in
   staging) OUT="$ROOT/storage/observed-feed-staging/h60b" ;;
-  live) OUT="$CACHE_ROOT/native/observations" ;;
+  live) OUT="$CACHE_ROOT/eumetsat/native/observations" ;;
   *) fail "GAUGEIQ_OBSERVED_FEEDS_TARGET must be staging or live." ;;
 esac
 
