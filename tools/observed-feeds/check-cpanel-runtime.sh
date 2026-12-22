@@ -1,12 +1,10 @@
 #!/usr/bin/env bash
-# Read-only capability check for the cPanel observed-feed runtime.
-# It does not download products, alter caches, or invoke the MTG-LI native decoder.
+# Read-only capability check for the Python-free native observed-feed runtime.
+# It does not download products, alter caches, or invoke live decoders.
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ENV_FILE="$ROOT/config/observed-feeds.env"
-# Match the cron workers' private configuration so the diagnostic tests the
-# same selected interpreter. Values are never printed.
 if [ -r "$ENV_FILE" ]; then
   set -a
   # shellcheck disable=SC1090
@@ -21,11 +19,39 @@ ok()   { printf 'PASS  %s\n' "$*"; PASS=$((PASS + 1)); }
 warn() { printf 'CHECK %s\n' "$*"; WARN=$((WARN + 1)); }
 fail() { printf 'FAIL  %s\n' "$*"; FAIL=$((FAIL + 1)); }
 
-printf 'GaugeIQ observed-feed cPanel runtime check\n'
+check_binary() {
+  local label="$1" binary="$2" library_path="$3" output
+  if [ ! -x "$binary" ]; then
+    fail "$label is missing or not executable: $binary"
+    return
+  fi
+  ok "$label exists and is executable."
+  if ! command -v ldd >/dev/null 2>&1; then
+    warn "ldd is unavailable; $label shared-library resolution was not inspected."
+    return
+  fi
+  output="$(LD_LIBRARY_PATH="$library_path${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$binary" 2>&1 || true)"
+  if printf '%s\n' "$output" | grep -q 'not found'; then
+    printf '%s\n' "$output"
+    fail "$label has unresolved shared-library dependencies."
+  elif printf '%s\n' "$output" | grep -qi 'not a dynamic executable'; then
+    warn "$label is not dynamically linked; shared-library inspection was not applicable."
+  else
+    ok "$label shared-library dependencies resolve."
+  fi
+}
+
+printf 'GaugeIQ native observed-feed cPanel runtime check\n'
 printf 'Repository: %s\n' "$ROOT"
 printf 'UTC: %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || echo unavailable)"
-printf 'Architecture: %s\n' "$(uname -m 2>/dev/null || echo unavailable)"
+MACHINE="$(uname -m 2>/dev/null || echo unavailable)"
+printf 'Architecture: %s\n' "$MACHINE"
 printf 'Kernel: %s\n' "$(uname -srm 2>/dev/null || echo unavailable)"
+if [ "$MACHINE" = "x86_64" ]; then
+  ok "Host architecture matches the bundled native Linux x86_64 runtimes."
+else
+  fail "Bundled native runtimes require x86_64; host reports $MACHINE."
+fi
 
 if command -v getconf >/dev/null 2>&1; then
   GLIBC_INFO="$(getconf GNU_LIBC_VERSION 2>/dev/null || true)"
@@ -35,97 +61,58 @@ if command -v getconf >/dev/null 2>&1; then
     GLIBC_MAJOR="${BASH_REMATCH[1]}"
     GLIBC_MINOR="${BASH_REMATCH[2]}"
     if (( GLIBC_MAJOR > 2 || (GLIBC_MAJOR == 2 && GLIBC_MINOR >= 28) )); then
-      ok "Host glibc meets the native MTG-LI decoder minimum (2.28)."
+      ok "Host glibc meets the native runtime minimum (2.28)."
     else
-      fail "Host glibc $GLIBC_VERSION is older than the native MTG-LI decoder minimum (2.28)."
+      fail "Host glibc $GLIBC_VERSION is older than the native runtime minimum (2.28)."
     fi
   else
-    fail "Could not parse the host glibc version; native decoder compatibility cannot be established."
+    fail "Could not parse host glibc; native runtime compatibility cannot be established."
   fi
 else
-  fail "getconf is unavailable; native decoder glibc compatibility cannot be established."
-fi
-printf '\n[MTG-LI native decoder runtime]\n'
-DECODER="$ROOT/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
-NATIVE_LIB="$ROOT/tools/mtg-lightning/native/linux-x86_64/lib"
-MACHINE="$(uname -m 2>/dev/null || echo unavailable)"
-if [ "$MACHINE" = "x86_64" ]; then
-  ok "Host architecture matches the packaged x86_64 MTG-LI decoder."
-else
-  fail "Packaged MTG-LI decoder requires x86_64; host reports $MACHINE."
-fi
-if [ -x "$DECODER" ]; then
-  ok "Packaged MTG-LI native decoder exists and is executable."
-  if command -v ldd >/dev/null 2>&1; then
-    if LDD_OUTPUT="$(LD_LIBRARY_PATH="$NATIVE_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" ldd "$DECODER" 2>&1)"; then
-      printf '%s\n' "$LDD_OUTPUT"
-      if printf '%s\n' "$LDD_OUTPUT" | grep -q "not found"; then
-        fail "One or more MTG-LI native decoder shared libraries are missing."
-      elif printf '%s\n' "$LDD_OUTPUT" | grep -qi "not a dynamic executable"; then
-        warn "Native decoder is not dynamically linked; shared-library inspection was not applicable."
-      else
-        ok "MTG-LI native decoder shared-library dependencies resolve."
-      fi
-    else
-      printf '%s\n' "$LDD_OUTPUT"
-      fail "Could not inspect MTG-LI native decoder shared-library dependencies."
-    fi
-  else
-    warn "ldd is unavailable; native decoder shared-library compatibility cannot be inspected."
-  fi
-else
-  fail "Packaged MTG-LI native decoder is missing or not executable."
+  fail "getconf is unavailable; native runtime glibc compatibility cannot be established."
 fi
 
-printf '\n[Python runtime and packages]\n'
-PYTHON=""
-for candidate in "${GAUGEIQ_PYTHON:-${GAUGEIQ_PYTHON_BIN:-}}" python3 python; do
-  [ -n "$candidate" ] || continue
-  if command -v "$candidate" >/dev/null 2>&1; then
-    PYTHON="$(command -v "$candidate")"
-    break
-  fi
-done
-if [ -n "$PYTHON" ]; then
-  # Match the cron workers: console scripts installed in the selected
-  # interpreter's virtualenv must be discoverable for EUMDAC acquisition.
-  PATH="$(dirname "$PYTHON"):$PATH"
-  export PATH
-  ok "Python interpreter found: $PYTHON"
-  "$PYTHON" --version 2>&1
-  "$PYTHON" - <<'PY'
-import importlib.util
-import sys
-print("Python executable:", sys.executable)
-for name in ("numpy", "netCDF4", "pyproj", "eumdac"):
-    try:
-        available = importlib.util.find_spec(name) is not None
-    except (ImportError, ValueError):
-        available = False
-    print(("PASS  " if available else "MISS  ") + "Python module: " + name)
-PY
-  if "$PYTHON" -c 'import numpy, netCDF4, pyproj' >/dev/null 2>&1; then
-    ok "H60B decoder Python dependencies (numpy, netCDF4, pyproj) are importable."
+printf '\n[Native executables]\n'
+H60B_BIN="$ROOT/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
+H60B_LIB="$ROOT/tools/h60b-inspect/native/linux-x86_64/lib"
+LIGHTNING_BIN="$ROOT/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
+LIGHTNING_LIB="$ROOT/tools/mtg-lightning/native/linux-x86_64/lib"
+EUMDAC_ROOT="$ROOT/tools/mtg-lightning/native/linux-x86_64/eumdac"
+EUMDAC_BIN="$(find "$EUMDAC_ROOT" -type f -name eumdac -perm /111 -print -quit 2>/dev/null || true)"
+
+check_binary "Native H60B NetCDF/PROJ decoder" "$H60B_BIN" "$H60B_LIB"
+check_binary "Native MTG-LI lightning decoder" "$LIGHTNING_BIN" "$LIGHTNING_LIB"
+if [ -n "$EUMDAC_BIN" ]; then
+  check_binary "Official EUMDAC 4 standalone client" "$EUMDAC_BIN" "$(dirname "$EUMDAC_BIN")"
+  if "$EUMDAC_BIN" --help >/dev/null 2>&1; then
+    ok "EUMDAC standalone client starts successfully without product access."
   else
-    warn "One or more H60B Python dependencies are missing."
-  fi
-  if "$PYTHON" -c 'import eumdac' >/dev/null 2>&1; then
-    ok "EUMDAC Python client is importable."
-  else
-    warn "EUMDAC Python client is not installed."
-  fi
-  if command -v eumdac >/dev/null 2>&1; then
-    ok "EUMDAC command-line client is available beside the selected Python interpreter or in PATH."
-  else
-    warn "EUMDAC command-line client is not available beside the selected Python interpreter or in PATH."
-  fi
-  if "$PYTHON" -m pip --version >/dev/null 2>&1; then
-    ok "Python pip is available."
-  else
-    warn "Python pip is unavailable for this interpreter."
+    fail "EUMDAC standalone client could not start."
   fi
 else
-  fail "No configured Python interpreter or python3/python executable was found in the cron PATH."
+  fail "Official EUMDAC 4 standalone Linux client is missing."
+fi
+
+printf '\n[Host acquisition tools]\n'
+if command -v curl >/dev/null 2>&1; then
+  ok "curl is available for authenticated H-SAF FTP acquisition."
+  if curl --help all 2>/dev/null | grep -q -- '--netrc-file'; then
+    ok "curl supports private netrc authentication files."
+  else
+    fail "curl does not support --netrc-file, required to avoid exposing FTP passwords in process arguments."
+  fi
+else
+  fail "curl is unavailable; H60B FTP acquisition cannot run."
+fi
+if command -v flock >/dev/null 2>&1; then
+  ok "flock is available for crash-safe worker locking."
+else
+  fail "flock is unavailable; native workers refuse to run without crash-safe locking."
+fi
+if date -u -d '40 minutes ago' '+%Y-%m-%dT%H:%M:%S' >/dev/null 2>&1; then
+  ok "GNU date supports UTC lookback calculations."
+else
+  fail "GNU date lookback support is unavailable."
 fi
 
 printf '\n[PHP CLI runtime]\n'
@@ -139,17 +126,22 @@ if [ -n "$PHP_BIN" ] && [ -x "$PHP_BIN" ]; then
   ok "PHP CLI found: $PHP_BIN"
   "$PHP_BIN" -r '
     echo "PHP version: ", PHP_VERSION, PHP_EOL;
-    foreach (["curl", "ftp", "zlib", "openssl", "gd", "pdo_sqlite"] as $ext) {
+    foreach (["zip", "json", "zlib"] as $ext) {
       echo (extension_loaded($ext) ? "PASS  " : "MISS  "), "PHP extension: ", $ext, PHP_EOL;
     }
-    $disabled = array_filter(array_map("trim", explode(",", (string) ini_get("disable_functions"))));
-    echo "Disabled process functions: ", $disabled ? implode(",", $disabled) : "(none reported)", PHP_EOL;
+    if (class_exists("ZipArchive")) { echo "PASS  PHP ZipArchive class is available.", PHP_EOL; }
+    else { echo "MISS  PHP ZipArchive class is unavailable.", PHP_EOL; }
   ' 2>&1
+  if "$PHP_BIN" -r 'exit(class_exists("ZipArchive") ? 0 : 1);'; then
+    ok "PHP ZipArchive is ready for safe MTG-LI product extraction."
+  else
+    fail "PHP ZipArchive is required for safe MTG-LI product extraction."
+  fi
 else
-  warn "PHP CLI was not found in standard cPanel locations."
+  fail "PHP CLI was not found; native MTG-LI validation/publication cannot run."
 fi
 
-printf '\n[GaugeIQ storage and worker locking]\n'
+printf '\n[GaugeIQ storage and cache]\n'
 if [ -d "$ROOT/storage" ] && [ -w "$ROOT/storage" ]; then
   ok "GaugeIQ storage directory exists and is writable."
 else
@@ -157,11 +149,6 @@ else
 fi
 if command -v df >/dev/null 2>&1; then
   df -h "$ROOT" 2>/dev/null | tail -n 1
-fi
-if command -v flock >/dev/null 2>&1; then
-  ok "flock is available for crash-safe worker locking."
-else
-  fail "flock is unavailable; observed-feed workers will refuse to run without crash-safe locking."
 fi
 CACHE_ROOT="${GAUGEIQ_WEATHER_MAP_CACHE:-$ROOT/storage/weather-map-cache}"
 case "$CACHE_ROOT" in
