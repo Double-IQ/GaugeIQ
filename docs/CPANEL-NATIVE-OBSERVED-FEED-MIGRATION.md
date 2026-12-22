@@ -22,21 +22,22 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 
 ### MTG-LI lightning
 
-- `tools/mtg-lightning/decode_lightning.py` is the Python reference decoder. It handles BODY chunks and outputs the API's compact JSON schema.
-- `tools/mtg-lightning/native/linux-x86_64` contains the separately validated packaged native decoder runtime. The exact packaged artifact matched the Python reference output for a real authenticated BODY sample (114 flashes). The actual cPanel host has not yet been proven compatible.
-- `.github/workflows/mtg-lightning-publish.yml` currently authenticates with EUMDAC 4.0, searches collection `EO:EUM:DAT:0691`, downloads recent products, extracts BODY files, decodes them, and publishes `data/latest.json` to `lightning-data`.
-- `tools/mtg-lightning/refresh_lightning_local.py`, invoked by `cron/refresh-lightning-local.sh`, now performs EUMDAC acquisition, safe BODY archive extraction, native decoding, schema/count/freshness validation and atomic publication to `<weather_map_cache>/lightning/latest.json`. The decoded payload retains `generated_at` and source coverage timestamps. `public/api/weather-map-lightning.php` reads this cache when `observed_feeds.lightning.local_only` is true and fails closed if it is missing or invalid; the switch defaults to false. With local-only disabled, the existing GitHub fallback remains.
+- `tools/mtg-lightning/native/linux-x86_64` contains the already-validated native lightning decoder. The exact packaged artifact matched the Python reference output for a real authenticated BODY sample (114 flashes).
+- `.github/workflows/eumdac-linux-cpanel-build.yml` retrieves the official EUMDAC 4.0.0 Linux standalone package, validates it against the AlmaLinux 8 / glibc 2.28 baseline, bundles any required non-glibc libraries, and vendors it into the native runtime folder on this PR branch. This removes the host-Python dependency from EUMETSAT acquisition.
+- `cron/refresh-lightning-native-local.sh` uses that standalone client to authenticate, search collection `EO:EUM:DAT:0691`, download recent products, and invoke the native decoder. PHP `ZipArchive` extraction rejects absolute paths, traversal and symlink entries; a separate PHP publisher validates the JSON schema/count/freshness and atomically replaces `latest.json`.
+- `tools/mtg-lightning/extract_product_archives.php` and `publish_local.php` are tested by `tests/mtg-li-native-worker.test.php`, including malicious archive rejection and preservation of the last good cache when source coverage is stale.
+- The existing `public/api/weather-map-lightning.php` local-only switch remains false by default. The native worker is not production-scheduled and has not yet been exercised on the actual cPanel host.
 
 ## cPanel runtime and credential handling
 
 - H60B now has a Python-free acquisition and decoding path: cPanel needs the existing curl, Bash, gzip/zlib-compatible bundled runtime, and the native decoder. Its private environment file uses `HSAF_FTP_USER`, `HSAF_FTP_PASSWORD`, optional `HSAF_FTP_REMOTE_DIR`, and optional `GAUGEIQ_WEATHER_MAP_CACHE`. No secrets are committed or pasted into chat.
-- MTG-LI's native lightning decoder is already packaged, but its current acquisition wrapper still calls the EUMDAC 4 Python CLI. That wrapper cannot run on this account because Python is unavailable. The lightning acquisition path must be replaced with a Python-free EUMETSAT API client before this migration can be merged or deployed.
-- The legacy shared Python worker files remain reference implementations and CI test fixtures; they are not a valid cPanel deployment prerequisite for this account.
+- MTG-LI acquisition now uses the official EUMDAC 4.0.0 standalone Linux client, not a host Python installation. The EUMDAC binary and the native lightning decoder are separate packaged executables.
+- The older Python worker files remain reference implementations and CI regression fixtures only; neither native cPanel cron entrypoint requires Python.
 - Production root: `/home/bicheveb/GaugeIQ`; public document root: `/home/bicheveb/GaugeIQ/public`.
 - PHP CLI: `/opt/cpanel/ea-php84/root/usr/bin/php`.
 - Private config: `config/local.php`; storage remains outside `public/`.
-- The native H60B cron worker reads `config/observed-feeds.env`, outside the document root and excluded by `.gitignore`. Keep it private with restrictive permissions (600). It defaults to isolated staging at `storage/observed-feed-staging/h60b`; set `GAUGEIQ_OBSERVED_FEEDS_TARGET=live` only after parity and freshness validation. If `config/local.php` uses a custom `weather_map_cache.directory`, set `GAUGEIQ_WEATHER_MAP_CACHE` to the same absolute path.
-- The read-only cPanel diagnostic must not require Python for H60B. The complete observed-feed diagnostic and production cutover remain gated on the replacement MTG-LI acquisition client and real-host tests.
+- Both native cron workers read `config/observed-feeds.env`, outside the document root and excluded by `.gitignore`. Keep it private with restrictive permissions (600). They default to isolated staging at `storage/observed-feed-staging/h60b` and `storage/observed-feed-staging/lightning`; set `GAUGEIQ_OBSERVED_FEEDS_TARGET=live` only after parity and freshness validation. If `config/local.php` uses a custom `weather_map_cache.directory`, set `GAUGEIQ_WEATHER_MAP_CACHE` to the same absolute path.
+- The read-only cPanel diagnostic must verify both native executables, their shared-library dependencies, curl, PHP ZipArchive, and private credential presence. Production cutover remains gated on real-host acquisition, freshness and decoder parity tests.
 
 ## Runtime preparation
 
@@ -67,7 +68,7 @@ The H60B native runtime smoke and source-parity checks are CI/release gates; the
 
 ## Safe delivery sequence
 
-1. Add cPanel workers and isolated tests on this branch; do not alter production APIs or existing cron entries. The native H60B entrypoint is `cron/refresh-h60b-native-local.sh`. The existing MTG-LI entrypoint remains `cron/refresh-lightning-local.sh` until its Python-free acquisition replacement is complete.
+1. Add cPanel workers and isolated tests on this branch; do not alter production APIs or existing cron entries. The native entrypoints are `cron/refresh-h60b-native-local.sh` and `cron/refresh-lightning-native-local.sh`.
 2. Validate H60B acquisition, decode, binary header/timestamp, and source parity on cPanel. Publish to a staging subdirectory first.
 3. Validate MTG-LI EUMDAC search/download, BODY extraction, native decoder execution and JSON parity on cPanel. Publish to a staging subdirectory first.
 4. Promote each independently validated feed to its existing local cache path using atomic rename. H60B writes exact-time files into `storage/weather-map-cache/eumetsat/native/observations`; MTG-LI writes `storage/weather-map-cache/lightning/latest.json`. Continue GitHub fallback during observation.
@@ -76,7 +77,7 @@ The H60B native runtime smoke and source-parity checks are CI/release gates; the
 7. Only after the validation gates pass, add independent cPanel Cron UI entries. Invoke each worker through Bash and keep its log under the private GaugeIQ storage directory:
 
    - H60B command (only after native parity and host validation): `/bin/bash /home/bicheveb/GaugeIQ/cron/refresh-h60b-native-local.sh >> /home/bicheveb/GaugeIQ/storage/h60b-local-refresh.log 2>&1`
-   - MTG-LI command: `/bin/bash /home/bicheveb/GaugeIQ/cron/refresh-lightning-local.sh >> /home/bicheveb/GaugeIQ/storage/lightning-local-refresh.log 2>&1`
+   - MTG-LI command: `/bin/bash /home/bicheveb/GaugeIQ/cron/refresh-lightning-native-local.sh >> /home/bicheveb/GaugeIQ/storage/lightning-local-refresh.log 2>&1`
 
    Choose each schedule only after the real cPanel run establishes source update cadence and execution duration; do not copy or alter the existing EUMETSAT cloud-image :09/:39 schedule. No cron changes are required to review this development work.
 
