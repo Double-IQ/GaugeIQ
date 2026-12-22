@@ -65,6 +65,13 @@ jobs:
           This binary decodes a previously acquired native H60B NetCDF file.
           It does not yet acquire H-SAF FTP data.
           EOF
+      - name: Bundle the PROJ coordinate database
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s /usr/share/proj/proj.db
+          mkdir -p dist/proj-data
+          cp /usr/share/proj/proj.db dist/proj-data/proj.db
       - name: Verify native decoder against the reference exporter
         shell: bash
         run: |
