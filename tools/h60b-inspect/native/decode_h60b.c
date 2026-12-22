@@ -20,10 +20,12 @@ static int attr_double(int ncid, int varid, const char *name, double fallback, d
   if (nc_get_att_double(ncid, varid, name, out) == NC_NOERR) return 1;
   *out = fallback; return 0;
 }
-static int invalid_value(int ncid, int varid, const char *name, float v) {
-  float marker;
-  if (nc_get_att_float(ncid, varid, name, &marker) == NC_NOERR && v == marker) return 1;
-  return 0;
+static int invalid_value(float v, int has_fill, float fill, int has_missing, float missing) {
+  return (has_fill && v == fill) || (has_missing && v == missing);
+}
+static void read_markers(int ncid, int varid, int *hf, float *f, int *hm, float *m) {
+  *hf = nc_get_att_float(ncid, varid, "_FillValue", f) == NC_NOERR;
+  *hm = nc_get_att_float(ncid, varid, "missing_value", m) == NC_NOERR;
 }
 static int64_t observation_epoch(const char *name) {
   const char *p = name;
@@ -86,7 +88,14 @@ int main(int argc,char **argv) {
   if(!tr) fail("cannot create geostationary-to-WGS84 transform");
   PJ *norm=proj_normalize_for_visualization(ctx,tr); if(norm){proj_destroy(tr);tr=norm;}
   size_t wet=0;
-  for(size_t i=0;i<count;i++) if(isfinite(rr[i])&&!invalid_value(-1, -1, "", rr[i])&&rr[i]*scale+offset>=threshold&&isfinite(q[i])&&q[i]>=0) wet++;
+  for(size_t r=0;r<rows;r++) for(size_t col=0;col<cols;col++) {
+    size_t i=r*cols+col;
+    float rate=rr[i]*(float)scale+(float)offset;
+    if(!isfinite(rr[i])||invalid_value(rr[i],rrhf,rrf,rrhm,rrm)||!isfinite(rate)||rate<threshold||
+       !isfinite(q[i])||invalid_value(q[i],qhf,qf,qhm,qm)||q[i]<0) continue;
+    PJ_COORD in=proj_coord(nx[col]*height,ny[r]*height,0,0), o=proj_trans(tr,PJ_FWD,in);
+    if(isfinite(o.xy.x)&&isfinite(o.xy.y)&&fabs(o.xy.x)<=180&&fabs(o.xy.y)<=90) wet++;
+  }
   if(wet>UINT32_MAX) fail("too many wet pixels");
   char archive[PATH_MAX], latest[PATH_MAX], metadata[PATH_MAX], raw[PATH_MAX];
   char stamp[32]; time_t et=(time_t)epoch; struct tm tmv; gmtime_r(&et,&tmv); strftime(stamp,sizeof stamp,"%Y%m%dT%H%MZ",&tmv);
