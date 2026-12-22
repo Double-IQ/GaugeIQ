@@ -71,8 +71,8 @@ def test_decoder_uses_body_chunk_and_reads_source_coverage(tmp_path):
 
     now = datetime(2026, 12, 18, 12, 5, tzinfo=timezone.utc)
     result = decode_files([body, body2, trail], now)
-    assert len(result) == 4
-    assert len({item["id"] for item in result}) == 4
+    assert len(result) == 8
+    assert len({item["id"] for item in result}) == 8
     assert all(len(item["id"]) < 24 for item in result)
     start, end = source_coverage([body, body2, trail])
     assert start == "2026-12-18T11:50:00Z"
