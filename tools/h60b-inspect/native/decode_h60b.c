@@ -174,6 +174,7 @@ int main(int argc,char **argv) {
   fclose(m); if(rename(meta_tmp,metadata)) fail("atomic metadata publish failed");
   printf("Published %s: %u wet pixels\n",archive,n);
   nc_close(ncid); if(temp[0]) unlink(temp);
-  free(rr_markers.missing);free(q_markers.missing);\n  free(rr);free(q);free(nx);free(ny);free(projdef);proj_destroy(tr);proj_context_destroy(ctx);
+  free(rr_markers.missing);free(q_markers.missing);
+  free(rr);free(q);free(nx);free(ny);free(projdef);proj_destroy(tr);proj_context_destroy(ctx);
   return 0;
 }
