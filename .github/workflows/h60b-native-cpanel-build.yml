@@ -96,38 +96,3 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
-
-  vendor:
-    runs-on: ubuntu-latest
-    needs: build
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    permissions:
-      contents: write
-    steps:
-      - name: Check out the PR branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref }}
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
-          fetch-depth: 0
-      - name: Download native H60B runtime
-        uses: actions/download-artifact@v4
-        with:
-          name: gaugeiq-native-h60b-glibc228-x86_64
-          path: /tmp/gaugeiq-h60b-runtime
-      - name: Vendor runtime bundle
-        shell: bash
-        run: |
-          set -euo pipefail
-          target="tools/h60b-inspect/native/linux-x86_64"
-          mkdir -p "$target"
-          cp -a /tmp/gaugeiq-h60b-runtime/. "$target/"
-          git add "$target"
-          if git diff --cached --quiet; then
-            echo "Native H60B runtime is already current."
-          else
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -m "Vendor cPanel native H60B decoder runtime"
-            git push origin HEAD:"${{ github.event.pull_request.head.ref }}"
-          fi
