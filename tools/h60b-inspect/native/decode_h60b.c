@@ -106,10 +106,10 @@ int main(int argc,char **argv) {
   if(wet>UINT32_MAX) fail("too many wet pixels");
   char archive[PATH_MAX+128], archive_tmp[PATH_MAX+192], latest[PATH_MAX+128], metadata[PATH_MAX+128], raw[PATH_MAX+128];
   char stamp[32]; time_t et=(time_t)epoch; struct tm tmv; gmtime_r(&et,&tmv); strftime(stamp,sizeof stamp,"%Y%m%dT%H%MZ",&tmv);
-  snprintf(archive,sizeof archive,"%s/%s.h60b.gz",outdir,stamp);\n  snprintf(archive_tmp,sizeof archive_tmp,"%s.tmp.%ld",archive,(long)getpid());
-  char archive_tmp[PATH_MAX];
+  int archive_len=snprintf(archive,sizeof archive,"%s/%s.h60b.gz",outdir,stamp);
+  if(archive_len<0||(size_t)archive_len>=sizeof archive) fail("timestamped archive path is too long");
   int archive_tmp_len=snprintf(archive_tmp,sizeof archive_tmp,"%s.tmp.%ld",archive,(long)getpid());
-  if(archive_tmp_len<0||(size_t)archive_tmp_len>=sizeof archive_tmp) fail("timestamped archive path is too long");
+  if(archive_tmp_len<0||(size_t)archive_tmp_len>=sizeof archive_tmp) fail("temporary archive path is too long");
   snprintf(latest,sizeof latest,"%s/latest.h60b.gz",outdir);
   snprintf(metadata,sizeof metadata,"%s/latest.json",outdir);
   snprintf(raw,sizeof raw,"%s/.latest-%ld.bin",outdir,(long)getpid());
@@ -129,12 +129,14 @@ int main(int argc,char **argv) {
       if(fwrite(&rec,sizeof rec,1,bin)!=1) fail("record write failed");
     }
   }
-  if(fclose(bin)) fail("binary close failed");
+  if(fclose(bin)!=0) fail("binary close failed");
   gzFile gz=gzopen(archive_tmp,"wb6"); if(!gz) fail("cannot create temporary gzip archive");
   bin=fopen(raw,"rb"); if(!bin) fail("cannot reopen archive");
   char buf[1<<16]; size_t nr;
   while((nr=fread(buf,1,sizeof buf,bin))>0) if(gzwrite(gz,buf,(unsigned)nr)!=(int)nr) fail("gzip write failed");
-  fclose(bin); if(gzclose(gz)!=Z_OK) fail("gzip close failed"); unlink(raw);\n  if(rename(archive_tmp,archive)!=0) fail("atomic H60B observation archive publish failed");
+  if(ferror(bin)||fclose(bin)!=0) fail("temporary archive read failed");
+  if(gzclose(gz)!=Z_OK) fail("gzip close failed");
+  unlink(raw);
   if(rename(archive_tmp,archive)!=0) fail("atomic timestamped archive publish failed");
   char latest_tmp[PATH_MAX+192]; snprintf(latest_tmp,sizeof latest_tmp,"%s.tmp.%ld",latest,(long)getpid());
   FILE *a=fopen(archive,"rb"),*b=fopen(latest_tmp,"wb");
