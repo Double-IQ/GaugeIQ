@@ -43,7 +43,7 @@ try {
         $publishedSet = is_string($publishedSetContents) ? json_decode($publishedSetContents, true) : null;
         $publishedFrames = is_array($publishedSet['frames'] ?? null) ? $publishedSet['frames'] : [];
         $publishedCadence = (string)($publishedSet['cadence'] ?? '');
-        $expectedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly-fallback'], true) ? 4 : 0;
+        $expectedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly', 'approximately-hourly-fallback'], true) ? 4 : 0;
         $nativeNetcdfSet = is_array($publishedSet) &&
             ($publishedSet['rainfallSource'] ?? '') === 'H60B native NetCDF' &&
             (float)($publishedSet['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2;
@@ -339,7 +339,7 @@ try {
         $publishedSet = is_string($publishedSetContents) ? json_decode($publishedSetContents, true) : null;
         $publishedFrames = is_array($publishedSet['frames'] ?? null) ? $publishedSet['frames'] : [];
         $publishedCadence = (string)($publishedSet['cadence'] ?? '');
-        $expectedPublishedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly-fallback'], true) ? 4 : 0;
+        $expectedPublishedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly', 'approximately-hourly-fallback'], true) ? 4 : 0;
         if (!is_array($publishedSet) ||
             ($publishedSet['bounds'] ?? null) !== $regionBounds ||
             (int)($publishedSet['minZoom'] ?? 0) !== 2 ||
