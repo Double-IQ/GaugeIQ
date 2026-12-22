@@ -78,7 +78,7 @@ test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 1
 # Live mode must use the same configured cache root as PHP.
 GAUGEIQ_OBSERVED_FEEDS_TARGET=live GAUGEIQ_WEATHER_MAP_CACHE="$TEMP_ROOT/custom-cache" \
   bash "$ROOT/cron/refresh-h60b-native-local.sh"
-test -s "$TEMP_ROOT/custom-cache/eumetsat/native/observations/latest.h60b.gz"
+test -s "$TEMP_ROOT/custom-cache/native/observations/20261222T1200Z.h60b.gz"
 test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 2
 
 echo "PASS: native H60B cron wrapper, private credentials, unchanged-source skip, staging default, and explicit live cache."
