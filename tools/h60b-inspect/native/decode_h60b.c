@@ -96,7 +96,7 @@ int main(int argc,char **argv) {
   if(fwrite(MAGIC,1,8,bin)!=8||fwrite(&epoch,8,1,bin)!=1||fwrite(&n,4,1,bin)!=1) fail("header write failed");
   for(size_t r=0;r<rows;r++) for(size_t c=0;c<cols;c++) {
     size_t i=r*cols+c; float rate=rr[i]*scale+(float)offset;
-    if(!isfinite(rr[i])||!isfinite(rate)||rate<threshold||!isfinite(q[i])||q[i]<0||invalid_value(-1,-1,"",rr[i])) continue;
+    if(!isfinite(rr[i])||invalid_value(ncid,rrid,rr[i])||!isfinite(rate)||rate<threshold||!isfinite(q[i])||invalid_value(ncid,qid,q[i])||q[i]<0) continue;
     PJ_COORD in=proj_coord(nx[c]*height,ny[r]*height,0,0), o=proj_trans(tr,PJ_FWD,in);
     if(!isfinite(o.xy.x)||!isfinite(o.xy.y)||fabs(o.xy.x)>180||fabs(o.xy.y)>90) continue;
     record_t rec={(float)o.xy.y,(float)o.xy.x,rate,q[i]};
@@ -114,6 +114,6 @@ int main(int argc,char **argv) {
   fprintf(m,"{\n  \"source\": \"H-SAF H60B native NetCDF\",\n  \"observation_time\": \"%04d-%02d-%02dT%02d:%02d:00Z\",\n  \"threshold_mm_per_hour\": %.3f,\n  \"wet_pixel_count\": %u,\n  \"record_bytes\": 16,\n  \"rainfall_variable\": \"rr\",\n  \"quality_variable\": \"qind\",\n  \"rainfall_units\": \"mm/h\",\n  \"quality_units\": \"%%\",\n  \"binary_file\": \"latest.h60b.gz\",\n  \"observation_binary_file\": \"%s\",\n  \"binary_format\": \"GIQH60B1 | uint64_le unix_timestamp | uint32_le count | repeated float32_le latitude, longitude, rr_mm_h, qind_percent\"\n}\n",tmv.tm_year+1900,tmv.tm_mon+1,tmv.tm_mday,tmv.tm_hour,tmv.tm_min,threshold,n,stamp);
   fclose(m); if(rename(meta_tmp,metadata)) fail("atomic metadata publish failed");
   printf("Published %s: %u wet pixels\n",archive,n);
-  free(rr);free(q);free(nx);free(ny);free(projdef);proj_destroy(tr);proj_destroy(src);proj_destroy(dst);proj_context_destroy(ctx);
+  nc_close(ncid); if(temp[0]) unlink(temp);\n  free(rr);free(q);free(nx);free(ny);free(projdef);proj_destroy(tr);proj_destroy(src);proj_destroy(dst);proj_context_destroy(ctx);
   return 0;
 }
