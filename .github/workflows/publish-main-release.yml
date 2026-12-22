@@ -119,6 +119,8 @@ jobs:
           fi
           mkdir -p "$RUNTIME_DIR"
           gh run download "$RUN_ID" --name gaugeiq-native-h60b-glibc228-x86_64 --dir "$RUNTIME_DIR"
+          # GitHub artifact ZIPs do not reliably preserve executable mode bits.
+          chmod 0755 "$RUNTIME_DIR/bin/decode_h60b"
           test -x "$RUNTIME_DIR/bin/decode_h60b"
           test -s "$RUNTIME_DIR/proj-data/proj.db"
           test -d "$RUNTIME_DIR/lib"
