@@ -8,6 +8,8 @@ ROOT="$TEMP_ROOT/GaugeIQ"
 mkdir -p "$ROOT/cron" "$ROOT/config" "$ROOT/storage" "$ROOT/tools/h60b-inspect/native/linux-x86_64/bin" "$ROOT/tools/h60b-inspect/native/linux-x86_64/proj-data" "$TEMP_ROOT/mock-bin"
 cp "$SOURCE_ROOT/cron/refresh-h60b-native-local.sh" "$ROOT/cron/"
 cp "$SOURCE_ROOT/tools/h60b-inspect/native/decode_h60b.c" "$ROOT/tools/h60b-inspect/native/"
+mkdir -p "$ROOT/tools/h60b-inspect"
+cp "$SOURCE_ROOT/tools/h60b-inspect/validate_native_grid.php" "$ROOT/tools/h60b-inspect/"
 cat > "$ROOT/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b" <<'DECODER'
 #!/usr/bin/env bash
 set -euo pipefail
