@@ -69,7 +69,7 @@ FOUND=""
 for directory in "${CANDIDATES[@]}"; do
   if curl --silent --show-error --fail --ftp-pasv --list-only --netrc-file "$NETRC" \
       "ftp://$HOST$directory/" -o "$LISTING"; then
-    if grep -E '\\.nc\\.gz$' "$LISTING" >/dev/null; then
+    if grep -E '\.nc\.gz$' "$LISTING" >/dev/null; then
       FOUND="$directory"
       break
     fi
@@ -77,7 +77,7 @@ for directory in "${CANDIDATES[@]}"; do
 done
 [[ -n "$FOUND" ]] || fail "could not list an H60B current-month directory; set HSAF_FTP_REMOTE_DIR to the registered product path."
 
-LATEST="$(grep -E '\\.nc\\.gz$' "$LISTING" | sed 's#^.*/##' | LC_ALL=C sort | tail -n 1)"
+LATEST="$(grep -E '\.nc\.gz$' "$LISTING" | sed 's#^.*/##' | LC_ALL=C sort | tail -n 1)"
 [[ -n "$LATEST" ]] || fail "H-SAF FTP directory contained no .nc.gz observations."
 SOURCE_MARKER="$OUT/.latest-source"
 if [[ -r "$SOURCE_MARKER" ]] && [[ "$(cat "$SOURCE_MARKER")" = "$LATEST" ]] && [[ -s "$OUT/latest.h60b.gz" ]]; then
