@@ -9,9 +9,17 @@ $assert = static function (bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
 };
 
+$cloudRgbStart = strpos($source, '$fetchCloudSatellitePng = static function');
+$cloudRgbEnd = strpos($source, '$activeFrameTimesByRegion', $cloudRgbStart === false ? 0 : $cloudRgbStart);
+$cloudRgbSource = $cloudRgbStart !== false && $cloudRgbEnd !== false
+    ? substr($source, $cloudRgbStart, $cloudRgbEnd - $cloudRgbStart)
+    : '';
 $assert(
-    str_contains($source, '$requestSize = 1024;'),
-    'Natural Colour Enhanced cloud imagery must be requested at its native 1024px resolution.'
+    $cloudRgbSource !== '' &&
+    str_contains($cloudRgbSource, '$requestSize = 1024;') &&
+    str_contains($cloudRgbSource, "'width' => (string)$requestSize") &&
+    str_contains($cloudRgbSource, "'height' => (string)$requestSize"),
+    'Natural Colour Enhanced RGB must be requested at native 1024px resolution, not upscaled from 512px.'
 );
 $assert(
     str_contains($source, '$requestSize = 1024;') &&
