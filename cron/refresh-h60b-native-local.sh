@@ -82,7 +82,80 @@ for directory in "${CANDIDATES[@]}"; do
     fi
   fi
 done
-[[ -n "$FOUND" ]] || fail "could not list an H60B current-month directory; set HSAF_FTP_REMOTE_DIR to the registered product path."
+if [[ -z "$FOUND" && -z "$REMOTE_DIR" ]]; then
+  # Mirror the reference FTP discovery when the account exposes a non-standard tree.
+  ROOT_LIST="$WORK/root-list.txt"
+  if curl --silent --show-error --fail --ftp-pasv --list-only --netrc-file "$NETRC" "ftp://$HOST/" -o "$ROOT_LIST"; then
+    PARENTS=("/")
+    while IFS= read -r entry; do
+      name="${entry%/}"; name="${name##*/}"
+      case "${name,,}" in products|h60|h60b) PARENTS+=("/$name") ;; esac
+    done < "$ROOT_LIST"
+    for parent in "${PARENTS[@]}"; do
+      PARENT_LIST="$WORK/parent-list.txt"
+      if ! curl --silent --show-error --fail --ftp-pasv --list-only --netrc-file "$NETRC" "ftp://$HOST$parent/" -o "$PARENT_LIST"; then
+        continue
+      fi
+      while IFS= read -r entry; do
+        child_name="${entry%/}"; child_name="${child_name##*/}"
+        case "${child_name,,}" in
+          h60|h60b)
+            child="$parent"; [[ "$child" = "/" ]] || child="$child/"
+            child="$child$child_name"
+            CHILD_LIST="$WORK/child-list.txt"
+            if curl --silent --show-error --fail --ftp-pasv --list-only --netrc-file "$NETRC" "ftp://$HOST$child/" -o "$CHILD_LIST"; then
+              while IFS= read -r subentry; do
+                subname="${subentry%/}"; subname="${subname##*/}"
+                case "${subname,,}" in
+                  h60_cur_mon_data|h60b_cur_mon_data)
+                    candidate="$child/$subname"
+                    if curl --silent --show-error --fail --ftp-pasv --list-only --netrc-file "$NETRC" "ftp://$HOST$candidate/" -o "$LISTING" &&
+                       grep -E '\\.nc\\.gz
+
+LATEST="$(grep -E '\.nc\.gz$' "$LISTING" | sed 's#^.*/##' | LC_ALL=C sort | tail -n 1)"
+[[ -n "$LATEST" ]] || fail "H-SAF FTP directory contained no .nc.gz observations."
+if [[ "$LATEST" =~ _([0-9]{8})_([0-9]{4})_ ]]; then
+  OBSERVATION_STAMP="${BASH_REMATCH[1]}T${BASH_REMATCH[2]}Z"
+else
+  fail "H-SAF filename does not contain a valid UTC observation timestamp."
+fi
+ARCHIVE="$OUT/$OBSERVATION_STAMP.h60b.gz"
+SOURCE_MARKER="$OUT/.latest-source"
+if [[ -r "$SOURCE_MARKER" ]] && [[ "$(cat "$SOURCE_MARKER")" = "$LATEST" ]] &&
+   "$PHP_BIN" "$ROOT/tools/h60b-inspect/validate_native_grid.php" "$ARCHIVE" "$LATEST" >/dev/null 2>&1; then
+  echo "H60B source unchanged and local archive verified ($LATEST); no download required."
+  exit 0
+fi
+
+DOWNLOAD="$WORK/$LATEST"
+curl --silent --show-error --fail --ftp-pasv --retry 2 --retry-delay 5 \
+  --netrc-file "$NETRC" "ftp://$HOST$FOUND/$LATEST" -o "$DOWNLOAD"
+[[ -s "$DOWNLOAD" ]] || fail "downloaded H60B product is empty."
+"$DECODER" "$DOWNLOAD" "$OUT" 0.2
+"$PHP_BIN" "$ROOT/tools/h60b-inspect/validate_native_grid.php" "$ARCHIVE" "$LATEST"
+
+printf '%s\n' "$LATEST" > "$WORK/latest-source"
+mv -f "$WORK/latest-source" "$SOURCE_MARKER"
+
+find "$OUT" -maxdepth 1 -type f -name '????????T????Z.h60b.gz' -printf '%f\n' \
+  | LC_ALL=C sort -r | tail -n +21 | while IFS= read -r old; do rm -f -- "$OUT/$old"; done
+
+echo "H60B native refresh complete: $LATEST -> $OUT"
+ "$LISTING" >/dev/null; then
+                      FOUND="$candidate"
+                      break 3
+                    fi
+                    ;;
+                esac
+              done < "$CHILD_LIST"
+            fi
+            ;;
+        esac
+      done < "$PARENT_LIST"
+    done
+  fi
+fi
+[[ -n "$FOUND" ]] || fail "could not discover an H60B current-month directory; set HSAF_FTP_REMOTE_DIR to the registered product path."
 
 LATEST="$(grep -E '\.nc\.gz$' "$LISTING" | sed 's#^.*/##' | LC_ALL=C sort | tail -n 1)"
 [[ -n "$LATEST" ]] || fail "H-SAF FTP directory contained no .nc.gz observations."
