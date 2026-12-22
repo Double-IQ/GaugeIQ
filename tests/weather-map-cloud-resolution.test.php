@@ -9,14 +9,22 @@ $assert = static function (bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
 };
 
+$cloudRgbStart = strpos($source, '$fetchCloudSatellitePng = static function');
+$cloudRgbEnd = strpos($source, '$activeFrameTimesByRegion', $cloudRgbStart === false ? 0 : $cloudRgbStart);
+$cloudRgbSource = $cloudRgbStart !== false && $cloudRgbEnd !== false
+    ? substr($source, $cloudRgbStart, $cloudRgbEnd - $cloudRgbStart)
+    : '';
 $assert(
-    str_contains($source, '$requestSize = 512;'),
-    'Natural Colour Enhanced cloud imagery must be requested at 512px to avoid the observed 1024px WMS timeout.'
+    $cloudRgbSource !== '' &&
+    str_contains($cloudRgbSource, '$requestSize = 1024;') &&
+    str_contains($cloudRgbSource, "'width' => (string)$requestSize") &&
+    str_contains($cloudRgbSource, "'height' => (string)$requestSize"),
+    'Natural Colour Enhanced RGB must be requested at native 1024px resolution, not upscaled from 512px.'
 );
 $assert(
-    str_contains($source, 'imagecopyresampled($resampled, $satellite') &&
-    str_contains($source, '$requestSize = 512;'),
-    'The 512px Natural Colour image must be resampled to align with the 1024px cloud mask.'
+    str_contains($source, '$requestSize = 1024;') &&
+    str_contains($source, '$expectedTilePixels = $variable === \'cloud_cover\' ? 1024 : 512;'),
+    'Cloud imagery must be acquired and published at native 1024px resolution.'
 );
 $assert(
     str_contains($source, '$expectedTilePixels = $variable === \'cloud_cover\' ? 1024 : 512;'),
