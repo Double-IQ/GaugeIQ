@@ -31,12 +31,12 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 ## cPanel runtime and credential handling
 
 - H60B now has a Python-free acquisition and decoding path: cPanel needs the existing curl, Bash and PHP CLI with zlib; the decoder's zlib and PROJ shared libraries plus PROJ database are bundled in the native runtime. Its private environment file uses `HSAF_FTP_USER`, `HSAF_FTP_PASSWORD`, optional `HSAF_FTP_REMOTE_DIR`, and optional `GAUGEIQ_WEATHER_MAP_CACHE`. No secrets are committed or pasted into chat.
-- MTG-LI acquisition now uses the official EUMDAC 4.0.0 standalone Linux client, not a host Python installation. The EUMDAC binary and the native lightning decoder are separate packaged executables.
+- MTG-LI acquisition now uses the official EUMDAC 4.0.0 standalone Linux client, not a host Python installation. The EUMDAC binary and the native lightning decoder are separate packaged executables. EUMDAC 4.0/API v2 reads `EUMDAC_USER` and `EUMDAC_PW` as the EUMETSAT Data Store User Portal username and password; these are not the legacy API consumer key and consumer secret.
 - The older Python worker files remain reference implementations and CI regression fixtures only; neither native cPanel cron entrypoint requires Python.
 - Production root: `/home/bicheveb/GaugeIQ`; public document root: `/home/bicheveb/GaugeIQ/public`.
 - PHP CLI: `/opt/cpanel/ea-php84/root/usr/bin/php`.
 - Private config: `config/local.php`; storage remains outside `public/`.
-- Both native cron workers read `config/observed-feeds.env`, outside the document root and excluded by `.gitignore`. Keep it private with restrictive permissions (600). They default to isolated staging at `storage/observed-feed-staging/h60b` and `storage/observed-feed-staging/lightning`; set `GAUGEIQ_OBSERVED_FEEDS_TARGET=live` only after parity and freshness validation. If `config/local.php` uses a custom `weather_map_cache.directory`, set `GAUGEIQ_WEATHER_MAP_CACHE` to the same absolute path.
+- Both native cron workers read `config/observed-feeds.env`, outside the document root and excluded by `.gitignore`. Keep it private with restrictive permissions (600). Both workers now publish to their live PHP cache paths by default, after validating each downloaded and decoded payload. Set `GAUGEIQ_OBSERVED_FEEDS_TARGET=staging` when deliberately isolating a host test. Keep the existing GitHub fallback and both `observed_feeds.*.local_only` switches false until real cPanel acquisition, freshness, and decoder parity have been verified. If `config/local.php` uses a custom `weather_map_cache.directory`, set `GAUGEIQ_WEATHER_MAP_CACHE` to the same absolute path.
 - The read-only cPanel diagnostic must verify both native executables, their shared-library dependencies, curl, PHP ZipArchive, and private credential presence. Production cutover remains gated on real-host acquisition, freshness and decoder parity tests.
 
 ## Runtime preparation
