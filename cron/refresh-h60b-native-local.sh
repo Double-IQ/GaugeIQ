@@ -41,6 +41,10 @@ fi
 WORK="$(mktemp -d "$ROOT/storage/.h60b-refresh.XXXXXX")"
 NETRC="$WORK/netrc"
 trap 'rm -rf "$WORK"' EXIT
+
+if [[ "$HSAF_FTP_USER$HSAF_FTP_PASSWORD" == *$'\n'* || "$HSAF_FTP_USER$HSAF_FTP_PASSWORD" == *$'\r'* ]]; then
+  fail "H-SAF credentials must not contain newline characters."
+fi
 netrc_quote() {
   local value="$1"
   value="${value//\\/\\\\}"
@@ -78,7 +82,7 @@ done
 [[ -n "$FOUND" ]] || fail "could not list an H60B current-month directory; set HSAF_FTP_REMOTE_DIR to the registered product path."
 
 LATEST="$(grep -E '\.nc\.gz$' "$LISTING" | sed 's#^.*/##' | LC_ALL=C sort | tail -n 1)"
-[[ -n "$LATEST" ]] || fail "H-SAF FTP directory contained no .nc.gz observations."
+[[ -n "$LATEST" && "$LATEST" != */* ]] || fail "H-SAF FTP directory contained no valid .nc.gz observation filename."
 SOURCE_MARKER="$OUT/.latest-source"
 if [[ -r "$SOURCE_MARKER" ]] && [[ "$(cat "$SOURCE_MARKER")" = "$LATEST" ]] && [[ -s "$OUT/latest.h60b.gz" ]]; then
   echo "H60B source unchanged ($LATEST); no download required."
