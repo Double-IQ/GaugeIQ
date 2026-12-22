@@ -41,30 +41,38 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 
 ## Runtime preparation
 
-The H60B native worker is designed for this account's cPanel constraints: it does not need Python or Terminal access. Its requirements are the host's Bash, curl, flock, and the bundled Linux x86_64 decoder runtime. The runtime is packaged with the normal GaugeIQ release.
+Both native workers are designed for this account's cPanel constraints: neither requires a host Python installation or interactive Terminal access.
 
-The MTG-LI acquisition wrapper is still based on EUMDAC's Python CLI. It is not deployable on this account yet. Do not create a Python application, add a Python cron job, or switch lightning to local-only. The native lightning decoder itself is already packaged; only product acquisition, archive extraction and orchestration need a Python-free replacement.
+Required host capabilities:
+- Bash, curl, flock, date and standard file utilities.
+- PHP 8.4 CLI with the ZipArchive extension for safe MTG-LI ZIP extraction and cache publication.
+- Linux x86_64 with glibc 2.28 or newer for the bundled H60B decoder, EUMDAC standalone client and existing MTG-LI decoder.
+- Writable private GaugeIQ storage outside the public document root.
 
-The private file `config/observed-feeds.env` is outside the public document root and excluded from Git. For H60B it needs these shell assignments:
+The private file `config/observed-feeds.env` is outside the public document root and excluded from Git. It contains only these private assignments:
 
 ```sh
 HSAF_FTP_USER='...'
 HSAF_FTP_PASSWORD='...'
-# Optional if the registered account uses a different product path:
+EUMDAC_USER='...'
+EUMDAC_PW='...'
+# Optional if the registered H-SAF account uses a different product path:
 # HSAF_FTP_REMOTE_DIR='/products/h60B/h60_cur_mon_data'
 # Optional only when config/local.php uses a custom weather_map_cache.directory:
 # GAUGEIQ_WEATHER_MAP_CACHE='/home/bicheveb/custom-weather-cache'
+# Optional if the host's PHP 8.4 CLI is installed elsewhere:
+# GAUGEIQ_PHP_BIN='/opt/cpanel/ea-php84/root/usr/bin/php'
 ```
 
-Create the file privately with restrictive permissions (600). Never commit real values or send credentials in chat. The native worker uses a temporary private netrc file for curl authentication and removes it when the worker exits.
+Create the file privately with restrictive permissions (600). Never commit real values or send credentials in chat. The H60B worker creates a temporary private netrc file for curl authentication and removes it when the worker exits. The MTG-LI worker stores EUMDAC's authentication state under private `storage/observed-feed-state/eumdac`.
 
-After a normal GaugeIQ release containing the native H60B runtime is installed, the diagnostic can be run through a temporary cPanel Cron UI entry:
+After a normal GaugeIQ release containing both native runtimes is installed, the diagnostic can be run through a temporary cPanel Cron UI entry:
 
 ```sh
 /bin/bash /home/bicheveb/GaugeIQ/tools/observed-feeds/check-cpanel-runtime.sh >> /home/bicheveb/GaugeIQ/storage/observed-feed-runtime-check.log 2>&1
 ```
 
-The H60B native runtime smoke and source-parity checks are CI/release gates; the actual cPanel host still needs an isolated staging run before production scheduling.
+The real cPanel host still needs isolated staging runs against the registered H-SAF and EUMETSAT accounts before either worker is production-scheduled. Do not create a Python application or add a cron entry during this validation.
 
 ## Safe delivery sequence
 
@@ -86,7 +94,7 @@ The H60B native runtime smoke and source-parity checks are CI/release gates; the
 Rollback must remain independent for H60B and MTG-LI; a problem in one feed must not require reverting the other.
 
 1. In `config/local.php`, set only the affected feed's `observed_feeds.<feed>.local_only` value back to `false` (`h60b` or `lightning`). This restores that feed's existing GitHub-backed fallback without changing the other feed's mode.
-2. If the local worker itself is failing repeatedly, disable only its corresponding cPanel Cron UI entry. Do not remove the private environment file, virtual environment, local cache, or diagnostic output during incident triage.
+2. If the local worker itself is failing repeatedly, disable only its corresponding cPanel Cron UI entry. Do not remove the private environment file, EUMDAC authentication state, local cache, or diagnostic output during incident triage.
 3. Confirm the affected public API/prefetch path is again serving the existing fallback and check its feed freshness/status before considering the rollback complete.
 4. Keep the GitHub publisher workflow enabled until the relevant local feed has passed its agreed observation period. If that workflow has already been retired, restore its schedule before relying on GitHub fallback.
 5. Preserve the last local payload and cron logs for diagnosis. Do not delete cache contents as part of rollback; cleanup is a separate, deliberate maintenance action.
