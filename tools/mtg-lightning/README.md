@@ -12,7 +12,7 @@ This folder contains the deterministic NetCDF decoder for GaugeIQ's observed-lig
 - Optional fields: `flash_id`, `radiance`, `number_of_events`, `number_of_groups`, `flash_duration`.
 - `flash_time` is UTC seconds since 2000-01-01.
 - Coordinates use the NetCDF scale/offset metadata; netCDF4 auto-scaling is deliberately enabled.
-- Output is compact JSON restricted to the latest 30 minutes, including the actual product coverage start/end timestamps.
+- Output is compact JSON restricted to the latest 60 minutes, including the actual product coverage start/end timestamps.
 - The decoder filters BODY entries by filename when BODY and TRAIL files are both present.
 
 EUMETSAT's L2 flash coordinates are geodetic positions represented by weighted averages of contributing event positions. GaugeIQ treats them as observed detection positions and does not substitute forecast/model lightning.
@@ -30,12 +30,12 @@ python tools/mtg-lightning/decode_lightning.py --input-dir ./sample --output ./l
 `decode_lightning.c` is an experimental NetCDF-C implementation intended for the GaugeIQ cPanel host, where PHP subprocess functions and compiler/development packages are unavailable. It is built and tested separately from the production publisher.
 
 - It accepts the same already-downloaded NetCDF input directory and CLI arguments as the Python reference decoder.
-- It preserves the compact JSON schema, 30-minute window, South African publish bounds, BODY/root-dimension handling, scale/offset decoding, fill masking, flash IDs and BLAKE2s source IDs.
+- It preserves the compact JSON schema, 60-minute window, South African publish bounds, BODY/root-dimension handling, scale/offset decoding, fill masking, flash IDs and BLAKE2s source IDs.
 - The isolated `.github/workflows/mtg-li-native-validation.yml` workflow compiles with strict warnings and compares native output with the Python reference decoder using generated NetCDF fixtures (6 tests passing).
 - The authenticated real-product check downloads an actual EUMETSAT BODY product and compares the complete JSON payload. The native decoder matched the Python reference exactly for a 114-flash sample, including IDs, coordinates, radiance, ordering and millisecond timestamps.
 - `.github/workflows/mtg-li-native-cpanel-build.yml` builds an x86_64 runtime on AlmaLinux 8 (glibc 2.28 baseline), bundles non-glibc dependencies and passes an isolated runtime smoke test. The packaged artifact is approximately 5.6 MB; its highest required GLIBC symbol is `GLIBC_2.2.5`.
 - The exact packaged artifact was also run against the downloaded real BODY sample with its bundled libraries and no `LD_LIBRARY_PATH`; its complete JSON output matched the Python reference exactly (114 flashes).
-- The native decoder is used by the native cPanel worker described below. The packaged runtime has not yet been run on the actual cPanel account; host ABI/runtime compatibility and real authenticated acquisition remain deployment gates.
+- The native decoder is used by the native cPanel worker described below. Both the Python reference and native C decoder use the same rolling 60-minute detection window. The packaged runtime has not yet been run on the actual cPanel account; host ABI/runtime compatibility and real authenticated acquisition remain deployment gates.
 
 ## Acquisition and publishing
 
