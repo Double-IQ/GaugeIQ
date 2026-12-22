@@ -26,6 +26,11 @@ $assert(
     'Lightning API must expose an explicit local-only cutover switch.'
 );
 $assert(
+    str_contains($source, '$localCoverageIsFresh ? $localPayload : null') &&
+    str_contains($source, 'Prefer a fresh cPanel-published observation'),
+    'A fresh cPanel MTG-LI payload must be preferred for its full source-coverage window, not only 120 seconds after file modification.'
+);
+$assert(
     str_contains($source, 'if ($payload === null && $localOnly)') &&
     str_contains($source, 'The local observed lightning feed is not available yet.'),
     'Local-only mode must fail closed when the cPanel cache is missing instead of falling back to GitHub.'
