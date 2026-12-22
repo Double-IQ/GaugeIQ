@@ -164,6 +164,20 @@ The WVI is rounded to one decimal place and limited to the 0–10 range. Missing
 
 The contributing-signal list is visible directly in the card. It omits signals at or below their configured trigger and displays only the positive excess, without exposing the raw cumulative movement or trigger values.
 
+## Observed satellite precipitation and lightning feeds
+
+GaugeIQ keeps Satellite View cloud imagery separate from its observed precipitation and lightning feeds.
+
+- **Satellite View:** EUMETSAT cloud imagery continues on the existing cPanel prefetch schedule. The cPanel-native observed-feed workers do not replace or reschedule this imagery pipeline.
+- **H60B precipitation:** `cron/refresh-h60b-native-local.sh` uses the host's curl client for authenticated H-SAF FTP acquisition, then runs the bundled native NetCDF/PROJ decoder to publish exact-time `GIQH60B1` archives. The AlmaLinux 8 / glibc 2.28 runtime includes its non-glibc shared libraries and `proj-data/proj.db`, so geolocation does not rely on a host PROJ installation. The worker retains 20 observations and defaults to isolated staging.
+- **MTG-LI lightning:** `cron/refresh-lightning-native-local.sh` uses the official EUMDAC 4 standalone Linux client (no host Python), safely extracts BODY NetCDF archives through PHP ZipArchive, runs the already-packaged native lightning decoder and atomically publishes validated JSON. The standalone EUMDAC runtime is packaged separately from the decoder.
+- H60B's native build and vendor workflow is `.github/workflows/h60b-native-cpanel-build.yml`. The native cron wrapper has an isolated mock-FTP test. The existing MTG-LI decoder remains a separate, already-built native executable.
+- Each worker has an independent kernel-managed `flock` lock, automatically released after process termination. Publication uses temporary files and atomic replacement so a failed refresh does not replace the last known-good payload.
+- Both PHP consumers have explicit local-only switches: `observed_feeds.h60b.local_only` and `observed_feeds.lightning.local_only`. They default to `false`; GitHub-backed fallback remains active until real cPanel parity, freshness and stability checks are complete. Do not enable either switch early.
+- The workers are **not yet production-scheduled**. The H60B native worker defaults to isolated `storage/observed-feed-staging/h60b`; writing into the live PHP cache requires explicitly setting `GAUGEIQ_OBSERVED_FEEDS_TARGET=live`. Do not add cron entries or disable the existing GitHub publishers until both pipelines pass the migration guide's validation sequence.
+
+See [the cPanel-native observed-feed migration guide](docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md) for private credential setup, dependencies, worker commands, validation and cutover requirements.
+
 ## Project status
 
 Foundation, Web Push delivery, SQLite/MySQL database support, first-run installation, humidity monitoring, wind speed monitoring, wind direction monitoring, configurable alert rules, cooldowns, alert-event storage, and the initial mobile alert settings screen are implemented. The dashboard includes a unified historical-plus-live timeline, recent alert history, light/dark/follow-device appearance controls, scheduled monitoring health information, and release update notifications. Production releases are packaged with Composer dependencies bundled.

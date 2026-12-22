@@ -1,4 +1,8 @@
 name: Native MTG-LI Decoder Validation
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 # Keeps the native C decoder isolated from the production EUMDAC publisher.
 
 on:

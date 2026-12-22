@@ -1,0 +1,125 @@
+name: cPanel observed-feed worker tests
+# Final PR verification: validate both Python-free workers, archive CRC handling, and release packaging on the final branch head.
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+on:
+  pull_request:
+    paths:
+      - "cron/refresh-h60b-native-local.sh"
+      - "cron/refresh-lightning-native-local.sh"
+      - "tools/observed-feeds/test-lightning-native-cron.sh"
+      - "tools/mtg-lightning/extract_product_archives.php"
+      - "tools/mtg-lightning/publish_local.php"
+      - "tests/mtg-li-native-worker.test.php"
+      - ".github/workflows/eumdac-linux-cpanel-build.yml"
+      - "tools/observed-feeds/test-h60b-native-cron.sh"
+      - "tools/h60b-inspect/native/**"
+      - "tools/h60b-inspect/test_native_h60b_parity.py"
+      - "tools/h60b-inspect/validate_native_grid.php"
+      - "tests/h60b-native-validator.test.php"
+      - ".github/workflows/h60b-native-cpanel-build.yml"
+      - "tools/h60b-inspect/refresh_h60b_local.py"
+      - "tools/h60b-inspect/test_refresh_h60b_local.py"
+      - "tools/mtg-lightning/refresh_lightning_local.py"
+      - "tools/observed-feeds/check-cpanel-runtime.sh"
+      - ".github/workflows/cpanel-observed-feed-tests.yml"
+      - ".github/workflows/publish-main-release.yml"
+      - ".github/workflows/release.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/h60b-inspect/refresh_h60b_local.py"
+      - "tools/h60b-inspect/test_refresh_h60b_local.py"
+      - "tools/mtg-lightning/refresh_lightning_local.py"
+      - "tools/observed-feeds/check-cpanel-runtime.sh"
+      - ".github/workflows/cpanel-observed-feed-tests.yml"
+      - ".github/workflows/publish-main-release.yml"
+      - ".github/workflows/release.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  observed-feed-workers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install CI-only reference decoder dependencies
+        run: python -m pip install --disable-pip-version-check numpy netCDF4 pyproj eumdac==4.0.0
+      - name: Validate Python and shell syntax
+        run: |
+          python -m py_compile \
+            tools/h60b-inspect/refresh_h60b_local.py \
+            tools/mtg-lightning/refresh_lightning_local.py
+          bash -n cron/refresh-h60b-native-local.sh
+          bash -n cron/refresh-lightning-native-local.sh
+          bash -n tools/observed-feeds/test-lightning-native-cron.sh
+          bash tools/observed-feeds/test-lightning-native-cron.sh
+          bash -n tools/observed-feeds/test-h60b-native-cron.sh
+          bash tools/observed-feeds/test-h60b-native-cron.sh
+          bash -n tools/observed-feeds/check-cpanel-runtime.sh
+          bash -n tools/mtg-lightning/native/linux-x86_64/verify-runtime.sh
+      - name: Run isolated H60B publication tests
+        run: |
+          cd tools/h60b-inspect
+          python -m unittest -v test_refresh_h60b_local.py
+      - name: Set up PHP for native worker tests
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: zip
+      - name: Lint and test native MTG-LI PHP helpers
+        run: |
+          php -l tools/mtg-lightning/extract_product_archives.php
+          php -l tools/mtg-lightning/publish_local.php
+          php -l tests/mtg-li-native-worker.test.php
+          php tests/mtg-li-native-worker.test.php
+          php -l tools/h60b-inspect/validate_native_grid.php
+          php -l tests/h60b-native-validator.test.php
+          php tests/h60b-native-validator.test.php
+      - name: Run native H60B decoder parity test when the runtime is vendored
+        run: |
+          if [ -x tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b ]; then
+            python tools/h60b-inspect/test_native_h60b_parity.py
+          else
+            echo "Native runtime is produced by the dedicated AlmaLinux build workflow; parity runs after it is vendored."
+          fi
+      - name: Run isolated MTG-LI archive safety tests
+        run: |
+          cd tools/mtg-lightning
+          python -m unittest -v test_refresh_lightning_local.py
+      - name: Verify observed-feed runtime files survive release packaging
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE="$RUNNER_TEMP/gaugeiq-release-package"
+          mkdir -p "$PACKAGE"
+          rsync -a \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='config/local.php' \
+            --exclude='config/installed.lock' \
+            --exclude='storage/*' \
+            --exclude='*.log' \
+            --exclude='tools/h60b-inspect/*.py' \
+            --exclude='tools/mtg-lightning/*.py' \
+            ./ "$PACKAGE/"
+          test -f "$PACKAGE/tools/observed-feeds/check-cpanel-runtime.sh"
+          test -f "$PACKAGE/cron/refresh-h60b-native-local.sh"
+          test -f "$PACKAGE/cron/refresh-lightning-native-local.sh"
+          test -z "$(find "$PACKAGE/tools/h60b-inspect" -maxdepth 1 -type f -name "*.py" -print -quit)"
+          test -z "$(find "$PACKAGE/tools/mtg-lightning" -maxdepth 1 -type f -name "*.py" -print -quit)"
+          test -f "$PACKAGE/tools/mtg-lightning/extract_product_archives.php"
+          test -f "$PACKAGE/tools/mtg-lightning/publish_local.php"
+          test -f "$PACKAGE/tools/h60b-inspect/native/decode_h60b.c"
+          test -f "$PACKAGE/tools/h60b-inspect/validate_native_grid.php"
+          if [ -x "$PACKAGE/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b" ]; then test -s "$PACKAGE/tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db"; fi
+          test -f "$PACKAGE/tools/mtg-lightning/native/linux-x86_64/verify-runtime.sh"
+          test -x "$PACKAGE/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
+          echo "PASS: cPanel diagnostics and both observed-feed workers are present in the release package."

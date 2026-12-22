@@ -7,7 +7,7 @@ declare(strict_types=1);
  */
 final class H60BNativeGridArchive
 {
-    public static function pathForObservation(string $time, string $cacheRoot, string $token = ''): ?string
+    public static function pathForObservation(string $time, string $cacheRoot, string $token = '', bool $localOnly = false): ?string
     {
         $date = DateTimeImmutable::createFromFormat(
             '!Y-m-d\\TH:i:s\\Z',
@@ -26,6 +26,12 @@ final class H60BNativeGridArchive
         $path = $directory . '/' . $filename;
         if (self::matchesObservation($path, $date->getTimestamp())) {
             return $path;
+        }
+
+        // Once local-only mode is enabled, a missing exact-time grid is unavailable;
+        // never silently reintroduce a GitHub runtime dependency.
+        if ($localOnly) {
+            return null;
         }
 
         require_once __DIR__ . '/GitHubH60BDataDownloader.php';
@@ -80,7 +86,7 @@ final class H60BNativeGridArchive
         try {
             $header = '';
             while (strlen($header) < 20 && !gzeof($stream)) {
-                $chunk = gzread($stream, 20 - strlen($header));
+                $chunk = @gzread($stream, 20 - strlen($header));
                 if (!is_string($chunk) || $chunk === '') {
                     break;
                 }
@@ -90,8 +96,25 @@ final class H60BNativeGridArchive
                 return false;
             }
             $values = unpack('Ptimestamp/Vcount', substr($header, 8));
-            return (int)($values['timestamp'] ?? 0) === $expectedTimestamp &&
-                (int)($values['count'] ?? -1) >= 0;
+            $timestamp = (int)($values['timestamp'] ?? 0);
+            $count = (int)($values['count'] ?? -1);
+            if ($timestamp !== $expectedTimestamp || $count < 0 || $count > 20000000) {
+                return false;
+            }
+
+            // Validate every record, not just the header. Reading through EOF
+            // also makes zlib verify the gzip trailer/CRC before this archive
+            // can be treated as a usable local observation.
+            $remaining = $count * 16;
+            while ($remaining > 0) {
+                $chunk = @gzread($stream, min(65536, $remaining));
+                if (!is_string($chunk) || $chunk === '') {
+                    return false;
+                }
+                $remaining -= strlen($chunk);
+            }
+            $extra = @gzread($stream, 1);
+            return $extra === '' && gzeof($stream);
         } finally {
             gzclose($stream);
         }

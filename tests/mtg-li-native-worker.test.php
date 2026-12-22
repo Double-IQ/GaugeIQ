@@ -1,0 +1,90 @@
+<?php
+declare(strict_types=1);
+
+$root = dirname(__DIR__);
+$extractor = $root . '/tools/mtg-lightning/extract_product_archives.php';
+$publisher = $root . '/tools/mtg-lightning/publish_local.php';
+if (!class_exists(ZipArchive::class)) {
+    fwrite(STDERR, "ZipArchive extension unavailable in test runtime.\n");
+    exit(1);
+}
+$temp = sys_get_temp_dir() . '/gaugeiq-mtg-native-test-' . bin2hex(random_bytes(5));
+$downloads = $temp . '/downloads';
+$extracted = $temp . '/extracted';
+$cache = $temp . '/cache';
+mkdir($downloads, 0700, true);
+
+function runPhpScript(string $script, array $arguments): array
+{
+    $command = escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg($script);
+    foreach ($arguments as $argument) {
+        $command .= ' ' . escapeshellarg($argument);
+    }
+    exec($command . ' 2>&1', $output, $status);
+    return [$status, implode("\n", $output)];
+}
+
+try {
+    $validZip = $downloads . '/valid.zip';
+    $zip = new ZipArchive();
+    if ($zip->open($validZip, ZipArchive::CREATE) !== true) {
+        throw new RuntimeException('Could not create valid ZIP fixture.');
+    }
+    $zip->addFromString('BODY/chunk-BODY.nc', 'netcdf-fixture');
+    $zip->addFromString('TRAIL/summary.nc', 'summary-fixture');
+    $zip->close();
+
+    [$status, $output] = runPhpScript($extractor, [$downloads, $extracted]);
+    if ($status !== 0 || !is_file($extracted . '/BODY/chunk-BODY.nc')) {
+        throw new RuntimeException("Valid product archive extraction failed: $output");
+    }
+
+    $unsafeDownloads = $temp . '/unsafe-downloads';
+    mkdir($unsafeDownloads, 0700, true);
+    $unsafeZip = new ZipArchive();
+    if ($unsafeZip->open($unsafeDownloads . '/unsafe.zip', ZipArchive::CREATE) !== true) {
+        throw new RuntimeException('Could not create unsafe ZIP fixture.');
+    }
+    $unsafeZip->addFromString('../outside.txt', 'must-not-escape');
+    $unsafeZip->close();
+    [$unsafeStatus] = runPhpScript($extractor, [$unsafeDownloads, $temp . '/unsafe-extracted']);
+    if ($unsafeStatus === 0 || is_file($temp . '/outside.txt')) {
+        throw new RuntimeException('Path traversal archive was not rejected safely.');
+    }
+
+    $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+    $validPayload = [
+        'schema_version' => 1,
+        'generated_at' => $now->format('Y-m-d\TH:i:s\Z'),
+        'source_coverage_start' => $now->modify('-10 minutes')->format('Y-m-d\TH:i:s\Z'),
+        'source_coverage_end' => $now->modify('-5 minutes')->format('Y-m-d\TH:i:s\Z'),
+        'count' => 1,
+        'detections' => [['id' => 'fixture-flash']],
+    ];
+    $staged = $temp . '/latest.json';
+    file_put_contents($staged, json_encode($validPayload, JSON_THROW_ON_ERROR));
+    [$status, $output] = runPhpScript($publisher, [$staged, $cache]);
+    if ($status !== 0 || !is_file($cache . '/latest.json')) {
+        throw new RuntimeException("Valid lightning payload publication failed: $output");
+    }
+    $publishedBefore = file_get_contents($cache . '/latest.json');
+
+    $stalePayload = $validPayload;
+    $stalePayload['source_coverage_end'] = $now->modify('-60 minutes')->format('Y-m-d\TH:i:s\Z');
+    file_put_contents($staged, json_encode($stalePayload, JSON_THROW_ON_ERROR));
+    [$staleStatus] = runPhpScript($publisher, [$staged, $cache]);
+    if ($staleStatus === 0 || file_get_contents($cache . '/latest.json') !== $publishedBefore) {
+        throw new RuntimeException('Stale lightning data replaced the last known-good cache.');
+    }
+
+    echo "PASS: safe ZIP extraction, traversal rejection, fresh payload publication and stale-cache preservation.\n";
+} finally {
+    $iterator = new RecursiveIteratorIterator(
+        new RecursiveDirectoryIterator($temp, FilesystemIterator::SKIP_DOTS),
+        RecursiveIteratorIterator::CHILD_FIRST
+    );
+    foreach ($iterator as $item) {
+        $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+    }
+    rmdir($temp);
+}

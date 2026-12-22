@@ -44,6 +44,15 @@ return [
         'specific_directions' => [],
     ],
 
+    // Observed-feed cutover switches. Keep local_only=false until each cPanel
+    // acquisition/decoder pipeline has passed real-host parity and freshness tests.
+    // Source credentials belong in the ignored private config/observed-feeds.env;
+    // never add credentials to this tracked example configuration.
+    'observed_feeds' => [
+        'h60b' => ['local_only' => false],
+        'lightning' => ['local_only' => false],
+    ],
+
     // Optional fallback token for dispatching the H60B publisher when GitHub
     // drops scheduled events. Fine-grained token needs Actions read/write.
     'github_actions' => [

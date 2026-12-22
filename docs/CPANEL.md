@@ -234,10 +234,11 @@ The updater:
 - accepts only the expected versioned GaugeIQ release assets over HTTPS
 - validates archive paths and rejects entries outside the expected root or symbolic links
 - preserves `config/local.php`, `config/installed.lock`, and `storage/`
-- makes an application backup and a consistent SQLite database snapshot before replacing files
+- creates a temporary application and consistent SQLite rollback snapshot immediately before the file swap
 - runs the database migration with the PHP CLI interpreter and checks the installed version, dependencies, configuration, and database
-- attempts to restore the application and SQLite snapshot if installation, migration, or health checks fail
-- retains the three most recent successful update backups
+- restores the application and SQLite snapshot if installation, migration, or health checks fail
+- automatically deletes the temporary snapshot after a successful update; it is retained only if rollback itself fails and manual recovery may be needed
+- does not retain a rolling collection of successful update backups
 
 The updater never regenerates the VAPID keys or replaces the SQLite database with an empty one. Keep the administrator password private and do not expose update endpoints to unauthenticated users.
 

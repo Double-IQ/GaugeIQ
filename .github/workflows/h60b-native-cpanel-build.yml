@@ -1,0 +1,112 @@
+name: Build cPanel Native H60B Decoder
+# Final PR verification: build, bundle and compare the native decoder before review.
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+on:
+  pull_request:
+    paths:
+      - "tools/h60b-inspect/native/**"
+      - "tools/h60b-inspect/test_native_h60b_parity.py"
+      - ".github/workflows/h60b-native-cpanel-build.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/h60b-inspect/native/**"
+      - ".github/workflows/h60b-native-cpanel-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: almalinux:8
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native build dependencies
+        run: |
+          dnf install -y epel-release dnf-plugins-core
+          dnf config-manager --set-enabled powertools
+          dnf install -y gcc netcdf-devel proj-devel zlib-devel pkgconf-pkg-config patchelf file binutils
+      - name: Compile against glibc 2.28
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/bin dist/lib dist/proj-data
+          gcc -O2 -std=c11 -Wall -Wextra \
+            tools/h60b-inspect/native/decode_h60b.c \
+            -o dist/bin/decode_h60b \
+            $(pkg-config --cflags --libs netcdf proj) -lz -lm
+          file dist/bin/decode_h60b
+          ldd dist/bin/decode_h60b | tee /tmp/h60b-ldd.txt
+          ! grep -q 'not found' /tmp/h60b-ldd.txt
+      - name: Bundle non-glibc runtime libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          ldd dist/bin/decode_h60b | awk '$2 == "=>" && $3 ~ /^\// {print $3} $1 ~ /^\// {print $1}' | sort -u > /tmp/libs
+          while IFS= read -r library; do
+            name="$(basename "$library")"
+            case "$name" in
+              libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|librt.so.*|libresolv.so.*|libutil.so.*|libanl.so.*|ld-linux*.so.*|libnss_*.so.*) continue ;;
+            esac
+            cp -L "$library" "dist/lib/$name"
+          done < /tmp/libs
+          for library in dist/lib/*; do patchelf --set-rpath '$ORIGIN' "$library"; done
+          patchelf --set-rpath '$ORIGIN/../lib' dist/bin/decode_h60b
+          ldd dist/bin/decode_h60b | tee /tmp/h60b-bundled-ldd.txt
+          ! grep -q 'not found' /tmp/h60b-bundled-ldd.txt
+          cat > dist/README-runtime.txt <<'EOF'
+          GaugeIQ native H-SAF H60B decoder
+          Platform: Linux x86_64, glibc 2.28 baseline (AlmaLinux 8)
+          Usage: bin/decode_h60b input.nc.gz /absolute/output/directory [threshold-mm-h]
+          NetCDF and PROJ shared libraries are bundled in lib/; the PROJ database is bundled in proj-data/proj.db.
+          Set PROJ_LIB to the adjacent proj-data directory when invoking the decoder.
+          This binary decodes a previously acquired native H60B NetCDF file.
+          It does not yet acquire H-SAF FTP data.
+          EOF
+      - name: Bundle the PROJ coordinate database
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s /usr/share/proj/proj.db
+          mkdir -p dist/proj-data
+          cp /usr/share/proj/proj.db dist/proj-data/proj.db
+      - name: Upload decoder artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaugeiq-native-h60b-glibc228-x86_64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  parity:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python for CI parity test
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download native H60B runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: gaugeiq-native-h60b-glibc228-x86_64
+          path: /tmp/gaugeiq-h60b-runtime
+      - name: Verify native decoder against the reference exporter
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check numpy netCDF4 pyproj
+          mkdir -p tools/h60b-inspect/native/linux-x86_64/bin tools/h60b-inspect/native/linux-x86_64/proj-data
+          cp /tmp/gaugeiq-h60b-runtime/bin/decode_h60b tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b
+          chmod 755 tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b
+          chmod 0755 tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b
+          cp /tmp/gaugeiq-h60b-runtime/proj-data/proj.db tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db
+          LD_LIBRARY_PATH="/tmp/gaugeiq-h60b-runtime/lib" PROJ_LIB="/tmp/gaugeiq-h60b-runtime/proj-data" PROJ_DATA="/tmp/gaugeiq-h60b-runtime/proj-data" python tools/h60b-inspect/test_native_h60b_parity.py

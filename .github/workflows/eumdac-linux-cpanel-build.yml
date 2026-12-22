@@ -1,0 +1,89 @@
+name: Package Python-free EUMDAC Linux client
+# Final PR verification: package and smoke-test the official standalone client.
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/eumdac-linux-cpanel-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    container: almalinux:8
+    timeout-minutes: 20
+    steps:
+      - name: Install verification tools
+        run: |
+          dnf install -y epel-release dnf-plugins-core
+          dnf install -y curl jq tar gzip file binutils patchelf
+      - name: Download the official EUMDAC 4.0.0 Linux standalone package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/eumdac
+          release_json="$(curl --fail --silent --show-error --location \
+            'https://gitlab.eumetsat.int/api/v4/projects/eumetlab%2Fdata-services%2Feumdac/releases/4.0.0')"
+          asset_url="$(printf '%s' "$release_json" | jq -r '
+            [.assets.links[]? | select((.name // "") | test("Linux Standalone Binary"; "i"))
+              | (.direct_asset_url // .url)] | first // empty
+          ')"
+          if [[ -z "$asset_url" || "$asset_url" = "null" ]]; then
+            asset_url='https://gitlab.eumetsat.int/eumetlab/data-services/eumdac/-/releases/4.0.0/downloads/eumdac-4.0.0-linux.tar'
+          fi
+          echo "Downloading the official EUMDAC 4.0.0 Linux standalone asset."
+          curl --fail --silent --show-error --location "$asset_url" -o /tmp/eumdac-linux.tar
+          tar -tf /tmp/eumdac-linux.tar >/dev/null
+          tar -xf /tmp/eumdac-linux.tar -C dist/eumdac
+          eumdac_bin="$(find dist/eumdac -type f -name eumdac -perm /111 -print -quit)"
+          test -n "$eumdac_bin"
+          chmod 0755 "$eumdac_bin"
+          echo "$eumdac_bin" > /tmp/eumdac-bin-path
+          file "$eumdac_bin"
+          "$eumdac_bin" --help >/tmp/eumdac-help.txt
+          grep -qi 'search' /tmp/eumdac-help.txt
+          grep -qi 'download' /tmp/eumdac-help.txt
+      - name: Verify and bundle the cPanel Linux runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          eumdac_bin="$(cat /tmp/eumdac-bin-path)"
+          if ldd "$eumdac_bin" >/tmp/eumdac-ldd.txt 2>&1; then
+            cat /tmp/eumdac-ldd.txt
+            ! grep -q 'not found' /tmp/eumdac-ldd.txt
+            ldd "$eumdac_bin" | awk '/=> \// {print $3} /^\// {print $1}' | sort -u > /tmp/eumdac-libs
+            library_dir="$(dirname "$eumdac_bin")"
+            while IFS= read -r library; do
+              name="$(basename "$library")"
+              case "$name" in
+                libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|librt.so.*|libresolv.so.*|libutil.so.*|libanl.so.*|ld-linux*.so.*|libnss_*.so.*) continue ;;
+              esac
+              cp -L "$library" "$library_dir/$name"
+            done < /tmp/eumdac-libs
+            for library in "$library_dir"/*.so*; do patchelf --set-rpath '$ORIGIN' "$library"; done
+            patchelf --set-rpath '$ORIGIN' "$eumdac_bin"
+            LD_LIBRARY_PATH="$library_dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" "$eumdac_bin" --help >/dev/null
+          else
+            cat /tmp/eumdac-ldd.txt
+            grep -qi 'not a dynamic executable' /tmp/eumdac-ldd.txt || exit 1
+          fi
+          cat > dist/eumdac/BUILD-INFO.txt <<'EOF'
+          EUMETSAT official EUMDAC standalone Linux client 4.0.0
+          Built for GaugeIQ cPanel use; source package and licensing remain with EUMETSAT.
+          Verification baseline: AlmaLinux 8 / glibc 2.28.
+          Runtime does not require a Python installation on the cPanel host.
+          EOF
+      - name: Upload standalone client
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaugeiq-eumdac-4-linux-glibc228-x86_64
+          path: dist/eumdac/
+          if-no-files-found: error
+          retention-days: 14
