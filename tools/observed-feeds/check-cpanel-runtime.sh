@@ -147,6 +147,11 @@ if [ -n "$PHP_BIN" ] && [ -x "$PHP_BIN" ]; then
   else
     fail "PHP ZipArchive is required for safe MTG-LI product extraction."
   fi
+  if "$PHP_BIN" -r 'exit(extension_loaded("zlib") ? 0 : 1);'; then
+    ok "PHP zlib is ready for H60B archive verification."
+  else
+    fail "PHP zlib is required for H60B archive verification."
+  fi
 else
   fail "PHP CLI was not found; native MTG-LI validation/publication cannot run."
 fi
