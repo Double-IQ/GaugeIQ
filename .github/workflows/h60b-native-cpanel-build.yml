@@ -77,19 +77,6 @@ jobs:
           test -s /usr/share/proj/proj.db
           mkdir -p dist/proj-data
           cp /usr/share/proj/proj.db dist/proj-data/proj.db
-      - name: Set up Python for CI parity test
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Verify native decoder against the reference exporter
-        shell: bash
-        run: |
-          set -euo pipefail
-          python -m pip install --disable-pip-version-check numpy netCDF4 pyproj
-          mkdir -p tools/h60b-inspect/native/linux-x86_64/bin tools/h60b-inspect/native/linux-x86_64/proj-data
-          cp dist/bin/decode_h60b tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b
-          cp dist/proj-data/proj.db tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db
-          LD_LIBRARY_PATH="$PWD/dist/lib" PROJ_LIB="$PWD/dist/proj-data" PROJ_DATA="$PWD/dist/proj-data" python tools/h60b-inspect/test_native_h60b_parity.py
       - name: Upload decoder artifact
         uses: actions/upload-artifact@v4
         with:
@@ -97,3 +84,27 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 14
+
+  parity:
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python for CI parity test
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download native H60B runtime
+        uses: actions/download-artifact@v4
+        with:
+          name: gaugeiq-native-h60b-glibc228-x86_64
+          path: /tmp/gaugeiq-h60b-runtime
+      - name: Verify native decoder against the reference exporter
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check numpy netCDF4 pyproj
+          mkdir -p tools/h60b-inspect/native/linux-x86_64/bin tools/h60b-inspect/native/linux-x86_64/proj-data
+          cp /tmp/gaugeiq-h60b-runtime/bin/decode_h60b tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b
+          cp /tmp/gaugeiq-h60b-runtime/proj-data/proj.db tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db
+          LD_LIBRARY_PATH="/tmp/gaugeiq-h60b-runtime/lib" PROJ_LIB="/tmp/gaugeiq-h60b-runtime/proj-data" PROJ_DATA="/tmp/gaugeiq-h60b-runtime/proj-data" python tools/h60b-inspect/test_native_h60b_parity.py
