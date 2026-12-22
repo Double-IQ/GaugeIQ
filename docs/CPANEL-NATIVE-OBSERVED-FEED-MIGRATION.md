@@ -15,7 +15,7 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 ### H60B
 
 - `tools/h60b-inspect/native/decode_h60b.c` is the native NetCDF/PROJ/zlib decoder. It reads `rr`, `qind`, `nx`, and `ny`; applies rainfall scale/offset and source missing-value markers; transforms valid wet pixels to WGS84; and writes the same `GIQH60B1` archive format consumed by GaugeIQ.
-- `.github/workflows/h60b-native-cpanel-build.yml` builds against AlmaLinux 8 / glibc 2.28, bundles non-glibc runtime libraries, and vendors the executable into `tools/h60b-inspect/native/linux-x86_64` on the PR branch.
+- `.github/workflows/h60b-native-cpanel-build.yml` builds against AlmaLinux 8 / glibc 2.28, bundles non-glibc runtime libraries plus `proj-data/proj.db`, and vendors the executable/runtime data into `tools/h60b-inspect/native/linux-x86_64` on the PR branch. The H60B worker exports `PROJ_LIB` and `PROJ_DATA` to use this bundled database without requiring system PROJ data.
 - `cron/refresh-h60b-native-local.sh` uses the host's curl command for authenticated passive FTP. It checks the configured H-SAF directory (or the known current-month directory candidates), downloads only the newest source when it changes, invokes the native decoder with the existing 0.2 mm/h threshold, and retains the newest 20 timestamped archives. It defaults to isolated staging; live cache publication requires explicit `GAUGEIQ_OBSERVED_FEEDS_TARGET=live`.
 - `tools/observed-feeds/test-h60b-native-cron.sh` uses mock FTP and a mock decoder to test private credential loading, staging defaults, unchanged-source skipping, and explicit live cache selection. It makes no external requests.
 - The native H60B worker is not scheduled in production. It has not yet been exercised against the registered H-SAF FTP account or validated for decoder parity against the reference exporter.
@@ -46,7 +46,7 @@ Both native workers are designed for this account's cPanel constraints: neither 
 Required host capabilities:
 - Bash, curl, flock, date and standard file utilities.
 - PHP 8.4 CLI with the ZipArchive extension for safe MTG-LI ZIP extraction and cache publication.
-- Linux x86_64 with glibc 2.28 or newer for the bundled H60B decoder, EUMDAC standalone client and existing MTG-LI decoder.
+- Linux x86_64 with glibc 2.28 or newer for the bundled H60B decoder, EUMDAC standalone client and existing MTG-LI decoder. The H60B package includes its PROJ database, so a host PROJ installation/data package is not required.
 - Writable private GaugeIQ storage outside the public document root.
 
 The private file `config/observed-feeds.env` is outside the public document root and excluded from Git. It contains only these private assignments:
