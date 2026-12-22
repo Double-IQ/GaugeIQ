@@ -1,4 +1,5 @@
 name: Build cPanel Native H60B Decoder
+# Final PR verification: build, bundle and compare the native decoder before review.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
