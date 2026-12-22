@@ -4,7 +4,13 @@ on:
   pull_request:
     paths:
       - "cron/refresh-*-local.sh"
-      - "cron/refresh-h60b-native-local.sh"\n      - "cron/refresh-lightning-native-local.sh"\n      - "tools/observed-feeds/test-lightning-native-cron.sh"\n      - "tools/mtg-lightning/extract_product_archives.php"\n      - "tools/mtg-lightning/publish_local.php"\n      - "tests/mtg-li-native-worker.test.php"\n      - ".github/workflows/eumdac-linux-cpanel-build.yml"
+      - "cron/refresh-h60b-native-local.sh"
+      - "cron/refresh-lightning-native-local.sh"
+      - "tools/observed-feeds/test-lightning-native-cron.sh"
+      - "tools/mtg-lightning/extract_product_archives.php"
+      - "tools/mtg-lightning/publish_local.php"
+      - "tests/mtg-li-native-worker.test.php"
+      - ".github/workflows/eumdac-linux-cpanel-build.yml"
       - "tools/observed-feeds/test-h60b-native-cron.sh"
       - "tools/h60b-inspect/native/**"
       - "tools/h60b-inspect/test_native_h60b_parity.py"
@@ -49,7 +55,10 @@ jobs:
             tools/h60b-inspect/refresh_h60b_local.py \
             tools/mtg-lightning/refresh_lightning_local.py
           bash -n cron/refresh-h60b-native-local.sh
-          bash -n cron/refresh-lightning-native-local.sh\n          bash -n tools/observed-feeds/test-lightning-native-cron.sh\n          bash tools/observed-feeds/test-lightning-native-cron.sh\n          bash -n tools/observed-feeds/test-h60b-native-cron.sh
+          bash -n cron/refresh-lightning-native-local.sh
+          bash -n tools/observed-feeds/test-lightning-native-cron.sh
+          bash tools/observed-feeds/test-lightning-native-cron.sh
+          bash -n tools/observed-feeds/test-h60b-native-cron.sh
           bash tools/observed-feeds/test-h60b-native-cron.sh
           bash -n cron/refresh-h60b-local.sh
           bash -n cron/refresh-lightning-local.sh
@@ -61,7 +70,18 @@ jobs:
         run: |
           cd tools/h60b-inspect
           python -m unittest -v test_refresh_h60b_local.py
-      - name: Set up PHP for native worker tests\n        uses: shivammathur/setup-php@v2\n        with:\n          php-version: "8.3"\n          extensions: zip\n      - name: Lint and test native MTG-LI PHP helpers\n        run: |\n          php -l tools/mtg-lightning/extract_product_archives.php\n          php -l tools/mtg-lightning/publish_local.php\n          php -l tests/mtg-li-native-worker.test.php\n          php tests/mtg-li-native-worker.test.php\n      - name: Run native H60B decoder parity test when the runtime is vendored
+      - name: Set up PHP for native worker tests
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: zip
+      - name: Lint and test native MTG-LI PHP helpers
+        run: |
+          php -l tools/mtg-lightning/extract_product_archives.php
+          php -l tools/mtg-lightning/publish_local.php
+          php -l tests/mtg-li-native-worker.test.php
+          php tests/mtg-li-native-worker.test.php
+      - name: Run native H60B decoder parity test when the runtime is vendored
         run: |
           python -m pip install --disable-pip-version-check numpy netCDF4 pyproj
           if [ -x tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b ]; then
@@ -94,7 +114,10 @@ jobs:
             --exclude='*.log' \
             ./ "$PACKAGE/"
           test -f "$PACKAGE/tools/observed-feeds/check-cpanel-runtime.sh"
-          test -f "$PACKAGE/cron/refresh-h60b-native-local.sh"\n          test -f "$PACKAGE/cron/refresh-lightning-native-local.sh"\n          test -f "$PACKAGE/tools/mtg-lightning/extract_product_archives.php"\n          test -f "$PACKAGE/tools/mtg-lightning/publish_local.php"
+          test -f "$PACKAGE/cron/refresh-h60b-native-local.sh"
+          test -f "$PACKAGE/cron/refresh-lightning-native-local.sh"
+          test -f "$PACKAGE/tools/mtg-lightning/extract_product_archives.php"
+          test -f "$PACKAGE/tools/mtg-lightning/publish_local.php"
           test -f "$PACKAGE/tools/h60b-inspect/native/decode_h60b.c"
           test -f "$PACKAGE/cron/refresh-h60b-local.sh"
           test -f "$PACKAGE/cron/refresh-lightning-local.sh"
