@@ -5,7 +5,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="$ROOT/config/observed-feeds.env"
 LOCK_FILE="$ROOT/storage/locks/h60b-refresh.lock"
 HOST="ftphsaf.meteoam.it"
-DECODER="$ROOT/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
+DECODER="$ROOT/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"\nexport PROJ_LIB="$ROOT/tools/h60b-inspect/native/linux-x86_64/proj-data"
 
 fail() { echo "H60B native refresh failed: $*" >&2; exit 1; }
 [[ -r "$ENV_FILE" ]] || fail "private config/observed-feeds.env is missing or unreadable."
@@ -15,7 +15,7 @@ source "$ENV_FILE"
 set +a
 : "${HSAF_FTP_USER:?HSAF_FTP_USER is missing from the private observed-feed environment}"
 : "${HSAF_FTP_PASSWORD:?HSAF_FTP_PASSWORD is missing from the private observed-feed environment}"
-[[ -x "$DECODER" ]] || fail "packaged native H60B decoder is missing or not executable."
+[[ -x "$DECODER" ]] || fail "packaged native H60B decoder is missing or not executable."\n[[ -s "$PROJ_LIB/proj.db" ]] || fail "bundled PROJ datum database is missing."
 command -v curl >/dev/null 2>&1 || fail "curl is required for authenticated H-SAF FTP acquisition."
 command -v flock >/dev/null 2>&1 || fail "flock is required for crash-safe worker locking."
 
