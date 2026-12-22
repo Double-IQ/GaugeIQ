@@ -20,12 +20,20 @@ static int attr_double(int ncid, int varid, const char *name, double fallback, d
   if (nc_get_att_double(ncid, varid, name, out) == NC_NOERR) return 1;
   *out = fallback; return 0;
 }
-static int invalid_value(float v, int has_fill, float fill, int has_missing, float missing) {
-  return (has_fill && v == fill) || (has_missing && v == missing);
+typedef struct { int has_fill; float fill; size_t missing_count; float *missing; } marker_set_t;
+static void read_markers(int ncid, int varid, marker_set_t *set) {
+  set->has_fill = nc_get_att_float(ncid, varid, "_FillValue", &set->fill) == NC_NOERR;
+  size_t count = 0;
+  if (nc_inq_attlen(ncid, varid, "missing_value", &count) == NC_NOERR && count > 0 && count <= 1024) {
+    set->missing = malloc(count * sizeof(float));
+    if (set->missing && nc_get_att_float(ncid, varid, "missing_value", set->missing) == NC_NOERR) set->missing_count = count;
+    else { free(set->missing); set->missing = NULL; }
+  }
 }
-static void read_markers(int ncid, int varid, int *hf, float *f, int *hm, float *m) {
-  *hf = nc_get_att_float(ncid, varid, "_FillValue", f) == NC_NOERR;
-  *hm = nc_get_att_float(ncid, varid, "missing_value", m) == NC_NOERR;
+static int invalid_value(float value, const marker_set_t *set) {
+  if (set->has_fill && value == set->fill) return 1;
+  for (size_t i = 0; i < set->missing_count; i++) if (value == set->missing[i]) return 1;
+  return 0;
 }
 static int64_t observation_epoch(const char *name) {
   const char *p = name;
@@ -77,9 +85,9 @@ int main(int argc,char **argv) {
   double *nx=malloc(cols*sizeof(double)), *ny=malloc(rows*sizeof(double));
   if(!rr||!q||!nx||!ny) fail("out of memory");
   if(nc_get_var_double(ncid,nxid,nx)||nc_get_var_double(ncid,nyid,ny)) fail("NetCDF coordinate read failed");
-  int rrhf=0,rrhm=0,qhf=0,qhm=0; float rrf=0,rrm=0,qf=0,qm=0;
-  read_markers(ncid,rrid,&rrhf,&rrf,&rrhm,&rrm);
-  read_markers(ncid,qid,&qhf,&qf,&qhm,&qm);
+  marker_set_t rr_markers={0}, q_markers={0};
+  read_markers(ncid,rrid,&rr_markers);
+  read_markers(ncid,qid,&q_markers);
   double scale=1,offset=0,height=35785831.0;
   attr_double(ncid,rrid,"scale_factor",1,&scale); attr_double(ncid,rrid,"add_offset",0,&offset);
   attr_double(ncid,NC_GLOBAL,"satellite_altitude",35785831.0,&height);
@@ -97,8 +105,8 @@ int main(int argc,char **argv) {
     if(nc_get_vara_float(ncid,rrid,row_start,row_count,rr)||nc_get_vara_float(ncid,qid,row_start,row_count,q)) fail("NetCDF row read failed during validation");
     for(size_t col=0;col<cols;col++) {
       float rate=rr[col]*(float)scale+(float)offset;
-      if(!isfinite(rr[col])||invalid_value(rr[col],rrhf,rrf,rrhm,rrm)||!isfinite(rate)||rate<threshold||
-         !isfinite(q[col])||invalid_value(q[col],qhf,qf,qhm,qm)||q[col]<0) continue;
+      if(!isfinite(rr[col])||invalid_value(rr[col],&rr_markers)||!isfinite(rate)||rate<threshold||
+         !isfinite(q[col])||invalid_value(q[col],&q_markers)||q[col]<0) continue;
       PJ_COORD in=proj_coord(nx[col]*height,ny[r]*height,0,0), o=proj_trans(tr,PJ_FWD,in);
       if(isfinite(o.xy.x)&&isfinite(o.xy.y)&&fabs(o.xy.x)<=180&&fabs(o.xy.y)<=90) wet++;
     }
@@ -152,6 +160,6 @@ int main(int argc,char **argv) {
   fclose(m); if(rename(meta_tmp,metadata)) fail("atomic metadata publish failed");
   printf("Published %s: %u wet pixels\n",archive,n);
   nc_close(ncid); if(temp[0]) unlink(temp);
-  free(rr);free(q);free(nx);free(ny);free(projdef);proj_destroy(tr);proj_context_destroy(ctx);
+  free(rr_markers.missing);free(q_markers.missing);\n  free(rr);free(q);free(nx);free(ny);free(projdef);proj_destroy(tr);proj_context_destroy(ctx);
   return 0;
 }
