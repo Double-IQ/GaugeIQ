@@ -73,11 +73,10 @@ int main(int argc,char **argv) {
   size_t nxlen=0,nylen=0; nc_inq_dimlen(ncid,nxdims[0],&nxlen); nc_inq_dimlen(ncid,nydims[0],&nylen);
   if(nxlen!=cols||nylen!=rows) fail("H60B nx/ny coordinate lengths do not match rr");
   if(rows==0||cols==0||rows>10000||cols>10000||rows>SIZE_MAX/cols) fail("invalid grid dimensions");
-  size_t count=rows*cols;
-  float *rr=malloc(count*sizeof(float)), *q=malloc(count*sizeof(float));
+  float *rr=malloc(cols*sizeof(float)), *q=malloc(cols*sizeof(float));
   double *nx=malloc(cols*sizeof(double)), *ny=malloc(rows*sizeof(double));
   if(!rr||!q||!nx||!ny) fail("out of memory");
-  if(nc_get_var_float(ncid,rrid,rr)||nc_get_var_float(ncid,qid,q)||nc_get_var_double(ncid,nxid,nx)||nc_get_var_double(ncid,nyid,ny)) fail("NetCDF variable read failed");
+  if(nc_get_var_double(ncid,nxid,nx)||nc_get_var_double(ncid,nyid,ny)) fail("NetCDF coordinate read failed");
   int rrhf=0,rrhm=0,qhf=0,qhm=0; float rrf=0,rrm=0,qf=0,qm=0;
   read_markers(ncid,rrid,&rrhf,&rrf,&rrhm,&rrm);
   read_markers(ncid,qid,&qhf,&qf,&qhm,&qm);
@@ -92,14 +91,17 @@ int main(int argc,char **argv) {
   PJ *tr=proj_create_crs_to_crs(ctx,projdef,"EPSG:4326",NULL);
   if(!tr) fail("cannot create geostationary-to-WGS84 transform");
   PJ *norm=proj_normalize_for_visualization(ctx,tr); if(norm){proj_destroy(tr);tr=norm;}
-  size_t wet=0;
-  for(size_t r=0;r<rows;r++) for(size_t col=0;col<cols;col++) {
-    size_t i=r*cols+col;
-    float rate=rr[i]*(float)scale+(float)offset;
-    if(!isfinite(rr[i])||invalid_value(rr[i],rrhf,rrf,rrhm,rrm)||!isfinite(rate)||rate<threshold||
-       !isfinite(q[i])||invalid_value(q[i],qhf,qf,qhm,qm)||q[i]<0) continue;
-    PJ_COORD in=proj_coord(nx[col]*height,ny[r]*height,0,0), o=proj_trans(tr,PJ_FWD,in);
-    if(isfinite(o.xy.x)&&isfinite(o.xy.y)&&fabs(o.xy.x)<=180&&fabs(o.xy.y)<=90) wet++;
+  size_t wet=0, row_start[2]={0,0}, row_count[2]={1,cols};
+  for(size_t r=0;r<rows;r++) {
+    row_start[0]=r;
+    if(nc_get_vara_float(ncid,rrid,row_start,row_count,rr)||nc_get_vara_float(ncid,qid,row_start,row_count,q)) fail("NetCDF row read failed during validation");
+    for(size_t col=0;col<cols;col++) {
+      float rate=rr[col]*(float)scale+(float)offset;
+      if(!isfinite(rr[col])||invalid_value(rr[col],rrhf,rrf,rrhm,rrm)||!isfinite(rate)||rate<threshold||
+         !isfinite(q[col])||invalid_value(q[col],qhf,qf,qhm,qm)||q[col]<0) continue;
+      PJ_COORD in=proj_coord(nx[col]*height,ny[r]*height,0,0), o=proj_trans(tr,PJ_FWD,in);
+      if(isfinite(o.xy.x)&&isfinite(o.xy.y)&&fabs(o.xy.x)<=180&&fabs(o.xy.y)<=90) wet++;
+    }
   }
   if(wet>UINT32_MAX) fail("too many wet pixels");
   char archive[PATH_MAX], latest[PATH_MAX], metadata[PATH_MAX], raw[PATH_MAX];
@@ -111,13 +113,18 @@ int main(int argc,char **argv) {
   FILE *bin=fopen(raw,"wb"); if(!bin) fail("cannot create output archive");
   uint32_t n=(uint32_t)wet;
   if(fwrite(MAGIC,1,8,bin)!=8||fwrite(&epoch,8,1,bin)!=1||fwrite(&n,4,1,bin)!=1) fail("header write failed");
-  for(size_t r=0;r<rows;r++) for(size_t c=0;c<cols;c++) {
-    size_t i=r*cols+c; float rate=rr[i]*scale+(float)offset;
-    if(!isfinite(rr[i])||invalid_value(rr[i],rrhf,rrf,rrhm,rrm)||!isfinite(rate)||rate<threshold||!isfinite(q[i])||invalid_value(q[i],qhf,qf,qhm,qm)||q[i]<0) continue;
-    PJ_COORD in=proj_coord(nx[c]*height,ny[r]*height,0,0), o=proj_trans(tr,PJ_FWD,in);
-    if(!isfinite(o.xy.x)||!isfinite(o.xy.y)||fabs(o.xy.x)>180||fabs(o.xy.y)>90) continue;
-    record_t rec={(float)o.xy.y,(float)o.xy.x,rate,q[i]};
-    if(fwrite(&rec,sizeof rec,1,bin)!=1) fail("record write failed");
+  for(size_t r=0;r<rows;r++) {
+    row_start[0]=r;
+    if(nc_get_vara_float(ncid,rrid,row_start,row_count,rr)||nc_get_vara_float(ncid,qid,row_start,row_count,q)) fail("NetCDF row read failed during export");
+    for(size_t col=0;col<cols;col++) {
+      float rate=rr[col]*(float)scale+(float)offset;
+      if(!isfinite(rr[col])||invalid_value(rr[col],rrhf,rrf,rrhm,rrm)||!isfinite(rate)||rate<threshold||
+         !isfinite(q[col])||invalid_value(q[col],qhf,qf,qhm,qm)||q[col]<0) continue;
+      PJ_COORD in=proj_coord(nx[col]*height,ny[r]*height,0,0), o=proj_trans(tr,PJ_FWD,in);
+      if(!isfinite(o.xy.x)||!isfinite(o.xy.y)||fabs(o.xy.x)>180||fabs(o.xy.y)>90) continue;
+      record_t rec={(float)o.xy.y,(float)o.xy.x,rate,q[col]};
+      if(fwrite(&rec,sizeof rec,1,bin)!=1) fail("record write failed");
+    }
   }
   if(fclose(bin)) fail("binary close failed");
   gzFile gz=gzopen(archive,"wb6"); if(!gz) fail("cannot create gzip archive");
@@ -136,6 +143,6 @@ int main(int argc,char **argv) {
   fprintf(m,"{\n  \"source\": \"H-SAF H60B native NetCDF\",\n  \"observation_time\": \"%04d-%02d-%02dT%02d:%02d:00Z\",\n  \"threshold_mm_per_hour\": %.3f,\n  \"wet_pixel_count\": %u,\n  \"record_bytes\": 16,\n  \"rainfall_variable\": \"rr\",\n  \"quality_variable\": \"qind\",\n  \"rainfall_units\": \"mm/h\",\n  \"quality_units\": \"%%\",\n  \"binary_file\": \"latest.h60b.gz\",\n  \"observation_binary_file\": \"%s\",\n  \"binary_format\": \"GIQH60B1 | uint64_le unix_timestamp | uint32_le count | repeated float32_le latitude, longitude, rr_mm_h, qind_percent\"\n}\n",tmv.tm_year+1900,tmv.tm_mon+1,tmv.tm_mday,tmv.tm_hour,tmv.tm_min,threshold,n,stamp);
   fclose(m); if(rename(meta_tmp,metadata)) fail("atomic metadata publish failed");
   printf("Published %s: %u wet pixels\n",archive,n);
-  free(rr);free(q);free(nx);free(ny);free(projdef);proj_destroy(tr);proj_context_destroy(ctx);
+  nc_close(ncid); if(temp[0]) unlink(temp);\n  free(rr);free(q);free(nx);free(ny);free(projdef);proj_destroy(tr);proj_context_destroy(ctx);
   return 0;
 }
