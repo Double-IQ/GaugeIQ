@@ -31,7 +31,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p dist/bin dist/lib
+          mkdir -p dist/bin dist/lib dist/proj-data
           gcc -O2 -std=c11 -Wall -Wextra \
             tools/h60b-inspect/native/decode_h60b.c \
             -o dist/bin/decode_h60b \
@@ -52,6 +52,7 @@ jobs:
             cp -L "$library" "dist/lib/$name"
           done < /tmp/libs
           for library in dist/lib/*; do patchelf --set-rpath '$ORIGIN' "$library"; done
+          cp -a /usr/share/proj/. dist/proj-data/
           patchelf --set-rpath '$ORIGIN/../lib' dist/bin/decode_h60b
           ldd dist/bin/decode_h60b | tee /tmp/h60b-bundled-ldd.txt
           ! grep -q 'not found' /tmp/h60b-bundled-ldd.txt
@@ -59,7 +60,8 @@ jobs:
           GaugeIQ native H-SAF H60B decoder
           Platform: Linux x86_64, glibc 2.28 baseline (AlmaLinux 8)
           Usage: bin/decode_h60b input.nc.gz /absolute/output/directory [threshold-mm-h]
-          NetCDF, PROJ and other non-glibc runtime libraries are bundled in lib/.
+          NetCDF and PROJ shared libraries are bundled in lib/; PROJ datum database/grid files are bundled in proj-data/.
+          Set PROJ_LIB to the adjacent proj-data directory when invoking the decoder.
           This binary decodes a previously acquired native H60B NetCDF file.
           It does not yet acquire H-SAF FTP data.
           EOF
