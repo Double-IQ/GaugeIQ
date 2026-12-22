@@ -318,7 +318,7 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
     $maxX = $minX + $span;
     $maxY = $world - $y * $span;
     $minY = $maxY - $span;
-    $requestSize = 512;
+    $requestSize = 1024;
     $params = [
         'service' => 'WMS', 'version' => '1.3.0', 'request' => 'GetMap',
         'layers' => 'msg_fes:rgb_naturalenhncd', 'styles' => '', 'format' => 'image/png',
