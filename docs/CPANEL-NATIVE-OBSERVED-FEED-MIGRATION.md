@@ -30,7 +30,7 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 
 ## cPanel runtime and credential handling
 
-- H60B now has a Python-free acquisition and decoding path: cPanel needs the existing curl, Bash, gzip/zlib-compatible bundled runtime, and the native decoder. Its private environment file uses `HSAF_FTP_USER`, `HSAF_FTP_PASSWORD`, optional `HSAF_FTP_REMOTE_DIR`, and optional `GAUGEIQ_WEATHER_MAP_CACHE`. No secrets are committed or pasted into chat.
+- H60B now has a Python-free acquisition and decoding path: cPanel needs the existing curl, Bash and PHP CLI with zlib; the decoder's zlib and PROJ shared libraries plus PROJ database are bundled in the native runtime. Its private environment file uses `HSAF_FTP_USER`, `HSAF_FTP_PASSWORD`, optional `HSAF_FTP_REMOTE_DIR`, and optional `GAUGEIQ_WEATHER_MAP_CACHE`. No secrets are committed or pasted into chat.
 - MTG-LI acquisition now uses the official EUMDAC 4.0.0 standalone Linux client, not a host Python installation. The EUMDAC binary and the native lightning decoder are separate packaged executables.
 - The older Python worker files remain reference implementations and CI regression fixtures only; neither native cPanel cron entrypoint requires Python.
 - Production root: `/home/bicheveb/GaugeIQ`; public document root: `/home/bicheveb/GaugeIQ/public`.
@@ -45,7 +45,7 @@ Both native workers are designed for this account's cPanel constraints: neither 
 
 Required host capabilities:
 - Bash, curl, flock, date and standard file utilities.
-- PHP 8.4 CLI with the ZipArchive extension for safe MTG-LI ZIP extraction and cache publication.
+- PHP 8.4 CLI with the ZipArchive and zlib extensions for safe MTG-LI ZIP extraction, H60B archive validation and cache publication.
 - Linux x86_64 with glibc 2.28 or newer for the bundled H60B decoder, EUMDAC standalone client and existing MTG-LI decoder. The H60B package includes its PROJ database, so a host PROJ installation/data package is not required.
 - Writable private GaugeIQ storage outside the public document root.
 
