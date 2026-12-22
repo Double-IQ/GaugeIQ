@@ -50,4 +50,4 @@ for ($slot = 1; $slot < 4; $slot++) {
     }
 }
 
-echo "Observed-frame joint hourly cadence checks passed.\\n";
+echo "Observed-frame joint hourly cadence checks passed.\n";
