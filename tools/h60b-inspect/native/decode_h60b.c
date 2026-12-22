@@ -126,6 +126,6 @@ int main(int argc,char **argv) {
   fprintf(m,"{\n  \"source\": \"H-SAF H60B native NetCDF\",\n  \"observation_time\": \"%04d-%02d-%02dT%02d:%02d:00Z\",\n  \"threshold_mm_per_hour\": %.3f,\n  \"wet_pixel_count\": %u,\n  \"record_bytes\": 16,\n  \"rainfall_variable\": \"rr\",\n  \"quality_variable\": \"qind\",\n  \"rainfall_units\": \"mm/h\",\n  \"quality_units\": \"%%\",\n  \"binary_file\": \"latest.h60b.gz\",\n  \"observation_binary_file\": \"%s\",\n  \"binary_format\": \"GIQH60B1 | uint64_le unix_timestamp | uint32_le count | repeated float32_le latitude, longitude, rr_mm_h, qind_percent\"\n}\n",tmv.tm_year+1900,tmv.tm_mon+1,tmv.tm_mday,tmv.tm_hour,tmv.tm_min,threshold,n,stamp);
   fclose(m); if(rename(meta_tmp,metadata)) fail("atomic metadata publish failed");
   printf("Published %s: %u wet pixels\n",archive,n);
-  nc_close(ncid); if(temp[0]) unlink(temp);\n  free(rr);free(q);free(nx);free(ny);free(projdef);proj_destroy(tr);proj_destroy(src);proj_destroy(dst);proj_context_destroy(ctx);
+  free(rr);free(q);free(nx);free(ny);free(projdef);proj_destroy(tr);proj_destroy(src);proj_destroy(dst);proj_context_destroy(ctx);
   return 0;
 }
