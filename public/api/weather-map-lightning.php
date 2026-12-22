@@ -75,9 +75,24 @@ try {
     // an old decoded payload alive while decoding a replacement can multiply
     // memory use on shared PHP hosting and exhaust its request memory limit.
     $localOnly = !empty($config['observed_feeds']['lightning']['local_only']);
+    $localPayload = $readLightningCache($cacheFile);
+    $localCoverageIsFresh = false;
+    if ($localPayload !== null && !empty($localPayload['source_coverage_end'])) {
+        try {
+            $localCoverageEnd = new DateTimeImmutable((string)$localPayload['source_coverage_end']);
+            $localCoverageAge = time() - $localCoverageEnd->getTimestamp();
+            $localCoverageIsFresh = WeatherMapLightningFilter::isFreshCoverageAge($localCoverageAge);
+        } catch (Throwable) {
+            $localCoverageIsFresh = false;
+        }
+    }
+
+    // Prefer a fresh cPanel-published observation for its full source-coverage
+    // window. The old 120-second file-mtime gate caused the API to ignore a
+    // perfectly fresh native feed between cPanel cron runs and fetch GitHub.
     $payload = $localOnly
-        ? $readLightningCache($cacheFile)
-        : ($cacheAge < 120 ? $readLightningCache($cacheFile) : null);
+        ? $localPayload
+        : ($localCoverageIsFresh ? $localPayload : null);
 
     if ($payload === null && $localOnly) {
         throw new RuntimeException('The local observed lightning feed is not available yet.');
