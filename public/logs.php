@@ -58,12 +58,12 @@ if ($selectedName !== '') {
                 }
                 $content = (string)stream_get_contents($handle, $maxBytes);
                 fclose($handle);
-                $lines = preg_split('/\\r\\n|\\n|\\r/', $content) ?: [];
+                $lines = preg_split('/\r\n|\n|\r/', $content) ?: [];
                 if (count($lines) > $maxLines) {
                     $lines = array_slice($lines, -$maxLines);
                     $truncated = true;
                 }
-                $content = implode("\\n", $lines);
+                $content = implode("\n", $lines);
             }
         }
     }
