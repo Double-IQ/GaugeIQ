@@ -83,6 +83,9 @@ jobs:
           php -l tools/mtg-lightning/publish_local.php
           php -l tests/mtg-li-native-worker.test.php
           php tests/mtg-li-native-worker.test.php
+          php -l tools/h60b-inspect/validate_native_grid.php
+          php -l tests/h60b-native-validator.test.php
+          php tests/h60b-native-validator.test.php
       - name: Run native H60B decoder parity test when the runtime is vendored
         run: |
           python -m pip install --disable-pip-version-check numpy netCDF4 pyproj
