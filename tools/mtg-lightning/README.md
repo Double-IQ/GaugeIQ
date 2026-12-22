@@ -39,7 +39,7 @@ python tools/mtg-lightning/decode_lightning.py --input-dir ./sample --output ./l
 
 ## Acquisition and publishing
 
-### cPanel-local native worker (implemented; not yet scheduled in production)
+### cPanel-local native worker (scheduled by the existing satellite prefetch cron)
 
 - `cron/refresh-lightning-native-local.sh` sources the private, ignored `config/observed-feeds.env` file. Required credentials are `EUMDAC_USER` and `EUMDAC_PW`; optionally set `GAUGEIQ_WEATHER_MAP_CACHE` to the same absolute cache root configured in `config/local.php`.
 - `.github/workflows/eumdac-linux-cpanel-build.yml` packages the official EUMDAC 4.0.0 Linux standalone client. The executable is vendored under `tools/mtg-lightning/native/linux-x86_64/eumdac`, so the cPanel host does not need Python or pip.
@@ -47,7 +47,7 @@ python tools/mtg-lightning/decode_lightning.py --input-dir ./sample --output ./l
 - PHP ZipArchive extraction rejects absolute paths, parent traversal and symlink entries. `publish_local.php` validates the output schema, detection count and 45-minute source freshness window before atomically replacing `storage/weather-map-cache/lightning/latest.json`. Failed extraction, decoding or validation leaves the last known-good cache untouched.
 - `tools/observed-feeds/test-lightning-native-cron.sh` tests the EUMDAC auth/search/download orchestration, BODY selection, decoder invocation, staging default and explicit live cache target using mock executables.
 - `tests/mtg-li-native-worker.test.php` tests valid extraction, malicious ZIP rejection, fresh payload publication and stale-cache preservation.
-- The worker uses an independent kernel-managed lock under `storage/locks`; it does not depend on H60B or Satellite View.
+- The worker uses an independent kernel-managed lock under `storage/locks`. It is invoked by the existing `cron/prefetch-eumetsat-observations.php` job alongside H60B; no additional cPanel cron entry is required. Its detection payload remains an independent live overlay, not a fabricated hourly raster frame.
 - `public/api/weather-map-lightning.php` supports `observed_feeds.lightning.local_only`. The setting defaults to `false`, preserving the existing GitHub fallback. When explicitly enabled after cPanel validation, the API reads only the local JSON cache and fails closed if it is missing or invalid.
 
 The older `refresh_lightning_local.py` worker remains a reference implementation for CI only; it is not part of the cPanel runtime.
