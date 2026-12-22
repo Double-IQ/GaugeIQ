@@ -101,6 +101,11 @@ fi
 printf '\n[Host acquisition tools]\n'
 if command -v curl >/dev/null 2>&1; then
   ok "curl is available for authenticated H-SAF FTP acquisition."
+  if curl --version 2>/dev/null | grep -Eqi 'Protocols:.*(^|[[:space:]])ftp([[:space:]]|$)'; then
+    ok "curl includes FTP protocol support."
+  else
+    fail "curl was built without FTP protocol support."
+  fi
   if curl --help all 2>/dev/null | grep -q -- '--netrc-file'; then
     ok "curl supports private netrc authentication files."
   else
