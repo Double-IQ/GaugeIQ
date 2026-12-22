@@ -5,7 +5,10 @@ SOURCE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 TEMP_ROOT="$(mktemp -d)"
 trap 'rm -rf "$TEMP_ROOT"' EXIT
 ROOT="$TEMP_ROOT/GaugeIQ"
-mkdir -p "$ROOT/cron" "$ROOT/config" "$ROOT/storage" "$ROOT/tools/mtg-lightning/native/linux-x86_64/bin" "$ROOT/tools/mtg-lightning/native/linux-x86_64/eumdac" "$ROOT/tools/mtg-lightning" "$TEMP_ROOT/mock-bin"
+mkdir -p "$ROOT/cron" "$ROOT/config" "$ROOT/storage" \
+  "$ROOT/tools/mtg-lightning/native/linux-x86_64/bin" \
+  "$ROOT/tools/mtg-lightning/native/linux-x86_64/eumdac" \
+  "$ROOT/tools/mtg-lightning" "$TEMP_ROOT/mock-bin"
 cp "$SOURCE_ROOT/cron/refresh-lightning-native-local.sh" "$ROOT/cron/"
 cp "$SOURCE_ROOT/tools/mtg-lightning/extract_product_archives.php" "$ROOT/tools/mtg-lightning/"
 cp "$SOURCE_ROOT/tools/mtg-lightning/publish_local.php" "$ROOT/tools/mtg-lightning/"
@@ -78,40 +81,19 @@ GAUGEIQ_PHP_BIN='$TEMP_ROOT/mock-bin/php'
 GAUGEIQ_TEST_LOG='$TEMP_ROOT/eumdac.log'
 EOF
 
-# Native worker must default to isolated staging and use the packaged EUMDAC CLI.
+# The worker must use the packaged EUMDAC client and default to isolated staging.
 bash "$ROOT/cron/refresh-lightning-native-local.sh"
 STAGING="$ROOT/storage/observed-feed-staging/lightning"
 test -s "$STAGING/latest.json"
 grep -Fq 'auth' "$TEMP_ROOT/eumdac.log"
 grep -Fq 'search -c EO:EUM:DAT:0691' "$TEMP_ROOT/eumdac.log"
 grep -Fq 'download -y --no-progress-bars' "$TEMP_ROOT/eumdac.log"
-test "$(grep -c '^decoder-ran
+test "$(grep -c '^decoder-ran$' "$TEMP_ROOT/eumdac.log")" -eq 1
 
-# Live mode must honour the PHP cache root override.
+# Explicit live mode must honour the PHP cache root override.
 GAUGEIQ_OBSERVED_FEEDS_TARGET=live GAUGEIQ_WEATHER_MAP_CACHE="$TEMP_ROOT/custom-cache" \
   bash "$ROOT/cron/refresh-lightning-native-local.sh"
 test -s "$TEMP_ROOT/custom-cache/lightning/latest.json"
-test "$(grep -c '^decoder-ran
+test "$(grep -c '^decoder-ran$' "$TEMP_ROOT/eumdac.log")" -eq 2
 
-echo "PASS: Python-free MTG-LI cron orchestration, EUMDAC auth/search/download, BODY decode and explicit live-cache selection."
- "$TEMP_ROOT/eumdac.log")" -eq 1
-
-# Live mode must honour the PHP cache root override.
-GAUGEIQ_OBSERVED_FEEDS_TARGET=live GAUGEIQ_WEATHER_MAP_CACHE="$TEMP_ROOT/custom-cache" \
-  bash "$ROOT/cron/refresh-lightning-native-local.sh"
-test -s "$TEMP_ROOT/custom-cache/lightning/latest.json"
-test "$(grep -c '^decoder-ran$' "$TEMP_ROOT/eumdac.log")" -eq 0
-
-echo "PASS: Python-free MTG-LI cron orchestration, EUMDAC auth/search/download, BODY decode and explicit live-cache selection."
- "$TEMP_ROOT/eumdac.log")" -eq 2
-
-echo "PASS: Python-free MTG-LI cron orchestration, EUMDAC auth/search/download, BODY decode and explicit live-cache selection."
- "$TEMP_ROOT/eumdac.log")" -eq 1
-
-# Live mode must honour the PHP cache root override.
-GAUGEIQ_OBSERVED_FEEDS_TARGET=live GAUGEIQ_WEATHER_MAP_CACHE="$TEMP_ROOT/custom-cache" \
-  bash "$ROOT/cron/refresh-lightning-native-local.sh"
-test -s "$TEMP_ROOT/custom-cache/lightning/latest.json"
-test "$(grep -c '^decoder-ran$' "$TEMP_ROOT/eumdac.log")" -eq 0
-
-echo "PASS: Python-free MTG-LI cron orchestration, EUMDAC auth/search/download, BODY decode and explicit live-cache selection."
+echo "PASS: Python-free MTG-LI cron orchestration, EUMDAC auth/search/download, BODY decode, staging default and explicit live-cache selection."
