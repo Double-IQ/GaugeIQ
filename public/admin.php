@@ -261,6 +261,10 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
         <div class="admin-module-icon" aria-hidden="true">⌖</div><p class="admin-kicker">CONFIGURATION</p><h2>Location &amp; history</h2>
     </a>
 
+    <a class="admin-module system-logs-link-card" href="logs.php">
+        <div class="admin-module-icon" aria-hidden="true">≡</div><p class="admin-kicker">CONFIGURATION</p><h2>System logs</h2>
+    </a>
+
     <a class="admin-module formula-console-link-card" href="formula-console.php">
         <div class="admin-module-icon" aria-hidden="true">◈</div><p class="admin-kicker">FORECAST ENGINE</p><h2>Formula Console</h2>
     </a>
