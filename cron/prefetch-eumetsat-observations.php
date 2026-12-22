@@ -389,7 +389,7 @@ foreach ($locations as $locationId) {
     }
     $schedule = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
     $scheduleCadence = (string)($schedule['cadence'] ?? '');
-    $expectedFrameCount = in_array($scheduleCadence, ['approximately-30-minute', 'approximately-hourly-fallback'], true) ? 4 : 0;
+    $expectedFrameCount = in_array($scheduleCadence, ['approximately-hourly', 'approximately-30-minute', 'approximately-hourly-fallback'], true) ? 4 : 0;
     if (!is_array($schedule['frames'] ?? null) || $expectedFrameCount === 0 ||
         count($schedule['frames']) !== $expectedFrameCount) {
         $reason = is_array($schedule) ? trim((string)($schedule['error'] ?? '')) : '';
