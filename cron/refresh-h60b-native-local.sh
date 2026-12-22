@@ -39,9 +39,7 @@ esac
 
 mkdir -p "$ROOT/storage/locks" "$OUT"
 exec 9>"$LOCK_FILE"
-if flock -n -E 200 9; then
-  :
-else
+if flock -n -E 200 9; then :; else
   status=$?
   [[ "$status" -eq 200 ]] && { echo "H60B refresh skipped: another local refresh is already running."; exit 0; }
   exit "$status"
@@ -67,7 +65,7 @@ list_remote_dir() {
   curl --silent --show-error --fail --ftp-pasv --retry 2 --retry-delay 3 \
     --list-only --netrc-file "$NETRC" "ftp://$HOST${directory%/}/" -o "$destination"
 }
-has_h60b_products() { grep -E '\.nc\.gz$' "$1" >/dev/null 2>&1; }
+has_h60b_products() { grep -E '\\.nc\\.gz$' "$1" >/dev/null 2>&1; }
 
 REMOTE_DIR="${HSAF_FTP_REMOTE_DIR:-}"
 if [[ -n "$REMOTE_DIR" ]]; then
@@ -93,7 +91,6 @@ for directory in "${CANDIDATES[@]}"; do
 done
 
 if [[ -z "$FOUND" && -z "$REMOTE_DIR" ]]; then
-  # Discover the registered current-month folder if the account exposes a different tree.
   ROOT_LIST="$WORK/root-list.txt"
   if list_remote_dir "/" "$ROOT_LIST"; then
     PARENTS=("/")
@@ -101,7 +98,6 @@ if [[ -z "$FOUND" && -z "$REMOTE_DIR" ]]; then
       name="${entry%/}"; name="${name##*/}"
       case "${name,,}" in products|h60|h60b) PARENTS+=("/$name") ;; esac
     done < "$ROOT_LIST"
-
     for parent in "${PARENTS[@]}"; do
       PARENT_LIST="$WORK/parent-list.txt"
       list_remote_dir "$parent" "$PARENT_LIST" || continue
@@ -118,8 +114,7 @@ if [[ -z "$FOUND" && -z "$REMOTE_DIR" ]]; then
                 h60_cur_mon_data|h60b_cur_mon_data)
                   candidate="${child%/}/$subname"
                   if list_remote_dir "$candidate" "$LISTING" && has_h60b_products "$LISTING"; then
-                    FOUND="$candidate"
-                    break 3
+                    FOUND="$candidate"; break 3
                   fi
                   ;;
               esac
@@ -132,35 +127,40 @@ if [[ -z "$FOUND" && -z "$REMOTE_DIR" ]]; then
 fi
 [[ -n "$FOUND" ]] || fail "could not discover an H60B current-month directory; set HSAF_FTP_REMOTE_DIR to the registered product path."
 
-LATEST="$(grep -E '\.nc\.gz$' "$LISTING" | sed 's#^.*/##' | LC_ALL=C sort | tail -n 1)"
-[[ -n "$LATEST" && "$LATEST" != */* ]] || fail "H-SAF FTP directory contained no valid .nc.gz observation filename."
-if [[ "$LATEST" =~ _([0-9]{8})_([0-9]{4})_ ]]; then
-  OBSERVATION_STAMP="${BASH_REMATCH[1]}T${BASH_REMATCH[2]}Z"
-else
-  fail "H-SAF filename does not contain a valid UTC observation timestamp."
-fi
+# The shared scheduler supplies four exact UTC timestamps. Decode only the
+# matching native NetCDF files; never select the newest file as a substitute.
+IFS=',' read -r -a FRAME_TIMES <<< "${GAUGEIQ_OBSERVATION_FRAME_TIMES:-}"
+[[ "${#FRAME_TIMES[@]}" -eq 4 ]] || fail "four exact GAUGEIQ_OBSERVATION_FRAME_TIMES are required."
+declare -A TARGET_STAMPS=()
+for frame_time in "${FRAME_TIMES[@]}"; do
+  [[ "$frame_time" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:00:00Z$ ]] || fail "invalid hourly observation timestamp: $frame_time"
+  TARGET_STAMPS["${frame_time:0:4}${frame_time:5:2}${frame_time:8:2}T${frame_time:11:2}00Z"]=1
+done
 
-ARCHIVE="$OUT/$OBSERVATION_STAMP.h60b.gz"
-SOURCE_MARKER="$OUT/.latest-source"
 VALIDATOR="$ROOT/tools/h60b-inspect/validate_native_grid.php"
 [[ -f "$VALIDATOR" ]] || fail "H60B archive validator is missing."
-if [[ -r "$SOURCE_MARKER" ]] && [[ "$(cat "$SOURCE_MARKER")" = "$LATEST" ]] &&
-   "$PHP_BIN" "$VALIDATOR" "$ARCHIVE" "$LATEST" >/dev/null 2>&1; then
-  echo "H60B source unchanged and local archive verified ($LATEST); no download required."
-  exit 0
-fi
+matched=0
+while IFS= read -r product; do
+  product="${product##*/}"
+  [[ "$product" =~ _([0-9]{8})_([0-9]{4})_ ]] || continue
+  stamp="${BASH_REMATCH[1]}T${BASH_REMATCH[2]}Z"
+  [[ -n "${TARGET_STAMPS[$stamp]:-}" ]] || continue
+  matched=$((matched + 1))
+  archive="$OUT/$stamp.h60b.gz"
+  if [[ -s "$archive" ]] && "$PHP_BIN" "$VALIDATOR" "$archive" "$product" >/dev/null 2>&1; then
+    echo "H60B exact frame already verified: $stamp"
+    continue
+  fi
+  download="$WORK/$product"
+  curl --silent --show-error --fail --ftp-pasv --retry 2 --retry-delay 5 \
+    --netrc-file "$NETRC" "ftp://$HOST$FOUND/$product" -o "$download"
+  [[ -s "$download" ]] || fail "downloaded H60B product is empty: $product"
+  "$DECODER" "$download" "$OUT" 0.2
+  "$PHP_BIN" "$VALIDATOR" "$archive" "$product"
+done < <(grep -E '\\.nc\\.gz$' "$LISTING" | LC_ALL=C sort)
 
-DOWNLOAD="$WORK/$LATEST"
-curl --silent --show-error --fail --ftp-pasv --retry 2 --retry-delay 5 \
-  --netrc-file "$NETRC" "ftp://$HOST$FOUND/$LATEST" -o "$DOWNLOAD"
-[[ -s "$DOWNLOAD" ]] || fail "downloaded H60B product is empty."
-"$DECODER" "$DOWNLOAD" "$OUT" 0.2
-"$PHP_BIN" "$VALIDATOR" "$ARCHIVE" "$LATEST"
-
-printf '%s\n' "$LATEST" > "$WORK/latest-source"
-mv -f "$WORK/latest-source" "$SOURCE_MARKER"
-
+# Missing exact products are optional: their corresponding precipitation frame
+# remains unavailable, while all cloud frames continue to publish.
+echo "H60B exact-frame refresh complete: $matched matching product(s) for four scheduled frames."
 find "$OUT" -maxdepth 1 -type f -name '????????T????Z.h60b.gz' -printf '%f\n' \
   | LC_ALL=C sort -r | tail -n +21 | while IFS= read -r old; do rm -f -- "$OUT/$old"; done
-
-echo "H60B native refresh complete: $LATEST -> $OUT"
