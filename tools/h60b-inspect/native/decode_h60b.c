@@ -23,6 +23,18 @@ static int attr_double(int ncid, int varid, const char *name, double fallback, d
 typedef struct { int has_fill; float fill; size_t missing_count; float *missing; } marker_set_t;
 static void read_markers(int ncid, int varid, marker_set_t *set) {
   set->has_fill = nc_get_att_float(ncid, varid, "_FillValue", &set->fill) == NC_NOERR;
+  if (!set->has_fill) {
+    int no_fill = 0; nc_type type;
+    if (nc_inq_vartype(ncid, varid, &type) == NC_NOERR && nc_inq_var_fill(ncid, varid, &no_fill, NULL) == NC_NOERR && !no_fill) {
+      if (type == NC_FLOAT) {
+        float value;
+        if (nc_inq_var_fill(ncid, varid, &no_fill, &value) == NC_NOERR) { set->fill = value; set->has_fill = 1; }
+      } else if (type == NC_DOUBLE) {
+        double value;
+        if (nc_inq_var_fill(ncid, varid, &no_fill, &value) == NC_NOERR) { set->fill = (float)value; set->has_fill = 1; }
+      }
+    }
+  }
   size_t count = 0;
   if (nc_inq_attlen(ncid, varid, "missing_value", &count) == NC_NOERR && count > 0) {
     if (count > 1024) fail("H60B missing_value attribute is unexpectedly large");
