@@ -104,5 +104,5 @@ A rollback of one feed does not imply rollback of the other. Do not change Satel
 - Each feed has its own non-overlapping worker, source timestamp, visible success/failure output for cron logs, and bounded retention. H60B additionally records its local publication timestamp.
 - A failed or partial download/decode never overwrites the last known-good local payload.
 - H60B exact observation timestamps, native grid values, quality filter and 0.2 mm/h threshold remain unchanged.
-- MTG-LI payload schema, BODY-only selection, 30-minute window, South African publish bounds and detection identity remain unchanged.
+- MTG-LI payload schema, BODY-only selection, rolling 60-minute detection window, South African publish bounds and detection identity remain unchanged.
 - Existing cloud imagery, its :09/:39 cPanel cadence, map appearance, user data and database remain untouched.
