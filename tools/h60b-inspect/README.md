@@ -70,20 +70,21 @@ The automated sample for 15:00 UTC reported:
 
 ## Production native-grid pipeline
 
-### cPanel-local publisher (Python prototype; superseded by native runtime work)
+### cPanel-native worker
 
-- `cron/refresh-h60b-local.sh` sources the private, ignored `config/observed-feeds.env` file and exports `HSAF_FTP_USER` and `HSAF_FTP_PASSWORD` to the Python worker. Optionally set `GAUGEIQ_PYTHON` to the interpreter containing `numpy`, `netCDF4` and `pyproj`; the entrypoint resolves it and prepends its directory to `PATH` so helper executables in the same virtual environment remain available. It defaults to `storage/observed-feed-staging/h60b`; set `GAUGEIQ_OBSERVED_FEEDS_TARGET=live` only when intentionally publishing to the PHP cache.
-- `tools/h60b-inspect/refresh_h60b_local.py` reuses the authenticated H-SAF downloader and native-grid exporter, validates the `GIQH60B1` header, exact UTC timestamp and record count, and atomically publishes the exact-time grid into `storage/weather-map-cache/eumetsat/native/observations`.
-- The publisher retains the newest 20 timestamped observations by default. If the previous local metadata or archive is missing/corrupt, it forces a fresh source download instead of trusting the unchanged-source marker.
-- `cron/prefetch-eumetsat-observations.php` reads these exact-time files first. `observed_feeds.h60b.local_only` defaults to `false`, preserving the GitHub fallback. Once enabled after cPanel validation, a missing or invalid exact-time local file is unavailable and does not invoke the GitHub downloader.
-- The H60B worker has an independent lock under `storage/locks`; it does not depend on the MTG-LI worker or cloud-image prefetch.
+- `tools/h60b-inspect/native/decode_h60b.c` is the native NetCDF/PROJ/zlib decoder. It reads `rr`, `qind`, `nx`, and `ny`, applies the source missing markers and rainfall scale/offset, geolocates valid wet pixels, and writes the existing `GIQH60B1` archive format.
+- `.github/workflows/h60b-native-cpanel-build.yml` builds on AlmaLinux 8 (glibc 2.28 baseline), bundles the required non-glibc shared libraries and the PROJ coordinate database (`proj-data/proj.db`), and vendors the runtime under `tools/h60b-inspect/native/linux-x86_64`. The worker exports `PROJ_LIB`/`PROJ_DATA` so coordinate transforms work without a system PROJ installation.
+- `cron/refresh-h60b-native-local.sh` is the Python-free cPanel acquisition entrypoint. It uses host curl with a private temporary netrc file for authenticated passive FTP, downloads the newest source observation, invokes the bundled decoder, publishes exact-time local archives, and retains the newest 20. It defaults to isolated staging; live publication requires `GAUGEIQ_OBSERVED_FEEDS_TARGET=live`.
+- The native worker uses an independent `flock` lock and reads credentials from the ignored `config/observed-feeds.env`. Set `HSAF_FTP_REMOTE_DIR` only when the registered account uses a non-default product directory.
+- `tools/observed-feeds/test-h60b-native-cron.sh` exercises the worker with mock FTP and a mock decoder. `tools/h60b-inspect/test_native_h60b_parity.py` compares the native output with the Python reference exporter using a generated NetCDF fixture; the native build workflow runs this parity test.
+- The earlier `refresh_h60b_local.py` and Python export tools remain reference/diagnostic implementations and CI fixtures; the cPanel-native cron entrypoint does not require host Python.
 
 ### Existing GitHub fallback (retained until cPanel validation)
 
-- `.github/workflows/h60b-inspect.yml` and its existing publication path remain in place during migration.
-- Do not disable the workflow or enable local-only mode until the cPanel worker has passed real H-SAF acquisition, decoder parity, exact-time cache, freshness and API-consumption checks.
+- `.github/workflows/h60b-inspect.yml` and the existing GitHub-backed publication path remain in place during migration.
+- `cron/prefetch-eumetsat-observations.php` continues to use the existing fallback while `observed_feeds.h60b.local_only` is false. Do not disable the workflow or enable local-only mode until the native worker has passed real H-SAF acquisition, source parity, exact-time cache, freshness and API-consumption checks.
 
-The local worker has isolated publisher-integrity tests, and the native decoder/exporter path is covered by the existing source-inspection tests. The actual cPanel host has not yet been validated. See `docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md` for the complete staged migration sequence.
+The native worker is not production-scheduled. The packaged runtime and authenticated source acquisition still require validation on the actual cPanel host. See `docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md` for the staged migration sequence.
 
 ### Follow-up sample: 17 December 2026, 16:15 UTC
 
