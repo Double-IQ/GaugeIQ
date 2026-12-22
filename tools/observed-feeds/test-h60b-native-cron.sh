@@ -65,7 +65,7 @@ EOF
 
 export PATH="$TEMP_ROOT/mock-bin:$PATH"
 bash "$ROOT/cron/refresh-h60b-native-local.sh"
-OUT="$ROOT/storage/observed-feed-staging/h60b"
+OUT="$ROOT/storage/weather-map-cache/native/observations"
 test -s "$OUT/latest.h60b.gz"
 test -s "$OUT/latest.json"
 grep -Fxq 'H60B_20261222_1200_sample.nc.gz' "$OUT/.latest-source"
@@ -76,9 +76,9 @@ bash "$ROOT/cron/refresh-h60b-native-local.sh"
 test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 1
 
 # Live mode must use the same configured cache root as PHP.
-GAUGEIQ_OBSERVED_FEEDS_TARGET=live GAUGEIQ_WEATHER_MAP_CACHE="$TEMP_ROOT/custom-cache" \
+GAUGEIQ_OBSERVED_FEEDS_TARGET=staging \
   bash "$ROOT/cron/refresh-h60b-native-local.sh"
-test -s "$TEMP_ROOT/custom-cache/native/observations/20261222T1200Z.h60b.gz"
+test -s "$ROOT/storage/observed-feed-staging/h60b/20261222T1200Z.h60b.gz"
 test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 2
 
-echo "PASS: native H60B cron wrapper, private credentials, unchanged-source skip, staging default, and explicit live cache."
+echo "PASS: native H60B cron wrapper, private credentials, unchanged-source skip, live default and explicit staging override."

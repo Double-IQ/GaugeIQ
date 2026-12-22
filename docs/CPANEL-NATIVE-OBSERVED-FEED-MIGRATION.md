@@ -16,8 +16,8 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 
 - `tools/h60b-inspect/native/decode_h60b.c` is the native NetCDF/PROJ/zlib decoder. It reads `rr`, `qind`, `nx`, and `ny`; applies rainfall scale/offset and source missing-value markers; transforms valid wet pixels to WGS84; and writes the same `GIQH60B1` archive format consumed by GaugeIQ.
 - `.github/workflows/h60b-native-cpanel-build.yml` builds against AlmaLinux 8 / glibc 2.28, bundles non-glibc runtime libraries plus `proj-data/proj.db`, and vendors the executable/runtime data into `tools/h60b-inspect/native/linux-x86_64` on the PR branch. The H60B worker exports `PROJ_LIB` and `PROJ_DATA` to use this bundled database without requiring system PROJ data.
-- `cron/refresh-h60b-native-local.sh` uses the host's curl command for authenticated passive FTP. It checks the configured H-SAF directory (or the known current-month directory candidates), downloads only the newest source when it changes, invokes the native decoder with the existing 0.2 mm/h threshold, and retains the newest 20 timestamped archives. It defaults to isolated staging; live cache publication requires explicit `GAUGEIQ_OBSERVED_FEEDS_TARGET=live`.
-- `tools/observed-feeds/test-h60b-native-cron.sh` uses mock FTP and a mock decoder to test private credential loading, staging defaults, unchanged-source skipping, and explicit live cache selection. It makes no external requests.
+- `cron/refresh-h60b-native-local.sh` uses the host's curl command for authenticated passive FTP. It checks the configured H-SAF directory (or the known current-month directory candidates), downloads only the newest source when it changes, invokes the native decoder with the existing 0.2 mm/h threshold, and retains the newest 20 timestamped archives. It publishes to the live PHP cache by default after the native decoder and archive validator succeed; set `GAUGEIQ_OBSERVED_FEEDS_TARGET=staging` for isolated validation.
+- `tools/observed-feeds/test-h60b-native-cron.sh` uses mock FTP and a mock decoder to test private credential loading, live-cache default, explicit staging override, and unchanged-source skipping. It makes no external requests.
 - The native H60B worker is not scheduled in production. It has not yet been exercised against the registered H-SAF FTP account or validated for decoder parity against the reference exporter.
 
 ### MTG-LI lightning
@@ -72,14 +72,14 @@ After a normal GaugeIQ release containing both native runtimes is installed, the
 /bin/bash /home/bicheveb/GaugeIQ/tools/observed-feeds/check-cpanel-runtime.sh >> /home/bicheveb/GaugeIQ/storage/observed-feed-runtime-check.log 2>&1
 ```
 
-The real cPanel host still needs isolated staging runs against the registered H-SAF and EUMETSAT accounts before either worker is production-scheduled. Do not create a Python application or add a cron entry during this validation.
+The real cPanel host still needs acquisition, freshness and decoder-parity validation against the registered H-SAF and EUMETSAT accounts. The worker's default live destination is used only after its own per-run validation succeeds; use `GAUGEIQ_OBSERVED_FEEDS_TARGET=staging` while validating host credentials or decoder parity. Do not create a Python application.
 
 ## Safe delivery sequence
 
-1. Add cPanel workers and isolated tests on this branch; do not alter production APIs or existing cron entries. The native entrypoints are `cron/refresh-h60b-native-local.sh` and `cron/refresh-lightning-native-local.sh`.
-2. Validate H60B acquisition, decode, binary header/timestamp, and source parity on cPanel. Publish to a staging subdirectory first.
-3. Validate MTG-LI EUMDAC search/download, BODY extraction, native decoder execution and JSON parity on cPanel. Publish to a staging subdirectory first.
-4. Promote each independently validated feed to its existing local cache path using atomic rename. H60B writes exact-time files into `storage/weather-map-cache/native/observations`; MTG-LI writes `storage/weather-map-cache/lightning/latest.json`. Continue GitHub fallback during observation.
+1. The native entrypoints are `cron/refresh-h60b-native-local.sh` and `cron/refresh-lightning-native-local.sh`. Each run validates its acquired/decoded output before atomic publication; use `GAUGEIQ_OBSERVED_FEEDS_TARGET=staging` to isolate initial host tests.
+2. Validate H60B acquisition, decode, binary header/timestamp, and source parity on cPanel. Confirm exact-time archives are written under `storage/weather-map-cache/native/observations`.
+3. Validate MTG-LI EUMDAC search/download, BODY extraction, native decoder execution and JSON parity on cPanel. Confirm `latest.json` is written under `storage/weather-map-cache/lightning`.
+4. Both workers default to their existing live PHP cache paths after successful per-run validation. Continue GitHub fallback during observation.
 5. Explicit local-only switches are wired for H60B archive lookup and the MTG-LI API (`observed_feeds.h60b.local_only` and `observed_feeds.lightning.local_only`). Both default to false and must not be enabled until the relevant local feed is validated. H60B fails closed when the exact local observation is missing or invalid; lightning fails closed when the local JSON cache is missing or invalid. Exercise these paths on cPanel before cutover.
 6. Only after both pipelines are stable, disable the corresponding GitHub Actions publisher schedules. Do not change the EUMETSAT cloud-image prefetch schedule, cloud processing, Satellite View presentation, or any unrelated feed.
 7. Only after the validation gates pass, add independent cPanel Cron UI entries. Invoke each worker through Bash and keep its log under the private GaugeIQ storage directory:

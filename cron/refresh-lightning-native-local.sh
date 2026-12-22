@@ -28,7 +28,7 @@ PHP_BIN="${GAUGEIQ_PHP_BIN:-/opt/cpanel/ea-php84/root/usr/bin/php}"
 
 CACHE_ROOT="${GAUGEIQ_WEATHER_MAP_CACHE:-$ROOT/storage/weather-map-cache}"
 [[ "$CACHE_ROOT" = /* ]] || fail "GAUGEIQ_WEATHER_MAP_CACHE must be an absolute path."
-TARGET="${GAUGEIQ_OBSERVED_FEEDS_TARGET:-staging}"
+TARGET="${GAUGEIQ_OBSERVED_FEEDS_TARGET:-live}"
 case "$TARGET" in
   staging) OUT="$ROOT/storage/observed-feed-staging/lightning" ;;
   live) OUT="$CACHE_ROOT/lightning" ;;
