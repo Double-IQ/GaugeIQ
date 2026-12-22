@@ -80,15 +80,14 @@ if ($secondLocationEnabled) {
     $secondEnabledRuleCount = (int)$secondRulesStmt->fetchColumn();
 }
 
-$checkMinutes = max(1, (int)$config['pressure']['check_interval_minutes']);
-$monitorCronMinutes = 15;
+$monitorCronMinutes = 60;
 $monitorSettings = [];
 foreach ($pdo->query("SELECT `key`, `value` FROM gaugeiq_settings WHERE `key` IN ('monitor_last_success_at', 'monitor_last_error')") as $setting) {
     $monitorSettings[(string)$setting['key']] = (string)$setting['value'];
 }
 $lastMonitorAt = $monitorSettings['monitor_last_success_at'] ?? null;
 $monitorError = $monitorSettings['monitor_last_error'] ?? '';
-$nextMonitorAt = $lastMonitorAt ? strtotime($lastMonitorAt) + ($monitorCronMinutes * 60) : null;
+$nextMonitorAt = (new DateTimeImmutable('now'))->modify('next hour')->getTimestamp();
 $monitorAge = $lastMonitorAt ? time() - (int)strtotime($lastMonitorAt) : null;
 $monitorHealthy = $monitorAge !== null && $monitorAge <= ($monitorCronMinutes * 60 * 1.5);
 $cronScript = realpath(__DIR__ . '/../cron/check-pressure.php') ?: (__DIR__ . '/../cron/check-pressure.php');
@@ -181,7 +180,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 
 <section class="admin-panel admin-monitor-panel" aria-labelledby="monitoringTitle">
     <div class="admin-panel-heading">
-        <div><p class="admin-kicker">SYSTEM STATUS</p><h2 id="monitoringTitle">Climate monitor</h2><p class="admin-muted">Checks GaugeIQ's scheduled monitoring and active alert rules every 15 minutes.</p></div>
+        <div><p class="admin-kicker">SYSTEM STATUS</p><h2 id="monitoringTitle">Climate monitor</h2><p class="admin-muted">Checks GaugeIQ's scheduled monitoring and active alert rules hourly.</p></div>
         <span class="admin-status-pill <?= $monitorHealthy ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= $monitorHealthy ? 'Monitoring active' : 'Check required' ?></span>
     </div>
     <div class="admin-metrics-grid">
@@ -193,7 +192,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
     <?php if ($secondLocationEnabled):
         $secondMonitorAge = $secondMonitorSuccess ? time() - (int)strtotime($secondMonitorSuccess) : null;
         $secondMonitorHealthy = $secondMonitorAge !== null && $secondMonitorAge <= ($monitorCronMinutes * 60 * 1.5);
-        $secondNextMonitorAt = $secondMonitorSuccess ? strtotime($secondMonitorSuccess) + ($monitorCronMinutes * 60) : null;
+        $secondNextMonitorAt = (new DateTimeImmutable('now', $secondTimezone))->modify('next hour')->getTimestamp();
     ?>
     <div class="admin-location-monitor">
         <div class="admin-location-monitor-heading"><div><h3><?= h($secondLocationName) ?></h3><p class="admin-muted">Independent scheduled monitoring</p></div><span class="admin-status-pill <?= $secondMonitorHealthy ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= $secondMonitorHealthy ? 'Monitoring active' : 'Check required' ?></span></div>
