@@ -65,7 +65,7 @@ list_remote_dir() {
   curl --silent --show-error --fail --ftp-pasv --retry 2 --retry-delay 3 \
     --list-only --netrc-file "$NETRC" "ftp://$HOST${directory%/}/" -o "$destination"
 }
-has_h60b_products() { grep -E '\\.nc\\.gz$' "$1" >/dev/null 2>&1; }
+has_h60b_products() { grep -E '\.nc\.gz$' "$1" >/dev/null 2>&1; }
 
 REMOTE_DIR="${HSAF_FTP_REMOTE_DIR:-}"
 if [[ -n "$REMOTE_DIR" ]]; then
@@ -157,7 +157,7 @@ while IFS= read -r product; do
   [[ -s "$download" ]] || fail "downloaded H60B product is empty: $product"
   "$DECODER" "$download" "$OUT" 0.2
   "$PHP_BIN" "$VALIDATOR" "$archive" "$product"
-done < <(grep -E '\\.nc\\.gz$' "$LISTING" | LC_ALL=C sort)
+done < <(grep -E '\.nc\.gz$' "$LISTING" | LC_ALL=C sort)
 
 # Missing exact products are optional: their corresponding precipitation frame
 # remains unavailable, while all cloud frames continue to publish.
