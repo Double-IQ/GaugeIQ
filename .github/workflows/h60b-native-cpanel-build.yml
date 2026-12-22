@@ -11,11 +11,13 @@ on:
       - "tools/h60b-inspect/native/**"
       - "tools/h60b-inspect/test_native_h60b_parity.py"
       - ".github/workflows/h60b-native-cpanel-build.yml"
+      - ".github/workflows/publish-main-release.yml"
   push:
     branches: [main]
     paths:
       - "tools/h60b-inspect/native/**"
       - ".github/workflows/h60b-native-cpanel-build.yml"
+      - ".github/workflows/publish-main-release.yml"
   workflow_dispatch:
 
 permissions:
