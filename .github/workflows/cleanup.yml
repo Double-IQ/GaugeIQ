@@ -165,7 +165,12 @@ jobs:
             exit 0
           fi
 
-          while IFS=$'\\t' read -r release_id tag published; do
+          while IFS=
+            echo "Deleting release $tag (published/created $published)"
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/$release_id"
+            echo "- Deleted release `$tag`; its Git tag was left untouched." >> "$GITHUB_STEP_SUMMARY"
+          done <<< "$PLAN"
+\t' read -r release_id tag published; do
             echo "Deleting release $tag (published/created $published)"
             gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/$release_id"
             echo "- Deleted release `$tag`; its Git tag was left untouched." >> "$GITHUB_STEP_SUMMARY"
