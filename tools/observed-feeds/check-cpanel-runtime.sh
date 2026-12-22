@@ -78,7 +78,7 @@ H60B_LIB="$ROOT/tools/h60b-inspect/native/linux-x86_64/lib"
 LIGHTNING_BIN="$ROOT/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
 LIGHTNING_LIB="$ROOT/tools/mtg-lightning/native/linux-x86_64/lib"
 EUMDAC_ROOT="$ROOT/tools/mtg-lightning/native/linux-x86_64/eumdac"
-EUMDAC_BIN="$(find "$EUMDAC_ROOT" -type f -name eumdac -perm /111 -print -quit 2>/dev/null || true)"
+EUMDAC_BIN="$EUMDAC_ROOT/eumdac"
 
 check_binary "Native H60B NetCDF/PROJ decoder" "$H60B_BIN" "$H60B_LIB"
 if [ -s "$ROOT/tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db" ]; then
@@ -87,15 +87,17 @@ else
   fail "Bundled PROJ datum database is missing."
 fi
 check_binary "Native MTG-LI lightning decoder" "$LIGHTNING_BIN" "$LIGHTNING_LIB"
-if [ -n "$EUMDAC_BIN" ]; then
+if [ ! -f "$EUMDAC_BIN" ]; then
+  fail "Official EUMDAC 4 standalone Linux client is absent: $EUMDAC_BIN"
+elif [ ! -x "$EUMDAC_BIN" ]; then
+  fail "Official EUMDAC 4 standalone Linux client is present but lacks execute permission: $EUMDAC_BIN (expected mode 755)."
+else
   check_binary "Official EUMDAC 4 standalone client" "$EUMDAC_BIN" "$(dirname "$EUMDAC_BIN")"
   if "$EUMDAC_BIN" --help >/dev/null 2>&1; then
     ok "EUMDAC standalone client starts successfully without product access."
   else
     fail "EUMDAC standalone client could not start."
   fi
-else
-  fail "Official EUMDAC 4 standalone Linux client is missing."
 fi
 
 printf '\n[Host acquisition tools]\n'

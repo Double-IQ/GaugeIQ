@@ -67,8 +67,15 @@ PHP_BIN="${GAUGEIQ_PHP_BIN:-/opt/cpanel/ea-php84/root/usr/bin/php}"
 : "${EUMDAC_USER:?EUMDAC_USER is missing from the private observed-feed environment}"
 : "${EUMDAC_PW:?EUMDAC_PW is missing from the private observed-feed environment}"
 [[ -x "$DECODER" ]] || fail "packaged native MTG-LI decoder is missing or not executable."
-EUMDAC_BIN="$(find "$EUMDAC_ROOT" -type f -name eumdac -perm /111 -print -quit 2>/dev/null || true)"
-[[ -n "$EUMDAC_BIN" && -x "$EUMDAC_BIN" ]] || fail "official EUMDAC 4 standalone Linux client is missing."
+EUMDAC_BIN="$EUMDAC_ROOT/eumdac"
+[[ -f "$EUMDAC_BIN" ]] || fail "official EUMDAC 4 standalone Linux client is not installed at the expected path: $EUMDAC_BIN"
+# Some cPanel File Manager/archive extraction paths discard executable bits.
+# Restore the known packaged client's execute permission instead of treating
+# an otherwise-present 17 MB runtime as missing.
+if [[ ! -x "$EUMDAC_BIN" ]]; then
+  chmod 0755 "$EUMDAC_BIN" 2>/dev/null || fail "official EUMDAC client is present but not executable, and its execute permission could not be restored: $EUMDAC_BIN"
+fi
+[[ -x "$EUMDAC_BIN" ]] || fail "official EUMDAC client is present but still not executable: $EUMDAC_BIN"
 command -v flock >/dev/null 2>&1 || fail "flock is required for crash-safe worker locking."
 [[ -n "$PHP_BIN" && -x "$PHP_BIN" ]] || fail "PHP CLI is unavailable."
 "$PHP_BIN" -r 'exit(class_exists("ZipArchive") ? 0 : 1);' || fail "PHP ZipArchive extension is required for safe product extraction."
