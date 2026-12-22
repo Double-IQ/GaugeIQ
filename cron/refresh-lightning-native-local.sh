@@ -57,7 +57,7 @@ PRODUCT_LIST="$WORK/products.txt"
 "$EUMDAC_BIN" auth
 "$EUMDAC_BIN" search -c "$COLLECTION" --start "$START" --end "$NOW" \
   --sort sensing --desc --limit 6 > "$PRODUCT_LIST"
-mapfile -t PRODUCT_IDS < <(grep -E '^[[:alnum:]][[:alnum:]_.+-]*$' "$PRODUCT_LIST" | awk '!seen[$0]++')
+mapfile -t PRODUCT_IDS < <(sed '/^[[:space:]]*$/d' "$PRODUCT_LIST" | awk '!seen[$0]++')
 [[ "${#PRODUCT_IDS[@]}" -gt 0 ]] || fail "EUMETSAT returned no recent MTG-LI products."
 
 DOWNLOAD_DIR="$WORK/download"
