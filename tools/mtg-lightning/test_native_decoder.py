@@ -29,7 +29,7 @@ def test_native_decoder_matches_python_reference(tmp_path):
         root.time_coverage_start = "20261218115000"
         root.time_coverage_end = "20261218120000"
         radiance = root.createVariable("radiance", "f4", ("flashes",), fill_value=-9999)
-        radiance[:] = [1.25, 2.5, -9999]
+        radiance[:] = [1.25, 2.5, -9999, 3.75, 4.5]
 
     body2 = tmp_path / "sample2-BODY.nc"
     make_sample(body2)
