@@ -4,7 +4,7 @@ This page is retained as a short entry point for the cPanel runtime diagnostic. 
 
 ## Read-only host diagnostic
 
-The diagnostic is included at `tools/observed-feeds/check-cpanel-runtime.sh`. It checks cPanel host capabilities only; it does not download products, decode observations, modify caches, change production APIs, or invoke the native lightning decoder.
+The diagnostic is included at `tools/observed-feeds/check-cpanel-runtime.sh`. It checks cPanel host capabilities only; it does not download products, decode observations, modify caches, change production APIs, or invoke live decoders.
 
 Run it from cPanel Cron Jobs with:
 
@@ -14,12 +14,12 @@ Run it from cPanel Cron Jobs with:
 
 Temporarily schedule it once, inspect the log in File Manager, and then remove the temporary diagnostic entry. Do not change existing production cron jobs.
 
-The diagnostic reports architecture/glibc, the selected Python interpreter and its relevant modules, EUMDAC CLI discovery, PHP CLI/extensions, storage write access, disk space, and whether the required credential variable names are present in the private environment file or current process environment. It never prints credential values.
+The diagnostic reports x86_64/glibc compatibility, the native H60B and MTG-LI decoders, the official EUMDAC standalone client, shared-library resolution, curl/netrc support, PHP ZipArchive, storage write access, disk space, and whether the required credential variable names are present in the private environment file or current process environment. It never prints credential values. No host Python installation is required.
 
 ## Current implementation status
 
-- Independent cPanel H60B and MTG-LI worker entrypoints are implemented.
-- Both local-only consumer switches exist and remain disabled by default.
+- Python-free native cPanel entrypoints are implemented: `cron/refresh-h60b-native-local.sh` and `cron/refresh-lightning-native-local.sh`.
+- Both local-only consumer switches exist and remain disabled by default. The official EUMDAC 4 standalone client is packaged separately from the already-validated native lightning decoder.
 - Existing GitHub-backed fallbacks and publishing workflows remain active until actual cPanel acquisition, decoder parity, freshness, and stability have been proven.
 - No new production cron entries or cutover changes have been made.
 
