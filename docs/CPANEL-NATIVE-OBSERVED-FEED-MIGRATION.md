@@ -38,56 +38,36 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 - The native H60B cron worker reads `config/observed-feeds.env`, outside the document root and excluded by `.gitignore`. Keep it private with restrictive permissions (600). It defaults to isolated staging at `storage/observed-feed-staging/h60b`; set `GAUGEIQ_OBSERVED_FEEDS_TARGET=live` only after parity and freshness validation. If `config/local.php` uses a custom `weather_map_cache.directory`, set `GAUGEIQ_WEATHER_MAP_CACHE` to the same absolute path.
 - The read-only cPanel diagnostic must not require Python for H60B. The complete observed-feed diagnostic and production cutover remain gated on the replacement MTG-LI acquisition client and real-host tests.
 
-## Python environment preparation
+## Runtime preparation
 
-Use one dedicated Python virtual environment for both workers. Keep it outside the public document root; it may be outside the application repository as well. Use the Python version supported by the cPanel host and confirm the native decoder's x86_64 Linux runtime is compatible before enabling the lightning worker.
+The H60B native worker is designed for this account's cPanel constraints: it does not need Python or Terminal access. Its requirements are the host's Bash, curl, flock, and the bundled Linux x86_64 decoder runtime. The runtime is packaged with the normal GaugeIQ release.
 
-**Important for this account:** the owner does not have cPanel Terminal access. Do not make deployment depend on running shell commands interactively. First check whether cPanel exposes **Setup Python App** (or an equivalent Python application manager). If it does, create a private application/environment outside `public_html`, select a Python version supported by the host, and set its requirements-file field to the repository's `requirements-observed-feeds.txt` file (use `/home/bicheveb/GaugeIQ/requirements-observed-feeds.txt` if the interface requires an absolute path). Then set `GAUGEIQ_PYTHON` to the environment's exact `bin/python` path. The repository's read-only runtime diagnostic can be run later through a temporary, manually-triggered cPanel Cron UI entry; it is not a permanent scheduled job. Because these shell files are stored as ordinary repository files rather than relying on executable permission bits, invoke them explicitly through Bash. For the diagnostic, the cPanel Cron UI command is:
+The MTG-LI acquisition wrapper is still based on EUMDAC's Python CLI. It is not deployable on this account yet. Do not create a Python application, add a Python cron job, or switch lightning to local-only. The native lightning decoder itself is already packaged; only product acquisition, archive extraction and orchestration need a Python-free replacement.
+
+The private file `config/observed-feeds.env` is outside the public document root and excluded from Git. For H60B it needs these shell assignments:
+
+```sh
+HSAF_FTP_USER='...'
+HSAF_FTP_PASSWORD='...'
+# Optional if the registered account uses a different product path:
+# HSAF_FTP_REMOTE_DIR='/products/h60B/h60_cur_mon_data'
+# Optional only when config/local.php uses a custom weather_map_cache.directory:
+# GAUGEIQ_WEATHER_MAP_CACHE='/home/bicheveb/custom-weather-cache'
+```
+
+Create the file privately with restrictive permissions (600). Never commit real values or send credentials in chat. The native worker uses a temporary private netrc file for curl authentication and removes it when the worker exits.
+
+After a normal GaugeIQ release containing the native H60B runtime is installed, the diagnostic can be run through a temporary cPanel Cron UI entry:
 
 ```sh
 /bin/bash /home/bicheveb/GaugeIQ/tools/observed-feeds/check-cpanel-runtime.sh >> /home/bicheveb/GaugeIQ/storage/observed-feed-runtime-check.log 2>&1
 ```
 
-Remove this temporary diagnostic entry after reviewing its log.
-
-After the Python environment is installed and the package has been updated, run the separate native-decoder smoke test once:
-
-```sh
-/bin/bash /home/bicheveb/GaugeIQ/tools/mtg-lightning/native/linux-x86_64/verify-runtime.sh >> /home/bicheveb/GaugeIQ/storage/mtg-li-native-runtime-check.log 2>&1
-```
-
-This creates an empty temporary input folder, verifies the bundled decoder can execute on the host, and removes the temporary folder. It does not read or alter production lightning data. A passing smoke test is still not a substitute for the later real BODY NetCDF parity test.
-
-If the hosting account has neither Terminal nor a Python application manager capable of creating a virtual environment and installing these packages, stop at this gate and ask the hosting provider to provision the environment or enable the feature. Do not install into system Python, improvise a public web installer, or enable either production worker without the required runtime.
-
-For hosts where shell access is available, the equivalent setup is:
-
-```sh
-python3 -m venv /home/bicheveb/venvs/gaugeiq-observed-feeds
-/home/bicheveb/venvs/gaugeiq-observed-feeds/bin/python -m pip install --upgrade pip
-/home/bicheveb/venvs/gaugeiq-observed-feeds/bin/python -m pip install -r /home/bicheveb/GaugeIQ/requirements-observed-feeds.txt
-```
-
-Set `GAUGEIQ_PYTHON` in the private environment file to the absolute path of that environment's `bin/python`. The worker prepends the interpreter's directory to `PATH`, so the `eumdac` console script installed by the same pip environment is used. Do not install packages into cPanel's system Python. Run the read-only diagnostic after creating the environment; it should report the selected interpreter, importable modules, and EUMDAC command.
-
-The private environment file uses shell assignment syntax (quote values containing spaces or shell metacharacters):
-
-```sh
-HSAF_FTP_USER='...'
-HSAF_FTP_PASSWORD='...'
-EUMDAC_USER='...'
-EUMDAC_PW='...'
-GAUGEIQ_PYTHON='/home/bicheveb/venvs/gaugeiq-observed-feeds/bin/python'
-# Uncomment only when config/local.php uses a non-default weather_map_cache.directory,
-# and replace this with that exact absolute directory.
-# GAUGEIQ_WEATHER_MAP_CACHE='/home/bicheveb/custom-weather-cache'
-```
-
-Create the file on the host with mode `600`. The placeholders above are documentation only; never commit real values or send them in chat.
+The H60B native runtime smoke and source-parity checks are CI/release gates; the actual cPanel host still needs an isolated staging run before production scheduling.
 
 ## Safe delivery sequence
 
-1. Add cPanel workers and isolated tests on this branch; do not alter production APIs or existing cron entries. The initial worker entrypoints are `cron/refresh-h60b-local.sh` and `cron/refresh-lightning-local.sh`.
+1. Add cPanel workers and isolated tests on this branch; do not alter production APIs or existing cron entries. The native H60B entrypoint is `cron/refresh-h60b-native-local.sh`. The existing MTG-LI entrypoint remains `cron/refresh-lightning-local.sh` until its Python-free acquisition replacement is complete.
 2. Validate H60B acquisition, decode, binary header/timestamp, and source parity on cPanel. Publish to a staging subdirectory first.
 3. Validate MTG-LI EUMDAC search/download, BODY extraction, native decoder execution and JSON parity on cPanel. Publish to a staging subdirectory first.
 4. Promote each independently validated feed to its existing local cache path using atomic rename. H60B writes exact-time files into `storage/weather-map-cache/eumetsat/native/observations`; MTG-LI writes `storage/weather-map-cache/lightning/latest.json`. Continue GitHub fallback during observation.
@@ -95,7 +75,7 @@ Create the file on the host with mode `600`. The placeholders above are document
 6. Only after both pipelines are stable, disable the corresponding GitHub Actions publisher schedules. Do not change the EUMETSAT cloud-image prefetch schedule, cloud processing, Satellite View presentation, or any unrelated feed.
 7. Only after the validation gates pass, add independent cPanel Cron UI entries. Invoke each worker through Bash and keep its log under the private GaugeIQ storage directory:
 
-   - H60B command: `/bin/bash /home/bicheveb/GaugeIQ/cron/refresh-h60b-local.sh >> /home/bicheveb/GaugeIQ/storage/h60b-local-refresh.log 2>&1`
+   - H60B command (only after native parity and host validation): `/bin/bash /home/bicheveb/GaugeIQ/cron/refresh-h60b-native-local.sh >> /home/bicheveb/GaugeIQ/storage/h60b-local-refresh.log 2>&1`
    - MTG-LI command: `/bin/bash /home/bicheveb/GaugeIQ/cron/refresh-lightning-local.sh >> /home/bicheveb/GaugeIQ/storage/lightning-local-refresh.log 2>&1`
 
    Choose each schedule only after the real cPanel run establishes source update cadence and execution duration; do not copy or alter the existing EUMETSAT cloud-image :09/:39 schedule. No cron changes are required to review this development work.
