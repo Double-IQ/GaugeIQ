@@ -461,7 +461,7 @@ protocolOptions.fileReaderConfig = {
                 // source. Re-raise the vector overlay whenever the user enables it.
                 ensureLightningTopmost();
                 if (lightningRefreshTimer === null) {
-                    lightningRefreshTimer = window.setInterval(refreshLightningData, 5 * 60 * 1000);
+                    lightningRefreshTimer = window.setInterval(refreshLightningData, 30 * 60 * 1000);
                 }
             } else {
                 applyLightningVisibility();
