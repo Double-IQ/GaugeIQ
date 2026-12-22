@@ -12,11 +12,16 @@ if ($databaseDriver === 'sqlite' && $databasePath !== '') {
     $cronLockHandle = @fopen($databasePath . '.cron.lock', 'c');
     if (!is_resource($cronLockHandle) || !flock($cronLockHandle, LOCK_EX | LOCK_NB)) {
         if (is_resource($cronLockHandle)) fclose($cronLockHandle);
-        echo "GaugeIQ cron skipped: another check-pressure.php run is already active.\n";
+        echo "GaugeIQ cron skipped: another check-pressure.php run is already active.
+";
         exit(0);
     }
 }
-// Refresh native MTG-LI lightning from the existing monitoring cron so no new cPanel cron entry is required.\nrequire_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';\nObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh', 'MTG-LI lightning');\n\nrequire __DIR__ . '/../app/Database.php';
+// Refresh native MTG-LI lightning from the existing monitoring cron so no new cPanel cron entry is required.
+require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';
+ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh', 'MTG-LI lightning');
+
+require __DIR__ . '/../app/Database.php';
 require __DIR__ . '/../app/PressureService.php';
 require __DIR__ . '/../app/PushService.php';
 require __DIR__ . '/../app/Schema.php';
@@ -43,14 +48,16 @@ foreach ($moonTideLocations as $moonTideLocationId) {
         $moonTideService = new MoonTideSnapshotService($pdo, $config);
         $moonTideSnapshot = $moonTideService->refreshIfDue($moonTideLocationId, 3600);
         printf(
-            "Moon & Tide hourly snapshot ready: Location %d at %s (tide station %s).\n",
+            "Moon & Tide hourly snapshot ready: Location %d at %s (tide station %s).
+",
             $moonTideLocationId,
             (string)$moonTideSnapshot['generatedAt'],
             (string)($moonTideSnapshot['tides']['extremes']['station']['name'] ?? 'unavailable')
         );
     } catch (Throwable $moonTideError) {
         error_log('GaugeIQ Moon & Tide snapshot refresh failed for Location ' . $moonTideLocationId . ': ' . $moonTideError->getMessage());
-        fwrite(STDERR, "Moon & Tide snapshot refresh failed for Location {$moonTideLocationId} (previous snapshot retained): " . $moonTideError->getMessage() . "\n");
+        fwrite(STDERR, "Moon & Tide snapshot refresh failed for Location {$moonTideLocationId} (previous snapshot retained): " . $moonTideError->getMessage() . "
+");
     }
 }
 require_once __DIR__ . '/../app/GitHubActionsScheduler.php';
@@ -62,12 +69,15 @@ $monitorLocationIds = $secondLocationEnabled ? [1, 2] : [1];
 try {
     $weatherMapCache = new WeatherMapCacheService($pdo, $config);
     if ($weatherMapCache->refreshScheduleIfDue(3600)) {
-        echo "Weather-map frame schedule refreshed (4 past observations).\n";
+        echo "Weather-map frame schedule refreshed (4 past observations).
+";
     }
     $prefetchResult = $weatherMapCache->prefetchRegionalFramesIfDue(3600);
     if (!$prefetchResult['skipped']) {
-        echo "Weather-map regional prefetch completed:\n";
-        echo $prefetchResult['output'] . "\n";
+        echo "Weather-map regional prefetch completed:
+";
+        echo $prefetchResult['output'] . "
+";
     } else {
         // A skipped run is normal when all scheduled frames are already decoded.
         // Still print the last saved diagnostics so the cron log remains useful
@@ -78,19 +88,27 @@ try {
         $pendingUrls = json_decode(getGaugeIqSetting($pdo, 'weather_map_prefetch_pending_urls', '[]'), true);
         $pendingCount = is_array($pendingUrls) ? count(array_filter($pendingUrls, 'is_string')) : 0;
 
-        echo "Weather-map regional prefetch skipped: " . (string)($prefetchResult['output'] ?? 'No frames required decoding.') . "\n";
-        echo "Weather-map last successful prefetch: " . ($lastSuccess !== '' ? $lastSuccess : 'not recorded') . "\n";
-        echo "Weather-map pending frame URLs: " . $pendingCount . "\n";
-        echo "Weather-map last recorded error: " . ($lastError !== '' ? $lastError : 'none') . "\n";
+        echo "Weather-map regional prefetch skipped: " . (string)($prefetchResult['output'] ?? 'No frames required decoding.') . "
+";
+        echo "Weather-map last successful prefetch: " . ($lastSuccess !== '' ? $lastSuccess : 'not recorded') . "
+";
+        echo "Weather-map pending frame URLs: " . $pendingCount . "
+";
+        echo "Weather-map last recorded error: " . ($lastError !== '' ? $lastError : 'none') . "
+";
         if ($lastOutput !== '') {
-            echo "Weather-map last successful coverage diagnostics:\n" . $lastOutput . "\n";
+            echo "Weather-map last successful coverage diagnostics:
+" . $lastOutput . "
+";
         } else {
-            echo "Weather-map last successful coverage diagnostics: not yet recorded.\n";
+            echo "Weather-map last successful coverage diagnostics: not yet recorded.
+";
         }
     }
 } catch (Throwable $weatherMapError) {
     error_log('GaugeIQ regional weather-map refresh failed: ' . $weatherMapError->getMessage());
-    fwrite(STDERR, "Weather-map refresh failed (monitoring continues): " . $weatherMapError->getMessage() . "\n");
+    fwrite(STDERR, "Weather-map refresh failed (monitoring continues): " . $weatherMapError->getMessage() . "
+");
 }
 
 // EUMETSAT observation frames are prepared by their own scheduled CLI job.
@@ -105,10 +123,12 @@ $githubActionsToken = trim((string)($config['github_actions']['token'] ?? ''));
 if ($githubActionsToken !== '') {
     try {
         $dispatchResult = (new GitHubActionsScheduler($githubActionsToken))->ensureH60BPublisherRecent();
-        printf("Observed-feed publisher fallback: %s.\n", (string)($dispatchResult['status'] ?? 'unknown'));
+        printf("Observed-feed publisher fallback: %s.
+", (string)($dispatchResult['status'] ?? 'unknown'));
     } catch (Throwable $dispatchError) {
         error_log('GaugeIQ observed-feed publisher dispatch failed: ' . $dispatchError->getMessage());
-        fwrite(STDERR, "Observed-feed publisher dispatch unavailable (last published data retained): " . $dispatchError->getMessage() . "\n");
+        fwrite(STDERR, "Observed-feed publisher dispatch unavailable (last published data retained): " . $dispatchError->getMessage() . "
+");
     }
 } else {
     // Never silently skip the only cPanel fallback when GitHub's native
@@ -116,7 +136,8 @@ if ($githubActionsToken !== '') {
     // visible in the existing monitor log without requiring another cron.
     $message = 'Observed-feed publisher fallback not configured: github_actions.token is empty in config/local.php; native GitHub schedule remains the only publisher trigger.';
     error_log('GaugeIQ ' . $message);
-    fwrite(STDERR, $message . "\n");
+    fwrite(STDERR, $message . "
+");
 }
 function setGaugeIqStatus(PDO $pdo, string $key, string $value): void
 {
@@ -283,7 +304,8 @@ function evaluateDailyForecastAlert(PDO $pdo, array $config, array $current, int
         setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('daily_forecast_alert_last_evaluated_date', $locationId), $today);
         setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('daily_forecast_alert_last_status', $locationId), 'No selected conditions met for ' . $today . '.');
         setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('daily_forecast_alert_last_error', $locationId), '');
-        printf("Daily forecast alert: no selected conditions met for %s.\n", $today);
+        printf("Daily forecast alert: no selected conditions met for %s.
+", $today);
         return;
     }
 
@@ -311,7 +333,8 @@ function evaluateDailyForecastAlert(PDO $pdo, array $config, array $current, int
         setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('daily_forecast_alert_last_evaluated_date', $locationId), $today);
         setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('daily_forecast_alert_last_status', $locationId), $status);
         setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('daily_forecast_alert_last_error', $locationId), '');
-        printf("Daily forecast alert: %s\n", $status);
+        printf("Daily forecast alert: %s
+", $status);
     } catch (Throwable $e) {
         setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('daily_forecast_alert_last_error', $locationId), $e->getMessage());
         error_log('GaugeIQ daily forecast alert failed: ' . $e->getMessage());
@@ -340,7 +363,8 @@ foreach ($monitorLocationIds as $locationId) {
             setGaugeIqStatus($pdo, $backfillSuccessKey, gmdate('c'));
             setGaugeIqStatus($pdo, $backfillErrorKey, '');
             printf(
-                "Recent pressure gap recovery completed for %s: %d missing hourly reading(s) inserted.\n",
+                "Recent pressure gap recovery completed for %s: %d missing hourly reading(s) inserted.
+",
                 $locationName,
                 $recoveredCount
             );
@@ -351,7 +375,8 @@ foreach ($monitorLocationIds as $locationId) {
         } catch (Throwable) {
             // Recovery status is non-fatal; normal live monitoring continues.
         }
-        fwrite(STDERR, "Recent pressure gap recovery failed for {$locationName} (live monitoring continues): " . $backfillError->getMessage() . "\n");
+        fwrite(STDERR, "Recent pressure gap recovery failed for {$locationName} (live monitoring continues): " . $backfillError->getMessage() . "
+");
     }
 
     try {
@@ -403,7 +428,8 @@ foreach ($monitorLocationIds as $locationId) {
 
         $pressureChange = $baseline === null ? 0.0 : (float)$current['pressure_hpa'] - (float)$baseline['pressure_hpa'];
         printf(
-            "GaugeIQ %s: %.1f hPa | %.0f%% humidity | %.1f km/h %s (%s)%s\n",
+            "GaugeIQ %s: %.1f hPa | %.0f%% humidity | %.1f km/h %s (%s)%s
+",
             $locationName,
             $current['pressure_hpa'],
             $current['humidity_percent'],
@@ -439,7 +465,8 @@ foreach ($monitorLocationIds as $locationId) {
             );
             $push = new PushService($config, $pdo);
             $sent = $push->send('GaugeIQ weather alert', implode(' ', $messages));
-            printf("Weather alert for %s sent to %d device(s).\n", $locationName, $sent);
+            printf("Weather alert for %s sent to %d device(s).
+", $locationName, $sent);
         }
 
         $successfulLocations++;
@@ -452,7 +479,8 @@ foreach ($monitorLocationIds as $locationId) {
             // Preserve the original monitoring exception.
         }
         error_log('GaugeIQ monitoring failed for ' . $locationName . ': ' . $e->getMessage());
-        fwrite(STDERR, "Weather monitoring failed for {$locationName}: " . $e->getMessage() . "\n");
+        fwrite(STDERR, "Weather monitoring failed for {$locationName}: " . $e->getMessage() . "
+");
     }
 }
 
@@ -467,7 +495,8 @@ foreach ($retentionLocations as $retentionLocation) {
             (string)$retentionLocation['timezone']
         );
         printf(
-            "Historical retention Location %d: removed %d old readings and %d old forecast records (cutoff %s; keep %d days).\n",
+            "Historical retention Location %d: removed %d old readings and %d old forecast records (cutoff %s; keep %d days).
+",
             (int)$retentionLocation['id'],
             (int)$pruned['readings_deleted'],
             (int)$pruned['forecasts_deleted'],
@@ -476,7 +505,8 @@ foreach ($retentionLocations as $retentionLocation) {
         );
     } catch (Throwable $retentionError) {
         error_log('GaugeIQ historical retention failed for Location ' . (int)$retentionLocation['id'] . ': ' . $retentionError->getMessage());
-        fwrite(STDERR, "Historical retention failed for Location " . (int)$retentionLocation['id'] . ": " . $retentionError->getMessage() . "\n");
+        fwrite(STDERR, "Historical retention failed for Location " . (int)$retentionLocation['id'] . ": " . $retentionError->getMessage() . "
+");
         $failedLocations++;
     }
 }
