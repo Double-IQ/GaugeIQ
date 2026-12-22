@@ -7,19 +7,19 @@ trap 'rm -rf "$TEMP_ROOT"' EXIT
 ROOT="$TEMP_ROOT/GaugeIQ"
 mkdir -p "$ROOT/cron" "$ROOT/config" "$ROOT/storage" "$ROOT/tools/h60b-inspect/native/linux-x86_64/bin" "$ROOT/tools/h60b-inspect/native/linux-x86_64/proj-data" "$TEMP_ROOT/mock-bin"
 cp "$SOURCE_ROOT/cron/refresh-h60b-native-local.sh" "$ROOT/cron/"
-cp "$SOURCE_ROOT/tools/h60b-inspect/native/decode_h60b.c" "$ROOT/tools/h60b-inspect/native/"
-mkdir -p "$ROOT/tools/h60b-inspect"
 cp "$SOURCE_ROOT/tools/h60b-inspect/validate_native_grid.php" "$ROOT/tools/h60b-inspect/"
+
 cat > "$ROOT/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b" <<'DECODER'
 #!/usr/bin/env bash
 set -euo pipefail
 input="$1"; out="$2"; threshold="$3"
 [[ -s "$input" && "$threshold" = "0.2" ]]
+name="${input##*/}"
+[[ "$name" =~ _([0-9]{8})_([0-9]{4})_ ]]
+stamp="${BASH_REMATCH[1]}T${BASH_REMATCH[2]}Z"
 mkdir -p "$out"
-printf 'archive-fixture\n' > "$out/20261222T1200Z.h60b.gz"
-cp "$out/20261222T1200Z.h60b.gz" "$out/latest.h60b.gz"
-printf '{"observation_time":"2026-12-22T12:00:00Z"}\n' > "$out/latest.json"
-printf 'decoder-ran\n' >> "$GAUGEIQ_TEST_LOG"
+printf 'archive-fixture %s\n' "$stamp" > "$out/$stamp.h60b.gz"
+printf 'decoder %s\n' "$stamp" >> "$GAUGEIQ_TEST_LOG"
 DECODER
 chmod 0750 "$ROOT/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
 printf 'projdb-fixture\n' > "$ROOT/tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db"
@@ -32,13 +32,16 @@ list_only=0
 for ((i=1;i<=$#;i++)); do
   arg="${!i}"
   [[ "$arg" = "--list-only" ]] && list_only=1
-  if [[ "$arg" = "-o" ]]; then
-    j=$((i+1)); output="${!j}"
-  fi
+  if [[ "$arg" = "-o" ]]; then j=$((i+1)); output="${!j}"; fi
 done
 [[ -n "$output" ]]
 if [[ "$list_only" = "1" ]]; then
-  printf '%s\n' 'H60B_20261222_1100_sample.nc.gz' 'H60B_20261222_1200_sample.nc.gz' > "$output"
+  printf '%s\n' \
+    'H60B_20261222_0900_sample.nc.gz' \
+    'H60B_20261222_1000_sample.nc.gz' \
+    'H60B_20261222_1100_sample.nc.gz' \
+    'H60B_20261222_1200_sample.nc.gz' \
+    'H60B_20261222_1230_sample.nc.gz' > "$output"
 else
   printf 'netcdf-gzip-fixture\n' > "$output"
 fi
@@ -49,9 +52,8 @@ cat > "$TEMP_ROOT/mock-bin/php" <<'PHP'
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ "$1" = "-r" ]]; then exit 0; fi
-archive="$2"
-source_name="$3"
-[[ -s "$archive" && "$source_name" = "H60B_20261222_1200_sample.nc.gz" ]]
+archive="$2"; source_name="$3"
+[[ -s "$archive" && "$source_name" =~ _20261222_(0900|1000|1100|1200)_ ]]
 PHP
 chmod 0750 "$TEMP_ROOT/mock-bin/php"
 
@@ -64,21 +66,21 @@ GAUGEIQ_PHP_BIN='$TEMP_ROOT/mock-bin/php'
 EOF
 
 export PATH="$TEMP_ROOT/mock-bin:$PATH"
+export GAUGEIQ_OBSERVATION_FRAME_TIMES='2026-12-22T09:00:00Z,2026-12-22T10:00:00Z,2026-12-22T11:00:00Z,2026-12-22T12:00:00Z'
 bash "$ROOT/cron/refresh-h60b-native-local.sh"
 OUT="$ROOT/storage/weather-map-cache/eumetsat/native/observations"
-test -s "$OUT/latest.h60b.gz"
-test -s "$OUT/latest.json"
-grep -Fxq 'H60B_20261222_1200_sample.nc.gz' "$OUT/.latest-source"
-test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 1
+for stamp in 20261222T0900Z 20261222T1000Z 20261222T1100Z 20261222T1200Z; do test -s "$OUT/$stamp.h60b.gz"; done
+test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 4
 
-# An unchanged source must not be downloaded or decoded again.
+# A second run verifies all exact frame archives and does not decode them again.
 bash "$ROOT/cron/refresh-h60b-native-local.sh"
-test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 1
+test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 4
 
-# Live mode must use the same configured cache root as PHP.
-GAUGEIQ_OBSERVED_FEEDS_TARGET=staging \
-  bash "$ROOT/cron/refresh-h60b-native-local.sh"
-test -s "$ROOT/storage/observed-feed-staging/h60b/20261222T1200Z.h60b.gz"
-test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 2
+# Explicit staging mode publishes the same four exact frames outside the live cache.
+GAUGEIQ_OBSERVED_FEEDS_TARGET=staging bash "$ROOT/cron/refresh-h60b-native-local.sh"
+for stamp in 20261222T0900Z 20261222T1000Z 20261222T1100Z 20261222T1200Z; do
+  test -s "$ROOT/storage/observed-feed-staging/h60b/$stamp.h60b.gz"
+done
+test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 8
 
-echo "PASS: native H60B cron wrapper, private credentials, unchanged-source skip, live default and explicit staging override."
+echo "PASS: H60B refresh acquires and publishes all four exact scheduled frames, skips verified archives, and supports staging."
