@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gzip
+import os
 import struct
 import subprocess
 import sys
@@ -59,7 +60,9 @@ def main() -> int:
 
         native_dir = root / "native"
         reference_dir = root / "reference"
-        native_env = os.environ.copy()\n        native_env["PROJ_LIB"] = str(DECODER.parents[1] / "proj-data")\n        subprocess.run([str(DECODER), str(source), str(native_dir), "0.2"], check=True, env=native_env)
+        native_env = os.environ.copy()
+        native_env["PROJ_LIB"] = str(DECODER.parents[1] / "proj-data")
+        subprocess.run([str(DECODER), str(source), str(native_dir), "0.2"], check=True, env=native_env)
         subprocess.run([sys.executable, str(REFERENCE), str(source), "--out", str(reference_dir), "--threshold", "0.2"], check=True)
 
         native_epoch, native = read_grid(native_dir / "latest.h60b.gz")
