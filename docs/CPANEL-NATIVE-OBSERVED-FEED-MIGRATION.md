@@ -26,7 +26,7 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 - `.github/workflows/eumdac-linux-cpanel-build.yml` retrieves the official EUMDAC 4.0.0 Linux standalone package, validates it against the AlmaLinux 8 / glibc 2.28 baseline, bundles any required non-glibc libraries, and vendors it into the native runtime folder on this PR branch. This removes the host-Python dependency from EUMETSAT acquisition.
 - `cron/refresh-lightning-native-local.sh` uses that standalone client to authenticate, search collection `EO:EUM:DAT:0691`, download recent products, and invoke the native decoder. PHP `ZipArchive` extraction rejects absolute paths, traversal and symlink entries; a separate PHP publisher validates the JSON schema/count/freshness and atomically replaces `latest.json`.
 - `tools/mtg-lightning/extract_product_archives.php` and `publish_local.php` are tested by `tests/mtg-li-native-worker.test.php`, including malicious archive rejection and preservation of the last good cache when source coverage is stale.
-- The existing `public/api/weather-map-lightning.php` local-only switch remains false by default. The native worker is not production-scheduled and has not yet been exercised on the actual cPanel host.
+- `public/api/weather-map-lightning.php` now prefers a valid local MTG-LI payload whenever its source coverage is fresh, even when the file is older than two minutes; it falls back to the existing upstream path when local coverage is stale or absent. The explicit local-only switch remains false by default and still fails closed when enabled. The native worker is not production-scheduled and has not yet been exercised on the actual cPanel host.
 
 ## cPanel runtime and credential handling
 
