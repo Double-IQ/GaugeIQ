@@ -38,7 +38,8 @@ case "$1" in
   *) exit 4 ;;
 esac
 EUMDAC
-chmod 0750 "$ROOT/tools/mtg-lightning/native/linux-x86_64/eumdac/eumdac"
+# Simulate cPanel extraction that preserves the file but strips its execute bit.
+chmod 0640 "$ROOT/tools/mtg-lightning/native/linux-x86_64/eumdac/eumdac"
 
 cat > "$ROOT/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning" <<'DECODER'
 #!/usr/bin/env bash
@@ -93,6 +94,7 @@ EOF
 
 # Default run must publish to the live PHP API cache and record ONLINE.
 bash "$ROOT/cron/refresh-lightning-native-local.sh"
+test -x "$ROOT/tools/mtg-lightning/native/linux-x86_64/eumdac/eumdac"
 LIVE="$ROOT/storage/weather-map-cache/lightning"
 test -s "$LIVE/latest.json"
 test -s "$ROOT/storage/observed-feed-state/lightning-refresh.json"
