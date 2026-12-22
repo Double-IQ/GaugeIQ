@@ -147,7 +147,8 @@ final class GaugeIQUpdater
                     : 'GitHub returned HTTP ' . $status . ' through the HTTPS stream.';
             }
         }
-        if ($body === false) {            // A recent known-good release record keeps the Admin update panel
+        if ($body === false) {
+            // A recent known-good release record keeps the Admin update panel
             // usable during temporary GitHub API outages. Installation below
             // always bypasses this fallback and resolves GitHub live.
             if (!$forceRefresh && $cachedReleaseReady && $cacheAge <= 86400) {
@@ -280,7 +281,9 @@ final class GaugeIQUpdater
                 $zip->close();
                 throw new RuntimeException('The release package contains an entry outside its expected root folder.');
             }
-            if (str_ends_with($name, '/')) continue;
+            if (str_ends_with($name, '/')) {
+                continue;
+            }
             $relative = substr($name, strlen($prefix));
             if ($relative === '' || str_starts_with($relative, '/') || str_contains($relative, '\\')) {
                 $zip->close();
@@ -296,12 +299,15 @@ final class GaugeIQUpdater
             $attributes = 0;
             if ($zip->getExternalAttributesIndex($i, $opsys, $attributes) &&
                 $opsys === ZipArchive::OPSYS_UNIX &&
-                ((($attributes >> 16) & 0170000) === 0120000)) {                $zip->close();
+                ((($attributes >> 16) & 0170000) === 0120000)) {
+                $zip->close();
                 throw new RuntimeException('The release package contains an unsupported symbolic link.');
             }
             $target = $stage . '/' . $relative;
             $dir = dirname($target);
-            if (!is_dir($dir)) mkdir($dir, 0750, true);
+            if (!is_dir($dir)) {
+                mkdir($dir, 0750, true);
+            }
             $stream = $zip->getStream($name);
             if ($stream === false) {
                 $zip->close();
@@ -445,12 +451,14 @@ final class GaugeIQUpdater
     private function replaceDirectory(string $source, string $target): void
     {
         if (is_dir($target)) {
-            $this->removeTree($target);        } elseif (file_exists($target)) {
+            $this->removeTree($target);
+        } elseif (file_exists($target)) {
             unlink($target);
         }
         $mode = $this->directoryMode($target);
         if (!mkdir($target, $mode, true) && !is_dir($target)) {
-            throw new RuntimeException('Unable to create an application directory.');        }
+            throw new RuntimeException('Unable to create an application directory.');
+        }
         @chmod($target, $mode);
         foreach (array_diff(scandir($source) ?: [], ['.', '..']) as $entry) {
             $this->replacePath($source . '/' . $entry, $target . '/' . $entry);
@@ -594,7 +602,8 @@ final class GaugeIQUpdater
             return $candidate;
         }
 
-        throw new RuntimeException('The PHP CLI executable could not be located for database migrations.');    }
+        throw new RuntimeException('The PHP CLI executable could not be located for database migrations.');
+    }
 
     private function runDatabaseMigration(): void
     {
