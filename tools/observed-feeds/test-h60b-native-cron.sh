@@ -21,7 +21,7 @@ mkdir -p "$out"
 printf 'archive-fixture %s\n' "$stamp" > "$out/$stamp.h60b.gz"
 printf 'decoder %s\n' "$stamp" >> "$GAUGEIQ_TEST_LOG"
 DECODER
-chmod 0750 "$ROOT/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
+chmod 0640 "$ROOT/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
 printf 'projdb-fixture\n' > "$ROOT/tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db"
 
 cat > "$TEMP_ROOT/mock-bin/curl" <<'CURL'
@@ -76,6 +76,7 @@ EOF
 export PATH="$TEMP_ROOT/mock-bin:$PATH"
 export GAUGEIQ_OBSERVATION_FRAME_TIMES='2026-12-22T09:00:00Z,2026-12-22T10:00:00Z,2026-12-22T11:00:00Z,2026-12-22T12:00:00Z'
 bash "$ROOT/cron/refresh-h60b-native-local.sh"
+test -x "$ROOT/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
 OUT="$ROOT/storage/weather-map-cache/eumetsat/native/observations"
 for stamp in 20261222T0900Z 20261222T1000Z 20261222T1100Z 20261222T1200Z; do test -s "$OUT/$stamp.h60b.gz"; done
 test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 4
