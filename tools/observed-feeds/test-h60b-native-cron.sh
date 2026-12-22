@@ -57,7 +57,8 @@ cat > "$ROOT/config/observed-feeds.env" <<EOF
 HSAF_FTP_USER='fixture-user'
 HSAF_FTP_PASSWORD='fixture-password'
 HSAF_FTP_REMOTE_DIR='/fixture'
-GAUGEIQ_TEST_LOG='$TEMP_ROOT/decoder.log'\nGAUGEIQ_PHP_BIN='$TEMP_ROOT/mock-bin/php'
+GAUGEIQ_TEST_LOG='$TEMP_ROOT/decoder.log'
+GAUGEIQ_PHP_BIN='$TEMP_ROOT/mock-bin/php'
 EOF
 
 export PATH="$TEMP_ROOT/mock-bin:$PATH"
