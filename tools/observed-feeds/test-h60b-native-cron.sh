@@ -65,7 +65,7 @@ EOF
 
 export PATH="$TEMP_ROOT/mock-bin:$PATH"
 bash "$ROOT/cron/refresh-h60b-native-local.sh"
-OUT="$ROOT/storage/weather-map-cache/native/observations"
+OUT="$ROOT/storage/weather-map-cache/eumetsat/native/observations"
 test -s "$OUT/latest.h60b.gz"
 test -s "$OUT/latest.json"
 grep -Fxq 'H60B_20261222_1200_sample.nc.gz' "$OUT/.latest-source"

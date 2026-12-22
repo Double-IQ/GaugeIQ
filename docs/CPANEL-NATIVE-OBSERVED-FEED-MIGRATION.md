@@ -18,7 +18,7 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 - `.github/workflows/h60b-native-cpanel-build.yml` builds against AlmaLinux 8 / glibc 2.28, bundles non-glibc runtime libraries plus `proj-data/proj.db`, and vendors the executable/runtime data into `tools/h60b-inspect/native/linux-x86_64` on the PR branch. The H60B worker exports `PROJ_LIB` and `PROJ_DATA` to use this bundled database without requiring system PROJ data.
 - `cron/refresh-h60b-native-local.sh` uses the host's curl command for authenticated passive FTP. It checks the configured H-SAF directory (or the known current-month directory candidates), downloads only the newest source when it changes, invokes the native decoder with the existing 0.2 mm/h threshold, and retains the newest 20 timestamped archives. It publishes to the live PHP cache by default after the native decoder and archive validator succeed; set `GAUGEIQ_OBSERVED_FEEDS_TARGET=staging` for isolated validation.
 - `tools/observed-feeds/test-h60b-native-cron.sh` uses mock FTP and a mock decoder to test private credential loading, live-cache default, explicit staging override, and unchanged-source skipping. It makes no external requests.
-- The native H60B worker is not scheduled in production. It has not yet been exercised against the registered H-SAF FTP account or validated for decoder parity against the reference exporter.
+- The native H60B worker is invoked by the existing `cron/prefetch-eumetsat-observations.php` job; no additional cPanel cron entry is required. It has not yet been exercised against the registered H-SAF FTP account or validated for decoder parity against the reference exporter.
 
 ### MTG-LI lightning
 
@@ -26,7 +26,7 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 - `.github/workflows/eumdac-linux-cpanel-build.yml` retrieves the official EUMDAC 4.0.0 Linux standalone package, validates it against the AlmaLinux 8 / glibc 2.28 baseline, bundles any required non-glibc libraries, and vendors it into the native runtime folder on this PR branch. This removes the host-Python dependency from EUMETSAT acquisition.
 - `cron/refresh-lightning-native-local.sh` uses that standalone client to authenticate, search collection `EO:EUM:DAT:0691`, download recent products, and invoke the native decoder. PHP `ZipArchive` extraction rejects absolute paths, traversal and symlink entries; a separate PHP publisher validates the JSON schema/count/freshness and atomically replaces `latest.json`.
 - `tools/mtg-lightning/extract_product_archives.php` and `publish_local.php` are tested by `tests/mtg-li-native-worker.test.php`, including malicious archive rejection and preservation of the last good cache when source coverage is stale.
-- `public/api/weather-map-lightning.php` now prefers a valid local MTG-LI payload whenever its source coverage is fresh, even when the file is older than two minutes; it falls back to the existing upstream path when local coverage is stale or absent. The explicit local-only switch remains false by default and still fails closed when enabled. The native worker is not production-scheduled and has not yet been exercised on the actual cPanel host.
+- `public/api/weather-map-lightning.php` now prefers a valid local MTG-LI payload whenever its source coverage is fresh, even when the file is older than two minutes; it falls back to the existing upstream path when local coverage is stale or absent. The explicit local-only switch remains false by default and still fails closed when enabled. The native lightning worker is invoked by the existing `cron/check-pressure.php` monitor job; no additional cPanel cron entry is required. It has not yet been exercised on the actual cPanel host.
 
 ## cPanel runtime and credential handling
 
@@ -82,12 +82,9 @@ The real cPanel host still needs acquisition, freshness and decoder-parity valid
 4. Both workers default to their existing live PHP cache paths after successful per-run validation. Continue GitHub fallback during observation.
 5. Explicit local-only switches are wired for H60B archive lookup and the MTG-LI API (`observed_feeds.h60b.local_only` and `observed_feeds.lightning.local_only`). Both default to false and must not be enabled until the relevant local feed is validated. H60B fails closed when the exact local observation is missing or invalid; lightning fails closed when the local JSON cache is missing or invalid. Exercise these paths on cPanel before cutover.
 6. Only after both pipelines are stable, disable the corresponding GitHub Actions publisher schedules. Do not change the EUMETSAT cloud-image prefetch schedule, cloud processing, Satellite View presentation, or any unrelated feed.
-7. Only after the validation gates pass, add independent cPanel Cron UI entries. Invoke each worker through Bash and keep its log under the private GaugeIQ storage directory:
+7. The existing cPanel Cron UI entries for `cron/check-pressure.php` and `cron/prefetch-eumetsat-observations.php` now invoke their respective native workers through Bash. Do not add duplicate worker cron entries. Worker stdout/stderr is forwarded into the parent cron log.
 
-   - H60B command (only after native parity and host validation): `/bin/bash /home/bicheveb/GaugeIQ/cron/refresh-h60b-native-local.sh >> /home/bicheveb/GaugeIQ/storage/h60b-local-refresh.log 2>&1`
-   - MTG-LI command: `/bin/bash /home/bicheveb/GaugeIQ/cron/refresh-lightning-native-local.sh >> /home/bicheveb/GaugeIQ/storage/lightning-local-refresh.log 2>&1`
-
-   Choose each schedule only after the real cPanel run establishes source update cadence and execution duration; do not copy or alter the existing EUMETSAT cloud-image :09/:39 schedule. No cron changes are required to review this development work.
+   The monitor job controls lightning refresh cadence; the existing EUMETSAT prefetch job controls H60B refresh cadence. Do not change either schedule until actual cPanel execution duration and source cadence have been measured. The cloud-image :09/:39 cadence is unchanged.
 
 ## Feed-by-feed rollback
 

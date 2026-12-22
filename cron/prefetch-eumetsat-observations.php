@@ -40,7 +40,7 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
     return;
 }
 
-$statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
+// Refresh native H60B from this already-scheduled EUMETSAT prefetch cron.\n// The worker publishes to the same eumetsat/native/observations tree consumed below.\nrequire_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';\nObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-h60b-native-local.sh', 'H-SAF H60B');\n\n$statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
 $statusDir = dirname($statusPath);
 if (!is_dir($statusDir)) @mkdir($statusDir, 0750, true);
 $prefetchStartedAt = gmdate('c');
