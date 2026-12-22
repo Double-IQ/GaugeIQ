@@ -31,12 +31,13 @@ foreach ($checks as $path => $worker) {
         }
     }
 
-    if (!preg_match('~require_once\\s+__DIR__\\s*\\.\\s*[\'"]\\.\\./app/ObservedFeedWorkerRunner\\.php[\'"]\\s*;~', $executable)) {
+    $runnerRequire = "require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';";
+    if (!str_contains($executable, $runnerRequire)) {
         throw new RuntimeException('Cron entry point does not executable-require ObservedFeedWorkerRunner: ' . basename($path));
     }
 
-    $workerPattern = '~ObservedFeedWorkerRunner::run\\s*\\(\\s*dirname\\s*\\(\\s*__DIR__\\s*\\)\\s*,\\s*__DIR__\\s*\\.\\s*[\'"]/'. preg_quote($worker, '~') . '[\'"]\\s*,~';
-    if (!preg_match($workerPattern, $executable)) {
+    $workerCall = "ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/" . $worker . "',";
+    if (!str_contains($executable, $workerCall)) {
         throw new RuntimeException('Cron entry point does not execute the expected native worker: ' . basename($path));
     }
 }
