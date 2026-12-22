@@ -19,7 +19,8 @@ cp "$out/20261222T1200Z.h60b.gz" "$out/latest.h60b.gz"
 printf '{"observation_time":"2026-12-22T12:00:00Z"}\n' > "$out/latest.json"
 printf 'decoder-ran\n' >> "$GAUGEIQ_TEST_LOG"
 DECODER
-chmod 0750 "$ROOT/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"\nprintf "projdb-fixture\\n" > "$ROOT/tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db"
+chmod 0750 "$ROOT/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
+printf 'projdb-fixture\n' > "$ROOT/tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db"
 
 cat > "$TEMP_ROOT/mock-bin/curl" <<'CURL'
 #!/usr/bin/env bash
