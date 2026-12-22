@@ -147,8 +147,7 @@ final class GaugeIQUpdater
                     : 'GitHub returned HTTP ' . $status . ' through the HTTPS stream.';
             }
         }
-        if ($body === false) {
-            // A recent known-good release record keeps the Admin update panel
+        if ($body === false) {            // A recent known-good release record keeps the Admin update panel
             // usable during temporary GitHub API outages. Installation below
             // always bypasses this fallback and resolves GitHub live.
             if (!$forceRefresh && $cachedReleaseReady && $cacheAge <= 86400) {
@@ -283,7 +282,7 @@ final class GaugeIQUpdater
             }
             if (str_ends_with($name, '/')) continue;
             $relative = substr($name, strlen($prefix));
-            if ($relative === '' || str_starts_with($relative, '/') || str_contains($relative, '\\\\')) {
+            if ($relative === '' || str_starts_with($relative, '/') || str_contains($relative, '\\')) {
                 $zip->close();
                 throw new RuntimeException('The release package contains an unsafe path.');
             }
@@ -297,8 +296,7 @@ final class GaugeIQUpdater
             $attributes = 0;
             if ($zip->getExternalAttributesIndex($i, $opsys, $attributes) &&
                 $opsys === ZipArchive::OPSYS_UNIX &&
-                ((($attributes >> 16) & 0170000) === 0120000)) {
-                $zip->close();
+                ((($attributes >> 16) & 0170000) === 0120000)) {                $zip->close();
                 throw new RuntimeException('The release package contains an unsupported symbolic link.');
             }
             $target = $stage . '/' . $relative;
@@ -447,8 +445,7 @@ final class GaugeIQUpdater
     private function replaceDirectory(string $source, string $target): void
     {
         if (is_dir($target)) {
-            $this->removeTree($target);
-        } elseif (file_exists($target)) {
+            $this->removeTree($target);        } elseif (file_exists($target)) {
             unlink($target);
         }
         $mode = $this->directoryMode($target);
@@ -597,8 +594,7 @@ final class GaugeIQUpdater
             return $candidate;
         }
 
-        throw new RuntimeException('The PHP CLI executable could not be located for database migrations.');
-    }
+        throw new RuntimeException('The PHP CLI executable could not be located for database migrations.');    }
 
     private function runDatabaseMigration(): void
     {
