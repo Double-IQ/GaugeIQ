@@ -105,16 +105,14 @@ jobs:
             --exclude='config/installed.lock' \
             --exclude='storage/*' \
             --exclude='*.log' \
-            --exclude='tools/h60b-inspect/refresh_h60b_local.py' \
-            --exclude='tools/mtg-lightning/refresh_lightning_local.py' \
-            --exclude='tools/h60b-inspect/test_refresh_h60b_local.py' \
-            --exclude='tools/mtg-lightning/test_refresh_lightning_local.py' \
+            --exclude='tools/h60b-inspect/*.py' \
+            --exclude='tools/mtg-lightning/*.py' \
             ./ "$PACKAGE/"
           test -f "$PACKAGE/tools/observed-feeds/check-cpanel-runtime.sh"
           test -f "$PACKAGE/cron/refresh-h60b-native-local.sh"
           test -f "$PACKAGE/cron/refresh-lightning-native-local.sh"
-          test ! -e "$PACKAGE/tools/h60b-inspect/refresh_h60b_local.py"
-          test ! -e "$PACKAGE/tools/mtg-lightning/refresh_lightning_local.py"
+          test -z "$(find "$PACKAGE/tools/h60b-inspect" -maxdepth 1 -type f -name "*.py" -print -quit)"
+          test -z "$(find "$PACKAGE/tools/mtg-lightning" -maxdepth 1 -type f -name "*.py" -print -quit)"
           test -f "$PACKAGE/tools/mtg-lightning/extract_product_archives.php"
           test -f "$PACKAGE/tools/mtg-lightning/publish_local.php"
           test -f "$PACKAGE/tools/h60b-inspect/native/decode_h60b.c"
