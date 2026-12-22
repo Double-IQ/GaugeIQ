@@ -1,0 +1,72 @@
+name: Build cPanel Native H60B Decoder
+
+on:
+  pull_request:
+    paths:
+      - "tools/h60b-inspect/native/**"
+      - ".github/workflows/h60b-native-cpanel-build.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tools/h60b-inspect/native/**"
+      - ".github/workflows/h60b-native-cpanel-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: almalinux:8
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install native build dependencies
+        run: |
+          dnf install -y epel-release dnf-plugins-core
+          dnf config-manager --set-enabled powertools
+          dnf install -y gcc netcdf-devel proj-devel zlib-devel pkgconf-pkg-config patchelf file binutils
+      - name: Compile against glibc 2.28
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/bin dist/lib
+          gcc -O2 -std=c11 -Wall -Wextra \
+            tools/h60b-inspect/native/decode_h60b.c \
+            -o dist/bin/decode_h60b \
+            $(pkg-config --cflags --libs netcdf proj) -lz -lm
+          file dist/bin/decode_h60b
+          ldd dist/bin/decode_h60b | tee /tmp/h60b-ldd.txt
+          ! grep -q 'not found' /tmp/h60b-ldd.txt
+      - name: Bundle non-glibc runtime libraries
+        shell: bash
+        run: |
+          set -euo pipefail
+          ldd dist/bin/decode_h60b | awk '/=> \\// {print $3} /^\\// {print $1}' | sort -u > /tmp/libs
+          while IFS= read -r library; do
+            name="$(basename "$library")"
+            case "$name" in
+              libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|librt.so.*|libresolv.so.*|libutil.so.*|libanl.so.*|ld-linux*.so.*|libnss_*.so.*) continue ;;
+            esac
+            cp -L "$library" "dist/lib/$name"
+          done < /tmp/libs
+          for library in dist/lib/*; do patchelf --set-rpath '$ORIGIN' "$library"; done
+          patchelf --set-rpath '$ORIGIN/../lib' dist/bin/decode_h60b
+          ldd dist/bin/decode_h60b | tee /tmp/h60b-bundled-ldd.txt
+          ! grep -q 'not found' /tmp/h60b-bundled-ldd.txt
+          cat > dist/README-runtime.txt <<'EOF'
+          GaugeIQ native H-SAF H60B decoder
+          Platform: Linux x86_64, glibc 2.28 baseline (AlmaLinux 8)
+          Usage: bin/decode_h60b input.nc.gz /absolute/output/directory [threshold-mm-h]
+          NetCDF, PROJ and other non-glibc runtime libraries are bundled in lib/.
+          This binary decodes a previously acquired native H60B NetCDF file.
+          It does not yet acquire H-SAF FTP data.
+          EOF
+      - name: Upload decoder artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: gaugeiq-native-h60b-glibc228-x86_64
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
