@@ -111,7 +111,7 @@ jobs:
           extensions: curl, mbstring, openssl, pdo_sqlite, pdo_mysql, zip
           tools: composer
 
-      - name: Download the matching H60B native runtime
+      - name: Download a verified compatible H60B native runtime
         if: steps.target.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -120,33 +120,142 @@ jobs:
         run: |
           set -euo pipefail
           RUNTIME_DIR="$RUNNER_TEMP/gaugeiq-h60b-runtime"
+          RUNS="$(gh run list --workflow h60b-native-cpanel-build.yml --branch main --limit 50 --json databaseId,headSha,status,conclusion)"
+          mkdir -p "$RUNTIME_DIR"
           RUN_ID=""
-          for attempt in {1..30}; do
-            RUNS="$(gh run list --workflow h60b-native-cpanel-build.yml --commit "$TARGET_SHA" --limit 10 --json databaseId,status,conclusion)"
-            RUN_ID="$(jq -r '[.[] | select(.status == "completed" and .conclusion == "success")][0].databaseId // empty' <<< "$RUNS")"
-            if [[ -n "$RUN_ID" ]]; then
-              break
+
+          # Reuse only a successful, retained artifact from an ancestor commit whose
+          # decoder source and build workflow are byte-for-byte identical to this target.
+          while IFS=
+
+      - name: Build and verify the installable release package
+        if: steps.target.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION="${RELEASE_TAG}"
+          SAFE_VERSION="${VERSION#v}"
+          PACKAGE="GaugeIQ-${SAFE_VERSION}"
+
+          cat > app/Version.php <<PHP
+          <?php
+          declare(strict_types=1);
+          final class GaugeIQVersion
+          {
+              public const VERSION = '${SAFE_VERSION}';
+          }
+          PHP
+          php -l app/Version.php
+          composer install --no-dev --prefer-dist --optimize-autoloader --no-interaction
+
+          test -f vendor/autoload.php
+          test -d vendor/minishlink/web-push
+          test -f vendor/web-token/jwt-library/KeyManagement/JWKFactory.php
+
+          mkdir -p "dist/${PACKAGE}"
+          rsync -a \
+            --exclude='.git/' \
+            --exclude='.github/' \
+            --exclude='config/local.php' \
+            --exclude='config/installed.lock' \
+            --exclude='storage/*' \
+            --exclude='*.log' \
+            --exclude='tools/h60b-inspect/*.py' \
+            --exclude='tools/mtg-lightning/*.py' \
+            ./ "dist/${PACKAGE}/"
+
+          rm -rf "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64"
+          mkdir -p "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64"
+          cp -a "$RUNNER_TEMP/gaugeiq-h60b-runtime/." "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/"
+          rm -rf "dist/${PACKAGE}/storage"
+          mkdir -p "dist/${PACKAGE}/storage"
+          test -f "dist/${PACKAGE}/vendor/autoload.php"
+          test -d "dist/${PACKAGE}/vendor/minishlink/web-push"
+          test -f "dist/${PACKAGE}/tools/observed-feeds/check-cpanel-runtime.sh"
+          test -f "dist/${PACKAGE}/cron/refresh-h60b-native-local.sh"
+          test ! -e "dist/${PACKAGE}/tools/h60b-inspect/refresh_h60b_local.py"
+          test ! -e "dist/${PACKAGE}/tools/mtg-lightning/refresh_lightning_local.py"
+          test -f "dist/${PACKAGE}/tools/h60b-inspect/validate_native_grid.php"
+          test -f "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
+          test -x "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
+          test -s "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db"
+          test -f "dist/${PACKAGE}/cron/refresh-lightning-native-local.sh"
+          test -f "dist/${PACKAGE}/tools/mtg-lightning/extract_product_archives.php"
+          test -f "dist/${PACKAGE}/tools/mtg-lightning/publish_local.php"
+          find "dist/${PACKAGE}/tools/mtg-lightning/native/linux-x86_64/eumdac" -type f -name eumdac -perm /111 | grep -q .
+          test -f "dist/${PACKAGE}/tools/mtg-lightning/native/linux-x86_64/verify-runtime.sh"
+          test -x "dist/${PACKAGE}/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
+          test -f "dist/${PACKAGE}/vendor/web-token/jwt-library/KeyManagement/JWKFactory.php"
+
+          cd dist
+          zip -qr "${PACKAGE}.zip" "${PACKAGE}"
+          unzip -t "${PACKAGE}.zip" >/dev/null
+          unzip -l "${PACKAGE}.zip" | grep -q "/vendor/autoload.php$"
+          sha256sum "${PACKAGE}.zip" > "${PACKAGE}.zip.sha256"
+          echo "Package built and verified: dist/${PACKAGE}.zip"
+
+      - name: Publish the verified package and checksum
+        if: steps.target.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE="GaugeIQ-${RELEASE_TAG#v}"
+          test -s "dist/${PACKAGE}.zip"
+          test -s "dist/${PACKAGE}.zip.sha256"
+          gh release create "$RELEASE_TAG" \
+            --target "$TARGET_SHA" \
+            --title "GaugeIQ $RELEASE_TAG" \
+            --notes "Automated production release built from main after all PHP syntax, regression, and native runtime package checks passed." \
+            "dist/${PACKAGE}.zip" "dist/${PACKAGE}.zip.sha256"
+
+      - name: Verify both installer assets are attached
+        if: steps.target.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh release view "${RELEASE_TAG}" --json assets \
+            --jq '.assets[].name' | grep -Fx "GaugeIQ-${RELEASE_TAG#v}.zip"
+          gh release view "${RELEASE_TAG}" --json assets \
+            --jq '.assets[].name' | grep -Fx "GaugeIQ-${RELEASE_TAG#v}.zip.sha256"
+\t' read -r CANDIDATE_RUN CANDIDATE_SHA; do
+            [[ -n "$CANDIDATE_RUN" && -n "$CANDIDATE_SHA" ]] || continue
+            git merge-base --is-ancestor "$CANDIDATE_SHA" "$TARGET_SHA" || continue
+            git diff --quiet "$CANDIDATE_SHA" "$TARGET_SHA" -- \
+              tools/h60b-inspect/native/decode_h60b.c \
+              .github/workflows/h60b-native-cpanel-build.yml || continue
+
+            rm -rf "$RUNTIME_DIR"
+            mkdir -p "$RUNTIME_DIR"
+            if gh run download "$CANDIDATE_RUN" --name gaugeiq-native-h60b-glibc228-x86_64 --dir "$RUNTIME_DIR"; then
+              if [[ -s "$RUNTIME_DIR/bin/decode_h60b" && -s "$RUNTIME_DIR/proj-data/proj.db" && -d "$RUNTIME_DIR/lib" ]]; then
+                RUN_ID="$CANDIDATE_RUN"
+                echo "Reusing verified H60B runtime from successful ancestor run $RUN_ID ($CANDIDATE_SHA); decoder source and build workflow match $TARGET_SHA."
+                break
+              fi
             fi
-            FAILED="$(jq -r '[.[] | select(.status == "completed" and .conclusion != "success")][0].databaseId // empty' <<< "$RUNS")"
-            if [[ -n "$FAILED" ]]; then
-              echo "The H60B native runtime build for $TARGET_SHA failed (run $FAILED)." >&2
-              exit 1
-            fi
-            echo "Waiting for the H60B native runtime build for $TARGET_SHA ($attempt/30)..."
-            sleep 10
-          done
+          done < <(jq -r '[.[] | select(.status == "completed" and .conclusion == "success")] | sort_by(.databaseId) | reverse | .[] | [.databaseId, .headSha] | @tsv' <<< "$RUNS")
+
           if [[ -z "$RUN_ID" ]]; then
-            echo "No successful H60B native runtime build found for $TARGET_SHA." >&2
+            echo "No retained successful H60B runtime artifact is compatible with $TARGET_SHA. A fresh native build is required." >&2
             exit 1
           fi
-          mkdir -p "$RUNTIME_DIR"
-          gh run download "$RUN_ID" --name gaugeiq-native-h60b-glibc228-x86_64 --dir "$RUNTIME_DIR"
+
           # GitHub artifact ZIPs do not reliably preserve executable mode bits.
           chmod 0755 "$RUNTIME_DIR/bin/decode_h60b"
           test -x "$RUNTIME_DIR/bin/decode_h60b"
           test -s "$RUNTIME_DIR/proj-data/proj.db"
           test -d "$RUNTIME_DIR/lib"
-          echo "Verified H60B runtime artifact from run $RUN_ID for $TARGET_SHA."
+          echo "Verified H60B runtime artifact from run $RUN_ID for unchanged native decoder inputs."
 
       - name: Build and verify the installable release package
         if: steps.target.outputs.publish == 'true'
