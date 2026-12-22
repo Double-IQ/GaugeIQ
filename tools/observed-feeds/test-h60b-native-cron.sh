@@ -43,11 +43,21 @@ fi
 CURL
 chmod 0750 "$TEMP_ROOT/mock-bin/curl"
 
+cat > "$TEMP_ROOT/mock-bin/php" <<'PHP'
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ "$1" = "-r" ]]; then exit 0; fi
+archive="$2"
+source_name="$3"
+[[ -s "$archive" && "$source_name" = "H60B_20261222_1200_sample.nc.gz" ]]
+PHP
+chmod 0750 "$TEMP_ROOT/mock-bin/php"
+
 cat > "$ROOT/config/observed-feeds.env" <<EOF
 HSAF_FTP_USER='fixture-user'
 HSAF_FTP_PASSWORD='fixture-password'
 HSAF_FTP_REMOTE_DIR='/fixture'
-GAUGEIQ_TEST_LOG='$TEMP_ROOT/decoder.log'
+GAUGEIQ_TEST_LOG='$TEMP_ROOT/decoder.log'\nGAUGEIQ_PHP_BIN='$TEMP_ROOT/mock-bin/php'
 EOF
 
 export PATH="$TEMP_ROOT/mock-bin:$PATH"
