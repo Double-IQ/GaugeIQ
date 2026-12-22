@@ -125,7 +125,6 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
         <p class="admin-kicker">SYSTEM CONTROL CENTRE</p>
         <div class="admin-heading-title-row">
             <h1>Administration</h1>
-            <span class="admin-header-online"><span aria-hidden="true"></span>ONLINE</span>
         </div>
     </div>
     <div class="admin-header-account">
