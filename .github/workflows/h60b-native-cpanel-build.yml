@@ -52,7 +52,6 @@ jobs:
             cp -L "$library" "dist/lib/$name"
           done < /tmp/libs
           for library in dist/lib/*; do patchelf --set-rpath '$ORIGIN' "$library"; done
-          cp -a /usr/share/proj/. dist/proj-data/
           patchelf --set-rpath '$ORIGIN/../lib' dist/bin/decode_h60b
           ldd dist/bin/decode_h60b | tee /tmp/h60b-bundled-ldd.txt
           ! grep -q 'not found' /tmp/h60b-bundled-ldd.txt
@@ -60,7 +59,7 @@ jobs:
           GaugeIQ native H-SAF H60B decoder
           Platform: Linux x86_64, glibc 2.28 baseline (AlmaLinux 8)
           Usage: bin/decode_h60b input.nc.gz /absolute/output/directory [threshold-mm-h]
-          NetCDF and PROJ shared libraries are bundled in lib/; PROJ datum database/grid files are bundled in proj-data/.
+          NetCDF and PROJ shared libraries are bundled in lib/; the PROJ database is bundled in proj-data/proj.db.
           Set PROJ_LIB to the adjacent proj-data directory when invoking the decoder.
           This binary decodes a previously acquired native H60B NetCDF file.
           It does not yet acquire H-SAF FTP data.
@@ -77,8 +76,9 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install --disable-pip-version-check numpy netCDF4 pyproj
-          mkdir -p tools/h60b-inspect/native/linux-x86_64/bin
+          mkdir -p tools/h60b-inspect/native/linux-x86_64/bin tools/h60b-inspect/native/linux-x86_64/proj-data
           cp dist/bin/decode_h60b tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b
+          cp dist/proj-data/proj.db tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db
           LD_LIBRARY_PATH="$PWD/dist/lib" python3 tools/h60b-inspect/test_native_h60b_parity.py
       - name: Upload decoder artifact
         uses: actions/upload-artifact@v4
