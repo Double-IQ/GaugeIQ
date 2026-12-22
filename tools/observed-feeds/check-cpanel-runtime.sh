@@ -152,6 +152,11 @@ if [ -n "$PHP_BIN" ] && [ -x "$PHP_BIN" ]; then
   else
     fail "PHP zlib is required for H60B archive verification."
   fi
+  if "$PHP_BIN" -r 'exit(function_exists("proc_open") ? 0 : 1);'; then
+    ok "PHP proc_open is available for invoking native workers from existing cPanel cron jobs."
+  else
+    fail "PHP proc_open is disabled; existing cPanel cron jobs cannot launch the native observed-feed workers."
+  fi
 else
   fail "PHP CLI was not found; native MTG-LI validation/publication cannot run."
 fi
