@@ -98,6 +98,7 @@ jobs:
           test -f "dist/${PACKAGE}/vendor/web-token/jwt-library/KeyManagement/JWKFactory.php"
           test -f "dist/${PACKAGE}/tools/observed-feeds/check-cpanel-runtime.sh"
           test -f "dist/${PACKAGE}/cron/refresh-h60b-native-local.sh"
+          test -f "dist/${PACKAGE}/tools/h60b-inspect/validate_native_grid.php"
           test -f "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
           test -x "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
           test -s "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db"
