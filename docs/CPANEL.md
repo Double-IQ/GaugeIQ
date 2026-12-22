@@ -121,7 +121,7 @@ Fix any `MISSING` result before continuing.
 
 ## 8. Configure the monitoring cron job
 
-Keep the main monitoring job running every 15 minutes:
+Schedule the main Climate monitor hourly (minute `0`):
 
 ```
 php /home/ACCOUNT/GaugeIQ/cron/check-pressure.php
@@ -135,7 +135,7 @@ EUMETSAT satellite-frame downloads and image processing run as a separate PHP CL
 
 In **cPanel → Cron Jobs**, add a second cron entry with this schedule:
 
-- Minute: `0`
+- Minute: `0,30`
 - Hour: `*`
 - Day: `*`
 - Month: `*`
@@ -150,7 +150,7 @@ php /home/ACCOUNT/GaugeIQ/cron/prefetch-eumetsat-observations.php
 Replace `php` with the PHP 8.4 CLI executable path supplied by your host if needed. For example, use the same PHP CLI binary as the existing monitoring cron.
 
 This worker:
-- Checks for new EUMETSAT observations once per hour and prepares the available observed satellite frames. The frame selector still prefers approximately 30-minute-spaced observations when available, with the existing hourly fallback.
+- Checks for new EUMETSAT observations every 30 minutes and prepares the available observed satellite frames. The frame selector still selects the latest complete observed frames without interpolation.
 - Uses a lock to prevent overlapping runs.
 - Writes progress/status for the dashboard to read.
 - Publishes prepared cache files only through the existing frame-preparation logic, preserving the previous complete set if a run fails.
