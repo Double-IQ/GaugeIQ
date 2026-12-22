@@ -2,24 +2,9 @@ name: GaugeIQ Repository Cleanup
 
 on:
   schedule:
-    - cron: "17 3 * * *"
+    # GitHub cron uses calendar days: run at 03:17 UTC on every other day.
+    - cron: "17 3 */2 * *"
   workflow_dispatch:
-    inputs:
-      dry_run_branches:
-        description: Preview eligible merged branches without deleting them
-        required: true
-        default: true
-        type: boolean
-      delete_old_releases:
-        description: Delete releases beyond the newest releases to retain
-        required: true
-        default: false
-        type: boolean
-      keep_release_count:
-        description: Number of newest releases to retain (1-100)
-        required: true
-        default: "2"
-        type: string
 
 permissions:
   contents: write
@@ -30,14 +15,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  merged-branches:
-    name: Clean merged pull request branches
+  cleanup:
+    name: Clean merged branches and old releases
     runs-on: ubuntu-latest
     steps:
-      - name: Find and clean up merged branches
+      - name: Clean merged pull request branches
         env:
           GH_TOKEN: ${{ github.token }}
-          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run_branches || false }}
         shell: bash
         run: |
           set -euo pipefail
@@ -70,71 +54,52 @@ jobs:
             echo
             echo "- Default branch protected: `$DEFAULT_BRANCH`"
             echo "- Age threshold: 72 hours after merge"
-            if [[ "$DRY_RUN" == "true" ]]; then
-              echo "- Mode: **PREVIEW ONLY**"
-            else
-              echo "- Mode: **DELETE ELIGIBLE BRANCHES**"
-            fi
             echo
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-          if [[ -z "$CANDIDATES" ]]; then
-            echo "No merged branches are older than 72 hours." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
           DELETED=0
           SKIPPED=0
-          while IFS=$'\t' read -r pr_number branch expected_sha merged_at; do
-            [[ -n "$branch" ]] || continue
-            if grep -Fqx -- "$branch" <<< "$OPEN_BRANCHES"; then
-              echo "- Skipped `$branch` (still used by an open PR)." | tee -a "$GITHUB_STEP_SUMMARY"
-              ((SKIPPED+=1)); continue
-            fi
-            if ! REF_JSON="$(gh api "repos/$REPO/git/ref/heads/$branch" 2>/dev/null)"; then
-              echo "- Skipped `$branch` (branch no longer exists)." | tee -a "$GITHUB_STEP_SUMMARY"
-              ((SKIPPED+=1)); continue
-            fi
-            CURRENT_SHA="$(jq -r '.object.sha' <<< "$REF_JSON")"
-            if [[ "$CURRENT_SHA" != "$expected_sha" ]]; then
-              echo "- Skipped `$branch` (changed since PR #$pr_number was merged)." | tee -a "$GITHUB_STEP_SUMMARY"
-              ((SKIPPED+=1)); continue
-            fi
-            if [[ "$DRY_RUN" == "true" ]]; then
-              echo "- Would delete `$branch` (PR #$pr_number, merged $merged_at)." | tee -a "$GITHUB_STEP_SUMMARY"
-              continue
-            fi
-            if gh api --method DELETE "repos/$REPO/git/refs/heads/$branch"; then
-              echo "- Deleted `$branch` (PR #$pr_number, merged $merged_at)." | tee -a "$GITHUB_STEP_SUMMARY"
-              ((DELETED+=1))
-            else
-              echo "- Could not delete `$branch`; it may be protected." | tee -a "$GITHUB_STEP_SUMMARY"
-              ((SKIPPED+=1))
-            fi
-          done <<< "$CANDIDATES"
+          if [[ -n "$CANDIDATES" ]]; then
+            while IFS=$'\t' read -r pr_number branch expected_sha merged_at; do
+              [[ -n "$branch" ]] || continue
+              if grep -Fqx -- "$branch" <<< "$OPEN_BRANCHES"; then
+                echo "- Skipped `$branch` (still used by an open PR)." | tee -a "$GITHUB_STEP_SUMMARY"
+                ((SKIPPED+=1)); continue
+              fi
+              if ! REF_JSON="$(gh api "repos/$REPO/git/ref/heads/$branch" 2>/dev/null)"; then
+                echo "- Skipped `$branch` (branch no longer exists)." | tee -a "$GITHUB_STEP_SUMMARY"
+                ((SKIPPED+=1)); continue
+              fi
+              CURRENT_SHA="$(jq -r '.object.sha' <<< "$REF_JSON")"
+              if [[ "$CURRENT_SHA" != "$expected_sha" ]]; then
+                echo "- Skipped `$branch` (changed since PR #$pr_number was merged)." | tee -a "$GITHUB_STEP_SUMMARY"
+                ((SKIPPED+=1)); continue
+              fi
+              if gh api --method DELETE "repos/$REPO/git/refs/heads/$branch"; then
+                echo "- Deleted `$branch` (PR #$pr_number, merged $merged_at)." | tee -a "$GITHUB_STEP_SUMMARY"
+                ((DELETED+=1))
+              else
+                echo "- Could not delete `$branch`; it may be protected." | tee -a "$GITHUB_STEP_SUMMARY"
+                ((SKIPPED+=1))
+              fi
+            done <<< "$CANDIDATES"
+          else
+            echo "No merged branches are older than 72 hours." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
           echo
-          echo "- Deleted: $DELETED"
-          echo "- Skipped: $SKIPPED"
+          echo "- Branches deleted: $DELETED"
+          echo "- Branches skipped: $SKIPPED"
           echo "- Pull-request records and merge history were not changed."
 
-  old-releases:
-    name: Clean old GitHub releases
-    if: ${{ github.event_name == 'workflow_dispatch' }}
-    runs-on: ubuntu-latest
-    steps:
-      - name: Preview and delete releases beyond retention count
+      - name: Delete releases beyond the newest two
         env:
           GH_TOKEN: ${{ github.token }}
-          KEEP_COUNT: ${{ inputs.keep_release_count }}
-          DELETE_OLD_RELEASES: ${{ inputs.delete_old_releases }}
         shell: bash
         run: |
           set -euo pipefail
-          if ! [[ "$KEEP_COUNT" =~ ^[1-9][0-9]*$ ]] || (( KEEP_COUNT > 100 )); then
-            echo "keep_release_count must be a whole number from 1 to 100."
-            exit 1
-          fi
 
+          KEEP_COUNT=2
           RELEASES_JSON="$(gh api --paginate --slurp "repos/${GITHUB_REPOSITORY}/releases?per_page=100")"
           TOTAL="$(jq '[.[][]] | length' <<< "$RELEASES_JSON")"
           PLAN="$(jq -r --argjson keep "$KEEP_COUNT" '
@@ -143,15 +108,11 @@ jobs:
           ' <<< "$RELEASES_JSON")"
 
           {
-            echo "## Old release cleanup"
+            echo
+            echo "## GitHub release cleanup"
             echo
             echo "- Releases found: $TOTAL"
             echo "- Releases retained: $KEEP_COUNT"
-            if [[ "$DELETE_OLD_RELEASES" == "true" ]]; then
-              echo "- Mode: **DELETE**"
-            else
-              echo "- Mode: **PREVIEW ONLY**"
-            fi
             echo
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
@@ -160,18 +121,14 @@ jobs:
             exit 0
           fi
 
-          if [[ "$DELETE_OLD_RELEASES" != "true" ]]; then
-            echo "Preview only. Re-run with delete_old_releases enabled to remove the listed releases." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
+          DELETED=0
+          while IFS=$'\t' read -r release_id tag published; do
+            [[ -n "$release_id" ]] || continue
+            echo "Deleting release $tag (published/created $published)"
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/$release_id"
+            echo "- Deleted release `$tag`; its Git tag was left untouched." | tee -a "$GITHUB_STEP_SUMMARY"
+            ((DELETED+=1))
+          done <<< "$PLAN"
 
-          while IFS=
-            echo "Deleting release $tag (published/created $published)"
-            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/$release_id"
-            echo "- Deleted release `$tag`; its Git tag was left untouched." >> "$GITHUB_STEP_SUMMARY"
-          done <<< "$PLAN"
-\t' read -r release_id tag published; do
-            echo "Deleting release $tag (published/created $published)"
-            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/$release_id"
-            echo "- Deleted release `$tag`; its Git tag was left untouched." >> "$GITHUB_STEP_SUMMARY"
-          done <<< "$PLAN"
+          echo
+          echo "- Releases deleted: $DELETED"
