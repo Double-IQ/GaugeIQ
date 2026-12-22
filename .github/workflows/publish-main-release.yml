@@ -81,19 +81,6 @@ jobs:
           echo "tag=$NEXT_TAG" >> "$GITHUB_OUTPUT"
           echo "Publishing $NEXT_TAG from tested commit $GITHUB_SHA"
 
-      - name: Create published GitHub release
-        if: steps.target.outputs.publish == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ steps.version.outputs.tag }}
-          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          set -euo pipefail
-          gh release create "$RELEASE_TAG" \
-            --target "$TARGET_SHA" \
-            --title "GaugeIQ $RELEASE_TAG" \
-            --notes "Automated production release built from main after all PHP syntax and regression checks passed."
-
       - name: Set up PHP for the release package
         if: steps.target.outputs.publish == 'true'
         uses: shivammathur/setup-php@v2
@@ -101,6 +88,41 @@ jobs:
           php-version: '8.3'
           extensions: curl, mbstring, openssl, pdo_sqlite, pdo_mysql, zip
           tools: composer
+
+      - name: Download the matching H60B native runtime
+        if: steps.target.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          RUNTIME_DIR="$RUNNER_TEMP/gaugeiq-h60b-runtime"
+          RUN_ID=""
+          for attempt in {1..30}; do
+            RUNS="$(gh run list --workflow h60b-native-cpanel-build.yml --commit "$TARGET_SHA" --limit 10 --json databaseId,status,conclusion)"
+            RUN_ID="$(jq -r '[.[] | select(.status == "completed" and .conclusion == "success")][0].databaseId // empty' <<< "$RUNS")"
+            if [[ -n "$RUN_ID" ]]; then
+              break
+            fi
+            FAILED="$(jq -r '[.[] | select(.status == "completed" and .conclusion != "success")][0].databaseId // empty' <<< "$RUNS")"
+            if [[ -n "$FAILED" ]]; then
+              echo "The H60B native runtime build for $TARGET_SHA failed (run $FAILED)." >&2
+              exit 1
+            fi
+            echo "Waiting for the H60B native runtime build for $TARGET_SHA ($attempt/30)..."
+            sleep 10
+          done
+          if [[ -z "$RUN_ID" ]]; then
+            echo "No successful H60B native runtime build found for $TARGET_SHA." >&2
+            exit 1
+          fi
+          mkdir -p "$RUNTIME_DIR"
+          gh run download "$RUN_ID" --name gaugeiq-native-h60b-glibc228-x86_64 --dir "$RUNTIME_DIR"
+          test -x "$RUNTIME_DIR/bin/decode_h60b"
+          test -s "$RUNTIME_DIR/proj-data/proj.db"
+          test -d "$RUNTIME_DIR/lib"
+          echo "Verified H60B runtime artifact from run $RUN_ID for $TARGET_SHA."
 
       - name: Build and verify the installable release package
         if: steps.target.outputs.publish == 'true'
@@ -141,6 +163,9 @@ jobs:
             --exclude='tools/mtg-lightning/*.py' \
             ./ "dist/${PACKAGE}/"
 
+          rm -rf "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64"
+          mkdir -p "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64"
+          cp -a "$RUNNER_TEMP/gaugeiq-h60b-runtime/." "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/"
           rm -rf "dist/${PACKAGE}/storage"
           mkdir -p "dist/${PACKAGE}/storage"
           test -f "dist/${PACKAGE}/vendor/autoload.php"
@@ -166,8 +191,25 @@ jobs:
           unzip -t "${PACKAGE}.zip" >/dev/null
           unzip -l "${PACKAGE}.zip" | grep -q "/vendor/autoload.php$"
           sha256sum "${PACKAGE}.zip" > "${PACKAGE}.zip.sha256"
-          gh release upload "${RELEASE_TAG}" \
-            "${PACKAGE}.zip" "${PACKAGE}.zip.sha256" --clobber
+          echo "Package built and verified: dist/${PACKAGE}.zip"
+
+      - name: Publish the verified package and checksum
+        if: steps.target.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          PACKAGE="GaugeIQ-${RELEASE_TAG#v}"
+          test -s "dist/${PACKAGE}.zip"
+          test -s "dist/${PACKAGE}.zip.sha256"
+          gh release create "$RELEASE_TAG" \
+            --target "$TARGET_SHA" \
+            --title "GaugeIQ $RELEASE_TAG" \
+            --notes "Automated production release built from main after all PHP syntax, regression, and native runtime package checks passed." \
+            "dist/${PACKAGE}.zip" "dist/${PACKAGE}.zip.sha256"
 
       - name: Verify both installer assets are attached
         if: steps.target.outputs.publish == 'true'
