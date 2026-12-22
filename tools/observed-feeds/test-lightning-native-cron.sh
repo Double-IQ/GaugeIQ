@@ -58,7 +58,14 @@ chmod 0750 "$ROOT/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
 cat > "$TEMP_ROOT/mock-bin/php" <<'PHP'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "$1" = "-r" ]]; then exit 0; fi
+if [[ "$1" = "-r" ]]; then
+  if [[ -n "${GAUGEIQ_STATUS_PATH:-}" ]]; then
+    mkdir -p "$(dirname "$GAUGEIQ_STATUS_PATH")"
+    printf '{"status":"%s","stage":"%s","message":"%s"}\n' \
+      "$GAUGEIQ_STATUS" "$GAUGEIQ_STAGE" "$GAUGEIQ_MESSAGE" > "$GAUGEIQ_STATUS_PATH"
+  fi
+  exit 0
+fi
 script="$1"; shift
 case "$script" in
   */extract_product_archives.php)
@@ -85,10 +92,14 @@ EOF
 bash "$ROOT/cron/refresh-lightning-native-local.sh"
 LIVE="$ROOT/storage/weather-map-cache/lightning"
 test -s "$LIVE/latest.json"
+test -s "$ROOT/storage/observed-feed-state/lightning-refresh.json"
 grep -Fq 'auth' "$TEMP_ROOT/eumdac.log"
 grep -Fq 'search -c EO:EUM:DAT:0691' "$TEMP_ROOT/eumdac.log"
+grep -Fq -- '--limit 12' "$TEMP_ROOT/eumdac.log"
 grep -Fq 'download -y --no-progress-bars' "$TEMP_ROOT/eumdac.log"
 test "$(grep -c '^decoder-ran$' "$TEMP_ROOT/eumdac.log")" -eq 1
+grep -Fq '"status":"online"' "$ROOT/storage/observed-feed-state/lightning-refresh.json"
+grep -Fq '90 minutes ago' "$ROOT/cron/refresh-lightning-native-local.sh"
 
 # Explicit staging mode must remain available for isolated validation.
 GAUGEIQ_OBSERVED_FEEDS_TARGET=staging \
@@ -96,4 +107,4 @@ GAUGEIQ_OBSERVED_FEEDS_TARGET=staging \
 test -s "$ROOT/storage/observed-feed-staging/lightning/latest.json"
 test "$(grep -c '^decoder-ran$' "$TEMP_ROOT/eumdac.log")" -eq 2
 
-echo "PASS: Python-free MTG-LI cron orchestration, EUMDAC auth/search/download, BODY decode, live default and explicit staging-cache selection."
+echo "PASS: bounded 90-minute MTG-LI search, strict publisher freshness, worker diagnostics, EUMDAC auth/search/download, BODY decode, live default and explicit staging-cache selection."
