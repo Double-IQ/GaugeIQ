@@ -111,9 +111,8 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
     }
     $width = imagesx($source);
     $height = imagesy($source);
-    // EUMETSAT's 1024px Natural Colour request repeatedly timed out while the
-    // same observation was available at 512px. Upscale the 512px source locally
-    // so the cloud overlay remains aligned with the 1024px classification mask.
+    // Request Natural Colour Enhanced RGB at the same native 1024px
+    // resolution as the cloud classification mask; do not upscale a 512px source.
     if ($satellite !== false && (imagesx($satellite) !== $width || imagesy($satellite) !== $height)) {
         $resampled = imagecreatetruecolor($width, $height);
         if ($resampled === false) {
