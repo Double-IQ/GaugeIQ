@@ -143,8 +143,8 @@ int main(int argc,char **argv) {
     if(nc_get_vara_float(ncid,rrid,row_start,row_count,rr)||nc_get_vara_float(ncid,qid,row_start,row_count,q)) fail("NetCDF row read failed during export");
     for(size_t col=0;col<cols;col++) {
       float rate=rr[col]*(float)scale+(float)offset;
-      if(!isfinite(rr[col])||invalid_value(rr[col],rrhf,rrf,rrhm,rrm)||!isfinite(rate)||rate<threshold||
-         !isfinite(q[col])||invalid_value(q[col],qhf,qf,qhm,qm)||q[col]<0) continue;
+      if(!isfinite(rr[col])||invalid_value(rr[col],&rr_markers)||!isfinite(rate)||rate<threshold||
+         !isfinite(q[col])||invalid_value(q[col],&q_markers)||q[col]<0) continue;
       PJ_COORD in=proj_coord(nx[col]*height,ny[r]*height,0,0), o=proj_trans(tr,PJ_FWD,in);
       if(!isfinite(o.xy.x)||!isfinite(o.xy.y)||fabs(o.xy.x)>180||fabs(o.xy.y)>90) continue;
       record_t rec={(float)o.xy.y,(float)o.xy.x,rate,q[col]};
