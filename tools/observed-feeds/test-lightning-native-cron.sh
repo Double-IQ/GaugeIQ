@@ -106,6 +106,16 @@ GAUGEIQ_OBSERVED_FEEDS_TARGET=staging \
   bash "$ROOT/cron/refresh-lightning-native-local.sh"
 test -s "$ROOT/storage/observed-feed-staging/lightning/latest.json"
 test "$(grep -c '^decoder-ran
+
+# A failed catalogue search must leave a stage-specific diagnostic, not a false ONLINE state.
+if GAUGEIQ_TEST_FAIL_SEARCH=1 bash "$ROOT/cron/refresh-lightning-native-local.sh"; then
+  echo "Expected the mocked EUMETSAT search failure to propagate." >&2
+  exit 1
+fi
+grep -Fq '"status":"failed"' "$ROOT/storage/observed-feed-state/lightning-refresh.json"
+grep -Fq '"stage":"product_search"' "$ROOT/storage/observed-feed-state/lightning-refresh.json"
+
+echo "PASS: bounded 90-minute MTG-LI search, strict publisher freshness, success/failure diagnostics, EUMDAC auth/search/download, BODY decode, live default and explicit staging-cache selection."
  "$TEMP_ROOT/eumdac.log")" -eq 2
 
 # A failed catalogue search must leave a stage-specific diagnostic, not a false ONLINE state.
