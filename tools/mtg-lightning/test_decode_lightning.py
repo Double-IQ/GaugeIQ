@@ -14,7 +14,7 @@ def make_sample(path: Path):
         time = root.createVariable("flash_time", "f8", ("flashes",))
         time.units = "seconds since 2000-01-01 00:00:00.0"
         time.calendar = "standard"
-        time[:] = [850910400, 850909800, 850908400, 850906800, 850906000]  # 12:00, 11:50, 11:26:40, 11:13:20, 11:00
+        time[:] = [850910400, 850909800, 850908400, 850907800, 850906000]  # 12:00, 11:50, 11:26:40, 11:16:40, 10:46:40
         lat = root.createVariable("latitude", "i2", ("flashes",), fill_value=-32767)
         lat.scale_factor = np.float32(0.00275)
         lat.set_auto_scale(False)
