@@ -21,6 +21,6 @@ The diagnostic reports x86_64/glibc compatibility, the native H60B and MTG-LI de
 - Python-free native cPanel entrypoints are implemented: `cron/refresh-h60b-native-local.sh` and `cron/refresh-lightning-native-local.sh`.
 - Both local-only consumer switches exist and remain disabled by default. The official EUMDAC 4 standalone client is packaged separately from the already-validated native lightning decoder.
 - Existing GitHub-backed fallbacks and publishing workflows remain active until actual cPanel acquisition, decoder parity, freshness, and stability have been proven.
-- No new production cron entries or cutover changes have been made.
+- The implementation is prepared on a review branch: both native workers are coordinated by the existing satellite prefetch cron, with no additional cPanel cron entry. Production remains unchanged until the reviewed branch is merged and deployed.
 
 See the canonical migration guide for the current worker paths, credential setup, tests, staging procedure, acceptance criteria, and cutover sequence.

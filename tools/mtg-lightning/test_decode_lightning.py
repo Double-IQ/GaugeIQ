@@ -10,31 +10,31 @@ from decode_lightning import decode_files, source_coverage
 
 def make_sample(path: Path):
     with Dataset(path, "w", format="NETCDF4") as root:
-        root.createDimension("flashes", 3)
+        root.createDimension("flashes", 5)
         time = root.createVariable("flash_time", "f8", ("flashes",))
         time.units = "seconds since 2000-01-01 00:00:00.0"
         time.calendar = "standard"
-        time[:] = [850910400, 850909800, 850908400]  # 2026-12-18 12:00, 11:50, older
+        time[:] = [850910400, 850909800, 850908400, 850907800, 850906000]  # 12:00, 11:50, 11:26:40, 11:16:40, 10:46:40
         lat = root.createVariable("latitude", "i2", ("flashes",), fill_value=-32767)
         lat.scale_factor = np.float32(0.00275)
         lat.set_auto_scale(False)
         lat.add_offset = np.float32(0)
-        lat[:] = np.array([-12000, -11900, -11800], dtype="i2")
+        lat[:] = np.array([-12000, -11900, -11800, -11700, -11600], dtype="i2")
         lon = root.createVariable("longitude", "i2", ("flashes",), fill_value=-32767)
         lon.scale_factor = np.float32(0.00275)
         lon.set_auto_scale(False)
         lon.add_offset = np.float32(0)
-        lon[:] = np.array([10000, 10100, 10200], dtype="i2")
+        lon[:] = np.array([10000, 10100, 10200, 10300, 10400], dtype="i2")
         ids = root.createVariable("flash_id", "u4", ("flashes",))
-        ids[:] = [11, 12, 13]
+        ids[:] = [11, 12, 13, 14, 15]
 
 
-def test_decoder_keeps_only_last_30_minutes_and_applies_packed_scaling(tmp_path):
+def test_decoder_keeps_only_last_60_minutes_and_applies_packed_scaling(tmp_path):
     source = tmp_path / "sample.nc"
     make_sample(source)
     now = datetime(2026, 12, 18, 12, 5, tzinfo=timezone.utc)
     result = decode_files([source], now)
-    assert len(result) == 2
+    assert len(result) == 4
     assert re.fullmatch(r"[0-9a-f]{8}:11", result[0]["id"])
     assert result[0]["latitude"] == -33.0
     assert result[0]["longitude"] == 27.5
@@ -71,8 +71,8 @@ def test_decoder_uses_body_chunk_and_reads_source_coverage(tmp_path):
 
     now = datetime(2026, 12, 18, 12, 5, tzinfo=timezone.utc)
     result = decode_files([body, body2, trail], now)
-    assert len(result) == 4
-    assert len({item["id"] for item in result}) == 4
+    assert len(result) == 8
+    assert len({item["id"] for item in result}) == 8
     assert all(len(item["id"]) < 24 for item in result)
     start, end = source_coverage([body, body2, trail])
     assert start == "2026-12-18T11:50:00Z"

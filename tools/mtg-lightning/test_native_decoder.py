@@ -29,7 +29,7 @@ def test_native_decoder_matches_python_reference(tmp_path):
         root.time_coverage_start = "20261218115000"
         root.time_coverage_end = "20261218120000"
         radiance = root.createVariable("radiance", "f4", ("flashes",), fill_value=-9999)
-        radiance[:] = [1.25, 2.5, -9999]
+        radiance[:] = [1.25, 2.5, -9999, 3.75, 4.5]
 
     body2 = tmp_path / "sample2-BODY.nc"
     make_sample(body2)
@@ -56,8 +56,8 @@ def test_native_decoder_matches_python_reference(tmp_path):
     assert native["collection"] == "EO:EUM:DAT:0691"
     assert native["generated_at"] == now
     assert (native["source_coverage_start"], native["source_coverage_end"]) == coverage
-    assert native["window_minutes"] == 30
-    assert native["count"] == len(python_detections) == 4
+    assert native["window_minutes"] == 60
+    assert native["count"] == len(python_detections) == 8
     assert native["detections"] == python_detections
 
 def test_native_decoder_masks_netcdf_default_fill_value(tmp_path):

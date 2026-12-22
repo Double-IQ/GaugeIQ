@@ -71,6 +71,19 @@ try {
     $cacheFile = $directory . '/latest.json';
     $cacheAge = is_file($cacheFile) ? max(0, time() - (int)filemtime($cacheFile)) : PHP_INT_MAX;
 
+    // Expose only the bounded worker state (never credentials, command output,
+    // or filesystem paths) so Admin/browser diagnostics can identify which
+    // native refresh stage last succeeded or failed.
+    $workerStatusPath = dirname(__DIR__, 2) . '/storage/observed-feed-state/lightning-refresh.json';
+    $workerStatusRaw = is_file($workerStatusPath) ? @file_get_contents($workerStatusPath) : false;
+    $workerStatusData = is_string($workerStatusRaw) ? json_decode($workerStatusRaw, true) : null;
+    $workerStatus = is_array($workerStatusData) ? [
+        'status' => (string)($workerStatusData['status'] ?? 'unknown'),
+        'stage' => (string)($workerStatusData['stage'] ?? 'unknown'),
+        'updated_at' => (string)($workerStatusData['updated_at'] ?? ''),
+        'message' => (string)($workerStatusData['message'] ?? ''),
+    ] : null;
+
     // Decode the cached 8 MB feed only when it will actually be served. Keeping
     // an old decoded payload alive while decoding a replacement can multiply
     // memory use on shared PHP hosting and exhaust its request memory limit.
@@ -243,6 +256,7 @@ try {
         'source_coverage_end' => $payload['source_coverage_end'] ?? null,
         'source_age_seconds' => $coverageAge,
         'cache_age_seconds' => is_file($cacheFile) ? max(0, time() - (int)filemtime($cacheFile)) : null,
+        'native_worker' => $workerStatus,
         'window_minutes' => 60,
         'location_id' => $locationId,
         'region_bounds' => [$west, $south, $east, $north],

@@ -43,7 +43,7 @@ try {
         $publishedSet = is_string($publishedSetContents) ? json_decode($publishedSetContents, true) : null;
         $publishedFrames = is_array($publishedSet['frames'] ?? null) ? $publishedSet['frames'] : [];
         $publishedCadence = (string)($publishedSet['cadence'] ?? '');
-        $expectedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly-fallback'], true) ? 4 : 0;
+        $expectedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly', 'approximately-hourly-fallback'], true) ? 4 : 0;
         $nativeNetcdfSet = is_array($publishedSet) &&
             ($publishedSet['rainfallSource'] ?? '') === 'H60B native NetCDF' &&
             (float)($publishedSet['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2;
@@ -339,7 +339,7 @@ try {
         $publishedSet = is_string($publishedSetContents) ? json_decode($publishedSetContents, true) : null;
         $publishedFrames = is_array($publishedSet['frames'] ?? null) ? $publishedSet['frames'] : [];
         $publishedCadence = (string)($publishedSet['cadence'] ?? '');
-        $expectedPublishedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly-fallback'], true) ? 4 : 0;
+        $expectedPublishedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly', 'approximately-hourly-fallback'], true) ? 4 : 0;
         if (!is_array($publishedSet) ||
             ($publishedSet['bounds'] ?? null) !== $regionBounds ||
             (int)($publishedSet['minZoom'] ?? 0) !== 2 ||
@@ -379,13 +379,24 @@ try {
         $eligibleTimes = $preparedTimes;
     }
 
-    // Always publish exactly four genuine observations. Prefer 30-minute
-    // spacing; fall back to hourly spacing when four recent half-hourly
-    // observations are unavailable. Never mix cadences or manufacture frames.
+    // H60B native products are hourly. Restrict the shared observation
+    // schedule to genuine UTC hour-boundary observations so every optional
+    // precipitation lookup can be an exact timestamp match.
+    $eligibleTimes = array_values(array_filter(
+        $eligibleTimes,
+        static fn(int $timestamp): bool => gmdate('i:s', $timestamp) === '00:00'
+    ));
+    if ($eligibleTimes === []) {
+        throw new RuntimeException('EUMETSAT has no completed exact hourly observations available.');
+    }
+
+    // Publish exactly four genuine hourly observations. Optional native
+    // precipitation and lightning workers use these same exact UTC timestamps.
+    // Never mix cadences, substitute nearby frames, or manufacture observations.
     $latestPreparedObservation = max($eligibleTimes);
     $maximumOffsetSeconds = 15 * 60;
-    $selectedCadenceSeconds = 1800;
-    $selectedCadenceLabel = 'approximately-30-minute';
+    $selectedCadenceSeconds = 3600;
+    $selectedCadenceLabel = 'approximately-hourly';
     $selectCadence = static function (int $cadenceSeconds, int $frameCount) use (
         $eligibleTimes,
         $latestPreparedObservation,
@@ -414,14 +425,7 @@ try {
         return $selectedFrames;
     };
 
-    $selectedTimestamps = $selectCadence(1800, 4);
-    if ($selectedTimestamps === null) {
-        // Keep the same four-frame animation when half-hourly observations
-        // are unavailable; hourly spacing simply widens its time window.
-        $selectedCadenceSeconds = 3600;
-        $selectedCadenceLabel = 'approximately-hourly-fallback';
-        $selectedTimestamps = $selectCadence($selectedCadenceSeconds, 4);
-    }
+    $selectedTimestamps = $selectCadence($selectedCadenceSeconds, 4);
     if ($selectedTimestamps === null) {
         throw new RuntimeException(
             'Four synchronised 30-minute or hourly observations are not available.'

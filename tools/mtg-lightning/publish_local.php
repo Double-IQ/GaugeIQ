@@ -61,8 +61,8 @@ if ($generatedAt === null || $coverageStart === null || $coverageEnd === null ||
 }
 
 $age = $now->getTimestamp() - $coverageEnd->getTimestamp();
-if ($age < -120 || $age > 45 * 60) {
-    fwrite(STDERR, sprintf("Native MTG-LI source coverage is outside the 45-minute freshness window (%d seconds).\n", $age));
+if ($age < -120 || $age > 60 * 60) {
+    fwrite(STDERR, sprintf("Native MTG-LI source coverage is outside the 60-minute freshness window (%d seconds).\n", $age));
     exit(4);
 }
 

@@ -40,10 +40,46 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
     return;
 }
 
-// Refresh native H60B from this already-scheduled EUMETSAT prefetch cron.
-// The worker publishes to the same eumetsat/native/observations tree consumed below.
+// Resolve the four authoritative cloud-observation timestamps before optional
+// native feeds run. Both workers receive this exact schedule; neither can choose
+// a nearby timestamp or influence cloud-frame publication.
+$workerSchedule = (static function (): array {
+    $previousGet = $_GET ?? [];
+    $_GET = ['location_id' => 1];
+    ob_start();
+    try {
+        require __DIR__ . '/../public/api/weather-map-frames.php';
+        $response = (string)ob_get_contents();
+    } finally {
+        ob_end_clean();
+        $_GET = $previousGet;
+    }
+    $schedule = json_decode($response, true);
+    $frames = is_array($schedule['frames'] ?? null) ? $schedule['frames'] : [];
+    $times = [];
+    foreach ($frames as $frame) {
+        $time = is_array($frame) ? (string)($frame['time'] ?? '') : '';
+        if (preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$/D', $time) === 1) $times[] = $time;
+    }
+    $times = array_values(array_unique($times));
+    if (count($times) !== 4) return [];
+    $epochs = array_map(static fn(string $time): int => (new DateTimeImmutable($time))->getTimestamp(), $times);
+    for ($i = 1; $i < 4; $i++) {
+        if (abs($epochs[$i - 1] - $epochs[$i]) !== 3600) return [];
+    }
+    return $times;
+})();
 require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';
-ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-h60b-native-local.sh', 'H-SAF H60B');
+if (count($workerSchedule) === 4) {
+    putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES=' . implode(',', $workerSchedule));
+    // Each feed is optional. Worker failures must never prevent cloud tiles
+    // from being fetched, recoloured, and atomically published below.
+    ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-h60b-native-local.sh', 'H-SAF H60B');
+    ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh', 'MTG-LI lightning');
+    putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES');
+} else {
+    error_log('GaugeIQ observed-feed workers skipped: four exact hourly cloud frame timestamps were not available.');
+}
 
 $statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
 $statusDir = dirname($statusPath);
@@ -352,8 +388,21 @@ foreach ($locations as $locationId) {
         $_GET = $oldGet;
     }
     $schedule = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+    // The catalogue can advance while a long prefetch is running. Keep every
+    // location and optional feed on the one timestamp set captured before the
+    // workers started, rather than silently switching frames mid-run.
+    if (count($workerSchedule) === 4 && is_array($schedule['frames'] ?? null) && count($schedule['frames']) === 4) {
+        foreach ($workerSchedule as $slot => $scheduledTime) {
+            if (!is_array($schedule['frames'][$slot] ?? null)) {
+                throw new RuntimeException('The location-specific EUMETSAT frame set is invalid.');
+            }
+            $schedule['frames'][$slot]['slot'] = $slot;
+            $schedule['frames'][$slot]['time'] = $scheduledTime;
+        }
+        $schedule['cadence'] = 'approximately-hourly';
+    }
     $scheduleCadence = (string)($schedule['cadence'] ?? '');
-    $expectedFrameCount = in_array($scheduleCadence, ['approximately-30-minute', 'approximately-hourly-fallback'], true) ? 4 : 0;
+    $expectedFrameCount = in_array($scheduleCadence, ['approximately-hourly', 'approximately-30-minute', 'approximately-hourly-fallback'], true) ? 4 : 0;
     if (!is_array($schedule['frames'] ?? null) || $expectedFrameCount === 0 ||
         count($schedule['frames']) !== $expectedFrameCount) {
         $reason = is_array($schedule) ? trim((string)($schedule['error'] ?? '')) : '';

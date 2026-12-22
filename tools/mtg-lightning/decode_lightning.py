@@ -19,7 +19,7 @@ import numpy as np
 from netCDF4 import Dataset, num2date
 
 COLLECTION = "EO:EUM:DAT:0691"
-WINDOW_MINUTES = 30
+WINDOW_MINUTES = 60
 MAX_FUTURE_SECONDS = 60
 MAX_DETECTIONS = 50000
 # Bound the shared feed to the South African operational map envelope. This

@@ -1,45 +1,40 @@
 <?php
 declare(strict_types=1);
 
-/**
- * Ensure cron worker wiring is executable PHP, not text swallowed by comments.
- */
-$checks = [
-    __DIR__ . '/../cron/check-pressure.php' => 'refresh-lightning-native-local.sh',
-    __DIR__ . '/../cron/prefetch-eumetsat-observations.php' => 'refresh-h60b-native-local.sh',
-];
-
-foreach ($checks as $path => $worker) {
-    if (!is_file($path)) {
-        throw new RuntimeException('Missing cron entry point: ' . $path);
-    }
+/** Ensure both optional native observation workers run from the existing satellite prefetch cron. */
+$prefetchPath = __DIR__ . '/../cron/prefetch-eumetsat-observations.php';
+$pressurePath = __DIR__ . '/../cron/check-pressure.php';
+foreach ([$prefetchPath, $pressurePath] as $path) {
+    if (!is_file($path)) throw new RuntimeException('Missing cron entry point: ' . $path);
+}
+$stripComments = static function (string $path): string {
     $source = file_get_contents($path);
-    if (!is_string($source)) {
-        throw new RuntimeException('Could not read cron entry point: ' . $path);
-    }
-
-    // Remove PHP comments using the lexer before checking the actual code.
+    if (!is_string($source)) throw new RuntimeException('Could not read cron entry point: ' . basename($path));
     $executable = '';
     foreach (token_get_all($source) as $token) {
         if (is_array($token)) {
-            if (in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true)) {
-                continue;
-            }
+            if (in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true)) continue;
             $executable .= $token[1];
         } else {
             $executable .= $token;
         }
     }
-
-    $runnerRequire = "require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';";
-    if (!str_contains($executable, $runnerRequire)) {
-        throw new RuntimeException('Cron entry point does not executable-require ObservedFeedWorkerRunner: ' . basename($path));
-    }
-
-    $workerCall = "ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/" . $worker . "',";
-    if (!str_contains($executable, $workerCall)) {
-        throw new RuntimeException('Cron entry point does not execute the expected native worker: ' . basename($path));
+    return $executable;
+};
+$prefetch = $stripComments($prefetchPath);
+$pressure = $stripComments($pressurePath);
+foreach (['refresh-h60b-native-local.sh', 'refresh-lightning-native-local.sh'] as $worker) {
+    $call = "ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/" . $worker . "',";
+    if (!str_contains($prefetch, $call)) {
+        throw new RuntimeException('Satellite prefetch does not execute native worker: ' . $worker);
     }
 }
-
-echo "PASS: both scheduled cron entry points execute their intended native observed-feed workers outside comments.\\n";
+if (str_contains($pressure, 'refresh-lightning-native-local.sh')) {
+    throw new RuntimeException('Lightning worker is still coupled to the pressure-monitor cron.');
+}
+if (!str_contains($prefetch, 'GAUGEIQ_OBSERVATION_FRAME_TIMES') ||
+    !str_contains($prefetch, '3600') ||
+    !str_contains($prefetch, '$schedule[\'frames\'][$slot][\'time\'] = $scheduledTime')) {
+    throw new RuntimeException('Native workers and all locations are not pinned to the same exact hourly observation schedule.');
+}
+echo "PASS: H60B and MTG-LI workers run from the existing satellite prefetch cron with shared hourly timestamps.\n";

@@ -22,7 +22,10 @@ set -euo pipefail
 printf '%s\n' "$*" >> "$GAUGEIQ_TEST_LOG"
 case "$1" in
   auth) exit 0 ;;
-  search) printf '%s\n' 'MTG-LI-FIXTURE-PRODUCT-001' ;;
+  search)
+    [[ "${GAUGEIQ_TEST_FAIL_SEARCH:-0}" != "1" ]] || exit 7
+    printf '%s\n' 'MTG-LI-FIXTURE-PRODUCT-001'
+    ;;
   download)
     output=""
     while (($#)); do
@@ -58,7 +61,14 @@ chmod 0750 "$ROOT/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
 cat > "$TEMP_ROOT/mock-bin/php" <<'PHP'
 #!/usr/bin/env bash
 set -euo pipefail
-if [[ "$1" = "-r" ]]; then exit 0; fi
+if [[ "$1" = "-r" ]]; then
+  if [[ -n "${GAUGEIQ_STATUS_PATH:-}" ]]; then
+    mkdir -p "$(dirname "$GAUGEIQ_STATUS_PATH")"
+    printf '{"status":"%s","stage":"%s","message":"%s"}\n' \
+      "$GAUGEIQ_STATUS" "$GAUGEIQ_STAGE" "$GAUGEIQ_MESSAGE" > "$GAUGEIQ_STATUS_PATH"
+  fi
+  exit 0
+fi
 script="$1"; shift
 case "$script" in
   */extract_product_archives.php)
@@ -81,19 +91,31 @@ GAUGEIQ_PHP_BIN='$TEMP_ROOT/mock-bin/php'
 GAUGEIQ_TEST_LOG='$TEMP_ROOT/eumdac.log'
 EOF
 
-# The worker must publish validated output directly to the PHP API cache by default.
+# Default run must publish to the live PHP API cache and record ONLINE.
 bash "$ROOT/cron/refresh-lightning-native-local.sh"
 LIVE="$ROOT/storage/weather-map-cache/lightning"
 test -s "$LIVE/latest.json"
+test -s "$ROOT/storage/observed-feed-state/lightning-refresh.json"
 grep -Fq 'auth' "$TEMP_ROOT/eumdac.log"
 grep -Fq 'search -c EO:EUM:DAT:0691' "$TEMP_ROOT/eumdac.log"
+grep -Fq -- '--limit 12' "$TEMP_ROOT/eumdac.log"
 grep -Fq 'download -y --no-progress-bars' "$TEMP_ROOT/eumdac.log"
 test "$(grep -c '^decoder-ran$' "$TEMP_ROOT/eumdac.log")" -eq 1
+grep -Fq '"status":"online"' "$ROOT/storage/observed-feed-state/lightning-refresh.json"
+grep -Fq '90 minutes ago' "$ROOT/cron/refresh-lightning-native-local.sh"
 
 # Explicit staging mode must remain available for isolated validation.
-GAUGEIQ_OBSERVED_FEEDS_TARGET=staging \
-  bash "$ROOT/cron/refresh-lightning-native-local.sh"
+GAUGEIQ_OBSERVED_FEEDS_TARGET=staging bash "$ROOT/cron/refresh-lightning-native-local.sh"
 test -s "$ROOT/storage/observed-feed-staging/lightning/latest.json"
 test "$(grep -c '^decoder-ran$' "$TEMP_ROOT/eumdac.log")" -eq 2
 
-echo "PASS: Python-free MTG-LI cron orchestration, EUMDAC auth/search/download, BODY decode, live default and explicit staging-cache selection."
+# Failed catalogue search must preserve the last cache and report its exact stage.
+if GAUGEIQ_TEST_FAIL_SEARCH=1 bash "$ROOT/cron/refresh-lightning-native-local.sh"; then
+  echo "Expected the mocked EUMETSAT search failure to propagate." >&2
+  exit 1
+fi
+grep -Fq '"status":"failed"' "$ROOT/storage/observed-feed-state/lightning-refresh.json"
+grep -Fq '"stage":"product_search"' "$ROOT/storage/observed-feed-state/lightning-refresh.json"
+test "$(grep -c '^decoder-ran$' "$TEMP_ROOT/eumdac.log")" -eq 2
+
+echo "PASS: 90-minute product acquisition, strict 45-minute publication freshness, worker success/failure diagnostics, EUMDAC auth/search/download, BODY decode, live default and explicit staging."
