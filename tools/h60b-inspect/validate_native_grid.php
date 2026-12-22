@@ -71,6 +71,10 @@ try {
     if (!feof($input)) {
         throw new RuntimeException('H60B gzip stream did not reach EOF.');
     }
+    if (inflate_get_status($inflater) !== ZLIB_STREAM_END ||
+        inflate_get_read_len($inflater) !== (int)filesize($archive)) {
+        throw new RuntimeException('H60B gzip stream is incomplete or contains trailing data.');
+    }
     rewind($decoded);
     $header = fread($decoded, 20);
     if (!is_string($header) || strlen($header) !== 20 || substr($header, 0, 8) !== 'GIQH60B1') {
