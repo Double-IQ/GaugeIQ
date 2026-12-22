@@ -81,7 +81,7 @@ if ($secondLocationEnabled) {
 }
 
 $checkMinutes = max(1, (int)$config['pressure']['check_interval_minutes']);
-$monitorCronMinutes = 15;
+$monitorCronMinutes = 60;
 $monitorSettings = [];
 foreach ($pdo->query("SELECT `key`, `value` FROM gaugeiq_settings WHERE `key` IN ('monitor_last_success_at', 'monitor_last_error')") as $setting) {
     $monitorSettings[(string)$setting['key']] = (string)$setting['value'];
@@ -180,7 +180,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 
 <section class="admin-panel admin-monitor-panel" aria-labelledby="monitoringTitle">
     <div class="admin-panel-heading">
-        <div><p class="admin-kicker">SYSTEM STATUS</p><h2 id="monitoringTitle">Climate monitor</h2><p class="admin-muted">Checks GaugeIQ's scheduled monitoring and active alert rules every 15 minutes.</p></div>
+        <div><p class="admin-kicker">SYSTEM STATUS</p><h2 id="monitoringTitle">Climate monitor</h2><p class="admin-muted">Checks GaugeIQ's scheduled monitoring and active alert rules every hour.</p></div>
         <span class="admin-status-pill <?= $monitorHealthy ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= $monitorHealthy ? 'Monitoring active' : 'Check required' ?></span>
     </div>
     <div class="admin-metrics-grid">
