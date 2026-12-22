@@ -54,7 +54,7 @@ try {
             break;
         }
         $flush = feof($input) ? ZLIB_FINISH : ZLIB_SYNC_FLUSH;
-        $plain = inflate_add($inflater, $compressed, $flush);
+        $plain = @inflate_add($inflater, $compressed, $flush);
         if ($plain === false) {
             throw new RuntimeException('H60B gzip stream is corrupt, truncated or has an invalid CRC.');
         }
