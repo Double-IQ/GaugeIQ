@@ -43,6 +43,10 @@ if [[ "$list_only" = "1" ]]; then
     'H60B_20261222_1200_sample.nc.gz' \
     'H60B_20261222_1230_sample.nc.gz' > "$output"
 else
+  if [[ -n "${GAUGEIQ_TEST_FAIL_STAMP:-}" && "$*" == *"$GAUGEIQ_TEST_FAIL_STAMP"* ]]; then
+    echo "fixture download failure for $GAUGEIQ_TEST_FAIL_STAMP" >&2
+    exit 22
+  fi
   printf 'netcdf-gzip-fixture\n' > "$output"
 fi
 CURL
@@ -83,4 +87,18 @@ for stamp in 20261222T0900Z 20261222T1000Z 20261222T1100Z 20261222T1200Z; do
 done
 test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 8
 
-echo "PASS: H60B refresh acquires and publishes all four exact scheduled frames, skips verified archives, and supports staging."
+# A failed transfer for one exact timestamp must not prevent the other three
+# scheduled observations from being downloaded, decoded and published.
+rm -rf "$ROOT/storage/observed-feed-staging/h60b"
+if GAUGEIQ_TEST_FAIL_STAMP='20261222_1000' GAUGEIQ_OBSERVED_FEEDS_TARGET=staging \
+    bash "$ROOT/cron/refresh-h60b-native-local.sh"; then
+  echo "Expected the worker to report the isolated transfer failure." >&2
+  exit 1
+fi
+for stamp in 20261222T0900Z 20261222T1100Z 20261222T1200Z; do
+  test -s "$ROOT/storage/observed-feed-staging/h60b/$stamp.h60b.gz"
+done
+test ! -e "$ROOT/storage/observed-feed-staging/h60b/20261222T1000Z.h60b.gz"
+test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 11
+
+echo "PASS: H60B refresh acquires exact frames independently, skips verified archives, supports staging, and continues after a per-frame transfer failure."
