@@ -16,10 +16,6 @@ if ($databaseDriver === 'sqlite' && $databasePath !== '') {
         exit(0);
     }
 }
-// Refresh native MTG-LI lightning from the existing monitoring cron so no new cPanel cron entry is required.
-require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';
-ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh', 'MTG-LI lightning');
-
 require __DIR__ . '/../app/Database.php';
 require __DIR__ . '/../app/PressureService.php';
 require __DIR__ . '/../app/PushService.php';
