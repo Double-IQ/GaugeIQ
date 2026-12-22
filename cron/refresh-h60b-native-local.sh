@@ -18,7 +18,13 @@ source "$ENV_FILE"
 set +a
 : "${HSAF_FTP_USER:?HSAF_FTP_USER is missing from the private observed-feed environment}"
 : "${HSAF_FTP_PASSWORD:?HSAF_FTP_PASSWORD is missing from the private observed-feed environment}"
-[[ -x "$DECODER" ]] || fail "packaged native H60B decoder is missing or not executable."
+[[ -f "$DECODER" ]] || fail "packaged native H60B decoder is absent: $DECODER. Install a GaugeIQ release that includes the native H60B runtime."
+# cPanel Git checkouts and some archive extraction paths can lose executable
+# mode bits. Restore the mode for the packaged binary when it is present.
+if [[ ! -x "$DECODER" ]]; then
+  chmod 0755 "$DECODER" 2>/dev/null || fail "packaged native H60B decoder is present but not executable, and its execute permission could not be restored: $DECODER"
+fi
+[[ -x "$DECODER" ]] || fail "packaged native H60B decoder is still not executable: $DECODER"
 [[ -s "$PROJ_LIB/proj.db" ]] || fail "bundled PROJ datum database is missing."
 command -v curl >/dev/null 2>&1 || fail "curl is required for authenticated H-SAF FTP acquisition."
 command -v flock >/dev/null 2>&1 || fail "flock is required for crash-safe worker locking."

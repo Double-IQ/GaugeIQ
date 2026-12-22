@@ -106,6 +106,13 @@ else
 fi
 
 WORK="$(mktemp -d "$ROOT/storage/.lightning-refresh.XXXXXX")"
+# PyInstaller's one-file EUMDAC client extracts libpython into a temporary
+# directory. Shared /tmp may be mounted noexec on cPanel, preventing the
+# dynamic loader from mapping that library. Keep extraction private and on
+# GaugeIQ's application filesystem instead.
+PYINSTALLER_TMP="$WORK/pyinstaller-tmp"
+mkdir -m 700 "$PYINSTALLER_TMP"
+export TMPDIR="$PYINSTALLER_TMP" TEMP="$PYINSTALLER_TMP" TMP="$PYINSTALLER_TMP"
 # The EXIT handler below records the result and removes this private work directory.
 export EUMDAC_HOME="$ROOT/storage/observed-feed-state/eumdac"
 export LD_LIBRARY_PATH="$(dirname "$EUMDAC_BIN"):$NATIVE/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
