@@ -35,18 +35,22 @@ python tools/mtg-lightning/decode_lightning.py --input-dir ./sample --output ./l
 - The authenticated real-product check downloads an actual EUMETSAT BODY product and compares the complete JSON payload. The native decoder matched the Python reference exactly for a 114-flash sample, including IDs, coordinates, radiance, ordering and millisecond timestamps.
 - `.github/workflows/mtg-li-native-cpanel-build.yml` builds an x86_64 runtime on AlmaLinux 8 (glibc 2.28 baseline), bundles non-glibc dependencies and passes an isolated runtime smoke test. The packaged artifact is approximately 5.6 MB; its highest required GLIBC symbol is `GLIBC_2.2.5`.
 - The exact packaged artifact was also run against the downloaded real BODY sample with its bundled libraries and no `LD_LIBRARY_PATH`; its complete JSON output matched the Python reference exactly (114 flashes).
-- The native implementation is now used by the cPanel-local worker described below. It has **not** been run on the actual cPanel account yet; host ABI/runtime compatibility and real authenticated acquisition remain deployment gates.
+- The native decoder is used by the native cPanel worker described below. The packaged runtime has not yet been run on the actual cPanel account; host ABI/runtime compatibility and real authenticated acquisition remain deployment gates.
 
 ## Acquisition and publishing
 
-### cPanel-local worker (implemented; not yet scheduled in production)
+### cPanel-local native worker (implemented; not yet scheduled in production)
 
-- `cron/refresh-lightning-local.sh` sources the private, ignored `config/observed-feeds.env` file and exports its assignments to the worker process. Required names are `EUMDAC_USER` and `EUMDAC_PW`; optionally set `GAUGEIQ_PYTHON` to the selected Python interpreter. It defaults to `storage/observed-feed-staging/lightning`; set `GAUGEIQ_OBSERVED_FEEDS_TARGET=live` only when intentionally publishing to the PHP cache.
-- The cron entrypoint prepends the selected interpreter's directory to `PATH`, allowing the `eumdac` console script from that same virtual environment to be found. The worker requires the EUMDAC CLI to be available beside the selected interpreter or elsewhere in `PATH`.
-- `tools/mtg-lightning/refresh_lightning_local.py` authenticates with EUMDAC, searches collection `EO:EUM:DAT:0691` for recent products, downloads the bounded product set, safely extracts BODY NetCDF chunks, and runs the packaged native decoder.
-- The worker validates the JSON structure, detection count, and source coverage freshness (maximum 45 minutes), then atomically publishes `storage/weather-map-cache/lightning/latest.json`. A failed refresh leaves the last good file untouched.
-- The worker uses an independent lock under `storage/locks`; it does not depend on H60B or Satellite View.
+- `cron/refresh-lightning-native-local.sh` sources the private, ignored `config/observed-feeds.env` file. Required credentials are `EUMDAC_USER` and `EUMDAC_PW`; optionally set `GAUGEIQ_WEATHER_MAP_CACHE` to the same absolute cache root configured in `config/local.php`.
+- `.github/workflows/eumdac-linux-cpanel-build.yml` packages the official EUMDAC 4.0.0 Linux standalone client. The executable is vendored under `tools/mtg-lightning/native/linux-x86_64/eumdac`, so the cPanel host does not need Python or pip.
+- The native cron entrypoint authenticates, searches collection `EO:EUM:DAT:0691` for the recent product window, downloads the bounded product set, extracts archives through `extract_product_archives.php`, then invokes the packaged native decoder.
+- PHP ZipArchive extraction rejects absolute paths, parent traversal and symlink entries. `publish_local.php` validates the output schema, detection count and 45-minute source freshness window before atomically replacing `storage/weather-map-cache/lightning/latest.json`. Failed extraction, decoding or validation leaves the last known-good cache untouched.
+- `tools/observed-feeds/test-lightning-native-cron.sh` tests the EUMDAC auth/search/download orchestration, BODY selection, decoder invocation, staging default and explicit live cache target using mock executables.
+- `tests/mtg-li-native-worker.test.php` tests valid extraction, malicious ZIP rejection, fresh payload publication and stale-cache preservation.
+- The worker uses an independent kernel-managed lock under `storage/locks`; it does not depend on H60B or Satellite View.
 - `public/api/weather-map-lightning.php` supports `observed_feeds.lightning.local_only`. The setting defaults to `false`, preserving the existing GitHub fallback. When explicitly enabled after cPanel validation, the API reads only the local JSON cache and fails closed if it is missing or invalid.
+
+The older `refresh_lightning_local.py` worker remains a reference implementation for CI only; it is not part of the cPanel runtime.
 
 ### Existing GitHub fallback (retained until cPanel validation)
 
