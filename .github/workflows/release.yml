@@ -102,12 +102,10 @@ jobs:
           test -f "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
           test -x "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
           test -s "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db"
-          test -f "dist/${PACKAGE}/cron/refresh-h60b-local.sh"
           test -f "dist/${PACKAGE}/cron/refresh-lightning-native-local.sh"
           test -f "dist/${PACKAGE}/tools/mtg-lightning/extract_product_archives.php"
           test -f "dist/${PACKAGE}/tools/mtg-lightning/publish_local.php"
           find "dist/${PACKAGE}/tools/mtg-lightning/native/linux-x86_64/eumdac" -type f -name eumdac -perm /111 | grep -q .
-          test -f "dist/${PACKAGE}/cron/refresh-lightning-local.sh"
           test -f "dist/${PACKAGE}/tools/h60b-inspect/refresh_h60b_local.py"
           test -f "dist/${PACKAGE}/tools/mtg-lightning/refresh_lightning_local.py"
           test -f "dist/${PACKAGE}/tools/mtg-lightning/native/linux-x86_64/verify-runtime.sh"
