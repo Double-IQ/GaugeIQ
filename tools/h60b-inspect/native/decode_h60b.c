@@ -87,6 +87,7 @@ int main(int argc,char **argv) {
   if(plen==0||plen>8192) fail("missing/invalid gdal_projection metadata");
   char *projdef=calloc(plen+1,1); nc_get_att_text(ncid,NC_GLOBAL,"gdal_projection",projdef);
   PJ_CONTEXT *ctx=proj_context_create();
+  if(!ctx) fail("cannot initialise PROJ context");
   PJ *tr=proj_create_crs_to_crs(ctx,projdef,"EPSG:4326",NULL);
   if(!tr) fail("cannot create geostationary-to-WGS84 transform");
   PJ *norm=proj_normalize_for_visualization(ctx,tr); if(norm){proj_destroy(tr);tr=norm;}
@@ -103,7 +104,7 @@ int main(int argc,char **argv) {
     }
   }
   if(wet>UINT32_MAX) fail("too many wet pixels");
-  char archive[PATH_MAX], latest[PATH_MAX], metadata[PATH_MAX], raw[PATH_MAX];
+  char archive[PATH_MAX+128], latest[PATH_MAX+128], metadata[PATH_MAX+128], raw[PATH_MAX+128];
   char stamp[32]; time_t et=(time_t)epoch; struct tm tmv; gmtime_r(&et,&tmv); strftime(stamp,sizeof stamp,"%Y%m%dT%H%MZ",&tmv);
   snprintf(archive,sizeof archive,"%s/%s.h60b.gz",outdir,stamp);
   snprintf(latest,sizeof latest,"%s/latest.h60b.gz",outdir);
@@ -131,13 +132,13 @@ int main(int argc,char **argv) {
   char buf[1<<16]; size_t nr;
   while((nr=fread(buf,1,sizeof buf,bin))>0) if(gzwrite(gz,buf,(unsigned)nr)!=(int)nr) fail("gzip write failed");
   fclose(bin); if(gzclose(gz)!=Z_OK) fail("gzip close failed"); unlink(raw);
-  char latest_tmp[PATH_MAX]; snprintf(latest_tmp,sizeof latest_tmp,"%s.tmp.%ld",latest,(long)getpid());
+  char latest_tmp[PATH_MAX+192]; snprintf(latest_tmp,sizeof latest_tmp,"%s.tmp.%ld",latest,(long)getpid());
   FILE *a=fopen(archive,"rb"),*b=fopen(latest_tmp,"wb");
   if(!a||!b) fail("cannot stage latest archive alias");
   while((nr=fread(buf,1,sizeof buf,a))>0) if(fwrite(buf,1,nr,b)!=nr) fail("latest alias write failed");
   if(ferror(a)||fclose(a)!=0||fclose(b)!=0) fail("latest alias copy failed");
   if(rename(latest_tmp,latest)!=0) fail("atomic latest alias publish failed");
-  char meta_tmp[PATH_MAX]; snprintf(meta_tmp,sizeof meta_tmp,"%s.tmp.%ld",metadata,(long)getpid());
+  char meta_tmp[PATH_MAX+192]; snprintf(meta_tmp,sizeof meta_tmp,"%s.tmp.%ld",metadata,(long)getpid());
   FILE *m=fopen(meta_tmp,"w"); if(!m) fail("cannot write metadata");
   fprintf(m,"{\n  \"source\": \"H-SAF H60B native NetCDF\",\n  \"observation_time\": \"%04d-%02d-%02dT%02d:%02d:00Z\",\n  \"threshold_mm_per_hour\": %.3f,\n  \"wet_pixel_count\": %u,\n  \"record_bytes\": 16,\n  \"rainfall_variable\": \"rr\",\n  \"quality_variable\": \"qind\",\n  \"rainfall_units\": \"mm/h\",\n  \"quality_units\": \"%%\",\n  \"binary_file\": \"latest.h60b.gz\",\n  \"observation_binary_file\": \"%s\",\n  \"binary_format\": \"GIQH60B1 | uint64_le unix_timestamp | uint32_le count | repeated float32_le latitude, longitude, rr_mm_h, qind_percent\"\n}\n",tmv.tm_year+1900,tmv.tm_mon+1,tmv.tm_mday,tmv.tm_hour,tmv.tm_min,threshold,n,stamp);
   fclose(m); if(rename(meta_tmp,metadata)) fail("atomic metadata publish failed");
