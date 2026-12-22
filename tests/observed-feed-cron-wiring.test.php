@@ -33,7 +33,8 @@ if (str_contains($pressure, 'refresh-lightning-native-local.sh')) {
     throw new RuntimeException('Lightning worker is still coupled to the pressure-monitor cron.');
 }
 if (!str_contains($prefetch, 'GAUGEIQ_OBSERVATION_FRAME_TIMES') ||
-    !str_contains($prefetch, '3600')) {
-    throw new RuntimeException('Native workers are not supplied the exact shared hourly observation schedule.');
+    !str_contains($prefetch, '3600') ||
+    !str_contains($prefetch, "\\$schedule['frames'][\\$slot]['time'] = \\$scheduledTime")) {
+    throw new RuntimeException('Native workers and all locations are not pinned to the same exact hourly observation schedule.');
 }
 echo "PASS: H60B and MTG-LI workers run from the existing satellite prefetch cron with shared hourly timestamps.\n";
