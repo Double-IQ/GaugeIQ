@@ -379,6 +379,17 @@ try {
         $eligibleTimes = $preparedTimes;
     }
 
+    // H60B native products are hourly. Restrict the shared observation
+    // schedule to genuine UTC hour-boundary observations so every optional
+    // precipitation lookup can be an exact timestamp match.
+    $eligibleTimes = array_values(array_filter(
+        $eligibleTimes,
+        static fn(int $timestamp): bool => gmdate('i:s', $timestamp) === '00:00'
+    ));
+    if ($eligibleTimes === []) {
+        throw new RuntimeException('EUMETSAT has no completed exact hourly observations available.');
+    }
+
     // Publish exactly four genuine hourly observations. Optional native
     // precipitation and lightning workers use these same exact UTC timestamps.
     // Never mix cadences, substitute nearby frames, or manufacture observations.
