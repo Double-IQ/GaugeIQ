@@ -59,7 +59,7 @@ def main() -> int:
 
         native_dir = root / "native"
         reference_dir = root / "reference"
-        subprocess.run([str(DECODER), str(source), str(native_dir), "0.2"], check=True)
+        native_env = os.environ.copy()\n        native_env["PROJ_LIB"] = str(DECODER.parents[1] / "proj-data")\n        subprocess.run([str(DECODER), str(source), str(native_dir), "0.2"], check=True, env=native_env)
         subprocess.run([sys.executable, str(REFERENCE), str(source), "--out", str(reference_dir), "--threshold", "0.2"], check=True)
 
         native_epoch, native = read_grid(native_dir / "latest.h60b.gz")
