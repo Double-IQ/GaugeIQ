@@ -46,6 +46,7 @@ finish() {
     [[ -n "$LAST_ERROR" ]] || LAST_ERROR="Worker exited with code $exit_code."
     write_status "failed" "$LAST_ERROR"
   fi
+  [[ -z "${WORK:-}" ]] || rm -rf "$WORK"
   exit "$exit_code"
 }
 trap finish EXIT
@@ -61,6 +62,8 @@ set -a
 # shellcheck disable=SC1090
 source "$ENV_FILE"
 set +a
+PHP_BIN="${GAUGEIQ_PHP_BIN:-/opt/cpanel/ea-php84/root/usr/bin/php}"
+[[ -x "$PHP_BIN" ]] || PHP_BIN="$(command -v php || true)"
 : "${EUMDAC_USER:?EUMDAC_USER is missing from the private observed-feed environment}"
 : "${EUMDAC_PW:?EUMDAC_PW is missing from the private observed-feed environment}"
 [[ -x "$DECODER" ]] || fail "packaged native MTG-LI decoder is missing or not executable."
@@ -96,10 +99,7 @@ else
 fi
 
 WORK="$(mktemp -d "$ROOT/storage/.lightning-refresh.XXXXXX")"
-trap 'rm -rf "$WORK"' EXIT
-# Preserve both the worker-result trap and temporary-directory cleanup.
-cleanup() { rm -rf "$WORK"; }
-trap 'cleanup' EXIT
+# The EXIT handler below records the result and removes this private work directory.
 export EUMDAC_HOME="$ROOT/storage/observed-feed-state/eumdac"
 export LD_LIBRARY_PATH="$(dirname "$EUMDAC_BIN"):$NATIVE/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
