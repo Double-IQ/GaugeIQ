@@ -106,6 +106,7 @@ jobs:
           python -m pip install --disable-pip-version-check numpy netCDF4 pyproj
           mkdir -p tools/h60b-inspect/native/linux-x86_64/bin tools/h60b-inspect/native/linux-x86_64/proj-data
           cp /tmp/gaugeiq-h60b-runtime/bin/decode_h60b tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b
+          chmod 755 tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b
           chmod 0755 tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b
           cp /tmp/gaugeiq-h60b-runtime/proj-data/proj.db tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db
           LD_LIBRARY_PATH="/tmp/gaugeiq-h60b-runtime/lib" PROJ_LIB="/tmp/gaugeiq-h60b-runtime/proj-data" PROJ_DATA="/tmp/gaugeiq-h60b-runtime/proj-data" python tools/h60b-inspect/test_native_h60b_parity.py
