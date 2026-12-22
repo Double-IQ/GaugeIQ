@@ -42,6 +42,10 @@ if [[ "$list_only" = "1" ]]; then
     'H60B_20261222_1100_sample.nc.gz' \
     'H60B_20261222_1200_sample.nc.gz' \
     'H60B_20261222_1230_sample.nc.gz' > "$output"
+  if [[ -n "${GAUGEIQ_TEST_OMIT_STAMP:-}" ]]; then
+    grep -v "$GAUGEIQ_TEST_OMIT_STAMP" "$output" > "$output.filtered"
+    mv "$output.filtered" "$output"
+  fi
 else
   if [[ -n "${GAUGEIQ_TEST_FAIL_STAMP:-}" && "$*" == *"$GAUGEIQ_TEST_FAIL_STAMP"* ]]; then
     echo "fixture download failure for $GAUGEIQ_TEST_FAIL_STAMP" >&2
@@ -87,6 +91,17 @@ for stamp in 20261222T0900Z 20261222T1000Z 20261222T1100Z 20261222T1200Z; do
 done
 test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 8
 
+# A missing exact product is an optional gap, not a reason to stop the
+# other three frame downloads or fail cloud publication.
+rm -rf "$ROOT/storage/observed-feed-staging/h60b"
+GAUGEIQ_TEST_OMIT_STAMP='20261222_1000' GAUGEIQ_OBSERVED_FEEDS_TARGET=staging \
+  bash "$ROOT/cron/refresh-h60b-native-local.sh"
+for stamp in 20261222T0900Z 20261222T1100Z 20261222T1200Z; do
+  test -s "$ROOT/storage/observed-feed-staging/h60b/$stamp.h60b.gz"
+done
+test ! -e "$ROOT/storage/observed-feed-staging/h60b/20261222T1000Z.h60b.gz"
+test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 11
+
 # A failed transfer for one exact timestamp must not prevent the other three
 # scheduled observations from being downloaded, decoded and published.
 rm -rf "$ROOT/storage/observed-feed-staging/h60b"
@@ -99,6 +114,6 @@ for stamp in 20261222T0900Z 20261222T1100Z 20261222T1200Z; do
   test -s "$ROOT/storage/observed-feed-staging/h60b/$stamp.h60b.gz"
 done
 test ! -e "$ROOT/storage/observed-feed-staging/h60b/20261222T1000Z.h60b.gz"
-test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 11
+test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 14
 
-echo "PASS: H60B refresh acquires exact frames independently, skips verified archives, supports staging, and continues after a per-frame transfer failure."
+echo "PASS: H60B refresh acquires exact frames independently, tolerates missing products, continues after per-frame transfer failures, and supports staging."
