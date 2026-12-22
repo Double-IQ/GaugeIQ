@@ -10,13 +10,13 @@ $assert = static function (bool $condition, string $message): void {
 };
 
 $assert(
-    str_contains($source, '$requestSize = 512;'),
-    'Natural Colour Enhanced cloud imagery must be requested at 512px to avoid the observed 1024px WMS timeout.'
+    str_contains($source, '$requestSize = 1024;'),
+    'Natural Colour Enhanced cloud imagery must be requested at its native 1024px resolution.'
 );
 $assert(
-    str_contains($source, 'imagecopyresampled($resampled, $satellite') &&
-    str_contains($source, '$requestSize = 512;'),
-    'The 512px Natural Colour image must be resampled to align with the 1024px cloud mask.'
+    str_contains($source, '$requestSize = 1024;') &&
+    str_contains($source, '$expectedTilePixels = $variable === \'cloud_cover\' ? 1024 : 512;'),
+    'Cloud imagery must be acquired and published at native 1024px resolution.'
 );
 $assert(
     str_contains($source, '$expectedTilePixels = $variable === \'cloud_cover\' ? 1024 : 512;'),
