@@ -24,10 +24,12 @@ typedef struct { int has_fill; float fill; size_t missing_count; float *missing;
 static void read_markers(int ncid, int varid, marker_set_t *set) {
   set->has_fill = nc_get_att_float(ncid, varid, "_FillValue", &set->fill) == NC_NOERR;
   size_t count = 0;
-  if (nc_inq_attlen(ncid, varid, "missing_value", &count) == NC_NOERR && count > 0 && count <= 1024) {
+  if (nc_inq_attlen(ncid, varid, "missing_value", &count) == NC_NOERR && count > 0) {
+    if (count > 1024) fail("H60B missing_value attribute is unexpectedly large");
     set->missing = malloc(count * sizeof(float));
-    if (set->missing && nc_get_att_float(ncid, varid, "missing_value", set->missing) == NC_NOERR) set->missing_count = count;
-    else { free(set->missing); set->missing = NULL; }
+    if (!set->missing) fail("out of memory reading H60B missing_value markers");
+    if (nc_get_att_float(ncid, varid, "missing_value", set->missing) != NC_NOERR) fail("could not read H60B missing_value markers");
+    set->missing_count = count;
   }
 }
 static int invalid_value(float value, const marker_set_t *set) {
