@@ -50,6 +50,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install CI-only reference decoder dependencies
+        run: python -m pip install --disable-pip-version-check numpy netCDF4 pyproj eumdac==4.0.0
       - name: Validate Python and shell syntax
         run: |
           python -m py_compile \
@@ -83,7 +85,6 @@ jobs:
           php tests/h60b-native-validator.test.php
       - name: Run native H60B decoder parity test when the runtime is vendored
         run: |
-          python -m pip install --disable-pip-version-check numpy netCDF4 pyproj
           if [ -x tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b ]; then
             python tools/h60b-inspect/test_native_h60b_parity.py
           else
