@@ -14,7 +14,7 @@ Run it from cPanel Cron Jobs with:
 
 Temporarily schedule it once, inspect the log in File Manager, and then remove the temporary diagnostic entry. Do not change existing production cron jobs.
 
-The diagnostic reports x86_64/glibc compatibility, the native H60B and MTG-LI decoders, the official EUMDAC standalone client, shared-library resolution, curl/netrc support, PHP ZipArchive, storage write access, disk space, and whether the required credential variable names are present in the private environment file or current process environment. It never prints credential values. No host Python installation is required.
+The diagnostic reports x86_64/glibc compatibility, the native H60B and MTG-LI decoders, the official EUMDAC standalone client, shared-library resolution, curl/netrc support, PHP ZipArchive and zlib, storage write access, disk space, and whether the required credential variable names are present in the private environment file or current process environment. It never prints credential values. No host Python installation is required.
 
 ## Current implementation status
 
