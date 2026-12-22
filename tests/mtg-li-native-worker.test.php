@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-$root = dirname(__DIR__, 2);
+$root = dirname(__DIR__);
 $extractor = $root . '/tools/mtg-lightning/extract_product_archives.php';
 $publisher = $root . '/tools/mtg-lightning/publish_local.php';
 if (!class_exists(ZipArchive::class)) {
