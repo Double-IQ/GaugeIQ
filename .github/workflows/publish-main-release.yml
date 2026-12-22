@@ -8,6 +8,7 @@ on:
       - completed
     branches:
       - main
+  workflow_dispatch: {}
 
 permissions:
   contents: write
@@ -20,7 +21,7 @@ concurrency:
 
 jobs:
   publish:
-    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out the exact commit that passed CI
@@ -32,7 +33,7 @@ jobs:
       - name: Confirm tested commit is still main
         id: target
         env:
-          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
@@ -44,12 +45,33 @@ jobs:
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          CHANGED_FILES="$(git diff-tree --no-commit-id --name-only -r "$TARGET_SHA")"
+          # Find the newest release that actually has both verified installer assets.
+          VERIFIED_TAG=""
+          while IFS= read -r CANDIDATE; do
+            [[ -n "$CANDIDATE" ]] || continue
+            SAFE_VERSION="${CANDIDATE#v}"
+            ASSETS="$(gh release view "$CANDIDATE" --json assets --jq '.assets[].name' 2>/dev/null || true)"
+            if grep -Fxq "GaugeIQ-${SAFE_VERSION}.zip" <<< "$ASSETS" \
+              && grep -Fxq "GaugeIQ-${SAFE_VERSION}.zip.sha256" <<< "$ASSETS"; then
+              VERIFIED_TAG="$CANDIDATE"
+              break
+            fi
+          done < <(gh release list --limit 100 --json tagName,isDraft,isPrerelease \
+            --jq '.[] | select(.isDraft == false and .isPrerelease == false) | .tagName' \
+            | grep -E '^v[0-9]+[.][0-9]+[.][0-9]+$' | sort -V -r)
+
+          if [[ -z "$VERIFIED_TAG" ]]; then
+            echo "No previously verified production package exists; refusing to guess a baseline." >&2
+            exit 1
+          fi
+
+          CHANGED_FILES="$(git diff --name-only "${VERIFIED_TAG}^{commit}" "$TARGET_SHA")"
           if ! grep -qvE '^([.]github/|spectraiq/|tests/|docs/|ops/|README[.]md$|ROADMAP[.]md$|CONTRIBUTING[.]md$|LICENSE$)' <<< "$CHANGED_FILES"; then
-            echo "No application runtime files changed; skipping an unnecessary production package release."
+            echo "No application runtime changes since verified release $VERIFIED_TAG; skipping an unnecessary production package release."
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          echo "Packaging application changes since verified release $VERIFIED_TAG."
           echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Calculate next patch release
@@ -93,7 +115,7 @@ jobs:
         if: steps.target.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
-          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -200,7 +222,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
-          TARGET_SHA: ${{ github.event.workflow_run.head_sha }}
+          TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         shell: bash
         run: |
           set -euo pipefail
