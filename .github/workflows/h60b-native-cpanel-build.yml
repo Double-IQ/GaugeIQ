@@ -83,7 +83,7 @@ jobs:
           mkdir -p tools/h60b-inspect/native/linux-x86_64/bin tools/h60b-inspect/native/linux-x86_64/proj-data
           cp dist/bin/decode_h60b tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b
           cp dist/proj-data/proj.db tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db
-          LD_LIBRARY_PATH="$PWD/dist/lib" python tools/h60b-inspect/test_native_h60b_parity.py
+          LD_LIBRARY_PATH="$PWD/dist/lib" PROJ_LIB="$PWD/dist/proj-data" PROJ_DATA="$PWD/dist/proj-data" python tools/h60b-inspect/test_native_h60b_parity.py
       - name: Upload decoder artifact
         uses: actions/upload-artifact@v4
         with:
