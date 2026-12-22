@@ -1,0 +1,4 @@
+EUMETSAT official EUMDAC standalone Linux client 4.0.0
+Built for GaugeIQ cPanel use; source package and licensing remain with EUMETSAT.
+Verification baseline: AlmaLinux 8 / glibc 2.28.
+Runtime does not require a Python installation on the cPanel host.
