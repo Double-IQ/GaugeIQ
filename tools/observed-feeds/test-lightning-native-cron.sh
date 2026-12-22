@@ -81,19 +81,19 @@ GAUGEIQ_PHP_BIN='$TEMP_ROOT/mock-bin/php'
 GAUGEIQ_TEST_LOG='$TEMP_ROOT/eumdac.log'
 EOF
 
-# The worker must use the packaged EUMDAC client and default to isolated staging.
+# The worker must publish validated output directly to the PHP API cache by default.
 bash "$ROOT/cron/refresh-lightning-native-local.sh"
-STAGING="$ROOT/storage/observed-feed-staging/lightning"
-test -s "$STAGING/latest.json"
+LIVE="$ROOT/storage/weather-map-cache/lightning"
+test -s "$LIVE/latest.json"
 grep -Fq 'auth' "$TEMP_ROOT/eumdac.log"
 grep -Fq 'search -c EO:EUM:DAT:0691' "$TEMP_ROOT/eumdac.log"
 grep -Fq 'download -y --no-progress-bars' "$TEMP_ROOT/eumdac.log"
 test "$(grep -c '^decoder-ran$' "$TEMP_ROOT/eumdac.log")" -eq 1
 
-# Explicit live mode must honour the PHP cache root override.
-GAUGEIQ_OBSERVED_FEEDS_TARGET=live GAUGEIQ_WEATHER_MAP_CACHE="$TEMP_ROOT/custom-cache" \
+# Explicit staging mode must remain available for isolated validation.
+GAUGEIQ_OBSERVED_FEEDS_TARGET=staging \
   bash "$ROOT/cron/refresh-lightning-native-local.sh"
-test -s "$TEMP_ROOT/custom-cache/lightning/latest.json"
+test -s "$ROOT/storage/observed-feed-staging/lightning/latest.json"
 test "$(grep -c '^decoder-ran$' "$TEMP_ROOT/eumdac.log")" -eq 2
 
-echo "PASS: Python-free MTG-LI cron orchestration, EUMDAC auth/search/download, BODY decode, staging default and explicit live-cache selection."
+echo "PASS: Python-free MTG-LI cron orchestration, EUMDAC auth/search/download, BODY decode, live default and explicit staging-cache selection."
