@@ -379,59 +379,66 @@ try {
         $eligibleTimes = $preparedTimes;
     }
 
-    // H60B native products are hourly. Restrict the shared observation
-    // schedule to genuine UTC hour-boundary observations so every optional
-    // precipitation lookup can be an exact timestamp match.
-    $eligibleTimes = array_values(array_filter(
-        $eligibleTimes,
-        static fn(int $timestamp): bool => gmdate('i:s', $timestamp) === '00:00'
-    ));
+    // Search both sides of the feed intersection. Prefer a four-frame sequence
+    // that exists in cloud-mask, Natural Colour RGB, and H60B catalogues at
+    // identical timestamps. If H60B is behind, retain a cloud-only sequence so
+    // optional rainfall never delays publication of observed cloud imagery.
+    $eligibleTimes = array_values(array_unique(array_map('intval', $eligibleTimes)));
+    rsort($eligibleTimes, SORT_NUMERIC);
     if ($eligibleTimes === []) {
-        throw new RuntimeException('EUMETSAT has no completed exact hourly observations available.');
+        throw new RuntimeException('EUMETSAT has no completed common cloud observations available.');
     }
 
-    // Publish exactly four genuine hourly observations. Optional native
-    // precipitation and lightning workers use these same exact UTC timestamps.
-    // Never mix cadences, substitute nearby frames, or manufacture observations.
-    $latestPreparedObservation = max($eligibleTimes);
-    $maximumOffsetSeconds = 15 * 60;
     $selectedCadenceSeconds = 3600;
     $selectedCadenceLabel = 'approximately-hourly';
-    $selectCadence = static function (int $cadenceSeconds, int $frameCount) use (
-        $eligibleTimes,
-        $latestPreparedObservation,
-        $maximumOffsetSeconds
-    ): ?array {
-        $selectedFrames = [];
-        $previousSelected = $latestPreparedObservation + 1;
-        for ($slot = 0; $slot < $frameCount; $slot++) {
-            $target = $latestPreparedObservation - ($slot * $cadenceSeconds);
-            $selected = null;
-            $smallestOffset = PHP_INT_MAX;
-            foreach ($eligibleTimes as $candidate) {
-                if ($candidate >= $previousSelected) continue;
-                $offset = abs($candidate - $target);
-                if ($offset < $smallestOffset) {
-                    $smallestOffset = $offset;
-                    $selected = $candidate;
-                }
-            }
-            if ($selected === null || $smallestOffset > $maximumOffsetSeconds) {
-                return null;
-            }
-            $selectedFrames[] = $selected;
-            $previousSelected = $selected;
-        }
-        return $selectedFrames;
-    };
+    $cloudTimestampSet = array_fill_keys($eligibleTimes, true);
+    $rainTimestampSet = array_intersect_key($layerTimes[0], $cloudTimestampSet);
 
-    $selectedTimestamps = $selectCadence($selectedCadenceSeconds, 4);
-    if ($selectedTimestamps === null) {
-        throw new RuntimeException(
-            'Four synchronised 30-minute or hourly observations are not available.'
-        );
+    // On public requests, a catalogue timestamp is only considered a genuine
+    // rain match when the already-published marker confirms its exact native
+    // H60B NetCDF grid is present. During prefetch, the native archive is
+    // verified immediately after this schedule is returned.
+    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
+        foreach (array_keys($rainTimestampSet) as $timestamp) {
+            $marker = $preparedFrameMarkers[(int)$timestamp] ?? null;
+            if (!is_array($marker) || !(bool)($marker['precipitationAvailable'] ?? false) ||
+                ($marker['precipitationSource'] ?? null) !== 'H60B native NetCDF') {
+                unset($rainTimestampSet[$timestamp]);
+            }
+        }
     }
 
+    $findHourlySequence = static function (array $timestampSet) use ($selectedCadenceSeconds): ?array {
+        $timestamps = array_map('intval', array_keys($timestampSet));
+        rsort($timestamps, SORT_NUMERIC);
+        foreach ($timestamps as $anchorTimestamp) {
+            $candidateFrames = [];
+            $complete = true;
+            for ($slot = 0; $slot < 4; $slot++) {
+                $requiredTimestamp = $anchorTimestamp - ($slot * $selectedCadenceSeconds);
+                if (!isset($timestampSet[$requiredTimestamp])) {
+                    $complete = false;
+                    break;
+                }
+                $candidateFrames[] = $requiredTimestamp;
+            }
+            if ($complete) return $candidateFrames;
+        }
+        return null;
+    };
+
+    // Joint search first: the newest exact hourly sequence shared by cloud
+    // and native-rain availability wins, regardless of its minute offset.
+    $selectedTimestamps = $findHourlySequence($rainTimestampSet);
+    if ($selectedTimestamps === null) {
+        // Preserve cloud availability when H60B is late or incomplete.
+        $selectedTimestamps = $findHourlySequence($cloudTimestampSet);
+    }
+    if ($selectedTimestamps === null) {
+        throw new RuntimeException(
+            'Four genuine common cloud observations exactly 60 minutes apart are not available.'
+        );
+    }
     $frames = [];
     foreach ($selectedTimestamps as $slot => $selected) {
         $time = gmdate('Y-m-d\\TH:i:s\\Z', $selected);
