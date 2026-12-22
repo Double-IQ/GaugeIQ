@@ -379,56 +379,42 @@ try {
         $eligibleTimes = $preparedTimes;
     }
 
-    // H60B native products are hourly. Restrict the shared observation
-    // schedule to genuine UTC hour-boundary observations so every optional
-    // precipitation lookup can be an exact timestamp match.
-    $eligibleTimes = array_values(array_filter(
-        $eligibleTimes,
-        static fn(int $timestamp): bool => gmdate('i:s', $timestamp) === '00:00'
-    ));
+    // Select four genuine observations at exact 60-minute intervals.
+    // The anchor may fall at any minute supported by the source catalogue
+    // (for example :00, :15, :30 or :45); do not force UTC hour boundaries.
+    // Cloud-mask and Natural Colour RGB timestamps are already intersected
+    // above. H60B remains an optional exact-time overlay and cannot delay clouds.
+    $eligibleTimes = array_values(array_unique(array_map('intval', $eligibleTimes)));
+    rsort($eligibleTimes, SORT_NUMERIC);
     if ($eligibleTimes === []) {
-        throw new RuntimeException('EUMETSAT has no completed exact hourly observations available.');
+        throw new RuntimeException('EUMETSAT has no completed common cloud observations available.');
     }
 
-    // Publish exactly four genuine hourly observations. Optional native
-    // precipitation and lightning workers use these same exact UTC timestamps.
-    // Never mix cadences, substitute nearby frames, or manufacture observations.
-    $latestPreparedObservation = max($eligibleTimes);
-    $maximumOffsetSeconds = 15 * 60;
+    // Find the newest anchor for which all four exact hourly timestamps exist.
+    // No nearest-frame tolerance, interpolation, or cadence mixing is allowed.
     $selectedCadenceSeconds = 3600;
     $selectedCadenceLabel = 'approximately-hourly';
-    $selectCadence = static function (int $cadenceSeconds, int $frameCount) use (
-        $eligibleTimes,
-        $latestPreparedObservation,
-        $maximumOffsetSeconds
-    ): ?array {
-        $selectedFrames = [];
-        $previousSelected = $latestPreparedObservation + 1;
-        for ($slot = 0; $slot < $frameCount; $slot++) {
-            $target = $latestPreparedObservation - ($slot * $cadenceSeconds);
-            $selected = null;
-            $smallestOffset = PHP_INT_MAX;
-            foreach ($eligibleTimes as $candidate) {
-                if ($candidate >= $previousSelected) continue;
-                $offset = abs($candidate - $target);
-                if ($offset < $smallestOffset) {
-                    $smallestOffset = $offset;
-                    $selected = $candidate;
-                }
+    $selectedTimestamps = null;
+    $availableTimestampSet = array_fill_keys($eligibleTimes, true);
+    foreach ($eligibleTimes as $anchorTimestamp) {
+        $candidateFrames = [];
+        $complete = true;
+        for ($slot = 0; $slot < 4; $slot++) {
+            $requiredTimestamp = $anchorTimestamp - ($slot * $selectedCadenceSeconds);
+            if (!isset($availableTimestampSet[$requiredTimestamp])) {
+                $complete = false;
+                break;
             }
-            if ($selected === null || $smallestOffset > $maximumOffsetSeconds) {
-                return null;
-            }
-            $selectedFrames[] = $selected;
-            $previousSelected = $selected;
+            $candidateFrames[] = $requiredTimestamp;
         }
-        return $selectedFrames;
-    };
-
-    $selectedTimestamps = $selectCadence($selectedCadenceSeconds, 4);
+        if ($complete) {
+            $selectedTimestamps = $candidateFrames;
+            break;
+        }
+    }
     if ($selectedTimestamps === null) {
         throw new RuntimeException(
-            'Four synchronised 30-minute or hourly observations are not available.'
+            'Four genuine common cloud observations exactly 60 minutes apart are not available.'
         );
     }
 
