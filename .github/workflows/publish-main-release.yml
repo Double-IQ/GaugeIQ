@@ -147,6 +147,7 @@ jobs:
           test -f "dist/${PACKAGE}/cron/refresh-h60b-native-local.sh"
           test -f "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
           test -x "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
+          test -s "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db"
           test -f "dist/${PACKAGE}/cron/refresh-h60b-local.sh"
           test -f "dist/${PACKAGE}/cron/refresh-lightning-native-local.sh"
           test -f "dist/${PACKAGE}/tools/mtg-lightning/extract_product_archives.php"
