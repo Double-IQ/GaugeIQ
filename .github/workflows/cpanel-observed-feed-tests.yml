@@ -14,6 +14,7 @@ on:
       - "cron/prefetch-eumetsat-observations.php"
       - "app/ObservedFeedWorkerRunner.php"
       - "tests/observed-feed-worker-runner.test.php"
+      - "tests/observed-feed-cron-wiring.test.php"
       - "tools/observed-feeds/test-lightning-native-cron.sh"
       - "tools/mtg-lightning/extract_product_archives.php"
       - "tools/mtg-lightning/publish_local.php"
@@ -85,6 +86,8 @@ jobs:
           php -l cron/prefetch-eumetsat-observations.php
           php -l tests/observed-feed-worker-runner.test.php
           php tests/observed-feed-worker-runner.test.php
+          php -l tests/observed-feed-cron-wiring.test.php
+          php tests/observed-feed-cron-wiring.test.php
           php -l tools/mtg-lightning/extract_product_archives.php
           php -l tools/mtg-lightning/publish_local.php
           php -l tests/mtg-li-native-worker.test.php
