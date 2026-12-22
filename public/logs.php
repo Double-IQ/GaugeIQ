@@ -20,13 +20,13 @@ $truncated = false;
 $maxBytes = 262144;
 $maxLines = 500;
 
-if ($resolvedLogsDirectory !== false && is_dir($resolvedLogsDirectory)) {
+if ($resolvedLogsDirectory !== false && is_dir($resolvedLogsDirectory) && !is_link($logsDirectory)) {
     foreach (new DirectoryIterator($resolvedLogsDirectory) as $entry) {
         if ($entry->isDot() || !$entry->isFile() || $entry->isLink()) {
             continue;
         }
         $name = $entry->getFilename();
-        if ($name === '' || str_contains($name, '/') || str_contains($name, "\\\\") || str_contains($name, "\0")) {
+        if ($name === '' || str_contains($name, '/') || str_contains($name, "\0")) {
             continue;
         }
         $files[] = $name;
