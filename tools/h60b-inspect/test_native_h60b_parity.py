@@ -32,26 +32,6 @@ def read_grid(path: Path):
     return epoch, np.frombuffer(payload, dtype=RECORD).copy()
 
 
-def create_fixture(path: Path):
-    with Dataset(path, "w", format="NETCDF4") as ds:
-        ds.createDimension("y", 2)
-        ds.createDimension("x", 2)
-        rr = ds.createVariable("rr", "f4", ("y", "x"))
-        qind = ds.createVariable("qind", "f4", ("y", "x"))
-        nx = ds.createVariable("nx", "f8", ("x",))
-        ny = ds.createVariable("ny", "f8", ("y",))
-        rr[:] = np.array([[1, 2], [3, -999]], dtype=np.float32)
-        qind[:] = np.array([[10, 20], [-999, 40]], dtype=np.float32)
-        rr.scale_factor = np.float32(0.1)
-        rr.add_offset = np.float32(0.0)
-        rr.setncattr("_FillValue", np.float32(-999)) if False else None
-        # _FillValue must be supplied at variable creation time in netCDF4.
-        nx[:] = np.array([0.0, 0.001], dtype=np.float64)
-        ny[:] = np.array([0.0, -0.001], dtype=np.float64)
-        ds.satellite_altitude = np.float64(35785831.0)
-        ds.gdal_projection = PROJECTION
-
-
 def main() -> int:
     if not DECODER.is_file() or not DECODER.stat().st_mode & 0o111:
         raise SystemExit(f"Native H60B decoder missing or not executable: {DECODER}")
