@@ -26,15 +26,20 @@ assertAutomaticUpdates(AutomaticReleaseUpdates::enabled($pdo), 'Enabled setting 
 
 echo "Automatic release update setting tests passed.\n";
 
-// NetCDF inspection tooling is not application state and must not be copied
-// into every update rollback snapshot. The remaining tools, including the
-// native lightning runtime, continue to be backed up and restored normally.
+// Updates must never create application or database backup copies.
 $updaterSource = (string)file_get_contents(__DIR__ . '/../app/GaugeIQUpdater.php');
 assertAutomaticUpdates(
-    str_contains($updaterSource, "['.', '..', 'h60b-inspect']") &&
-    str_contains($updaterSource, "if (\$entry === 'tools')") &&
-    str_contains($updaterSource, "leaving tools/h60b-inspect in place"),
-    'H60B inspection workers must be excluded from update backups and preserved during rollback.'
+    !str_contains($updaterSource, 'backup-') &&
+    !str_contains($updaterSource, 'backupApplication') &&
+    !str_contains($updaterSource, 'backupDatabase') &&
+    !str_contains($updaterSource, 'restoreApplication') &&
+    !str_contains($updaterSource, 'restoreDatabase') &&
+    !str_contains($updaterSource, 'copyTree'),
+    'The release updater must not create, restore, or copy application/database backups.'
+);
+assertAutomaticUpdates(
+    str_contains($updaterSource, "\$preserve = ['config/local.php', 'config/installed.lock', 'storage']"),
+    'The updater must preserve live configuration, database, and storage without backing them up.'
 );
 
 

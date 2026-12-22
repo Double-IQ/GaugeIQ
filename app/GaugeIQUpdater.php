@@ -147,7 +147,6 @@ final class GaugeIQUpdater
                     : 'GitHub returned HTTP ' . $status . ' through the HTTPS stream.';
             }
         }
-
         if ($body === false) {
             // A recent known-good release record keeps the Admin update panel
             // usable during temporary GitHub API outages. Installation below
@@ -255,8 +254,6 @@ final class GaugeIQUpdater
         $stage = $this->storage . '/stage';
         $zipPath = $this->storage . '/GaugeIQ-' . $version . '.zip';
         $checksumPath = $zipPath . '.sha256';
-        $backup = null;
-        $preserveBackup = false;
         try {
         $this->download($packageUrl, $zipPath);
         $this->download($checksumUrl, $checksumPath);
@@ -328,60 +325,24 @@ final class GaugeIQUpdater
         }
         $zip->close();
 
-        // The updater streams ZIP entries into newly-created files, which means
-        // the server umask strips Git's executable bit. Restore the one native
-        // runtime executable explicitly before the staged release can be swapped in.
+        // Preserve the native lightning decoder's executable permission after ZIP extraction.
         $lightningDecoder = $stage . '/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning';
         if (!is_file($lightningDecoder) || !@chmod($lightningDecoder, 0750) || !is_executable($lightningDecoder)) {
             throw new RuntimeException('The MTG lightning decoder could not be installed with executable permissions. The existing GaugeIQ installation was left unchanged.');
         }
 
-        $backup = $this->storage . '/backup-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(3));
-        if (!mkdir($backup, 0750, true) && !is_dir($backup)) {
-            throw new RuntimeException('Unable to create the update backup.');
-        }
-        $this->backupApplication($backup);
-        $databaseBackup = $this->backupDatabase($backup);
+        // Install without creating application or database backup copies.
+        // The live config and storage directories are preserved by swapApplication().
+        $this->swapApplication($stage);
+        $this->runDatabaseMigration();
+        $this->healthCheck($version);
+        $this->invalidateOpcache();
 
-        try {
-            $this->swapApplication($stage);
-            $this->runDatabaseMigration();
-            $this->healthCheck($version);
-            $this->invalidateOpcache();
-        } catch (Throwable $e) {
-            $rollbackSucceeded = true;
-            try {
-                $this->restoreApplication($backup);
-            } catch (Throwable $rollbackError) {
-                $rollbackSucceeded = false;
-                error_log('GaugeIQ application rollback failed: ' . $rollbackError->getMessage());
-            }
-            if (is_array($databaseBackup)) {
-                try {
-                    $this->restoreDatabase($databaseBackup);
-                } catch (Throwable $databaseRollbackError) {
-                    $rollbackSucceeded = false;
-                    error_log('GaugeIQ database rollback failed: ' . $databaseRollbackError->getMessage());
-                }
-            }
-            // Keep the recovery snapshot only if rollback itself failed. It may
-            // be needed for manual recovery; otherwise it is safe to discard.
-            $preserveBackup = !$rollbackSucceeded;
-            throw $e;
-        }
-
-        // The new release has passed its health check; the rollback snapshot
-        // is no longer needed and must not accumulate between updates.
-        $this->removeTree($backup);
-        $backup = null;
         return ['version' => $version];
         } finally {
             $this->removeTree($stage);
             @unlink($zipPath);
             @unlink($checksumPath);
-            if (is_string($backup) && !$preserveBackup) {
-                $this->removeTree($backup);
-            }
             $this->releaseLock();
         }
     }
@@ -435,107 +396,6 @@ final class GaugeIQUpdater
             }
         }
         return $prefix;
-    }
-
-    private function backupApplication(string $backup): void
-    {
-        foreach (array_diff(scandir($this->root) ?: [], ['.', '..', 'storage', '.git', '.github']) as $entry) {
-            if ($entry === 'config') {
-                $this->backupConfig($backup . '/config');
-                continue;
-            }
-            $source = $this->root . '/' . $entry;
-            $target = $backup . '/' . $entry;
-            if ($entry === 'tools' && is_dir($source)) {
-                // H60B inspection scripts are a temporary acquisition/diagnostic
-                // worker, not application state. Do not duplicate their large
-                // dependency/tool tree in every update rollback snapshot.
-                // Other native tools (including the MTG-LI decoder) retain the
-                // normal rollback behaviour.
-                if (!is_dir($target) && !mkdir($target, 0750, true) && !is_dir($target)) {
-                    throw new RuntimeException('Unable to create the update backup.');
-                }
-                foreach (array_diff(scandir($source) ?: [], ['.', '..', 'h60b-inspect']) as $toolEntry) {
-                    $this->copyTree($source . '/' . $toolEntry, $target . '/' . $toolEntry);
-                }
-            } elseif (is_dir($source)) {
-                $this->copyTree($source, $target);
-            } elseif (is_file($source)) {
-                copy($source, $target);
-            }
-        }
-    }
-
-    private function backupConfig(string $target): void
-    {
-        if (!is_dir($target)) {
-            mkdir($target, 0750, true);
-        }
-        $source = $this->root . '/config';
-        foreach (array_diff(scandir($source) ?: [], ['.', '..']) as $entry) {
-            if (in_array($entry, ['local.php', 'installed.lock'], true)) {
-                continue;
-            }
-            $this->copyTree($source . '/' . $entry, $target . '/' . $entry);
-        }
-    }
-
-    private function restoreApplication(string $backup): void
-    {
-        // Release packages do not replace repository metadata. Keep the live
-        // cPanel Git checkout intact during rollback rather than copying .git.
-        foreach (array_diff(scandir($this->root) ?: [], ['.', '..', 'storage', '.git', '.github']) as $entry) {
-            if ($entry === 'config') {
-                continue;
-            }
-            $path = $this->root . '/' . $entry;
-            // The H60B inspection worker is intentionally excluded from update
-            // backups. Keep the live tools tree during rollback and merge the
-            // backed-up tool files into it, leaving tools/h60b-inspect in place.
-            if ($entry === 'tools') {
-                continue;
-            }
-            is_dir($path) ? $this->removeTree($path) : @unlink($path);
-        }
-        foreach (array_diff(scandir($backup) ?: [], ['.', '..']) as $entry) {
-            if ($entry === '.database') {
-                continue;
-            }
-            $this->copyTree($backup . '/' . $entry, $this->root . '/' . $entry);
-        }
-
-        $backupConfig = $backup . '/config';
-        if (is_dir($backupConfig)) {
-            foreach (array_diff(scandir($backupConfig) ?: [], ['.', '..']) as $entry) {
-                $this->copyTree($backupConfig . '/' . $entry, $this->root . '/config/' . $entry);
-            }
-        }
-    }
-
-    private function copyTree(string $source, string $target): void
-    {
-        if (is_dir($source)) {
-            $mode = $this->directoryMode($target);
-            if (!is_dir($target) && !mkdir($target, $mode, true) && !is_dir($target)) {
-                throw new RuntimeException('Unable to create the update backup.');
-            }
-            @chmod($target, $mode);
-            foreach (array_diff(scandir($source) ?: [], ['.', '..']) as $entry) {
-                $this->copyTree($source . '/' . $entry, $target . '/' . $entry);
-            }
-            return;
-        }
-        $parent = dirname($target);
-        if (!is_dir($parent)) {
-            $parentMode = $this->directoryMode($parent);
-            if (!mkdir($parent, $parentMode, true) && !is_dir($parent)) {
-                throw new RuntimeException('Unable to create the update backup.');
-            }
-        }
-        if (!copy($source, $target)) {
-            throw new RuntimeException('Unable to create the update backup.');
-        }
-        @chmod($target, $this->fileMode($target));
     }
 
     private function swapApplication(string $stage): void
@@ -727,153 +587,6 @@ final class GaugeIQUpdater
 
 
 
-    private function backupDatabase(string $backup): ?array
-    {
-        $configPath = $this->root . '/config/local.php';
-        if (!is_file($configPath)) {
-            throw new RuntimeException('The existing GaugeIQ configuration is missing.');
-        }
-        $config = require $configPath;
-        $database = is_array($config) ? ($config['database'] ?? []) : [];
-        if (strtolower((string)($database['driver'] ?? 'sqlite')) !== 'sqlite') {
-            // Automatic deployment is currently gated to SQLite. The manual
-            // updater retains its existing MySQL support, but no MySQL dump is
-            // claimed to exist when rollback is attempted.
-            return null;
-        }
-
-        $databasePath = (string)($database['path'] ?? '');
-        if ($databasePath === '' || !is_file($databasePath)) {
-            throw new RuntimeException('The existing SQLite database could not be found for backup.');
-        }
-
-        $backupDirectory = $backup . '/.database';
-        if (!is_dir($backupDirectory) && !mkdir($backupDirectory, 0750, true) && !is_dir($backupDirectory)) {
-            throw new RuntimeException('Unable to create the database backup directory.');
-        }
-        $backupPath = $backupDirectory . '/gaugeiq.sqlite';
-        $pdo = new PDO('sqlite:' . $databasePath, null, null, [
-            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-        ]);
-        $pdo->exec('PRAGMA busy_timeout = 10000');
-        $pdo->exec('PRAGMA wal_checkpoint(FULL)');
-
-        try {
-            // VACUUM INTO creates a compact, transactionally consistent backup,
-            // but it is unavailable in SQLite versions older than 3.27.0.
-            $pdo->exec('VACUUM INTO ' . $pdo->quote($backupPath));
-        } catch (PDOException $e) {
-            $message = $e->getMessage();
-            $unsupportedVacuumInto =
-                stripos($message, 'near "INTO": syntax error') !== false ||
-                (stripos($message, 'syntax error') !== false && stripos($message, 'INTO') !== false);
-
-            if (!$unsupportedVacuumInto) {
-                throw $e;
-            }
-
-            // Compatibility path for older SQLite libraries: checkpoint WAL,
-            // hold a write lock while copying the database file, then verify
-            // the copied database before allowing the update to continue.
-            @unlink($backupPath);
-            $journalMode = strtolower((string)$pdo->query('PRAGMA journal_mode')->fetchColumn());
-            $copied = false;
-
-            for ($attempt = 0; $attempt < 3; $attempt++) {
-                $checkpoint = $pdo->query('PRAGMA wal_checkpoint(TRUNCATE)')->fetch(PDO::FETCH_NUM);
-                if (!is_array($checkpoint) || (int)($checkpoint[0] ?? 1) !== 0) {
-                    throw new RuntimeException('SQLite could not safely checkpoint the database before the update backup.');
-                }
-
-                $pdo->exec('BEGIN IMMEDIATE');
-                $transactionOpen = true;
-                try {
-                    if ($journalMode === 'wal') {
-                        $walPath = $databasePath . '-wal';
-                        clearstatcache(true, $walPath);
-                        if (is_file($walPath) && (int)filesize($walPath) > 0) {
-                            $pdo->exec('ROLLBACK');
-                            $transactionOpen = false;
-                            continue;
-                        }
-                    }
-
-                    if (!copy($databasePath, $backupPath)) {
-                        throw new RuntimeException('Unable to copy the SQLite database for the update backup.');
-                    }
-
-                    $pdo->exec('COMMIT');
-                    $transactionOpen = false;
-                    $copied = true;
-                    break;
-                } catch (Throwable $copyError) {
-                    if ($transactionOpen) {
-                        try {
-                            $pdo->exec('ROLLBACK');
-                        } catch (Throwable) {
-                            // Preserve the original copy/lock error.
-                        }
-                    }
-                    @unlink($backupPath);
-                    throw $copyError;
-                }
-            }
-
-            if (!$copied) {
-                throw new RuntimeException('SQLite kept receiving writes while the backup was being created. Retry the update when the monitor is idle.');
-            }
-
-            $verify = new PDO('sqlite:' . $backupPath, null, null, [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            ]);
-            $integrity = (string)$verify->query('PRAGMA integrity_check')->fetchColumn();
-            $verify = null;
-            if ($integrity !== 'ok') {
-                @unlink($backupPath);
-                throw new RuntimeException('The copied SQLite database backup failed its integrity check.');
-            }
-        }
-
-        $pdo = null;
-
-        if (!is_file($backupPath) || filesize($backupPath) === 0) {
-            throw new RuntimeException('The SQLite database backup could not be verified.');
-        }
-
-        return [
-            'driver' => 'sqlite',
-            'path' => $databasePath,
-            'backup' => $backupPath,
-        ];
-    }
-
-    private function restoreDatabase(array $databaseBackup): void
-    {
-        if (($databaseBackup['driver'] ?? '') !== 'sqlite') {
-            return;
-        }
-        $source = (string)($databaseBackup['path'] ?? '');
-        $backup = (string)($databaseBackup['backup'] ?? '');
-        if ($source === '' || !is_file($backup)) {
-            throw new RuntimeException('The SQLite rollback snapshot is missing.');
-        }
-
-        $temporary = $source . '.restore-' . bin2hex(random_bytes(6));
-        if (!copy($backup, $temporary)) {
-            throw new RuntimeException('Unable to prepare the SQLite rollback snapshot.');
-        }
-
-        // The updater runs without an open application DB connection here.
-        // Clear SQLite sidecars before replacing the database with its snapshot.
-        @unlink($source . '-wal');
-        @unlink($source . '-shm');
-        if (!rename($temporary, $source)) {
-            @unlink($temporary);
-            throw new RuntimeException('Unable to restore the SQLite database snapshot.');
-        }
-        @chmod($source, 0640);
-    }
-
     private function cliPhpBinary(): string
     {
         $runningBinary = (string)PHP_BINARY;
@@ -898,7 +611,6 @@ final class GaugeIQUpdater
         if (!is_file($script)) {
             throw new RuntimeException('The updated release is missing its database migration script.');
         }
-
         $pipes = [];
         $process = proc_open(
             [$this->cliPhpBinary(), $script],
