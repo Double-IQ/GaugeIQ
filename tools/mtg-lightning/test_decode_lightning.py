@@ -10,7 +10,7 @@ from decode_lightning import decode_files, source_coverage
 
 def make_sample(path: Path):
     with Dataset(path, "w", format="NETCDF4") as root:
-        root.createDimension("flashes", 3)
+        root.createDimension("flashes", 5)
         time = root.createVariable("flash_time", "f8", ("flashes",))
         time.units = "seconds since 2000-01-01 00:00:00.0"
         time.calendar = "standard"
