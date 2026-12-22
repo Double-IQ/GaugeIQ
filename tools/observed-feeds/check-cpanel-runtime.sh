@@ -148,11 +148,6 @@ if [ -n "$PHP_BIN" ] && [ -x "$PHP_BIN" ]; then
     fail "PHP ZipArchive is required for safe MTG-LI product extraction."
   fi
   if "$PHP_BIN" -r 'exit(extension_loaded("zlib") ? 0 : 1);'; then
-    ok "PHP zlib is ready for H60B gzip archive validation."
-  else
-    fail "PHP zlib is required for H60B gzip archive validation."
-  fi
-  if "$PHP_BIN" -r 'exit(extension_loaded("zlib") ? 0 : 1);'; then
     ok "PHP zlib is ready for H60B archive verification."
   else
     fail "PHP zlib is required for H60B archive verification."
