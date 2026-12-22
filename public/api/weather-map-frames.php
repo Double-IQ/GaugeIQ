@@ -430,7 +430,6 @@ try {
     // Joint search first: the newest exact hourly sequence shared by cloud
     // and native-rain availability wins, regardless of its minute offset.
     $selectedTimestamps = $findHourlySequence($rainTimestampSet);
-    $selectedRainfallMatched = $selectedTimestamps !== null;
     if ($selectedTimestamps === null) {
         // Preserve cloud availability when H60B is late or incomplete.
         $selectedTimestamps = $findHourlySequence($cloudTimestampSet);
