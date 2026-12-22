@@ -64,7 +64,14 @@ int main(int argc,char **argv) {
   if(nc_inq_varid(ncid,"rr",&rrid)||nc_inq_varid(ncid,"qind",&qid)||nc_inq_varid(ncid,"nx",&nxid)||nc_inq_varid(ncid,"ny",&nyid)) fail("required rr/qind/nx/ny variable missing");
   int nd=0, dims[NC_MAX_VAR_DIMS]; nc_inq_var(ncid,rrid,NULL,NULL,&nd,dims,NULL);
   if(nd!=2) fail("rr must be a two-dimensional grid");
+  int qnd=0, qdims[NC_MAX_VAR_DIMS], nxnd=0, nynd=0, nxdims[NC_MAX_VAR_DIMS], nydims[NC_MAX_VAR_DIMS];
+  nc_inq_var(ncid,qid,NULL,NULL,&qnd,qdims,NULL);
+  nc_inq_var(ncid,nxid,NULL,NULL,&nxnd,nxdims,NULL);
+  nc_inq_var(ncid,nyid,NULL,NULL,&nynd,nydims,NULL);
+  if(qnd!=2||qdims[0]!=dims[0]||qdims[1]!=dims[1]||nxnd!=1||nynd!=1) fail("H60B rr/qind/nx/ny dimensions are inconsistent");
   size_t rows,cols; nc_inq_dimlen(ncid,dims[0],&rows); nc_inq_dimlen(ncid,dims[1],&cols);
+  size_t nxlen=0,nylen=0; nc_inq_dimlen(ncid,nxdims[0],&nxlen); nc_inq_dimlen(ncid,nydims[0],&nylen);
+  if(nxlen!=cols||nylen!=rows) fail("H60B nx/ny coordinate lengths do not match rr");
   if(rows==0||cols==0||rows>10000||cols>10000||rows>SIZE_MAX/cols) fail("invalid grid dimensions");
   size_t count=rows*cols;
   float *rr=malloc(count*sizeof(float)), *q=malloc(count*sizeof(float));
