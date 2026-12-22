@@ -55,11 +55,17 @@ try {
     $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
     $validPayload = [
         'schema_version' => 1,
-        'generated_at' => $now->format('Y-m-d\TH:i:s\Z'),
-        'source_coverage_start' => $now->modify('-10 minutes')->format('Y-m-d\TH:i:s\Z'),
-        'source_coverage_end' => $now->modify('-5 minutes')->format('Y-m-d\TH:i:s\Z'),
+        'generated_at' => $now->format('Y-m-d\\TH:i:s\\Z'),
+        'source_coverage_start' => $now->modify('-10 minutes')->format('Y-m-d\\TH:i:s\\Z'),
+        'source_coverage_end' => $now->modify('-5 minutes')->format('Y-m-d\\TH:i:s\\Z'),
         'count' => 1,
-        'detections' => [['id' => 'fixture-flash']],
+        'detections' => [[
+            'id' => 'fixture-flash',
+            'time' => $now->modify('-7 minutes')->format('Y-m-d\\TH:i:s.000\\Z'),
+            'latitude' => -33.0,
+            'longitude' => 27.9,
+            'radiance' => 1.25,
+        ]],
     ];
     $staged = $temp . '/latest.json';
     file_put_contents($staged, json_encode($validPayload, JSON_THROW_ON_ERROR));
@@ -69,15 +75,39 @@ try {
     }
     $publishedBefore = file_get_contents($cache . '/latest.json');
 
+    $invalidPayloads = [];
+    $invalidCoordinate = $validPayload;
+    $invalidCoordinate['detections'][0]['latitude'] = 91.0;
+    $invalidPayloads['out-of-range latitude'] = $invalidCoordinate;
+    $invalidTimestamp = $validPayload;
+    $invalidTimestamp['detections'][0]['time'] = 'not-a-utc-timestamp';
+    $invalidPayloads['malformed detection timestamp'] = $invalidTimestamp;
+    $duplicateId = $validPayload;
+    $duplicateId['detections'][] = $duplicateId['detections'][0];
+    $duplicateId['count'] = 2;
+    $invalidPayloads['duplicate detection ID'] = $duplicateId;
+    $reversedCoverage = $validPayload;
+    $reversedCoverage['source_coverage_start'] = $now->modify('-2 minutes')->format('Y-m-d\\TH:i:s\\Z');
+    $reversedCoverage['source_coverage_end'] = $now->modify('-8 minutes')->format('Y-m-d\\TH:i:s\\Z');
+    $invalidPayloads['reversed source coverage'] = $reversedCoverage;
+
+    foreach ($invalidPayloads as $label => $invalidPayload) {
+        file_put_contents($staged, json_encode($invalidPayload, JSON_THROW_ON_ERROR));
+        [$invalidStatus] = runPhpScript($publisher, [$staged, $cache]);
+        if ($invalidStatus === 0 || file_get_contents($cache . '/latest.json') !== $publishedBefore) {
+            throw new RuntimeException("Publisher accepted $label or replaced the last known-good cache.");
+        }
+    }
+
     $stalePayload = $validPayload;
-    $stalePayload['source_coverage_end'] = $now->modify('-60 minutes')->format('Y-m-d\TH:i:s\Z');
+    $stalePayload['source_coverage_end'] = $now->modify('-60 minutes')->format('Y-m-d\\TH:i:s\\Z');
     file_put_contents($staged, json_encode($stalePayload, JSON_THROW_ON_ERROR));
     [$staleStatus] = runPhpScript($publisher, [$staged, $cache]);
     if ($staleStatus === 0 || file_get_contents($cache . '/latest.json') !== $publishedBefore) {
         throw new RuntimeException('Stale lightning data replaced the last known-good cache.');
     }
 
-    echo "PASS: safe ZIP extraction, traversal rejection, fresh payload publication and stale-cache preservation.\n";
+    echo "PASS: safe ZIP extraction, traversal rejection, strict lightning schema/record validation, freshness and last-known-good cache preservation.\n";
 } finally {
     $iterator = new RecursiveIteratorIterator(
         new RecursiveDirectoryIterator($temp, FilesystemIterator::SKIP_DOTS),

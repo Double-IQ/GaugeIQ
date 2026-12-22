@@ -21,26 +21,84 @@ if (!is_string($raw) || $raw === '') {
 }
 $payload = json_decode($raw, true);
 if (!is_array($payload) ||
+    ($payload['schema_version'] ?? null) !== 1 ||
     !isset($payload['generated_at'], $payload['source_coverage_start'], $payload['source_coverage_end'], $payload['detections']) ||
     !is_array($payload['detections']) ||
     !isset($payload['count']) ||
     !is_int($payload['count']) ||
-    $payload['count'] !== count($payload['detections'])) {
+    $payload['count'] !== count($payload['detections']) ||
+    $payload['count'] > 50000) {
     fwrite(STDERR, "Native MTG-LI decoder returned an invalid JSON schema or detection count.\n");
     exit(3);
 }
-try {
-    $coverageEnd = new DateTimeImmutable((string)$payload['source_coverage_end']);
-    $now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
-} catch (Throwable) {
-    fwrite(STDERR, "Native MTG-LI source coverage timestamp is invalid.\n");
+
+/** Parse only explicit UTC timestamps emitted by the native decoder. */
+$parseUtc = static function (mixed $value, bool $milliseconds = false): ?DateTimeImmutable {
+    if (!is_string($value)) {
+        return null;
+    }
+    $fraction = $milliseconds ? '(?:\\.[0-9]{1,6})?' : '';
+    if (preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}' . $fraction . 'Z$/D', $value) !== 1) {
+        return null;
+    }
+    try {
+        return new DateTimeImmutable($value);
+    } catch (Throwable) {
+        return null;
+    }
+};
+
+$generatedAt = $parseUtc($payload['generated_at']);
+$coverageStart = $parseUtc($payload['source_coverage_start']);
+$coverageEnd = $parseUtc($payload['source_coverage_end']);
+$now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+if ($generatedAt === null || $coverageStart === null || $coverageEnd === null ||
+    $coverageStart > $coverageEnd ||
+    $generatedAt->getTimestamp() < $coverageEnd->getTimestamp() - 120 ||
+    $generatedAt->getTimestamp() > $now->getTimestamp() + 120) {
+    fwrite(STDERR, "Native MTG-LI generation or source coverage timestamps are invalid or inconsistent.\n");
     exit(3);
 }
+
 $age = $now->getTimestamp() - $coverageEnd->getTimestamp();
 if ($age < -120 || $age > 45 * 60) {
     fwrite(STDERR, sprintf("Native MTG-LI source coverage is outside the 45-minute freshness window (%d seconds).\n", $age));
     exit(4);
 }
+
+$seenIds = [];
+foreach ($payload['detections'] as $index => $detection) {
+    if (!is_array($detection) ||
+        !isset($detection['id'], $detection['time'], $detection['latitude'], $detection['longitude']) ||
+        !is_string($detection['id']) ||
+        $detection['id'] === '' ||
+        strlen($detection['id']) > 256 ||
+        isset($seenIds[$detection['id']]) ||
+        (!is_int($detection['latitude']) && !is_float($detection['latitude'])) ||
+        (!is_int($detection['longitude']) && !is_float($detection['longitude'])) ||
+        !is_finite((float)$detection['latitude']) ||
+        !is_finite((float)$detection['longitude']) ||
+        $detection['latitude'] < -90 || $detection['latitude'] > 90 ||
+        $detection['longitude'] < -180 || $detection['longitude'] > 180) {
+        fwrite(STDERR, sprintf("Native MTG-LI detection %d has an invalid identity or coordinate.\n", $index));
+        exit(3);
+    }
+    $detectionTime = $parseUtc($detection['time'], true);
+    if ($detectionTime === null ||
+        $detectionTime < $coverageStart->modify('-60 seconds') ||
+        $detectionTime > $coverageEnd->modify('+60 seconds')) {
+        fwrite(STDERR, sprintf("Native MTG-LI detection %d has an invalid or out-of-coverage timestamp.\n", $index));
+        exit(3);
+    }
+    if (array_key_exists('radiance', $detection) &&
+        ((!is_int($detection['radiance']) && !is_float($detection['radiance'])) ||
+            !is_finite((float)$detection['radiance']))) {
+        fwrite(STDERR, sprintf("Native MTG-LI detection %d has an invalid radiance value.\n", $index));
+        exit(3);
+    }
+    $seenIds[$detection['id']] = true;
+}
+
 if (!is_dir($destination) && !mkdir($destination, 0750, true) && !is_dir($destination)) {
     fwrite(STDERR, "Could not create MTG-LI cache directory.\n");
     exit(5);
