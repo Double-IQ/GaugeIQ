@@ -137,6 +137,10 @@ jobs:
             --exclude='config/installed.lock' \
             --exclude='storage/*' \
             --exclude='*.log' \
+            --exclude='tools/h60b-inspect/refresh_h60b_local.py' \
+            --exclude='tools/mtg-lightning/refresh_lightning_local.py' \
+            --exclude='tools/h60b-inspect/test_refresh_h60b_local.py' \
+            --exclude='tools/mtg-lightning/test_refresh_lightning_local.py' \
             ./ "dist/${PACKAGE}/"
 
           rm -rf "dist/${PACKAGE}/storage"
@@ -145,6 +149,8 @@ jobs:
           test -d "dist/${PACKAGE}/vendor/minishlink/web-push"
           test -f "dist/${PACKAGE}/tools/observed-feeds/check-cpanel-runtime.sh"
           test -f "dist/${PACKAGE}/cron/refresh-h60b-native-local.sh"
+          test ! -e "dist/${PACKAGE}/tools/h60b-inspect/refresh_h60b_local.py"
+          test ! -e "dist/${PACKAGE}/tools/mtg-lightning/refresh_lightning_local.py"
           test -f "dist/${PACKAGE}/tools/h60b-inspect/validate_native_grid.php"
           test -f "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
           test -x "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
