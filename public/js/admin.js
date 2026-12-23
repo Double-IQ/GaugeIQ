@@ -78,9 +78,22 @@ document.addEventListener('DOMContentLoaded', async () => {
                     headers: { 'X-Requested-With': 'XMLHttpRequest' }
                 });
                 const destination = new URL(response.url || 'admin.php?update_error=1', window.location.href);
+                const responseType = response.headers.get('content-type') || 'not supplied';
                 if (!response.ok || destination.origin !== window.location.origin ||
                     !destination.pathname.endsWith('/admin.php')) {
-                    throw new Error('The update request did not return a valid GaugeIQ result page.');
+                    let responseBody = '';
+                    try {
+                        responseBody = (await response.clone().text()).replace(/\\s+/g, ' ').trim().slice(0, 420);
+                    } catch (_) {
+                        responseBody = 'Response body could not be read.';
+                    }
+                    const details = [
+                        'HTTP ' + response.status + ' ' + response.statusText,
+                        'Final URL: ' + destination.pathname + destination.search,
+                        'Content-Type: ' + responseType,
+                        responseBody ? 'Response: ' + responseBody : ''
+                    ].filter(Boolean).join(' | ');
+                    throw new Error('Updater response could not be confirmed. ' + details);
                 }
 
                 // admin-update.php redirects only after the updater has finished
