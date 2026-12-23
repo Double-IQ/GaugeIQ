@@ -128,11 +128,19 @@ jobs:
 
           publish_dir="$(mktemp -d)"
           archive_preserve="$(mktemp -d)"
-          git clone --depth 1 --branch h60b-data "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$publish_dir"
-          if [[ -d "$publish_dir/observations" ]]; then
-            cp -a "$publish_dir/observations/." "$archive_preserve/"
+          publish_remote="https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if git ls-remote --exit-code --heads "$publish_remote" h60b-data >/dev/null 2>&1; then
+            echo "Existing H60B archive branch found; preserving its rolling observations."
+            git clone --depth 1 --branch h60b-data "$publish_remote" "$publish_dir"
+            if [[ -d "$publish_dir/observations" ]]; then
+              cp -a "$publish_dir/observations/." "$archive_preserve/"
+            fi
+            git -C "$publish_dir" checkout --orphan h60b-data-next
+          else
+            echo "H60B archive branch does not exist yet; initializing its first publication."
+            git init -b h60b-data "$publish_dir"
+            git -C "$publish_dir" remote add origin "$publish_remote"
           fi
-          git -C "$publish_dir" checkout --orphan h60b-data-next
           # Start the orphan data branch clean, then restore the prior rolling
           # archive before adding newly downloaded observations. Without this,
           # each fresh H60B update would accidentally discard the older frames.
