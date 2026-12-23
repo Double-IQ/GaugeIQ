@@ -89,8 +89,8 @@ static int parse_coverage_time(const char *raw, char out[32]) {
   end=strptime(raw,"%Y-%m-%dT%H:%M:%SZ",&t);
   if(!end||*end!=0)return 0;
  }
- time_t stamp=timegm(&t);struct tm check;
- if(!gmtime_r(&stamp,&check)||check.tm_year!=t.tm_year||check.tm_mon!=t.tm_mon||check.tm_mday!=t.tm_mday||check.tm_hour!=t.tm_hour||check.tm_min!=t.tm_min||check.tm_sec!=t.tm_sec)return 0;
+ struct tm expected=t;time_t stamp=timegm(&t);struct tm check;
+ if(!gmtime_r(&stamp,&check)||check.tm_year!=expected.tm_year||check.tm_mon!=expected.tm_mon||check.tm_mday!=expected.tm_mday||check.tm_hour!=expected.tm_hour||check.tm_min!=expected.tm_min||check.tm_sec!=expected.tm_sec)return 0;
  return strftime(out,32,"%Y-%m-%dT%H:%M:%SZ",&check)>0;
 }
 static void coverage(int id,const char*n,char*dst){char b[64],v[32];if(!text_attr(id,NC_GLOBAL,n,b,sizeof b)||!parse_coverage_time(b,v))return;if(!*dst||(strcmp(n,"time_coverage_start")==0?strcmp(v,dst)<0:strcmp(v,dst)>0))strcpy(dst,v);}
