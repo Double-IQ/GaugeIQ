@@ -2,6 +2,12 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LOG_DIR="$ROOT/storage/logs"
+LOG_FILE="$LOG_DIR/mtg-li-lightning.log"
+mkdir -p "$LOG_DIR"
+# Keep diagnostics visible in GaugeIQ System logs and stream them to cPanel cron too.
+exec > >(tee -a "$LOG_FILE") 2>&1
+printf "\n[%s] MTG-LI native refresh started.\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 ENV_FILE="$ROOT/config/observed-feeds.env"
 LOCK_FILE="$ROOT/storage/locks/lightning-refresh.lock"
 STATUS_FILE="$ROOT/storage/observed-feed-state/lightning-refresh.json"
@@ -54,7 +60,7 @@ trap finish EXIT
 
 handle_worker_error() {
   local status="$1" line="$2"
-  LAST_ERROR="MTG-LI stage $STEP failed at worker line $line (exit code $status). See the parent cPanel cron log for the command's stderr."
+  LAST_ERROR="MTG-LI stage $STEP failed at worker line $line (exit code $status). See GaugeIQ System logs: mtg-li-lightning.log."
   echo "$LAST_ERROR" >&2
   exit "$status"
 }
