@@ -154,7 +154,7 @@ def source_coverage(files: Iterable[Path]) -> tuple[str | None, str | None]:
                 if raw:
                     try:
                         text = str(raw).strip()
-                        if re.fullmatch(r"\\d{14}", text):
+                        if re.fullmatch(r"\d{14}", text):
                             parsed = datetime.strptime(text, "%Y%m%d%H%M%S")
                         else:
                             parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
