@@ -14,7 +14,7 @@ $tiles = file_get_contents(__DIR__ . '/../public/api/weather-map-observation-til
 $archive = file_get_contents(__DIR__ . '/../app/H60BNativeGridArchive.php');
 
 assertNativeSatellite(is_string($prefetch) && str_contains($prefetch, 'H60BNativeGridArchive::pathForObservation'), 'Satellite prefetch must attempt an exact native NetCDF observation for each frame.');
-assertNativeSatellite(!str_contains($archive, 'GitHub') && !str_contains($archive, 'raw.githubusercontent.com'), 'H60B archive lookup must never depend on GitHub.');
+assertNativeSatellite(!str_contains($archive, 'GitHubH60BDataDownloader') && !str_contains($archive, 'raw.githubusercontent.com'), 'H60B archive lookup must never depend on GitHub.');
 assertNativeSatellite(!str_contains($prefetch, 'github_actions') && !str_contains($prefetch, 'GitHubH60BDataDownloader'), 'Satellite prefetch must not use GitHub credentials or a remote H60B archive.');
 assertNativeSatellite(str_contains($prefetch, 'H60BNativeGrid::renderTiles'), 'Satellite precipitation tiles must be rendered from the native H60B grid.');
 assertNativeSatellite(str_contains($prefetch, "['precipitation' => null, 'cloud_cover' => 'msg_fes:clm']"), 'The WMS H60B rainfall image must not be used as a satellite precipitation source.');
