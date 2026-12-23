@@ -59,8 +59,8 @@ The cPanel-native worker is the sole production H60B acquisition and decoding pa
 
 ### Direct cPanel runtime (no GitHub data fallback)
 
-- `.github/workflows/h60b-inspect.yml` and the existing GitHub-backed publication path remain in place during migration.
-- `cron/prefetch-eumetsat-observations.php` continues to use the existing fallback while `observed_feeds.h60b.local_only` is false. Do not disable the workflow or enable local-only mode until the native worker has passed real H-SAF acquisition, source parity, exact-time cache, freshness and API-consumption checks.
+- `cron/refresh-h60b-native-local.sh` is invoked by the existing satellite prefetch cron and writes directly to the same local cache consumed by the map.
+- Missing exact-time local grids are unavailable; there is no GitHub-backed H60B fallback.
 
 The native worker is not production-scheduled. The packaged runtime and authenticated source acquisition still require validation on the actual cPanel host. See `docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md` for the staged migration sequence.
 
@@ -81,4 +81,4 @@ This confirms the WMS RGB response cannot be converted into rainfall rates: at t
 - `tools/h60b-inspect/native/decode_h60b.c` is the native NetCDF/PROJ/zlib decoder. It reads the source `rr`, `qind`, `nx`, and `ny` arrays, applies rainfall scale/offset and missing-value filters, geolocates valid wet pixels, and writes the same `GIQH60B1` archive format consumed by GaugeIQ.
 - `.github/workflows/h60b-native-cpanel-build.yml` builds the decoder against the AlmaLinux 8 / glibc 2.28 baseline, bundles non-glibc shared libraries, and vendors the runtime into `tools/h60b-inspect/native/linux-x86_64` on this PR branch.
 - `cron/refresh-h60b-native-local.sh` is the Python-free cPanel acquisition entrypoint. It uses the host's curl command for authenticated passive FTP, decodes the newest H60B NetCDF file with the bundled native executable, publishes the local cache, and retains 20 timestamped observations. It defaults to isolated staging; live publication is explicit.
-- This is not production-ready until the native decoder passes source-fixture parity tests and the packaged runtime has been built and exercised on the target cPanel host. The native worker is not scheduled and no PHP local-only switch is enabled.
+- The native decoder is built and parity-tested in CI. Production acquisition still depends on the cPanel host successfully reaching the registered H-SAF FTP service; the worker writes directly to the live cache and the map never falls back to GitHub.
