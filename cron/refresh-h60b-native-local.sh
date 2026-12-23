@@ -113,9 +113,13 @@ ftp_failure() {
 
 list_remote_dir() {
   local directory="$1" destination="$2" error_file="$WORK/ftp-list-error.log" status url
+  local connect_timeout=20 max_time=90 retries=2
+  if [[ "${GAUGEIQ_H60B_DIAGNOSTIC_ONLY:-0}" == "1" ]]; then
+    connect_timeout=8; max_time=15; retries=0
+  fi
   url="ftp://$HOST${directory%/}/"
   echo "H60B FTP directory probe: $directory"
-  if curl --silent --show-error --fail --ftp-pasv --connect-timeout 20 --max-time 90 --retry 2 --retry-delay 3 \
+  if curl --silent --show-error --fail --ftp-pasv --connect-timeout "$connect_timeout" --max-time "$max_time" --retry "$retries" --retry-delay 2 \
       --list-only --netrc-file "$NETRC" "$url" -o "$destination" 2>"$error_file"; then
     return 0
   else
@@ -123,7 +127,7 @@ list_remote_dir() {
   fi
   if [[ "$status" -eq 9 ]]; then
     echo "H60B FTP CWD was denied for $directory; retrying once with --ftp-method nocwd."
-    if curl --silent --show-error --fail --ftp-pasv --ftp-method nocwd --connect-timeout 20 --max-time 90 --retry 1 --retry-delay 3 \
+    if curl --silent --show-error --fail --ftp-pasv --ftp-method nocwd --connect-timeout "$connect_timeout" --max-time "$max_time" --retry 0 \
         --list-only --netrc-file "$NETRC" "$url" -o "$destination" 2>"$error_file"; then
       echo "H60B FTP directory listing succeeded using --ftp-method nocwd: $directory"
       return 0
@@ -195,6 +199,13 @@ if [[ -z "$FOUND" && -z "$REMOTE_DIR" ]]; then
   fi
 fi
 [[ -n "$FOUND" ]] || fail "could not discover an H60B current-month directory; set HSAF_FTP_REMOTE_DIR to the registered product path."
+if [[ "${GAUGEIQ_H60B_DIAGNOSTIC_ONLY:-0}" == "1" ]]; then
+  product_count="$(grep -E -c '([.]nc[.]gz)$' "$LISTING" || true)"
+  echo "H-SAF FTP TEST: SUCCESS — authenticated connection and directory listing completed."
+  echo "Remote directory: $FOUND"
+  echo "H60B NetCDF products listed: $product_count"
+  exit 0
+fi
 
 # The shared scheduler supplies four exact UTC timestamps. Decode only the
 # matching native NetCDF files; never select the newest file as a substitute.
