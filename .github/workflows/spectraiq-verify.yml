@@ -83,7 +83,7 @@ jobs:
           probe satellite_frames "$BASE_URL/api/weather-map-frames.php?location_id=1"
           probe prefetch_status "$BASE_URL/api/weather-map-prefetch-status.php"
           probe lightning "$BASE_URL/api/weather-map-lightning.php?location_id=1"
-          probe hsaf_ftp_test "$BASE_URL/public/hsaf-ftp-test.php"
+          probe hsaf_ftp_test "$BASE_URL/hsaf-ftp-test.php"
           PAGE="$(cat dashboard.body 2>/dev/null)"
           SCRIPT_PATH="$(grep -o 'src="[^"]*weather-map[.]js[^"]*"' <<< "$PAGE" | head -n 1 | sed 's/^src="//; s/"$//')"
           if [ -n "$SCRIPT_PATH" ]; then
