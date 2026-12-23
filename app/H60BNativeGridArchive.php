@@ -2,12 +2,12 @@
 declare(strict_types=1);
 
 /**
- * Fetches exact timestamped H60B native NetCDF-derived grids from the
- * published observation archive. No nearest-time substitution is permitted.
+ * Resolves exact timestamped H60B grids acquired directly by the cPanel worker.
+ * No remote archive fallback or nearest-time substitution is permitted.
  */
 final class H60BNativeGridArchive
 {
-    public static function pathForObservation(string $time, string $cacheRoot, string $token = '', bool $localOnly = false): ?string
+    public static function pathForObservation(string $time, string $cacheRoot): ?string
     {
         $date = DateTimeImmutable::createFromFormat(
             '!Y-m-d\\TH:i:s\\Z',
@@ -28,32 +28,13 @@ final class H60BNativeGridArchive
             return $path;
         }
 
-        // Once local-only mode is enabled, a missing exact-time grid is unavailable;
-        // never silently reintroduce a GitHub runtime dependency.
-        if ($localOnly) {
-            return null;
-        }
-
-        require_once __DIR__ . '/GitHubH60BDataDownloader.php';
-        $download = GitHubH60BDataDownloader::download('observations/' . $filename, $token);
-
-        if (!is_string($download) || strlen($download) <= 20 ||
-            substr($download, 0, 2) !== "\x1f\x8b") {
-            return null;
-        }
-
-        $temporary = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
-        if (file_put_contents($temporary, $download, LOCK_EX) !== strlen($download) ||
-            !@rename($temporary, $path)) {
-            @unlink($temporary);
-            return null;
-        }
-
-        return self::matchesObservation($path, $date->getTimestamp()) ? $path : null;
+        // H60B acquisition and decoding happen directly on the cPanel host.
+        // A missing exact-time observation remains unavailable; never fetch it from GitHub.
+        return null;
     }
 
     /**
-     * Keep the local exact-time grid cache bounded. The publisher archive
+     * Keep the local exact-time grid cache bounded. The cPanel worker
      * retains the newest observations; this mirrors that rolling retention
      * without deleting any grid needed during the current prefetch run.
      */
