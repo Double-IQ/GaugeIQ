@@ -6,6 +6,29 @@ header('X-Robots-Tag: noindex, nofollow, noarchive');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: no-referrer');
 header("Content-Security-Policy: default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
+
+$gaugeRoot = dirname(__DIR__);
+$stateFile = $gaugeRoot.'/storage/locks/hsaf-ftp-diagnostic-state.json';
+$logFile = $gaugeRoot.'/storage/logs/hsaf-ftp-diagnostic.log';
+$diagnosticState = is_file($stateFile) ? json_decode((string)@file_get_contents($stateFile), true) : null;
+if (!is_array($diagnosticState)) $diagnosticState = ['status'=>'idle'];
+$diagnosticStatus = (string)($diagnosticState['status'] ?? 'idle');
+$diagnosticOutput = is_file($logFile) ? (string)@file_get_contents($logFile) : '';
+if (strlen($diagnosticOutput) > 12000) $diagnosticOutput = substr($diagnosticOutput, -12000);
+$statusLabels = [
+    'idle' => 'READY TO TEST',
+    'starting' => 'DIAGNOSTIC STARTING',
+    'running' => 'DIAGNOSTIC RUNNING',
+    'success' => 'CONNECTION SUCCESSFUL',
+    'failed' => 'CONNECTION FAILED'
+];
+$statusDetails = [
+    'idle' => 'Start a server-side test of H-SAF authentication and the H60B directory listing.',
+    'starting' => 'The server has accepted the test and is starting the diagnostic runner.',
+    'running' => 'The server is testing the H-SAF account and checking the H60B directory.',
+    'success' => 'The H-SAF account authenticated and the H60B directory was listed.',
+    'failed' => 'The server test finished with an error. The output below identifies the failure.'
+];
 ?>
 <!doctype html>
 <html lang="en"><head>
@@ -23,10 +46,10 @@ button:disabled{opacity:.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;backg
 </style></head><body><main>
 <small>GAUGEIQ · LIVE SERVER TEST</small><h1>H-SAF FTP connectivity</h1>
 <section>
-<div id="state"><?php echo isset($_GET['started']) ? 'DIAGNOSTIC STARTED — CHECKING SERVER…' : 'CHECKING DIAGNOSTIC STATUS…'; ?></div>
-<p id="detail">The test runs on the GaugeIQ server. You can leave this page open while it works.</p>
+<div id="state" class="<?php echo $diagnosticStatus === 'success' ? 'success' : ($diagnosticStatus === 'failed' ? 'failed' : ''); ?>"><?php echo htmlspecialchars($statusLabels[$diagnosticStatus] ?? 'STATUS UNKNOWN', ENT_QUOTES, 'UTF-8'); ?></div>
+<p id="detail"><?php echo htmlspecialchars($statusDetails[$diagnosticStatus] ?? 'The diagnostic status is not recognised.', ENT_QUOTES, 'UTF-8'); ?></p>
 <form id="run-form" method="post" action="api/hsaf-ftp-test-start.php"><button id="run" type="submit">Run FTP test</button></form>
-<pre id="output">Waiting for diagnostic output…</pre>
+<pre id="output"><?php echo htmlspecialchars($diagnosticOutput !== '' ? $diagnosticOutput : 'No diagnostic output recorded yet.', ENT_QUOTES, 'UTF-8'); ?></pre>
 <p class="meta">Tests authenticated FTP access and H60B directory listing only. Credentials are never displayed. Results are saved in GaugeIQ System logs.</p>
 </section></main>
 <script>
