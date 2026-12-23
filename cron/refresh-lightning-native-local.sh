@@ -51,6 +51,14 @@ finish() {
 }
 trap finish EXIT
 
+handle_worker_error() {
+  local status="$1" line="$2"
+  LAST_ERROR="MTG-LI stage $STEP failed at worker line $line (exit code $status). See the parent cPanel cron log for the command's stderr."
+  echo "$LAST_ERROR" >&2
+  exit "$status"
+}
+trap 'handle_worker_error "$?" "$LINENO"' ERR
+
 fail() {
   LAST_ERROR="$*"
   echo "MTG-LI native refresh failed: $LAST_ERROR" >&2
