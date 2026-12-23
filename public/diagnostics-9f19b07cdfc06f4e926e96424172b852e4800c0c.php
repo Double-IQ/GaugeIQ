@@ -89,7 +89,7 @@ if (is_file($lightningStatusPath) && !is_link($lightningStatusPath)) {
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta http-equiv="refresh" content="30">
 <title>GaugeIQ · Private Worker Diagnostics</title>
 <style>
 :root{color-scheme:dark;--bg:#07131d;--panel:#0d1d2a;--border:#203849;--text:#e5eef5;--muted:#91a8b8;--good:#45d6a0}
@@ -134,6 +134,6 @@ footer{color:var(--muted);font-size:11px;margin-top:24px}
 <?php endforeach; ?>
 <footer>Automatic refresh every 30 seconds · Sensitive credentials are not displayed · Read-only</footer>
 </main>
-<script>setTimeout(()=>location.reload(),30000)</script>
+
 </body>
 </html>
