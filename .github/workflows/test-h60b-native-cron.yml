@@ -1,0 +1,31 @@
+name: H-SAF native FTP worker tests
+
+on:
+  pull_request:
+    paths:
+      - "cron/refresh-h60b-native-local.sh"
+      - "tools/observed-feeds/test-h60b-native-cron.sh"
+      - ".github/workflows/test-h60b-native-cron.yml"
+  push:
+    branches: [main]
+    paths:
+      - "cron/refresh-h60b-native-local.sh"
+      - "tools/observed-feeds/test-h60b-native-cron.sh"
+      - ".github/workflows/test-h60b-native-cron.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  h60b-worker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run isolated H-SAF FTP worker tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash -n cron/refresh-h60b-native-local.sh
+          bash -n tools/observed-feeds/test-h60b-native-cron.sh
+          bash tools/observed-feeds/test-h60b-native-cron.sh
