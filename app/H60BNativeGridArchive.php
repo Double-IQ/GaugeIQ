@@ -29,7 +29,7 @@ final class H60BNativeGridArchive
         }
 
         // H60B acquisition and decoding happen directly on the cPanel host.
-        // A missing exact-time observation remains unavailable; never fetch it from GitHub.
+        // A missing exact-time observation remains unavailable; never fetch it remotely.
         return null;
     }
 
