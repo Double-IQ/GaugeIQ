@@ -79,7 +79,21 @@ static int time_origin(const char*u,double*out){
  *out=(double)timegm(&t)+(sec-(int)sec);return 1;
 }
 static void iso(double e,char out[32]){time_t s=(time_t)floor(e);long long us=llround((e-floor(e))*1000000.0);if(us>=1000000){s++;us-=1000000;}int ms=(int)(us/1000);struct tm t;if(!gmtime_r(&s,&t)||!strftime(out,24,"%Y-%m-%dT%H:%M:%S",&t)){out[0]=0;return;}size_t n=strlen(out);snprintf(out+n,32-n,".%03dZ",ms);}
-static void coverage(int id,const char*n,char*dst){char b[64],v[32];if(!text_attr(id,NC_GLOBAL,n,b,sizeof b)||strlen(b)!=14)return;struct tm t={0};if(sscanf(b,"%4d%2d%2d%2d%2d%2d",&t.tm_year,&t.tm_mon,&t.tm_mday,&t.tm_hour,&t.tm_min,&t.tm_sec)!=6)return;t.tm_year-=1900;t.tm_mon--;time_t x=timegm(&t);struct tm z;if(!gmtime_r(&x,&z)||!strftime(v,sizeof v,"%Y-%m-%dT%H:%M:%SZ",&z))return;if(!*dst||(strcmp(n,"time_coverage_start")==0?strcmp(v,dst)<0:strcmp(v,dst)>0))strcpy(dst,v);}
+static int parse_coverage_time(const char *raw, char out[32]) {
+ struct tm t={0}; char *end=NULL;
+ if(strlen(raw)==14) {
+  int y,mo,d,h,mi,s,n=0;
+  if(sscanf(raw,"%4d%2d%2d%2d%2d%2d%n",&y,&mo,&d,&h,&mi,&s,&n)!=6||n!=14)return 0;
+  t.tm_year=y-1900;t.tm_mon=mo-1;t.tm_mday=d;t.tm_hour=h;t.tm_min=mi;t.tm_sec=s;
+ } else {
+  end=strptime(raw,"%Y-%m-%dT%H:%M:%SZ",&t);
+  if(!end||*end!=0)return 0;
+ }
+ time_t stamp=timegm(&t);struct tm check;
+ if(!gmtime_r(&stamp,&check)||check.tm_year!=t.tm_year||check.tm_mon!=t.tm_mon||check.tm_mday!=t.tm_mday||check.tm_hour!=t.tm_hour||check.tm_min!=t.tm_min||check.tm_sec!=t.tm_sec)return 0;
+ return strftime(out,32,"%Y-%m-%dT%H:%M:%SZ",&check)>0;
+}
+static void coverage(int id,const char*n,char*dst){char b[64],v[32];if(!text_attr(id,NC_GLOBAL,n,b,sizeof b)||!parse_coverage_time(b,v))return;if(!*dst||(strcmp(n,"time_coverage_start")==0?strcmp(v,dst)<0:strcmp(v,dst)>0))strcpy(dst,v);}
 static int cmp(const void*a,const void*b){const Flash*x=a,*y=b;if(x->epoch<y->epoch)return 1;if(x->epoch>y->epoch)return -1;return x->order<y->order?-1:x->order>y->order?1:0;}
 static int add(Flash f){for(size_t i=0;i<used;i++)if(!strcmp(items[i].key,f.key)){free(f.id);free(f.key);free(f.time);return 1;}if(used>=MAX_FLASHES)return 0;if(used==capacity){size_t c=capacity?capacity*2:1024;Flash*p=realloc(items,c*sizeof *p);if(!p)return 0;items=p;capacity=c;}f.order=used;items[used++]=f;return 1;}
 static int flash_id(int id,int var,size_t i,char*out,size_t cap){nc_type t;if(nc_inq_vartype(id,var,&t)!=NC_NOERR)return 0;size_t ix[1]={i};if(t==NC_UINT64){unsigned long long v;if(nc_get_var1_ulonglong(id,var,ix,&v)!=NC_NOERR)return 0;snprintf(out,cap,"%llu",v);}else if(t==NC_INT64){long long v;if(nc_get_var1_longlong(id,var,ix,&v)!=NC_NOERR)return 0;snprintf(out,cap,"%lld",v);}else{double v;if(nc_get_var1_double(id,var,ix,&v)!=NC_NOERR||!isfinite(v))return 0;snprintf(out,cap,"%.0f",v);}return 1;}
