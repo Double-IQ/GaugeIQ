@@ -9,6 +9,14 @@ if (!is_array($state)) { echo json_encode(['status' => 'idle']); exit; }
 $progress = is_array($state['progress'] ?? null) ? $state['progress'] : [];
 $rawDiagnostics = is_array($state['diagnostics'] ?? null) ? $state['diagnostics'] : [];
 $diagnostics = [];
+$workerEntry = $rawDiagnostics['h60b_worker'] ?? null;
+$workerStatus = is_array($workerEntry) ? (string)($workerEntry['status'] ?? '') : '';
+if (in_array($workerStatus, ['ready', 'error', 'skipped'], true)) {
+    $diagnostics['h60b_worker'] = [
+        'status' => $workerStatus,
+        'updated_at' => substr((string)($workerEntry['updated_at'] ?? ''), 0, 40),
+    ];
+}
 foreach ([1, 2] as $locationId) {
     $entry = $rawDiagnostics['h60b_location_' . $locationId] ?? null;
     if (!is_array($entry)) {
