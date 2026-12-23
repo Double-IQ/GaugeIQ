@@ -158,13 +158,9 @@ REMOTE_DIR="${HSAF_FTP_REMOTE_DIR:-}"
 if [[ -n "$REMOTE_DIR" ]]; then
   CANDIDATES=("$REMOTE_DIR")
 else
+  # H-SAF's H60B manual specifies the legacy H60 repository path.
   CANDIDATES=(
-    "/products/h60B/h60_cur_mon_data"
-    "/products/h60B/h60B_cur_mon_data"
     "/products/h60/h60_cur_mon_data"
-    "/h60B/h60_cur_mon_data"
-    "/h60B/h60B_cur_mon_data"
-    "/h60/h60_cur_mon_data"
   )
 fi
 
@@ -206,7 +202,7 @@ for frame_time in "${FRAME_TIMES[@]}"; do
   stamp="${frame_time:0:4}${frame_time:5:2}${frame_time:8:2}T${frame_time:11:2}${frame_time:14:2}Z"
   date_part="${stamp:0:8}"
   hour_part="${stamp:9:4}"
-  product="$(grep -E "^h60_\${date_part}_\${hour_part}_fdk\.nc\.gz$" "$LISTING" | LC_ALL=C sort | head -n 1 || true)"
+  product="$(grep -E "^h60_${date_part}_${hour_part}_fdk\.nc\.gz$" "$LISTING" | LC_ALL=C sort | head -n 1 || true)"
   if [[ -z "$product" ]]; then
     missing=$((missing + 1))
     echo "H60B exact frame unavailable: $stamp (no matching native product)."
