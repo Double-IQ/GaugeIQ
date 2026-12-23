@@ -139,8 +139,8 @@ IFS=',' read -r -a FRAME_TIMES <<< "${GAUGEIQ_OBSERVATION_FRAME_TIMES:-}"
 [[ "${#FRAME_TIMES[@]}" -eq 4 ]] || fail "four exact GAUGEIQ_OBSERVATION_FRAME_TIMES are required."
 declare -A TARGET_STAMPS=()
 for frame_time in "${FRAME_TIMES[@]}"; do
-  [[ "$frame_time" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:00:00Z$ ]] || fail "invalid hourly observation timestamp: $frame_time"
-  TARGET_STAMPS["${frame_time:0:4}${frame_time:5:2}${frame_time:8:2}T${frame_time:11:2}00Z"]=1
+  [[ "$frame_time" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:00Z$ ]] || fail "invalid observation timestamp (expected UTC minute boundary): $frame_time"
+  TARGET_STAMPS["${frame_time:0:4}${frame_time:5:2}${frame_time:8:2}T${frame_time:11:2}${frame_time:14:2}Z"]=1
 done
 
 VALIDATOR="$ROOT/tools/h60b-inspect/validate_native_grid.php"
@@ -150,7 +150,7 @@ published=0
 missing=0
 failed=0
 for frame_time in "${FRAME_TIMES[@]}"; do
-  stamp="${frame_time:0:4}${frame_time:5:2}${frame_time:8:2}T${frame_time:11:2}00Z"
+  stamp="${frame_time:0:4}${frame_time:5:2}${frame_time:8:2}T${frame_time:11:2}${frame_time:14:2}Z"
   date_part="${stamp:0:8}"
   hour_part="${stamp:9:4}"
   product="$(grep -E "_${date_part}_${hour_part}_" "$LISTING" | LC_ALL=C sort | head -n 1 || true)"

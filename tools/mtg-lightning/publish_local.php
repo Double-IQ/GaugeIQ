@@ -37,8 +37,8 @@ $parseUtc = static function (mixed $value, bool $milliseconds = false): ?DateTim
     if (!is_string($value)) {
         return null;
     }
-    $fraction = $milliseconds ? '(?:\\.[0-9]{1,6})?' : '';
-    if (preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}' . $fraction . 'Z$/D', $value) !== 1) {
+    $fraction = $milliseconds ? '(?:\.[0-9]{1,6})?' : '';
+    if (preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}' . $fraction . 'Z$/D', $value) !== 1) {
         return null;
     }
     try {
