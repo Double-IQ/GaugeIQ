@@ -234,16 +234,26 @@ for frame_time in "${FRAME_TIMES[@]}"; do
   download="$WORK/$product"
   DOWNLOAD_ERROR="$WORK/ftp-download-error.log"
   DOWNLOAD_URL="ftp://$HOST$FOUND/$product"
-  if ! curl --silent --show-error --fail --ftp-pasv --connect-timeout 20 --max-time 180 --retry 2 --retry-delay 5 \
+  if curl --silent --show-error --fail --ftp-pasv --connect-timeout 20 --max-time 180 --retry 2 --retry-delay 5 \
       --netrc-file "$NETRC" "$DOWNLOAD_URL" -o "$download" 2>"$DOWNLOAD_ERROR"; then
+    :
+  else
     status=$?
-    # A failed curl command inside ! has inverted status; recover the real code
-    # with an explicit retry so diagnostics retain the server's exact response.
-    if [[ "$status" -eq 0 ]]; then status=1; fi
-    ftp_failure "$status" "product download" "$FOUND/$product" "$DOWNLOAD_ERROR"
-    failed=$((failed + 1))
-    echo "H60B exact frame download failed: $stamp; continuing with the remaining scheduled frames." >&2
-    continue
+    if [[ "$status" -eq 9 ]]; then
+      echo "H60B FTP download CWD was denied for $FOUND/$product; retrying once with --ftp-method nocwd."
+      if curl --silent --show-error --fail --ftp-pasv --ftp-method nocwd --connect-timeout 20 --max-time 180 --retry 1 --retry-delay 5 \
+          --netrc-file "$NETRC" "$DOWNLOAD_URL" -o "$download" 2>"$DOWNLOAD_ERROR"; then
+        status=0
+      else
+        status=$?
+      fi
+    fi
+    if [[ "$status" -ne 0 ]]; then
+      ftp_failure "$status" "product download" "$FOUND/$product" "$DOWNLOAD_ERROR"
+      failed=$((failed + 1))
+      echo "H60B exact frame download failed: $stamp; continuing with the remaining scheduled frames." >&2
+      continue
+    fi
   fi
   if [[ ! -s "$download" ]]; then
     failed=$((failed + 1))
