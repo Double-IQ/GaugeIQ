@@ -124,8 +124,14 @@ try {
                 }
             }
 
-            // Never let one product overwrite another product's same-named
-            // ancillary file when all nine product ZIPs share one output dir.
+            // Every EUMETSAT product ZIP carries its own root manifest.xml.
+            // It is catalogue metadata, not decoder input; omit it rather than
+            // treating the expected repetition across products as a collision.
+            if (strcasecmp($normalized, 'manifest.xml') === 0) {
+                continue;
+            }
+
+            // Product data paths must remain unique across all downloaded ZIPs.
             if (isset($seenFiles[$normalized]) || file_exists($target)) {
                 throw new RuntimeException('Duplicate archive output path; refusing to overwrite an earlier product.');
             }
