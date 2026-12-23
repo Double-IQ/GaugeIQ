@@ -152,7 +152,7 @@ list_remote_dir() {
   ftp_failure "$status" "directory listing" "$directory" "$error_file"
   return "$status"
 }
-has_h60b_products() { grep -E '^h60_[0-9]{8}_[0-9]{4}_fdk\.nc\.gz
+has_h60b_products() { grep -E '^h60_[0-9]{8}_[0-9]{4}_fdk\.nc\.gz$' "$1" >/dev/null 2>&1; }
 
 REMOTE_DIR="${HSAF_FTP_REMOTE_DIR:-}"
 if [[ -n "$REMOTE_DIR" ]]; then
@@ -174,41 +174,6 @@ for directory in "${CANDIDATES[@]}"; do
   fi
 done
 
-if [[ -z "$FOUND" && -z "$REMOTE_DIR" ]]; then
-  ROOT_LIST="$WORK/root-list.txt"
-  if list_remote_dir "/" "$ROOT_LIST"; then
-    PARENTS=("/")
-    while IFS= read -r entry; do
-      name="${entry%/}"; name="${name##*/}"
-      case "${name,,}" in products|h60|h60b) PARENTS+=("/$name") ;; esac
-    done < "$ROOT_LIST"
-    for parent in "${PARENTS[@]}"; do
-      PARENT_LIST="$WORK/parent-list.txt"
-      list_remote_dir "$parent" "$PARENT_LIST" || continue
-      while IFS= read -r entry; do
-        child_name="${entry%/}"; child_name="${child_name##*/}"
-        case "${child_name,,}" in
-          h60|h60b)
-            if [[ "$parent" = "/" ]]; then child="/$child_name"; else child="${parent%/}/$child_name"; fi
-            CHILD_LIST="$WORK/child-list.txt"
-            list_remote_dir "$child" "$CHILD_LIST" || continue
-            while IFS= read -r subentry; do
-              subname="${subentry%/}"; subname="${subname##*/}"
-              case "${subname,,}" in
-                h60_cur_mon_data|h60b_cur_mon_data)
-                  candidate="${child%/}/$subname"
-                  if list_remote_dir "$candidate" "$LISTING" && has_h60b_products "$LISTING"; then
-                    FOUND="$candidate"; break 3
-                  fi
-                  ;;
-              esac
-            done < "$CHILD_LIST"
-            ;;
-        esac
-      done < "$PARENT_LIST"
-    done
-  fi
-fi
 [[ -n "$FOUND" ]] || fail "could not discover an H60B current-month directory; set HSAF_FTP_REMOTE_DIR to the registered product path."
 if [[ "${GAUGEIQ_H60B_DIAGNOSTIC_ONLY:-0}" == "1" ]]; then
   product_count="$(grep -E -c '([.]nc[.]gz)$' "$LISTING" || true)"
@@ -238,7 +203,7 @@ for frame_time in "${FRAME_TIMES[@]}"; do
   stamp="${frame_time:0:4}${frame_time:5:2}${frame_time:8:2}T${frame_time:11:2}${frame_time:14:2}Z"
   date_part="${stamp:0:8}"
   hour_part="${stamp:9:4}"
-  product="$(grep -E "^h60_${date_part}_${hour_part}_fdk\\.nc\\.gz$" "$LISTING" | LC_ALL=C sort | head -n 1 || true)"
+  product="$(grep -E "^h60_\${date_part}_\${hour_part}_fdk\.nc\.gz$" "$LISTING" | LC_ALL=C sort | head -n 1 || true)"
   if [[ -z "$product" ]]; then
     missing=$((missing + 1))
     echo "H60B exact frame unavailable: $stamp (no matching native product)."
