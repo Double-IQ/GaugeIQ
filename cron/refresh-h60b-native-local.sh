@@ -158,10 +158,13 @@ REMOTE_DIR="${HSAF_FTP_REMOTE_DIR:-}"
 if [[ -n "$REMOTE_DIR" ]]; then
   CANDIDATES=("$REMOTE_DIR")
 else
-  # H-SAF's H60B manual specifies the legacy H60 repository path and
-  # h60_..._fdk.nc.gz filename convention. Do not probe guessed H60B paths.
   CANDIDATES=(
+    "/products/h60B/h60_cur_mon_data"
+    "/products/h60B/h60B_cur_mon_data"
     "/products/h60/h60_cur_mon_data"
+    "/h60B/h60_cur_mon_data"
+    "/h60B/h60B_cur_mon_data"
+    "/h60/h60_cur_mon_data"
   )
 fi
 
@@ -204,171 +207,6 @@ for frame_time in "${FRAME_TIMES[@]}"; do
   date_part="${stamp:0:8}"
   hour_part="${stamp:9:4}"
   product="$(grep -E "^h60_\${date_part}_\${hour_part}_fdk\.nc\.gz$" "$LISTING" | LC_ALL=C sort | head -n 1 || true)"
-  if [[ -z "$product" ]]; then
-    missing=$((missing + 1))
-    echo "H60B exact frame unavailable: $stamp (no matching native product)."
-    continue
-  fi
-  product="${product##*/}"
-  matched=$((matched + 1))
-  archive="$OUT/$stamp.h60b.gz"
-  if [[ -s "$archive" ]] && "$PHP_BIN" "$VALIDATOR" "$archive" "$product" >/dev/null 2>&1; then
-    published=$((published + 1))
-    echo "H60B exact frame already verified: $stamp"
-    continue
-  fi
-
-  download="$WORK/$product"
-  DOWNLOAD_ERROR="$WORK/ftp-download-error.log"
-  DOWNLOAD_URL="ftp://$HOST$FOUND/$product"
-  if curl --silent --show-error --fail --ftp-pasv --connect-timeout 20 --max-time 180 --retry 2 --retry-delay 5 \
-      --netrc-file "$NETRC" "$DOWNLOAD_URL" -o "$download" 2>"$DOWNLOAD_ERROR"; then
-    :
-  else
-    status=$?
-    if [[ "$status" -eq 9 ]]; then
-      echo "H60B FTP download CWD was denied for $FOUND/$product; retrying once with --ftp-method nocwd."
-      if curl --silent --show-error --fail --ftp-pasv --ftp-method nocwd --connect-timeout 20 --max-time 180 --retry 1 --retry-delay 5 \
-          --netrc-file "$NETRC" "$DOWNLOAD_URL" -o "$download" 2>"$DOWNLOAD_ERROR"; then
-        status=0
-      else
-        status=$?
-      fi
-    fi
-    if [[ "$status" -eq 7 || "$status" -eq 28 ]]; then
-      echo "H60B FTP passive product download failed (curl exit $status); retrying once using active FTP."
-      if curl --silent --show-error --fail --ftp-port - --connect-timeout 20 --max-time 180 --retry 0 \
-          --netrc-file "$NETRC" "$DOWNLOAD_URL" -o "$download" 2>"$DOWNLOAD_ERROR"; then
-        status=0
-        echo "H60B FTP product download succeeded using active FTP: $product"
-      else
-        status=$?
-        echo "H60B FTP active-mode product download also failed (curl exit $status): $product" >&2
-      fi
-    fi
-    if [[ "$status" -ne 0 ]]; then
-      ftp_failure "$status" "product download" "$FOUND/$product" "$DOWNLOAD_ERROR"
-      failed=$((failed + 1))
-      echo "H60B exact frame download failed: $stamp; continuing with the remaining scheduled frames." >&2
-      continue
-    fi
-  fi
-  if [[ ! -s "$download" ]]; then
-    failed=$((failed + 1))
-    echo "H60B exact frame download was empty: $stamp; continuing with the remaining scheduled frames." >&2
-    continue
-  fi
-  if ! "$DECODER" "$download" "$OUT" 0.2; then
-    failed=$((failed + 1))
-    echo "H60B exact frame decode failed: $stamp; continuing with the remaining scheduled frames." >&2
-    continue
-  fi
-  if ! "$PHP_BIN" "$VALIDATOR" "$archive" "$product"; then
-    failed=$((failed + 1))
-    echo "H60B exact frame validation failed: $stamp; continuing with the remaining scheduled frames." >&2
-    continue
-  fi
-  published=$((published + 1))
-done
-
-# Missing products are normal optional-feed gaps. A failed transfer/decode is
-# reported only after all other exact scheduled frames have been attempted.
-echo "H60B exact-frame refresh complete: $published published/verified, $missing missing, $failed failed, four scheduled frames."
-if [[ "$failed" -gt 0 ]]; then
-  exit 1
-fi
-find "$OUT" -maxdepth 1 -type f -name '????????T????Z.h60b.gz' -printf '%f\n' \
-  | LC_ALL=C sort -r | tail -n +21 | while IFS= read -r old; do rm -f -- "$OUT/$old"; done
- "$1" >/dev/null 2>&1; }
-
-REMOTE_DIR="${HSAF_FTP_REMOTE_DIR:-}"
-if [[ -n "$REMOTE_DIR" ]]; then
-  CANDIDATES=("$REMOTE_DIR")
-else
-  CANDIDATES=(
-    "/products/h60B/h60_cur_mon_data"
-    "/products/h60B/h60B_cur_mon_data"
-    "/products/h60/h60_cur_mon_data"
-    "/h60B/h60_cur_mon_data"
-    "/h60B/h60B_cur_mon_data"
-    "/h60/h60_cur_mon_data"
-  )
-fi
-
-LISTING="$WORK/listing.txt"
-FOUND=""
-for directory in "${CANDIDATES[@]}"; do
-  if list_remote_dir "$directory" "$LISTING" && has_h60b_products "$LISTING"; then
-    FOUND="$directory"
-    break
-  fi
-done
-
-if [[ -z "$FOUND" && -z "$REMOTE_DIR" ]]; then
-  ROOT_LIST="$WORK/root-list.txt"
-  if list_remote_dir "/" "$ROOT_LIST"; then
-    PARENTS=("/")
-    while IFS= read -r entry; do
-      name="${entry%/}"; name="${name##*/}"
-      case "${name,,}" in products|h60|h60b) PARENTS+=("/$name") ;; esac
-    done < "$ROOT_LIST"
-    for parent in "${PARENTS[@]}"; do
-      PARENT_LIST="$WORK/parent-list.txt"
-      list_remote_dir "$parent" "$PARENT_LIST" || continue
-      while IFS= read -r entry; do
-        child_name="${entry%/}"; child_name="${child_name##*/}"
-        case "${child_name,,}" in
-          h60|h60b)
-            if [[ "$parent" = "/" ]]; then child="/$child_name"; else child="${parent%/}/$child_name"; fi
-            CHILD_LIST="$WORK/child-list.txt"
-            list_remote_dir "$child" "$CHILD_LIST" || continue
-            while IFS= read -r subentry; do
-              subname="${subentry%/}"; subname="${subname##*/}"
-              case "${subname,,}" in
-                h60_cur_mon_data|h60b_cur_mon_data)
-                  candidate="${child%/}/$subname"
-                  if list_remote_dir "$candidate" "$LISTING" && has_h60b_products "$LISTING"; then
-                    FOUND="$candidate"; break 3
-                  fi
-                  ;;
-              esac
-            done < "$CHILD_LIST"
-            ;;
-        esac
-      done < "$PARENT_LIST"
-    done
-  fi
-fi
-[[ -n "$FOUND" ]] || fail "could not discover an H60B current-month directory; set HSAF_FTP_REMOTE_DIR to the registered product path."
-if [[ "${GAUGEIQ_H60B_DIAGNOSTIC_ONLY:-0}" == "1" ]]; then
-  product_count="$(grep -E -c '([.]nc[.]gz)$' "$LISTING" || true)"
-  echo "H-SAF FTP TEST: SUCCESS — authenticated connection and directory listing completed."
-  echo "Remote directory: $FOUND"
-  echo "H60B NetCDF products listed: $product_count"
-  exit 0
-fi
-
-# The shared scheduler supplies four exact UTC timestamps. Decode only the
-# matching native NetCDF files; never select the newest file as a substitute.
-IFS=',' read -r -a FRAME_TIMES <<< "${GAUGEIQ_OBSERVATION_FRAME_TIMES:-}"
-[[ "${#FRAME_TIMES[@]}" -eq 4 ]] || fail "four exact GAUGEIQ_OBSERVATION_FRAME_TIMES are required."
-declare -A TARGET_STAMPS=()
-for frame_time in "${FRAME_TIMES[@]}"; do
-  [[ "$frame_time" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:00Z$ ]] || fail "invalid observation timestamp (expected UTC minute boundary): $frame_time"
-  TARGET_STAMPS["${frame_time:0:4}${frame_time:5:2}${frame_time:8:2}T${frame_time:11:2}${frame_time:14:2}Z"]=1
-done
-
-VALIDATOR="$ROOT/tools/h60b-inspect/validate_native_grid.php"
-[[ -f "$VALIDATOR" ]] || fail "H60B archive validator is missing."
-matched=0
-published=0
-missing=0
-failed=0
-for frame_time in "${FRAME_TIMES[@]}"; do
-  stamp="${frame_time:0:4}${frame_time:5:2}${frame_time:8:2}T${frame_time:11:2}${frame_time:14:2}Z"
-  date_part="${stamp:0:8}"
-  hour_part="${stamp:9:4}"
-  product="$(grep -E "_${date_part}_${hour_part}_" "$LISTING" | LC_ALL=C sort | head -n 1 || true)"
   if [[ -z "$product" ]]; then
     missing=$((missing + 1))
     echo "H60B exact frame unavailable: $stamp (no matching native product)."
