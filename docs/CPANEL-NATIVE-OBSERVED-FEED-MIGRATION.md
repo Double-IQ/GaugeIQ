@@ -93,7 +93,7 @@ Rollback must remain independent for H60B and MTG-LI; a problem in one feed must
 1. H60B has no remote fallback. If direct H-SAF acquisition fails, the last valid local cache is retained and missing exact-time rainfall is marked unavailable. MTG-LI may still use its independently configured fallback.
 2. If the local worker itself is failing repeatedly, disable only its corresponding cPanel Cron UI entry. Do not remove the private environment file, EUMDAC authentication state, local cache, or diagnostic output during incident triage.
 3. Confirm the affected public API/prefetch path reports local feed freshness or explicitly marks the missing feed unavailable; never infer dry weather from a missing observation.
-4. Keep the GitHub publisher workflow enabled until the relevant local feed has passed its agreed observation period. If that workflow has already been retired, restore its schedule before relying on GitHub fallback.
+4. Do not restore the retired H60B GitHub publisher or data archive.
 5. Preserve the last local payload and cron logs for diagnosis. Do not delete cache contents as part of rollback; cleanup is a separate, deliberate maintenance action.
 
 A rollback of one feed does not imply rollback of the other. Do not change Satellite View cloud imagery, its existing cron cadence, or unrelated application settings during this procedure.
