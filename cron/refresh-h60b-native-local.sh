@@ -67,9 +67,18 @@ printf 'machine %s login %s password %s\n' "$HOST" "$(netrc_quote "$HSAF_FTP_USE
 chmod 600 "$NETRC"
 
 list_remote_dir() {
-  local directory="$1" destination="$2"
-  curl --silent --show-error --fail --ftp-pasv --retry 2 --retry-delay 3 \
-    --list-only --netrc-file "$NETRC" "ftp://$HOST${directory%/}/" -o "$destination"
+  local directory="$1" destination="$2" error_file="$WORK/ftp-list-error.log" status
+  if curl --silent --show-error --fail --ftp-pasv --retry 2 --retry-delay 3 \
+      --list-only --netrc-file "$NETRC" "ftp://$HOST${directory%/}/" -o "$destination" 2>"$error_file"; then
+    return 0
+  else
+    status=$?
+  fi
+  if grep -Eqi '(^|[^0-9])530([^0-9]|$)|access denied|login denied|authentication failed' "$error_file"; then
+    fail "H-SAF FTP rejected account access (530). Verify the registered H-SAF username/password and product entitlement; changing the remote directory cannot resolve an authentication denial."
+  fi
+  cat "$error_file" >&2
+  return "$status"
 }
 has_h60b_products() { grep -E '\.nc\.gz$' "$1" >/dev/null 2>&1; }
 
@@ -169,8 +178,13 @@ for frame_time in "${FRAME_TIMES[@]}"; do
   fi
 
   download="$WORK/$product"
+  DOWNLOAD_ERROR="$WORK/ftp-download-error.log"
   if ! curl --silent --show-error --fail --ftp-pasv --retry 2 --retry-delay 5 \
-      --netrc-file "$NETRC" "ftp://$HOST$FOUND/$product" -o "$download"; then
+      --netrc-file "$NETRC" "ftp://$HOST$FOUND/$product" -o "$download" 2>"$DOWNLOAD_ERROR"; then
+    if grep -Eqi '(^|[^0-9])530([^0-9]|$)|access denied|login denied|authentication failed' "$DOWNLOAD_ERROR"; then
+      fail "H-SAF FTP rejected account access (530) while downloading a product. Verify the registered H-SAF username/password and product entitlement."
+    fi
+    cat "$DOWNLOAD_ERROR" >&2
     failed=$((failed + 1))
     echo "H60B exact frame download failed: $stamp; continuing with the remaining scheduled frames." >&2
     continue
