@@ -551,20 +551,70 @@ final class GaugeIQUpdater
         error_log('CRITICAL: GaugeIQ updater could not restore the previous public directory. Backup retained at ' . $backup);
     }
 
+    /**
+     * Synchronise a staged directory into the live tree without removing the
+     * live directory first. Each file is copied beside its destination and
+     * atomically renamed into place, so PHP requests never see an empty app/
+     * or vendor/ directory during an update. Obsolete entries are removed
+     * only after every replacement entry has been activated.
+     */
     private function replaceDirectory(string $source, string $target): void
     {
-        if (is_dir($target)) {
-            $this->removeTree($target);
-        } elseif (file_exists($target)) {
-            unlink($target);
+        if (is_file($target) || is_link($target)) {
+            @unlink($target);
         }
         $mode = $this->directoryMode($target);
-        if (!mkdir($target, $mode, true) && !is_dir($target)) {
+        if (!is_dir($target) && !mkdir($target, $mode, true) && !is_dir($target)) {
             throw new RuntimeException('Unable to create an application directory.');
         }
         @chmod($target, $mode);
-        foreach (array_diff(scandir($source) ?: [], ['.', '..']) as $entry) {
-            $this->replacePath($source . '/' . $entry, $target . '/' . $entry);
+
+        $sourceEntries = array_diff(scandir($source) ?: [], ['.', '..']);
+        $targetEntries = array_diff(scandir($target) ?: [], ['.', '..']);
+
+        foreach ($sourceEntries as $entry) {
+            $sourcePath = $source . '/' . $entry;
+            $targetPath = $target . '/' . $entry;
+
+            if (is_dir($sourcePath) && !is_link($sourcePath)) {
+                if (is_file($targetPath) || is_link($targetPath)) {
+                    @unlink($targetPath);
+                }
+                $this->replaceDirectory($sourcePath, $targetPath);
+                continue;
+            }
+
+            if (is_dir($targetPath) && !is_link($targetPath)) {
+                $this->removeTree($targetPath);
+            }
+            $temporary = dirname($targetPath) . '/.gaugeiq-update-tmp-' . getmypid() . '-' . bin2hex(random_bytes(4));
+            if (!@copy($sourcePath, $temporary)) {
+                @unlink($temporary);
+                throw new RuntimeException('Unable to stage an application release file.');
+            }
+
+            $fileMode = str_ends_with(
+                $targetPath,
+                '/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning'
+            ) ? 0750 : $this->fileMode($targetPath);
+            if (!@chmod($temporary, $fileMode) ||
+                ($fileMode === 0750 && !is_executable($temporary)) ||
+                !@rename($temporary, $targetPath)) {
+                @unlink($temporary);
+                throw new RuntimeException('Unable to activate an application release file.');
+            }
+        }
+
+        foreach ($targetEntries as $entry) {
+            if (in_array($entry, $sourceEntries, true)) {
+                continue;
+            }
+            $obsolete = $target . '/' . $entry;
+            if (is_dir($obsolete) && !is_link($obsolete)) {
+                $this->removeTree($obsolete);
+            } else {
+                @unlink($obsolete);
+            }
         }
     }
 
@@ -581,22 +631,26 @@ final class GaugeIQUpdater
             $this->replaceDirectory($source, $target);
             return;
         }
-        if (file_exists($target)) {
-            unlink($target);
+        if (is_dir($target) && !is_link($target)) {
+            $this->removeTree($target);
         }
-        if (!copy($source, $target)) {
-            throw new RuntimeException('Unable to install a release file.');
+        $temporary = $parent . '/.gaugeiq-update-tmp-' . getmypid() . '-' . bin2hex(random_bytes(4));
+        if (!@copy($source, $temporary)) {
+            @unlink($temporary);
+            throw new RuntimeException('Unable to stage a release file.');
         }
 
-        // Application files normally use the restrictive 0640 mode, but the
-        // native MTG decoder must retain its executable bit after the staged
-        // tree is copied into the live installation.
+        // Prepare the complete replacement beside the live file, then rename
+        // it over the destination. Never unlink a live PHP entry point first.
         $mode = str_ends_with(
             $target,
             '/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning'
         ) ? 0750 : $this->fileMode($target);
-        if (!@chmod($target, $mode) || ($mode === 0750 && !is_executable($target))) {
-            throw new RuntimeException('Unable to apply the required permissions to a release file.');
+        if (!@chmod($temporary, $mode) ||
+            ($mode === 0750 && !is_executable($temporary)) ||
+            !@rename($temporary, $target)) {
+            @unlink($temporary);
+            throw new RuntimeException('Unable to activate a release file.');
         }
     }
 
