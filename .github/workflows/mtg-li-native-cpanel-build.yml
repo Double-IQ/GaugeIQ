@@ -8,6 +8,7 @@ on:
       - feature/native-mtg-li-decoder
       - feature/vendor-native-mtg-li-runtime
       - fix/lightning-precipitation-layer-publication
+      - fix/observed-lightning-iso-coverage-and-precip-diagnostics
     paths:
       - "tools/mtg-lightning/decode_lightning.c"
       - ".github/workflows/mtg-li-native-cpanel-build.yml"
