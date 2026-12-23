@@ -1655,7 +1655,7 @@ async function loadWeatherChange() {
                 ? ' Recent hourly model estimates were included, but the available signals are still insufficient.'
                 : '');
             reasonsElement.replaceChildren(summaryElement);
-            reasonsElement.insertAdjacentHTML('beforeend', '<div class="weather-change-reason"><span>GaugeIQ needs at least three observations spanning one hour and at least five of nine valid signals. ' + result.coverage + '/9 signals are available in this window.</span></div>');
+            reasonsElement.insertAdjacentHTML('beforeend', '<div class="weather-change-reason"><span>GaugeIQ needs at least three observations spanning one hour and at least five of eight valid signals. ' + result.coverage + '/8 signals are available in this window.</span></div>');
             document.getElementById('weatherChangeTrack')?.setAttribute('aria-valuenow', '0');
             document.getElementById('weatherChangeFill')?.style.setProperty('width', '0%');
         } else {
