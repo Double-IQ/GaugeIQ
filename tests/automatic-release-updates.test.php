@@ -26,16 +26,23 @@ assertAutomaticUpdates(AutomaticReleaseUpdates::enabled($pdo), 'Enabled setting 
 
 echo "Automatic release update setting tests passed.\n";
 
-// Updates must never create application or database backup copies.
+// Never create application/database backups. A temporary public-directory
+// rollback copy is permitted only during activation and must be deleted after
+// the new release passes its health check.
 $updaterSource = (string)file_get_contents(__DIR__ . '/../app/GaugeIQUpdater.php');
 assertAutomaticUpdates(
-    !str_contains($updaterSource, 'backup-') &&
     !str_contains($updaterSource, 'backupApplication') &&
     !str_contains($updaterSource, 'backupDatabase') &&
     !str_contains($updaterSource, 'restoreApplication') &&
     !str_contains($updaterSource, 'restoreDatabase') &&
     !str_contains($updaterSource, 'copyTree'),
     'The release updater must not create, restore, or copy application/database backups.'
+);
+assertAutomaticUpdates(
+    str_contains($updaterSource, ".gaugeiq-public-backup-") &&
+    str_contains($updaterSource, 'discardPublicBackup') &&
+    str_contains($updaterSource, 'restorePublicBackup'),
+    'The updater must retain a temporary public rollback directory and clean it up or restore it.'
 );
 assertAutomaticUpdates(
     str_contains($updaterSource, "\$preserve = ['config/local.php', 'config/installed.lock', 'storage']"),
