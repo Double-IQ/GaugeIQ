@@ -255,6 +255,7 @@ final class GaugeIQUpdater
         $stage = $this->storage . '/stage';
         $zipPath = $this->storage . '/GaugeIQ-' . $version . '.zip';
         $checksumPath = $zipPath . '.sha256';
+        $applicationHealthy = false;
         try {
         $this->download($packageUrl, $zipPath);
         $this->download($checksumUrl, $checksumPath);
@@ -337,12 +338,18 @@ final class GaugeIQUpdater
         $this->swapApplication($stage);
         $this->runDatabaseMigration();
         $this->healthCheck($version);
+        // Once the new application passes its health check, never roll it back
+        // merely because removal of an obsolete backup encounters permissions errors.
+        $applicationHealthy = true;
         $this->invalidateOpcache();
         $this->discardPublicBackup();
+        $this->cleanupAbandonedPublicBackups();
 
         return ['version' => $version];
         } finally {
-            $this->restorePublicBackup();
+            if (!$applicationHealthy) {
+                $this->restorePublicBackup();
+            }
             $this->removeTree($stage);
             @unlink($zipPath);
             @unlink($checksumPath);
@@ -465,18 +472,26 @@ final class GaugeIQUpdater
             throw new RuntimeException('The temporary public update backup path already exists.');
         }
 
-        if (file_exists($target) && !@rename($target, $backup)) {
-            throw new RuntimeException('Unable to move the current public directory into the temporary update backup.');
+        if (file_exists($target)) {
+            if (!@rename($target, $backup)) {
+                throw new RuntimeException('Unable to move the current public directory into the temporary update backup.');
+            }
+            // Record it immediately so the finally handler can restore it even
+            // if activation of the staged public tree fails.
+            $this->publicBackupPath = $backup;
         }
 
         if (!@rename($source, $target)) {
             if (is_dir($backup) && !@rename($backup, $target)) {
                 throw new RuntimeException('The new public directory could not be activated and the previous public directory could not be restored. Backup retained at ' . $backup);
             }
+            $this->publicBackupPath = null;
             throw new RuntimeException('Unable to activate the staged public directory; the previous public directory was restored.');
         }
 
-        $this->publicBackupPath = is_dir($backup) ? $backup : null;
+        if (!is_dir($backup)) {
+            $this->publicBackupPath = null;
+        }
     }
 
     /** Delete the temporary public backup only after the updated app is healthy. */
@@ -486,11 +501,37 @@ final class GaugeIQUpdater
             return;
         }
         $backup = $this->publicBackupPath;
-        $this->removeTree($backup);
-        if (file_exists($backup)) {
-            throw new RuntimeException('The update passed its health check, but its temporary public backup could not be deleted.');
+        if (!$this->removeTree($backup)) {
+            error_log('GaugeIQ updater: could not completely delete temporary public backup; retained for later cleanup: ' . $backup);
+            return;
         }
         $this->publicBackupPath = null;
+    }
+
+    /**
+     * Retry cleanup of abandoned updater backups only after the currently
+     * installed application has passed its health check.
+     */
+    private function cleanupAbandonedPublicBackups(): void
+    {
+        $pattern = $this->root . '/.gaugeiq-public-backup-*';
+        $backups = glob($pattern, GLOB_NOSORT);
+        if (!is_array($backups)) {
+            error_log('GaugeIQ updater: unable to enumerate abandoned public backups.');
+            return;
+        }
+
+        foreach ($backups as $backup) {
+            if (basename($backup) === '.' || basename($backup) === '..' ||
+                !preg_match('/^\\.gaugeiq-public-backup-[A-Za-z0-9-]+$/', basename($backup))) {
+                continue;
+            }
+            if (!$this->removeTree($backup)) {
+                error_log('GaugeIQ updater: abandoned public backup still cannot be deleted: ' . $backup);
+            } elseif ($this->publicBackupPath === $backup) {
+                $this->publicBackupPath = null;
+            }
+        }
     }
 
     /** Restore the previous public tree if any update step fails before cleanup. */
@@ -847,15 +888,32 @@ final class GaugeIQUpdater
         }
     }
 
-    private function removeTree(string $path): void
+    /** Remove a file tree and report any failure instead of silently ignoring it. */
+    private function removeTree(string $path): bool
     {
+        if (is_link($path) || is_file($path)) {
+            return @unlink($path) && !file_exists($path) && !is_link($path);
+        }
         if (!is_dir($path)) {
-            return;
+            return !file_exists($path) && !is_link($path);
         }
-        foreach (array_diff(scandir($path) ?: [], ['.', '..']) as $entry) {
+
+        $entries = @scandir($path);
+        if (!is_array($entries)) {
+            return false;
+        }
+
+        $removed = true;
+        foreach (array_diff($entries, ['.', '..']) as $entry) {
             $item = $path . '/' . $entry;
-            is_dir($item) && !is_link($item) ? $this->removeTree($item) : @unlink($item);
+            if (!$this->removeTree($item)) {
+                $removed = false;
+            }
         }
-        @rmdir($path);
+
+        if (!@rmdir($path) && is_dir($path)) {
+            $removed = false;
+        }
+        return $removed && !file_exists($path) && !is_link($path);
     }
 }
