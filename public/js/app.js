@@ -1007,7 +1007,6 @@ function weatherFormula(key, fallback) {
 const WEATHER_CHANGE_WEIGHTS = {
     pressure: weatherFormula('stability_weight_pressure', 2),
     temperature: weatherFormula('stability_weight_temperature', 1),
-    humidity: weatherFormula('stability_weight_humidity', 1),
     windSpeed: weatherFormula('stability_weight_wind_speed', 2),
     windDirection: weatherFormula('stability_weight_wind_direction', 1),
     dewPointSpread: weatherFormula('stability_weight_dew_point_spread', 1),
@@ -1053,7 +1052,6 @@ function weatherReadingsWindow(readings) {
         temperature: 'temperature_c',
         dewPoint: 'dew_point_c',
         pressure: 'pressure_hpa',
-        humidity: 'humidity_percent',
         wind: 'wind_speed_kmh',
         direction: 'wind_direction_degrees',
         rain: 'rainfall_mm',
@@ -1127,7 +1125,6 @@ function weatherGradientScore(valid) {
 
     const definitions = [
         ['temperature', 'Temperature', 'temperature', 1, 3, '°C', 1],
-        ['humidity', 'Humidity', 'humidity', 4, 12, '%', 0],
         ['windSpeed', 'Wind speed', 'wind', 8, 20, ' km/h', 1],
         ['rainfall', 'Rainfall', 'rain', 0.2, 2, ' mm', 2],
         ['cloudCover', 'Cloud cover', 'cloud', 15, 50, '%', 0]
@@ -1136,7 +1133,7 @@ function weatherGradientScore(valid) {
         const item = movement(field);
         if (!item) return;
         const configKey = {
-            temperature: 'temperature', humidity: 'humidity', wind: 'wind_speed',
+            temperature: 'temperature', wind: 'wind_speed',
             rain: 'rainfall', cloud: 'cloud_cover'
         }[field];
         add(key, label, item.scaled,
