@@ -30,13 +30,27 @@ try {
     if ($zip->open($validZip, ZipArchive::CREATE) !== true) {
         throw new RuntimeException('Could not create valid ZIP fixture.');
     }
-    $zip->addFromString('BODY/chunk-BODY.nc', 'netcdf-fixture');
+    $zip->addFromString('manifest.xml', '<product>first</product>');
+    $zip->addFromString('BODY/chunk-BODY-1.nc', 'netcdf-fixture-1');
     $zip->addFromString('TRAIL/summary.nc', 'summary-fixture');
     $zip->close();
 
+    // EUMETSAT supplies one root manifest.xml per product archive. These
+    // metadata files may repeat; both products' unique BODY chunks must extract.
+    $secondZip = new ZipArchive();
+    if ($secondZip->open($downloads . '/second.zip', ZipArchive::CREATE) !== true) {
+        throw new RuntimeException('Could not create second product ZIP fixture.');
+    }
+    $secondZip->addFromString('manifest.xml', '<product>second</product>');
+    $secondZip->addFromString('BODY/chunk-BODY-2.nc', 'netcdf-fixture-2');
+    $secondZip->close();
+
     [$status, $output] = runPhpScript($extractor, [$downloads, $extracted]);
-    if ($status !== 0 || !is_file($extracted . '/BODY/chunk-BODY.nc')) {
-        throw new RuntimeException("Valid product archive extraction failed: $output");
+    if ($status !== 0 ||
+        !is_file($extracted . '/BODY/chunk-BODY-1.nc') ||
+        !is_file($extracted . '/BODY/chunk-BODY-2.nc') ||
+        is_file($extracted . '/manifest.xml')) {
+        throw new RuntimeException("Multi-product extraction with repeated manifests failed: $output");
     }
 
     $unsafeDownloads = $temp . '/unsafe-downloads';
