@@ -606,6 +606,19 @@ final class GaugeIQUpdater
 
 
 
+    /**
+     * Clear stale PHP bytecode after the release files have been replaced.
+     */
+    private function invalidateOpcache(): void
+    {
+        if (function_exists('opcache_reset')) {
+            @opcache_reset();
+        }
+        if (function_exists('opcache_invalidate')) {
+            @opcache_invalidate($this->root . '/app/Version.php', true);
+        }
+    }
+
     private function cliPhpBinary(): string
     {
         $runningBinary = (string)PHP_BINARY;
