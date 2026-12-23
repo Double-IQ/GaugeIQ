@@ -515,8 +515,9 @@ final class GaugeIQUpdater
         $this->removeTree($backup);
         if (file_exists($backup)) {
             error_log('GaugeIQ updater could not remove the completed public-directory backup: ' . $backup);
-            return;
         }
+        // The update has passed its health check. Never roll it back merely
+        // because best-effort cleanup of the old directory was unsuccessful.
         $this->publicBackupPath = null;
     }
 
