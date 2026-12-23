@@ -348,6 +348,7 @@ final class GaugeIQUpdater
         $this->invalidateOpcache();
         $this->discardPublicBackup();
         $this->cleanupAbandonedPublicBackups();
+        $this->cleanupDownloadedReleasePackages();
 
         return ['version' => $version];
         } finally {
@@ -518,6 +519,29 @@ final class GaugeIQUpdater
      * Retry cleanup of abandoned updater backups only after the currently
      * installed application has passed its health check.
      */
+    /**
+     * Remove only updater-owned release archives and checksum files after the
+     * newly installed application has passed its health check.
+     */
+    private function cleanupDownloadedReleasePackages(): void
+    {
+        $files = glob($this->storage . '/GaugeIQ-*.zip*', GLOB_NOSORT);
+        if (!is_array($files)) {
+            error_log('GaugeIQ updater: unable to enumerate downloaded release packages.');
+            return;
+        }
+
+        foreach ($files as $file) {
+            $name = basename($file);
+            if (!preg_match('/^GaugeIQ-[0-9]+\\.[0-9]+\\.[0-9]+(?:-[A-Za-z0-9.-]+)?\\.zip(?:\\.sha256)?$/', $name)) {
+                continue;
+            }
+            if (!$this->removeTree($file)) {
+                error_log('GaugeIQ updater: downloaded release package could not be deleted: ' . $file);
+            }
+        }
+    }
+
     private function cleanupAbandonedPublicBackups(): void
     {
         $pattern = $this->root . '/.gaugeiq-public-backup-*';
