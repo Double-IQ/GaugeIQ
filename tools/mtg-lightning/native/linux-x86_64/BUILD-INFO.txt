@@ -1,3 +1,3 @@
-Built from commit: e2426a3bc6089c7362e5396a365dbbb47ac13706
+Built from commit: d394a926132691107869ba118b10697d8c2d0329
 Platform: Linux x86_64, glibc 2.28 baseline
 Runtime: native MTG-LI NetCDF decoder with bundled non-glibc libraries
