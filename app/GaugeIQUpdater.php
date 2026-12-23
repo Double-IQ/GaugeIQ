@@ -5,63 +5,11 @@ final class GaugeIQUpdater
 {
     private string $root;
     private string $storage;
-    private string $githubToken = '';
-    /** @var resource|null Held for the full lifetime of an update. */
-    private $updateLockHandle = null;
-    private ?string $publicBackupPath = null;
 
     public function __construct(string $root)
     {
         $this->root = rtrim($root, '/');
         $this->storage = $this->root . '/storage/update';
-
-        // Reuse the configured fine-grained token when available. Contents:read
-        // authenticates release metadata requests; Actions:read/write is used
-        // by the observed-feed scheduler.
-        $configPath = $this->root . '/config/local.php';
-        if (is_file($configPath)) {
-            $config = require $configPath;
-            $this->githubToken = is_array($config)
-                ? trim((string)($config['github_actions']['token'] ?? ''))
-                : '';
-        }
-    }
-
-    private function readReleaseCache(): ?array
-    {
-        $path = $this->storage . '/latest-release.json';
-        if (!is_file($path)) return null;
-        $raw = @file_get_contents($path);
-        if (!is_string($raw)) return null;
-        $cached = json_decode($raw, true);
-        if (!is_array($cached) || !is_numeric($cached['fetched_at'] ?? null) ||
-            !is_array($cached['release'] ?? null)) {
-            return null;
-        }
-        return $cached;
-    }
-
-    private function writeReleaseCache(array $release): void
-    {
-        // GitHub Releases are created before the ZIP and checksum finish uploading.
-        // Never persist that temporary, incomplete state as the latest known release.
-        if (($release['assets_ready'] ?? false) !== true) return;
-        if (!is_dir($this->storage) && !@mkdir($this->storage, 0750, true) && !is_dir($this->storage)) {
-            return;
-        }
-        $path = $this->storage . '/latest-release.json';
-        $temporary = $path . '.tmp.' . getmypid();
-        try {
-            $encoded = json_encode([
-                'fetched_at' => time(),
-                'release' => $release,
-            ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-            if (file_put_contents($temporary, $encoded, LOCK_EX) === false || !rename($temporary, $path)) {
-                @unlink($temporary);
-            }
-        } catch (Throwable) {
-            @unlink($temporary);
-        }
     }
 
 
@@ -69,27 +17,12 @@ final class GaugeIQUpdater
      * Retrieve the latest published stable GitHub Release and its expected assets.
      * Asset names and URLs are derived from the tag, never accepted from the browser.
      */
-    public function latestReleaseInfo(bool $forceRefresh = false): array
+    public function latestReleaseInfo(): array
     {
-        $cached = $this->readReleaseCache();
-        $cacheAge = is_array($cached) ? max(0, time() - (int)$cached['fetched_at']) : PHP_INT_MAX;
-        $cachedReleaseReady = is_array($cached) && ($cached['release']['assets_ready'] ?? false) === true;
-        if (!$forceRefresh && $cachedReleaseReady && $cacheAge <= 300) {
-            return $cached['release'];
-        }
-
         $url = 'https://api.github.com/repos/Double-IQ/GaugeIQ/releases/latest';
         $body = false;
         $status = 0;
         $errors = [];
-        $requestHeaders = [
-            'Accept: application/vnd.github+json',
-            'X-GitHub-Api-Version: 2022-11-28',
-            'User-Agent: GaugeIQ-Updater',
-        ];
-        if ($this->githubToken !== '') {
-            $requestHeaders[] = 'Authorization: Bearer ' . $this->githubToken;
-        }
 
         // Prefer cURL, but do not make it a hard requirement: some shared
         // hosting plans disable the extension while allowing HTTPS streams.
@@ -102,7 +35,10 @@ final class GaugeIQUpdater
                     CURLOPT_CONNECTTIMEOUT => 8,
                     CURLOPT_TIMEOUT => 20,
                     CURLOPT_USERAGENT => 'GaugeIQ-Updater',
-                    CURLOPT_HTTPHEADER => $requestHeaders,
+                    CURLOPT_HTTPHEADER => [
+                        'Accept: application/vnd.github+json',
+                        'X-GitHub-Api-Version: 2022-11-28',
+                    ],
                 ]);
                 $curlBody = curl_exec($ch);
                 $status = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -126,7 +62,9 @@ final class GaugeIQUpdater
                     'method' => 'GET',
                     'timeout' => 20,
                     'ignore_errors' => true,
-                    'header' => implode("\r\n", $requestHeaders) . "\r\n",
+                    'header' => "Accept: application/vnd.github+json\r\n" .
+                        "X-GitHub-Api-Version: 2022-11-28\r\n" .
+                        "User-Agent: GaugeIQ-Updater\r\n",
                 ],
                 'ssl' => [
                     'verify_peer' => true,
@@ -148,14 +86,8 @@ final class GaugeIQUpdater
                     : 'GitHub returned HTTP ' . $status . ' through the HTTPS stream.';
             }
         }
+
         if ($body === false) {
-            // A recent known-good release record keeps the Admin update panel
-            // usable during temporary GitHub API outages. Installation below
-            // always bypasses this fallback and resolves GitHub live.
-            if (!$forceRefresh && $cachedReleaseReady && $cacheAge <= 86400) {
-                error_log('GaugeIQ release check used cached metadata after GitHub request failure: ' . implode(' ', array_unique($errors)));
-                return $cached['release'];
-            }
             throw new RuntimeException(
                 'Unable to check the latest GaugeIQ release. ' . implode(' ', array_unique($errors))
             );
@@ -182,7 +114,9 @@ final class GaugeIQUpdater
         $checksumUrl = null;
 
         foreach ($release['assets'] as $asset) {
-            if (!is_array($asset)) continue;
+            if (!is_array($asset)) {
+                continue;
+            }
             $name = (string)($asset['name'] ?? '');
             $assetUrl = (string)($asset['browser_download_url'] ?? '');
             if ($name === $expectedPackageName && $assetUrl === $expectedBaseUrl . $expectedPackageName) {
@@ -192,7 +126,7 @@ final class GaugeIQUpdater
             }
         }
 
-        $result = [
+        return [
             'latest_version' => $version,
             'release_tag' => $tag,
             'release_url' => (string)($release['html_url'] ?? 'https://github.com/Double-IQ/GaugeIQ/releases'),
@@ -200,8 +134,6 @@ final class GaugeIQUpdater
             'checksum_url' => $checksumUrl,
             'assets_ready' => $packageUrl !== null && $checksumUrl !== null,
         ];
-        $this->writeReleaseCache($result);
-        return $result;
     }
 
     /**
@@ -212,7 +144,7 @@ final class GaugeIQUpdater
     public function installRelease(string $expectedVersion): array
     {
         require_once $this->root . '/app/Version.php';
-        $release = $this->latestReleaseInfo(true);
+        $release = $this->latestReleaseInfo();
         $version = ltrim(trim($expectedVersion), 'v');
 
         if ($version === '') {
@@ -255,7 +187,8 @@ final class GaugeIQUpdater
         $stage = $this->storage . '/stage';
         $zipPath = $this->storage . '/GaugeIQ-' . $version . '.zip';
         $checksumPath = $zipPath . '.sha256';
-        $applicationHealthy = false;
+        $backup = null;
+        $preserveBackup = false;
         try {
         $this->download($packageUrl, $zipPath);
         $this->download($checksumUrl, $checksumPath);
@@ -271,14 +204,10 @@ final class GaugeIQUpdater
             throw new RuntimeException('The release package could not be opened.');
         }
 
-        if (file_exists($stage) || is_link($stage)) {
-            if (!$this->removeTree($stage)) {
-                throw new RuntimeException('The previous update stage could not be fully removed; refusing to reuse it.');
-            }
+        if (is_dir($stage)) {
+            $this->removeTree($stage);
         }
-        if (!mkdir($stage, 0750, true) && !is_dir($stage)) {
-            throw new RuntimeException('The update staging directory could not be created.');
-        }
+        mkdir($stage, 0750, true);
 
         $prefix = $this->validateArchive($zip, $version);
         for ($i = 0; $i < $zip->numFiles; $i++) {
@@ -331,35 +260,51 @@ final class GaugeIQUpdater
         }
         $zip->close();
 
-        // Preserve the native lightning decoder's executable permission after ZIP extraction.
-        $lightningDecoder = $stage . '/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning';
-        if (!is_file($lightningDecoder) || !@chmod($lightningDecoder, 0750) || !is_executable($lightningDecoder)) {
-            throw new RuntimeException('The MTG lightning decoder could not be installed with executable permissions. The existing GaugeIQ installation was left unchanged.');
+        $backup = $this->storage . '/backup-' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(3));
+        if (!mkdir($backup, 0750, true) && !is_dir($backup)) {
+            throw new RuntimeException('Unable to create the update backup.');
+        }
+        $this->backupApplication($backup);
+        $databaseBackup = $this->backupDatabase($backup);
+
+        try {
+            $this->swapApplication($stage);
+            $this->runDatabaseMigration();
+            $this->healthCheck($version);
+        } catch (Throwable $e) {
+            $rollbackSucceeded = true;
+            try {
+                $this->restoreApplication($backup);
+            } catch (Throwable $rollbackError) {
+                $rollbackSucceeded = false;
+                error_log('GaugeIQ application rollback failed: ' . $rollbackError->getMessage());
+            }
+            if (is_array($databaseBackup)) {
+                try {
+                    $this->restoreDatabase($databaseBackup);
+                } catch (Throwable $databaseRollbackError) {
+                    $rollbackSucceeded = false;
+                    error_log('GaugeIQ database rollback failed: ' . $databaseRollbackError->getMessage());
+                }
+            }
+            // Keep the recovery snapshot only if rollback itself failed. It may
+            // be needed for manual recovery; otherwise it is safe to discard.
+            $preserveBackup = !$rollbackSucceeded;
+            throw $e;
         }
 
-        // Install without creating application or database backup copies.
-        // The live config and storage directories are preserved by swapApplication().
-        $this->swapApplication($stage);
-        $this->runDatabaseMigration();
-        $this->healthCheck($version);
-        // Once the new application passes its health check, never roll it back
-        // merely because removal of an obsolete backup encounters permissions errors.
-        $applicationHealthy = true;
-        $this->invalidateOpcache();
-        $this->discardPublicBackup();
-        $this->cleanupAbandonedPublicBackups();
-        $this->cleanupDownloadedReleasePackages();
-
+        // The new release has passed its health check; the rollback snapshot
+        // is no longer needed and must not accumulate between updates.
+        $this->removeTree($backup);
+        $backup = null;
         return ['version' => $version];
         } finally {
-            if (!$applicationHealthy) {
-                $this->restorePublicBackup();
-            }
-            if (!$this->removeTree($stage)) {
-                error_log('GaugeIQ updater: update staging directory could not be completely removed: ' . $stage);
-            }
+            $this->removeTree($stage);
             @unlink($zipPath);
             @unlink($checksumPath);
+            if (is_string($backup) && !$preserveBackup) {
+                $this->removeTree($backup);
+            }
             $this->releaseLock();
         }
     }
@@ -415,6 +360,89 @@ final class GaugeIQUpdater
         return $prefix;
     }
 
+    private function backupApplication(string $backup): void
+    {
+        foreach (array_diff(scandir($this->root) ?: [], ['.', '..', 'storage', '.git', '.github']) as $entry) {
+            if ($entry === 'config') {
+                $this->backupConfig($backup . '/config');
+                continue;
+            }
+            $source = $this->root . '/' . $entry;
+            $target = $backup . '/' . $entry;
+            if (is_dir($source)) {
+                $this->copyTree($source, $target);
+            } elseif (is_file($source)) {
+                copy($source, $target);
+            }
+        }
+    }
+
+    private function backupConfig(string $target): void
+    {
+        if (!is_dir($target)) {
+            mkdir($target, 0750, true);
+        }
+        $source = $this->root . '/config';
+        foreach (array_diff(scandir($source) ?: [], ['.', '..']) as $entry) {
+            if (in_array($entry, ['local.php', 'installed.lock'], true)) {
+                continue;
+            }
+            $this->copyTree($source . '/' . $entry, $target . '/' . $entry);
+        }
+    }
+
+    private function restoreApplication(string $backup): void
+    {
+        // Release packages do not replace repository metadata. Keep the live
+        // cPanel Git checkout intact during rollback rather than copying .git.
+        foreach (array_diff(scandir($this->root) ?: [], ['.', '..', 'storage', '.git', '.github']) as $entry) {
+            if ($entry === 'config') {
+                continue;
+            }
+            $path = $this->root . '/' . $entry;
+            is_dir($path) ? $this->removeTree($path) : @unlink($path);
+        }
+        foreach (array_diff(scandir($backup) ?: [], ['.', '..']) as $entry) {
+            if ($entry === '.database') {
+                continue;
+            }
+            $this->copyTree($backup . '/' . $entry, $this->root . '/' . $entry);
+        }
+
+        $backupConfig = $backup . '/config';
+        if (is_dir($backupConfig)) {
+            foreach (array_diff(scandir($backupConfig) ?: [], ['.', '..']) as $entry) {
+                $this->copyTree($backupConfig . '/' . $entry, $this->root . '/config/' . $entry);
+            }
+        }
+    }
+
+    private function copyTree(string $source, string $target): void
+    {
+        if (is_dir($source)) {
+            $mode = $this->directoryMode($target);
+            if (!is_dir($target) && !mkdir($target, $mode, true) && !is_dir($target)) {
+                throw new RuntimeException('Unable to create the update backup.');
+            }
+            @chmod($target, $mode);
+            foreach (array_diff(scandir($source) ?: [], ['.', '..']) as $entry) {
+                $this->copyTree($source . '/' . $entry, $target . '/' . $entry);
+            }
+            return;
+        }
+        $parent = dirname($target);
+        if (!is_dir($parent)) {
+            $parentMode = $this->directoryMode($parent);
+            if (!mkdir($parent, $parentMode, true) && !is_dir($parent)) {
+                throw new RuntimeException('Unable to create the update backup.');
+            }
+        }
+        if (!copy($source, $target)) {
+            throw new RuntimeException('Unable to create the update backup.');
+        }
+        @chmod($target, $this->fileMode($target));
+    }
+
     private function swapApplication(string $stage): void
     {
         $preserve = ['config/local.php', 'config/installed.lock', 'storage'];
@@ -439,8 +467,6 @@ final class GaugeIQUpdater
                     }
                     $this->replacePath($source . '/' . $file, $this->root . '/config/' . $file);
                 }
-            } elseif ($dir === 'public') {
-                $this->replacePublicDirectory($source, $this->root . '/public');
             } else {
                 $this->replaceDirectory($source, $this->root . '/' . $dir);
             }
@@ -467,203 +493,20 @@ final class GaugeIQUpdater
         return $this->isPublicPath($path) ? 0644 : 0640;
     }
 
-    /**
-     * Activate the staged public tree with same-filesystem directory renames.
-     * Keep the previous tree only until the new release passes its health check.
-     */
-    private function replacePublicDirectory(string $source, string $target): void
-    {
-        $this->preparePublicPermissions($source);
-        $backup = $this->root . '/.gaugeiq-public-backup-' . getmypid() . '-' . bin2hex(random_bytes(4));
-        if (file_exists($backup)) {
-            throw new RuntimeException('The temporary public update backup path already exists.');
-        }
-
-        if (file_exists($target)) {
-            if (!@rename($target, $backup)) {
-                throw new RuntimeException('Unable to move the current public directory into the temporary update backup.');
-            }
-            // Record it immediately so the finally handler can restore it even
-            // if activation of the staged public tree fails.
-            $this->publicBackupPath = $backup;
-        }
-
-        if (!@rename($source, $target)) {
-            if (is_dir($backup) && !@rename($backup, $target)) {
-                throw new RuntimeException('The new public directory could not be activated and the previous public directory could not be restored. Backup retained at ' . $backup);
-            }
-            $this->publicBackupPath = null;
-            throw new RuntimeException('Unable to activate the staged public directory; the previous public directory was restored.');
-        }
-
-        if (!is_dir($backup)) {
-            $this->publicBackupPath = null;
-        }
-    }
-
-    /** Delete the temporary public backup only after the updated app is healthy. */
-    private function discardPublicBackup(): void
-    {
-        if ($this->publicBackupPath === null) {
-            return;
-        }
-        $backup = $this->publicBackupPath;
-        if (!$this->removeTree($backup)) {
-            error_log('GaugeIQ updater: could not completely delete temporary public backup; retained for later cleanup: ' . $backup);
-            return;
-        }
-        $this->publicBackupPath = null;
-    }
-
-    /**
-     * Retry cleanup of abandoned updater backups only after the currently
-     * installed application has passed its health check.
-     */
-    /**
-     * Remove only updater-owned release archives and checksum files after the
-     * newly installed application has passed its health check.
-     */
-    private function cleanupDownloadedReleasePackages(): void
-    {
-        $files = glob($this->storage . '/GaugeIQ-*.zip*', GLOB_NOSORT);
-        if (!is_array($files)) {
-            error_log('GaugeIQ updater: unable to enumerate downloaded release packages.');
-            return;
-        }
-
-        foreach ($files as $file) {
-            $name = basename($file);
-            if (!preg_match('/^GaugeIQ-[0-9]+\\.[0-9]+\\.[0-9]+(?:-[A-Za-z0-9.-]+)?\\.zip(?:\\.sha256)?$/', $name)) {
-                continue;
-            }
-            if (!$this->removeTree($file)) {
-                error_log('GaugeIQ updater: downloaded release package could not be deleted: ' . $file);
-            }
-        }
-    }
-
-    private function cleanupAbandonedPublicBackups(): void
-    {
-        $pattern = $this->root . '/.gaugeiq-public-backup-*';
-        $backups = glob($pattern, GLOB_NOSORT);
-        if (!is_array($backups)) {
-            error_log('GaugeIQ updater: unable to enumerate abandoned public backups.');
-            return;
-        }
-
-        foreach ($backups as $backup) {
-            if (basename($backup) === '.' || basename($backup) === '..' ||
-                !preg_match('/^\\.gaugeiq-public-backup-[A-Za-z0-9-]+$/', basename($backup))) {
-                continue;
-            }
-            if (!$this->removeTree($backup)) {
-                error_log('GaugeIQ updater: abandoned public backup still cannot be deleted: ' . $backup);
-            } elseif ($this->publicBackupPath === $backup) {
-                $this->publicBackupPath = null;
-            }
-        }
-    }
-
-    /** Restore the previous public tree if any update step fails before cleanup. */
-    private function restorePublicBackup(): void
-    {
-        if ($this->publicBackupPath === null) {
-            return;
-        }
-        $backup = $this->publicBackupPath;
-        $target = $this->root . '/public';
-        $this->removeTree($target);
-        if (@rename($backup, $target)) {
-            $this->publicBackupPath = null;
-            return;
-        }
-        error_log('CRITICAL: GaugeIQ updater could not restore the previous public directory. Backup retained at ' . $backup);
-    }
-
-    private function preparePublicPermissions(string $directory): void
-    {
-        if (!is_dir($directory) || is_link($directory)) {
-            throw new RuntimeException('The staged public directory is missing or invalid.');
-        }
-        foreach (array_diff(scandir($directory) ?: [], ['.', '..']) as $entry) {
-            $path = $directory . '/' . $entry;
-            if (is_dir($path) && !is_link($path)) {
-                $this->preparePublicPermissions($path);
-                continue;
-            }
-            $mode = str_ends_with($path, '/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning') ? 0750 : 0644;
-            if (!@chmod($path, $mode) || ($mode === 0750 && !is_executable($path))) {
-                throw new RuntimeException('Unable to apply web permissions to the staged public directory.');
-            }
-        }
-        if (!@chmod($directory, 0755)) {
-            throw new RuntimeException('Unable to apply web directory permissions to the staged public directory.');
-        }
-    }
-
-    /**
-     * Synchronise a staged directory into the live tree without removing the
-     * live directory first. Files are prepared beside their destinations and
-     * atomically renamed into place. Obsolete entries are removed only after
-     * every replacement entry has been activated.
-     */
     private function replaceDirectory(string $source, string $target): void
     {
-        if (is_file($target) || is_link($target)) {
-            @unlink($target);
+        if (is_dir($target)) {
+            $this->removeTree($target);
+        } elseif (file_exists($target)) {
+            unlink($target);
         }
         $mode = $this->directoryMode($target);
-        if (!is_dir($target) && !mkdir($target, $mode, true) && !is_dir($target)) {
+        if (!mkdir($target, $mode, true) && !is_dir($target)) {
             throw new RuntimeException('Unable to create an application directory.');
         }
         @chmod($target, $mode);
-
-        $sourceEntries = array_diff(scandir($source) ?: [], ['.', '..']);
-        $targetEntries = array_diff(scandir($target) ?: [], ['.', '..']);
-
-        foreach ($sourceEntries as $entry) {
-            $sourcePath = $source . '/' . $entry;
-            $targetPath = $target . '/' . $entry;
-
-            if (is_dir($sourcePath) && !is_link($sourcePath)) {
-                if (is_file($targetPath) || is_link($targetPath)) {
-                    @unlink($targetPath);
-                }
-                $this->replaceDirectory($sourcePath, $targetPath);
-                continue;
-            }
-
-            if (is_dir($targetPath) && !is_link($targetPath)) {
-                $this->removeTree($targetPath);
-            }
-            $temporary = dirname($targetPath) . '/.gaugeiq-update-tmp-' . getmypid() . '-' . bin2hex(random_bytes(4));
-            if (!@copy($sourcePath, $temporary)) {
-                @unlink($temporary);
-                throw new RuntimeException('Unable to stage an application release file.');
-            }
-
-            $fileMode = str_ends_with(
-                $targetPath,
-                '/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning'
-            ) ? 0750 : $this->fileMode($targetPath);
-            if (!@chmod($temporary, $fileMode) ||
-                ($fileMode === 0750 && !is_executable($temporary)) ||
-                !@rename($temporary, $targetPath)) {
-                @unlink($temporary);
-                throw new RuntimeException('Unable to activate an application release file.');
-            }
-        }
-
-        foreach ($targetEntries as $entry) {
-            if (in_array($entry, $sourceEntries, true)) {
-                continue;
-            }
-            $obsolete = $target . '/' . $entry;
-            if (is_dir($obsolete) && !is_link($obsolete)) {
-                $this->removeTree($obsolete);
-            } else {
-                @unlink($obsolete);
-            }
+        foreach (array_diff(scandir($source) ?: [], ['.', '..']) as $entry) {
+            $this->replacePath($source . '/' . $entry, $target . '/' . $entry);
         }
     }
 
@@ -680,28 +523,13 @@ final class GaugeIQUpdater
             $this->replaceDirectory($source, $target);
             return;
         }
-        if (is_dir($target) && !is_link($target)) {
-            $this->removeTree($target);
+        if (file_exists($target)) {
+            unlink($target);
         }
-
-        $temporary = $parent . '/.gaugeiq-update-tmp-' . getmypid() . '-' . bin2hex(random_bytes(4));
-        if (!@copy($source, $temporary)) {
-            @unlink($temporary);
-            throw new RuntimeException('Unable to stage a release file.');
+        if (!copy($source, $target)) {
+            throw new RuntimeException('Unable to install a release file.');
         }
-
-        // Prepare the complete replacement beside the live file, then rename
-        // it over the destination. Never unlink a live PHP entry point first.
-        $mode = str_ends_with(
-            $target,
-            '/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning'
-        ) ? 0750 : $this->fileMode($target);
-        if (!@chmod($temporary, $mode) ||
-            ($mode === 0750 && !is_executable($temporary)) ||
-            !@rename($temporary, $target)) {
-            @unlink($temporary);
-            throw new RuntimeException('Unable to activate a release file.');
-        }
+        @chmod($target, $this->fileMode($target));
     }
 
     private function download(string $url, string $target): void
@@ -761,38 +589,174 @@ final class GaugeIQUpdater
             throw new RuntimeException('Unable to create the update workspace.');
         }
 
-        // Use an OS-managed advisory lock rather than the lock file's age.
-        // The previous timestamp-based lock could block updates for an hour
-        // after a PHP worker crashed or was terminated. flock() is released
-        // automatically when the process exits, so a stale file is harmless.
         $lock = $this->storage . '/update.lock';
-        $handle = @fopen($lock, 'c+');
-        if ($handle === false) {
-            throw new RuntimeException('Unable to open the GaugeIQ update lock.');
-        }
-        if (!flock($handle, LOCK_EX | LOCK_NB)) {
-            fclose($handle);
+        if (is_file($lock) && (time() - (int)@filemtime($lock)) < 3600) {
             throw new RuntimeException('Another GaugeIQ update is already in progress.');
         }
-
-        ftruncate($handle, 0);
-        rewind($handle);
+        if (is_file($lock)) {
+            @unlink($lock);
+        }
+        $handle = @fopen($lock, 'x');
+        if ($handle === false) {
+            throw new RuntimeException('Unable to lock the GaugeIQ update process.');
+        }
         fwrite($handle, (string)getmypid());
-        fflush($handle);
-        $this->updateLockHandle = $handle;
+        fclose($handle);
     }
 
     private function releaseLock(): void
     {
-        if (!is_resource($this->updateLockHandle)) {
-            return;
-        }
-        flock($this->updateLockHandle, LOCK_UN);
-        fclose($this->updateLockHandle);
-        $this->updateLockHandle = null;
+        @unlink($this->storage . '/update.lock');
     }
 
 
+
+    private function backupDatabase(string $backup): ?array
+    {
+        $configPath = $this->root . '/config/local.php';
+        if (!is_file($configPath)) {
+            throw new RuntimeException('The existing GaugeIQ configuration is missing.');
+        }
+        $config = require $configPath;
+        $database = is_array($config) ? ($config['database'] ?? []) : [];
+        if (strtolower((string)($database['driver'] ?? 'sqlite')) !== 'sqlite') {
+            // Automatic deployment is currently gated to SQLite. The manual
+            // updater retains its existing MySQL support, but no MySQL dump is
+            // claimed to exist when rollback is attempted.
+            return null;
+        }
+
+        $databasePath = (string)($database['path'] ?? '');
+        if ($databasePath === '' || !is_file($databasePath)) {
+            throw new RuntimeException('The existing SQLite database could not be found for backup.');
+        }
+
+        $backupDirectory = $backup . '/.database';
+        if (!is_dir($backupDirectory) && !mkdir($backupDirectory, 0750, true) && !is_dir($backupDirectory)) {
+            throw new RuntimeException('Unable to create the database backup directory.');
+        }
+        $backupPath = $backupDirectory . '/gaugeiq.sqlite';
+        $pdo = new PDO('sqlite:' . $databasePath, null, null, [
+            PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+        ]);
+        $pdo->exec('PRAGMA busy_timeout = 10000');
+        $pdo->exec('PRAGMA wal_checkpoint(FULL)');
+
+        try {
+            // VACUUM INTO creates a compact, transactionally consistent backup,
+            // but it is unavailable in SQLite versions older than 3.27.0.
+            $pdo->exec('VACUUM INTO ' . $pdo->quote($backupPath));
+        } catch (PDOException $e) {
+            $message = $e->getMessage();
+            $unsupportedVacuumInto =
+                stripos($message, 'near "INTO": syntax error') !== false ||
+                (stripos($message, 'syntax error') !== false && stripos($message, 'INTO') !== false);
+
+            if (!$unsupportedVacuumInto) {
+                throw $e;
+            }
+
+            // Compatibility path for older SQLite libraries: checkpoint WAL,
+            // hold a write lock while copying the database file, then verify
+            // the copied database before allowing the update to continue.
+            @unlink($backupPath);
+            $journalMode = strtolower((string)$pdo->query('PRAGMA journal_mode')->fetchColumn());
+            $copied = false;
+
+            for ($attempt = 0; $attempt < 3; $attempt++) {
+                $checkpoint = $pdo->query('PRAGMA wal_checkpoint(TRUNCATE)')->fetch(PDO::FETCH_NUM);
+                if (!is_array($checkpoint) || (int)($checkpoint[0] ?? 1) !== 0) {
+                    throw new RuntimeException('SQLite could not safely checkpoint the database before the update backup.');
+                }
+
+                $pdo->exec('BEGIN IMMEDIATE');
+                $transactionOpen = true;
+                try {
+                    if ($journalMode === 'wal') {
+                        $walPath = $databasePath . '-wal';
+                        clearstatcache(true, $walPath);
+                        if (is_file($walPath) && (int)filesize($walPath) > 0) {
+                            $pdo->exec('ROLLBACK');
+                            $transactionOpen = false;
+                            continue;
+                        }
+                    }
+
+                    if (!copy($databasePath, $backupPath)) {
+                        throw new RuntimeException('Unable to copy the SQLite database for the update backup.');
+                    }
+
+                    $pdo->exec('COMMIT');
+                    $transactionOpen = false;
+                    $copied = true;
+                    break;
+                } catch (Throwable $copyError) {
+                    if ($transactionOpen) {
+                        try {
+                            $pdo->exec('ROLLBACK');
+                        } catch (Throwable) {
+                            // Preserve the original copy/lock error.
+                        }
+                    }
+                    @unlink($backupPath);
+                    throw $copyError;
+                }
+            }
+
+            if (!$copied) {
+                throw new RuntimeException('SQLite kept receiving writes while the backup was being created. Retry the update when the monitor is idle.');
+            }
+
+            $verify = new PDO('sqlite:' . $backupPath, null, null, [
+                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
+            ]);
+            $integrity = (string)$verify->query('PRAGMA integrity_check')->fetchColumn();
+            $verify = null;
+            if ($integrity !== 'ok') {
+                @unlink($backupPath);
+                throw new RuntimeException('The copied SQLite database backup failed its integrity check.');
+            }
+        }
+
+        $pdo = null;
+
+        if (!is_file($backupPath) || filesize($backupPath) === 0) {
+            throw new RuntimeException('The SQLite database backup could not be verified.');
+        }
+
+        return [
+            'driver' => 'sqlite',
+            'path' => $databasePath,
+            'backup' => $backupPath,
+        ];
+    }
+
+    private function restoreDatabase(array $databaseBackup): void
+    {
+        if (($databaseBackup['driver'] ?? '') !== 'sqlite') {
+            return;
+        }
+        $source = (string)($databaseBackup['path'] ?? '');
+        $backup = (string)($databaseBackup['backup'] ?? '');
+        if ($source === '' || !is_file($backup)) {
+            throw new RuntimeException('The SQLite rollback snapshot is missing.');
+        }
+
+        $temporary = $source . '.restore-' . bin2hex(random_bytes(6));
+        if (!copy($backup, $temporary)) {
+            throw new RuntimeException('Unable to prepare the SQLite rollback snapshot.');
+        }
+
+        // The updater runs without an open application DB connection here.
+        // Clear SQLite sidecars before replacing the database with its snapshot.
+        @unlink($source . '-wal');
+        @unlink($source . '-shm');
+        if (!rename($temporary, $source)) {
+            @unlink($temporary);
+            throw new RuntimeException('Unable to restore the SQLite database snapshot.');
+        }
+        @chmod($source, 0640);
+    }
 
     private function cliPhpBinary(): string
     {
@@ -818,6 +782,7 @@ final class GaugeIQUpdater
         if (!is_file($script)) {
             throw new RuntimeException('The updated release is missing its database migration script.');
         }
+
         $pipes = [];
         $process = proc_open(
             [$this->cliPhpBinary(), $script],
@@ -855,16 +820,6 @@ final class GaugeIQUpdater
             throw new RuntimeException('The updated GaugeIQ version could not be verified.');
         }
 
-        // Verify the native decoder after the live tree has been swapped.
-        // This catches permission regressions before an update is reported successful.
-        $lightningDecoder = $this->root . '/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning';
-        clearstatcache(true, $lightningDecoder);
-        if (!is_file($lightningDecoder) ||
-            (fileperms($lightningDecoder) & 0777) !== 0750 ||
-            !is_executable($lightningDecoder)) {
-            throw new RuntimeException('The installed MTG lightning decoder does not have the required 0750 executable permissions.');
-        }
-
         $autoload = $this->root . '/vendor/autoload.php';
         if (!is_file($autoload)) {
             throw new RuntimeException('The updated GaugeIQ Web Push dependencies are missing.');
@@ -888,62 +843,15 @@ final class GaugeIQUpdater
         $pdo->query('SELECT version FROM gaugeiq_schema LIMIT 1')->fetchColumn();
     }
 
-    /**
-     * Clear PHP's shared opcode cache after replacing application files.
-     * On shared hosting, opcache.validate_timestamps may be disabled, which
-     * otherwise leaves old class constants (including the app version) live
-     * after the files on disk have been replaced.
-     */
-    private function invalidateOpcache(): void
+    private function removeTree(string $path): void
     {
-        clearstatcache(true);
-        if (function_exists('opcache_reset')) {
-            if (@opcache_reset()) {
-                return;
-            }
-            error_log('GaugeIQ update: OPcache reset was unavailable; attempting targeted invalidation.');
-        }
-
-        if (function_exists('opcache_invalidate')) {
-            $criticalFiles = [
-                $this->root . '/app/Version.php',
-                $this->root . '/app/GaugeIQUpdater.php',
-                $this->root . '/public/api/update-check.php',
-            ];
-            foreach ($criticalFiles as $file) {
-                if (is_file($file)) {
-                    @opcache_invalidate($file, true);
-                }
-            }
-        }
-    }
-
-    /** Remove a file tree and report any failure instead of silently ignoring it. */
-    private function removeTree(string $path): bool
-    {
-        if (is_link($path) || is_file($path)) {
-            return @unlink($path) && !file_exists($path) && !is_link($path);
-        }
         if (!is_dir($path)) {
-            return !file_exists($path) && !is_link($path);
+            return;
         }
-
-        $entries = @scandir($path);
-        if (!is_array($entries)) {
-            return false;
-        }
-
-        $removed = true;
-        foreach (array_diff($entries, ['.', '..']) as $entry) {
+        foreach (array_diff(scandir($path) ?: [], ['.', '..']) as $entry) {
             $item = $path . '/' . $entry;
-            if (!$this->removeTree($item)) {
-                $removed = false;
-            }
+            is_dir($item) && !is_link($item) ? $this->removeTree($item) : @unlink($item);
         }
-
-        if (!@rmdir($path) && is_dir($path)) {
-            $removed = false;
-        }
-        return $removed && !file_exists($path) && !is_link($path);
+        @rmdir($path);
     }
 }
