@@ -10,6 +10,7 @@ DECODER="$NATIVE/bin/decode_lightning"
 EUMDAC_ROOT="$NATIVE/eumdac"
 COLLECTION="EO:EUM:DAT:0691"
 PHP_BIN="${GAUGEIQ_PHP_BIN:-/opt/cpanel/ea-php84/root/usr/bin/php}"
+PYTHON_BIN="${GAUGEIQ_PYTHON_BIN:-$(command -v python3 || true)}"
 [[ -x "$PHP_BIN" ]] || PHP_BIN="$(command -v php || true)"
 STEP="initialising"
 LAST_ERROR=""
@@ -86,7 +87,7 @@ fi
 [[ -x "$EUMDAC_BIN" ]] || fail "official EUMDAC client is present but still not executable: $EUMDAC_BIN"
 command -v flock >/dev/null 2>&1 || fail "flock is required for crash-safe worker locking."
 [[ -n "$PHP_BIN" && -x "$PHP_BIN" ]] || fail "PHP CLI is unavailable."
-"$PHP_BIN" -r 'exit(class_exists("ZipArchive") ? 0 : 1);' || fail "PHP ZipArchive extension is required for safe product extraction."
+[[ -n "$PYTHON_BIN" && -x "$PYTHON_BIN" ]] || fail "Python 3 is required for safe MTG-LI archive extraction."
 
 CACHE_ROOT="${GAUGEIQ_WEATHER_MAP_CACHE:-$ROOT/storage/weather-map-cache}"
 [[ "$CACHE_ROOT" = /* ]] || fail "GAUGEIQ_WEATHER_MAP_CACHE must be an absolute path."
@@ -146,7 +147,7 @@ STEP="product_download"
   -p "${PRODUCT_IDS[@]}" -o "$DOWNLOAD_DIR" --onedir
 
 STEP="archive_extraction"
-"$PHP_BIN" "$ROOT/tools/mtg-lightning/extract_product_archives.php" "$DOWNLOAD_DIR" "$NETCDF_DIR"
+"$PYTHON_BIN" "$ROOT/tools/mtg-lightning/extract_product_archives.py" "$DOWNLOAD_DIR" "$NETCDF_DIR"
 BODY_COUNT="$(find "$NETCDF_DIR" -type f \( -iname '*BODY*.nc' -o -iname '*BODY*.nc4' \) | wc -l | tr -d ' ')"
 [[ "$BODY_COUNT" -gt 0 ]] || fail "Downloaded products contain no MTG-LI BODY NetCDF chunks."
 
