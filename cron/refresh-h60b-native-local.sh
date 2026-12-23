@@ -201,7 +201,13 @@ fi
 [[ -n "$FOUND" ]] || fail "could not discover an H60B current-month directory; set HSAF_FTP_REMOTE_DIR to the registered product path."
 
 if [[ "${GAUGEIQ_H60B_DIAGNOSTIC_ONLY:-0}" == "1" ]]; then
-  product_count="$(grep -Ec '\\.nc\\.gz
+  product_count="$(grep -E -c '([.]nc[.]gz)$' "$LISTING" || true)"
+  echo "H-SAF FTP TEST: SUCCESS — authenticated connection and directory listing completed."
+  echo "Remote directory: $FOUND"
+  echo "H60B NetCDF products listed: $product_count"
+  exit 0
+fi
+
 # The shared scheduler supplies four exact UTC timestamps. Decode only the
 # matching native NetCDF files; never select the newest file as a substitute.
 IFS=',' read -r -a FRAME_TIMES <<< "${GAUGEIQ_OBSERVATION_FRAME_TIMES:-}"
