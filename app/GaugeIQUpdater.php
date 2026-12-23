@@ -541,37 +541,53 @@ final class GaugeIQUpdater
         if (($parts['host'] ?? '') !== 'github.com' && ($parts['host'] ?? '') !== 'objects.githubusercontent.com') {
             throw new RuntimeException('Release downloads must come from GitHub.');
         }
+        $output = @fopen($target, 'wb');
+        if ($output === false) {
+            throw new RuntimeException('Unable to open the GaugeIQ release file for writing.');
+        }
+
         $ch = curl_init($url);
         curl_setopt_array($ch, [
-            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_RETURNTRANSFER => false,
+            CURLOPT_FILE => $output,
             CURLOPT_FOLLOWLOCATION => true,
             CURLOPT_MAXREDIRS => 3,
             CURLOPT_CONNECTTIMEOUT => 10,
-            CURLOPT_TIMEOUT => 120,
+            CURLOPT_TIMEOUT => 180,
             CURLOPT_USERAGENT => 'GaugeIQ Updater',
             CURLOPT_HTTPHEADER => ['Accept: application/octet-stream'],
         ]);
         curl_setopt($ch, CURLOPT_PROTOCOLS, CURLPROTO_HTTPS);
         curl_setopt($ch, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTPS);
-        $data = curl_exec($ch);
+        $downloaded = curl_exec($ch);
         $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
         $effectiveUrl = (string)curl_getinfo($ch, CURLINFO_EFFECTIVE_URL);
         $error = curl_error($ch);
         curl_close($ch);
-        if ($data === false || $code < 200 || $code >= 300) {
+        if (!fflush($output)) {
+            $downloaded = false;
+            $error = $error !== '' ? $error : 'Unable to flush the downloaded release to disk.';
+        }
+        fclose($output);
+
+        if ($downloaded !== true || $code < 200 || $code >= 300) {
+            @unlink($target);
             throw new RuntimeException('Unable to download the GaugeIQ release.' . ($error !== '' ? ' ' . $error : ''));
         }
+
         $effectiveHost = strtolower((string)parse_url($effectiveUrl, PHP_URL_HOST));
         if (!in_array($effectiveHost, [
             'github.com',
             'objects.githubusercontent.com',
             'release-assets.githubusercontent.com',
         ], true)) {
+            @unlink($target);
             throw new RuntimeException('The release download redirected to an untrusted host.');
         }
 
-        if (file_put_contents($target, $data, LOCK_EX) === false) {
-            throw new RuntimeException('Unable to save the GaugeIQ release.');
+        if (!is_file($target) || filesize($target) === 0) {
+            @unlink($target);
+            throw new RuntimeException('The downloaded GaugeIQ release is empty.');
         }
     }
 
