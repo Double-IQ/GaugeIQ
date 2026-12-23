@@ -8,7 +8,6 @@ final class GaugeIQUpdater
     private string $githubToken = '';
     /** @var resource|null Held for the full lifetime of an update. */
     private $updateLockHandle = null;
-    private ?string $publicBackupPath = null;
 
     public function __construct(string $root)
     {
@@ -338,11 +337,9 @@ final class GaugeIQUpdater
         $this->runDatabaseMigration();
         $this->healthCheck($version);
         $this->invalidateOpcache();
-        $this->discardPublicBackup();
 
         return ['version' => $version];
         } finally {
-            $this->restorePublicBackup();
             $this->removeTree($stage);
             @unlink($zipPath);
             @unlink($checksumPath);
@@ -454,35 +451,53 @@ final class GaugeIQUpdater
     }
 
     /**
-     * Activate the staged public tree with directory renames instead of
-     * deleting and rebuilding the live web root file by file. Keep the old
-     * tree until the full update health check succeeds so failures can roll back.
+     * Synchronise the staged public tree into the live web root without making
+     * any backup copy. New files are prepared beside their destination and
+     * renamed into place; obsolete files are removed after new files are live.
      */
     private function replacePublicDirectory(string $source, string $target): void
     {
         $this->preparePublicPermissions($source);
+        if (!is_dir($target) && !@mkdir($target, 0755, true) && !is_dir($target)) {
+            throw new RuntimeException('Unable to create the live public directory.');
+        }
+        $this->syncPublicDirectory($source, $target);
+    }
 
-        $backup = $this->root . '/.gaugeiq-public-backup-' . getmypid();
-        if (file_exists($backup)) {
-            $this->removeTree($backup);
-            if (file_exists($backup)) {
-                throw new RuntimeException('Unable to clear the previous public update backup.');
+    private function syncPublicDirectory(string $source, string $target): void
+    {
+        $sourceEntries = array_diff(scandir($source) ?: [], ['.', '..']);
+        $targetEntries = array_diff(scandir($target) ?: [], ['.', '..']);
+        foreach ($sourceEntries as $entry) {
+            $sourcePath = $source . '/' . $entry;
+            $targetPath = $target . '/' . $entry;
+            if (is_dir($sourcePath) && !is_link($sourcePath)) {
+                if (is_file($targetPath) || is_link($targetPath)) @unlink($targetPath);
+                if (!is_dir($targetPath) && !@mkdir($targetPath, 0755, true) && !is_dir($targetPath)) {
+                    throw new RuntimeException('Unable to create a public asset directory.');
+                }
+                $this->syncPublicDirectory($sourcePath, $targetPath);
+                @chmod($targetPath, 0755);
+                continue;
+            }
+            if (is_dir($targetPath) && !is_link($targetPath)) $this->removeTree($targetPath);
+            $temporary = dirname($targetPath) . '/.gaugeiq-update-tmp-' . getmypid() . '-' . bin2hex(random_bytes(4));
+            if (!@copy($sourcePath, $temporary)) {
+                @unlink($temporary);
+                throw new RuntimeException('Unable to stage a public release file.');
+            }
+            $mode = str_ends_with($targetPath, '/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning') ? 0750 : 0644;
+            if (!@chmod($temporary, $mode) || !@rename($temporary, $targetPath)) {
+                @unlink($temporary);
+                throw new RuntimeException('Unable to activate a public release file.');
             }
         }
-
-        $hadOriginal = file_exists($target);
-        if ($hadOriginal && !@rename($target, $backup)) {
-            throw new RuntimeException('Unable to move the current public directory into the update backup.');
+        foreach ($targetEntries as $entry) {
+            if (in_array($entry, $sourceEntries, true)) continue;
+            $obsolete = $target . '/' . $entry;
+            if (is_dir($obsolete) && !is_link($obsolete)) $this->removeTree($obsolete);
+            else @unlink($obsolete);
         }
-
-        if (!@rename($source, $target)) {
-            if ($hadOriginal && !@rename($backup, $target)) {
-                throw new RuntimeException('The new public directory could not be activated and the previous public directory could not be restored. Backup retained at ' . $backup);
-            }
-            throw new RuntimeException('Unable to activate the staged public directory; the previous public directory was restored.');
-        }
-
-        $this->publicBackupPath = $hadOriginal ? $backup : null;
     }
 
     private function preparePublicPermissions(string $directory): void
