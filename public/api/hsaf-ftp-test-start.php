@@ -51,11 +51,11 @@ if(!is_file($runner)||!is_executable('/bin/bash')||!function_exists('proc_open')
     respond(['ok'=>false,'message'=>'Server diagnostic support is unavailable (bash or PHP proc_open is disabled).'],500);
 }
 
-$now=gmdate('Y-m-d\\TH:i:s\\Z');
+$now=gmdate('Y-m-d\TH:i:s\Z');
 $tmp=$statePath.'.tmp.'.getmypid();
 @file_put_contents($tmp,json_encode(['status'=>'starting','exit_code'=>null,'started_at'=>$now,'finished_at'=>'']),LOCK_EX);
 @rename($tmp,$statePath);
-@file_put_contents($logPath,'['.$now."] H-SAF FTP diagnostic request accepted.\\n",LOCK_EX);
+@file_put_contents($logPath,'['.$now."] H-SAF FTP diagnostic request accepted.\n",LOCK_EX);
 
 // Do not detach this process. Shared-hosting PHP workers commonly terminate
 // detached children at the end of the request, leaving the state stuck at
@@ -70,9 +70,9 @@ $process=@proc_open(
 );
 
 if(!is_resource($process)) {
-    $finished=gmdate('Y-m-d\\TH:i:s\\Z');
+    $finished=gmdate('Y-m-d\TH:i:s\Z');
     @file_put_contents($statePath,json_encode(['status'=>'failed','exit_code'=>1,'started_at'=>$now,'finished_at'=>$finished]),LOCK_EX);
-    @file_put_contents($logPath,"Could not launch the H-SAF diagnostic runner.\\n",FILE_APPEND|LOCK_EX);
+    @file_put_contents($logPath,"Could not launch the H-SAF diagnostic runner.\n",FILE_APPEND|LOCK_EX);
     flock($lock,LOCK_UN); fclose($lock);
     respond(['ok'=>false,'status'=>'failed','message'=>'GaugeIQ could not launch the diagnostic runner. Check the diagnostic output below.'],500);
 }
@@ -81,10 +81,10 @@ $exitCode=@proc_close($process);
 
 $final=is_file($statePath)?json_decode((string)@file_get_contents($statePath),true):null;
 if(!is_array($final)||!in_array(($final['status']??''),['success','failed'],true)) {
-    $finished=gmdate('Y-m-d\\TH:i:s\\Z');
+    $finished=gmdate('Y-m-d\TH:i:s\Z');
     $final=['status'=>'failed','exit_code'=>is_int($exitCode)?$exitCode:1,'started_at'=>$now,'finished_at'=>$finished];
     @file_put_contents($statePath,json_encode($final),LOCK_EX);
-    @file_put_contents($logPath,"Diagnostic runner exited without publishing a final status. Exit code: ".(string)$exitCode."\\n",FILE_APPEND|LOCK_EX);
+    @file_put_contents($logPath,"Diagnostic runner exited without publishing a final status. Exit code: ".(string)$exitCode."\n",FILE_APPEND|LOCK_EX);
 }
 
 flock($lock,LOCK_UN); fclose($lock);
