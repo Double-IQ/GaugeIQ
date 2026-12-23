@@ -11,7 +11,7 @@ function weatherFormulaFields(): array
     $fields = [
         'stability_min_readings' => ['group' => 'Weather Volatility Index (WVI) · data requirements', 'label' => 'Minimum unique readings', 'default' => 3, 'min' => 2, 'max' => 20, 'step' => 1, 'unit' => 'readings', 'help' => 'Minimum timestamp-deduplicated observations before scoring.'],
         'stability_min_hours' => ['group' => 'Weather Volatility Index (WVI) · data requirements', 'label' => 'Minimum observation span', 'default' => 1, 'min' => 0.25, 'max' => 24, 'step' => 0.25, 'unit' => 'hours', 'help' => 'Minimum elapsed time covered by the readings.'],
-        'stability_min_signals' => ['group' => 'Weather Volatility Index (WVI) · data requirements', 'label' => 'Minimum valid signals', 'default' => 5, 'min' => 1, 'max' => 9, 'step' => 1, 'unit' => 'of 9', 'help' => 'At least this many of the nine signals must have usable readings.'],
+        'stability_min_signals' => ['group' => 'Weather Volatility Index (WVI) · data requirements', 'label' => 'Minimum valid signals', 'default' => 5, 'min' => 1, 'max' => 8, 'step' => 1, 'unit' => 'of 8', 'help' => 'At least this many of the eight WVI signals must have usable readings.'],
         'baseline_days' => ['group' => 'Weather Volatility Index (WVI) · local baseline', 'label' => 'Look-back days', 'default' => 14, 'min' => 1, 'max' => 60, 'step' => 1, 'unit' => 'days', 'help' => 'How many previous days are searched for comparable six-hour windows.'],
         'baseline_min_windows' => ['group' => 'Weather Volatility Index (WVI) · local baseline', 'label' => 'Minimum comparable windows', 'default' => 5, 'min' => 1, 'max' => 60, 'step' => 1, 'unit' => 'windows', 'help' => 'Minimum historical scores needed before showing a baseline median.'],
         'baseline_deviation' => ['group' => 'Weather Volatility Index (WVI) · local baseline', 'label' => 'Meaningful difference from median', 'default' => 2, 'min' => 0, 'max' => 10, 'step' => 0.1, 'unit' => 'score points', 'help' => 'Absolute score difference that marks current change as more or less than usual.'],
@@ -34,7 +34,6 @@ function weatherFormulaFields(): array
     foreach ([
         'pressure' => ['Air pressure', 2, 0.3, 1.5],
         'temperature' => ['Temperature', 1, 1, 3],
-        'humidity' => ['Humidity', 1, 4, 12],
         'wind_speed' => ['Wind speed', 2, 8, 20],
         'wind_direction' => ['Wind direction', 1, 20, 90],
         'dew_point_spread' => ['Temperature/dew-point gap', 1, 1, 3],
@@ -58,7 +57,6 @@ function weatherFormulaDefaults(): array
     foreach ([
         'pressure' => [2, 0.3, 1.5],
         'temperature' => [1, 1, 3],
-        'humidity' => [1, 4, 12],
         'wind_speed' => [2, 8, 20],
         'wind_direction' => [1, 20, 90],
         'dew_point_spread' => [1, 1, 3],
