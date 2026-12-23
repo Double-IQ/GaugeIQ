@@ -88,19 +88,50 @@ netrc_value() {
 }
 printf 'machine %s login %s password %s\n' "$HOST" "$(netrc_value "$HSAF_FTP_USER")" "$(netrc_value "$HSAF_FTP_PASSWORD")" > "$NETRC"
 chmod 600 "$NETRC"
+echo "H60B FTP diagnostics: host=$HOST curl=$CURL_VERSION mode=passive connect_timeout=20s transfer_timeout=90s."
+
+# FTP directory failures and transport failures need different remedies. Keep
+# the server response in the private worker log, but never print credentials.
+ftp_failure() {
+  local status="$1" operation="$2" target="$3" error_file="$4"
+  if grep -Eqi '(^|[^0-9])530([^0-9]|$)|access denied|login denied|authentication failed' "$error_file"; then
+    fail "H-SAF FTP rejected account access (530) during $operation for $target. Check the registered account and H60B product entitlement."
+  fi
+  case "$status" in
+    7|28)
+      echo "H60B FTP connectivity failure: curl exit $status during $operation for $target; could not establish/complete the connection to $HOST:21. Check outbound FTP access and the H-SAF endpoint availability." >&2
+      ;;
+    9)
+      echo "H60B FTP directory failure: curl exit 9 during $operation for $target; the server refused the FTP CWD/path operation. The worker will try the no-CWD FTP method where possible." >&2
+      ;;
+    *)
+      echo "H60B FTP request failed: curl exit $status during $operation for $target." >&2
+      ;;
+  esac
+  [[ ! -s "$error_file" ]] || sed 's/^/H60B FTP server: /' "$error_file" >&2
+}
 
 list_remote_dir() {
-  local directory="$1" destination="$2" error_file="$WORK/ftp-list-error.log" status
-  if curl --silent --show-error --fail --ftp-pasv --retry 2 --retry-delay 3 \
-      --list-only --netrc-file "$NETRC" "ftp://$HOST${directory%/}/" -o "$destination" 2>"$error_file"; then
+  local directory="$1" destination="$2" error_file="$WORK/ftp-list-error.log" status url
+  url="ftp://$HOST${directory%/}/"
+  echo "H60B FTP directory probe: $directory"
+  if curl --silent --show-error --fail --ftp-pasv --connect-timeout 20 --max-time 90 --retry 2 --retry-delay 3 \
+      --list-only --netrc-file "$NETRC" "$url" -o "$destination" 2>"$error_file"; then
     return 0
   else
     status=$?
   fi
-  if grep -Eqi '(^|[^0-9])530([^0-9]|$)|access denied|login denied|authentication failed' "$error_file"; then
-    fail "H-SAF FTP rejected account access (530). Verify the registered H-SAF username/password and product entitlement; changing the remote directory cannot resolve an authentication denial."
+  if [[ "$status" -eq 9 ]]; then
+    echo "H60B FTP CWD was denied for $directory; retrying once with --ftp-method nocwd."
+    if curl --silent --show-error --fail --ftp-pasv --ftp-method nocwd --connect-timeout 20 --max-time 90 --retry 1 --retry-delay 3 \
+        --list-only --netrc-file "$NETRC" "$url" -o "$destination" 2>"$error_file"; then
+      echo "H60B FTP directory listing succeeded using --ftp-method nocwd: $directory"
+      return 0
+    else
+      status=$?
+    fi
   fi
-  cat "$error_file" >&2
+  ftp_failure "$status" "directory listing" "$directory" "$error_file"
   return "$status"
 }
 has_h60b_products() { grep -E '\.nc\.gz$' "$1" >/dev/null 2>&1; }
@@ -202,12 +233,14 @@ for frame_time in "${FRAME_TIMES[@]}"; do
 
   download="$WORK/$product"
   DOWNLOAD_ERROR="$WORK/ftp-download-error.log"
-  if ! curl --silent --show-error --fail --ftp-pasv --retry 2 --retry-delay 5 \
-      --netrc-file "$NETRC" "ftp://$HOST$FOUND/$product" -o "$download" 2>"$DOWNLOAD_ERROR"; then
-    if grep -Eqi '(^|[^0-9])530([^0-9]|$)|access denied|login denied|authentication failed' "$DOWNLOAD_ERROR"; then
-      fail "H-SAF FTP rejected account access (530) while downloading a product. Verify the registered H-SAF username/password and product entitlement."
-    fi
-    cat "$DOWNLOAD_ERROR" >&2
+  DOWNLOAD_URL="ftp://$HOST$FOUND/$product"
+  if ! curl --silent --show-error --fail --ftp-pasv --connect-timeout 20 --max-time 180 --retry 2 --retry-delay 5 \
+      --netrc-file "$NETRC" "$DOWNLOAD_URL" -o "$download" 2>"$DOWNLOAD_ERROR"; then
+    status=$?
+    # A failed curl command inside ! has inverted status; recover the real code
+    # with an explicit retry so diagnostics retain the server's exact response.
+    if [[ "$status" -eq 0 ]]; then status=1; fi
+    ftp_failure "$status" "product download" "$FOUND/$product" "$DOWNLOAD_ERROR"
     failed=$((failed + 1))
     echo "H60B exact frame download failed: $stamp; continuing with the remaining scheduled frames." >&2
     continue
