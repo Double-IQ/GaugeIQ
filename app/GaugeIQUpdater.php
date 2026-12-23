@@ -530,36 +530,6 @@ final class GaugeIQUpdater
         }
     }
 
-    private function discardPublicBackup(): void
-    {
-        if ($this->publicBackupPath === null) {
-            return;
-        }
-        $backup = $this->publicBackupPath;
-        $this->removeTree($backup);
-        if (file_exists($backup)) {
-            error_log('GaugeIQ updater could not remove the completed public-directory backup: ' . $backup);
-        }
-        // The update has passed its health check. Never roll it back merely
-        // because best-effort cleanup of the old directory was unsuccessful.
-        $this->publicBackupPath = null;
-    }
-
-    private function restorePublicBackup(): void
-    {
-        if ($this->publicBackupPath === null) {
-            return;
-        }
-        $backup = $this->publicBackupPath;
-        $target = $this->root . '/public';
-        $this->removeTree($target);
-        if (@rename($backup, $target)) {
-            $this->publicBackupPath = null;
-            return;
-        }
-        error_log('CRITICAL: GaugeIQ updater could not restore the previous public directory. Backup retained at ' . $backup);
-    }
-
     private function replaceDirectory(string $source, string $target): void
     {
         if (is_dir($target)) {
