@@ -383,9 +383,13 @@ netrc_value() {
     return
   fi
   (( NETRC_QUOTED_SUPPORTED == 1 )) || fail "This cPanel curl version cannot safely encode whitespace or quotes in H-SAF credentials; upgrade curl to 7.84.0 or later."
-  [[ "$value" != *'\\'* ]] || fail "A backslash in H-SAF credentials cannot be represented safely by this curl .netrc format."
-  value="${value//\"/\\\"}"
-  value="${value//chmod 600 "$NETRC"
+  [[ "$value" != *'\'* ]] || fail "A backslash in H-SAF credentials cannot be represented safely by this curl .netrc format."
+  [[ "$value" != *$'\t'* ]] || fail "A tab in H-SAF credentials cannot be represented safely by this curl .netrc format."
+  value="\${value//\"/\\\"}"
+  printf '"%s"' "$value"
+}
+printf 'machine %s login %s password %s\n' "$HOST" "$(netrc_value "$HSAF_FTP_USER")" "$(netrc_value "$HSAF_FTP_PASSWORD")" > "$NETRC"
+chmod 600 "$NETRC"
 
 list_remote_dir() {
   local directory="$1" destination="$2" error_file="$WORK/ftp-list-error.log" status
