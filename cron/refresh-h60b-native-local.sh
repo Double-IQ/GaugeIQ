@@ -2,6 +2,12 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+LOG_DIR="$ROOT/storage/logs"
+LOG_FILE="$LOG_DIR/h60b-native-refresh.log"
+mkdir -p "$LOG_DIR"
+# Keep H-SAF worker diagnostics available in the private diagnostics page.
+exec > >(tee -a "$LOG_FILE") 2>&1
+printf "\\n[%s] H-SAF H60B native refresh started.\\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 ENV_FILE="$ROOT/config/observed-feeds.env"
 LOCK_FILE="$ROOT/storage/locks/h60b-refresh.lock"
 HOST="ftphsaf.meteoam.it"
