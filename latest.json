@@ -1,0 +1,17 @@
+{
+  "source": "H-SAF H60B native NetCDF",
+  "observation_time": "2026-12-23T03:30:00Z",
+  "source_file": "h60_20261223_0330_fdk.nc.gz",
+  "threshold_mm_per_hour": 0.2,
+  "wet_pixel_count": 541919,
+  "record_bytes": 16,
+  "quality_variable": "qind",
+  "rainfall_variable": "rr",
+  "rainfall_units": "mm/h",
+  "quality_units": "%",
+  "quality_filter": "qind >= 0; missing qind pixels excluded",
+  "binary_file": "latest.h60b.gz",
+  "observation_binary_file": "20261223T0330Z.h60b.gz",
+  "binary_format": "GIQH60B1 | uint64_le unix_timestamp | uint32_le count | repeated float32_le latitude, longitude, rr_mm_h, qind_percent",
+  "acknowledgement": "H-SAF operated by EUMETSAT (Darmstadt, Germany); H-SAF data used under CC-BY-4.0."
+}
