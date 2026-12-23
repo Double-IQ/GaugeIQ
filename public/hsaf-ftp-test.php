@@ -23,15 +23,15 @@ button:disabled{opacity:.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;backg
 </style></head><body><main>
 <small>GAUGEIQ · LIVE SERVER TEST</small><h1>H-SAF FTP connectivity</h1>
 <section>
-<div id="state">CHECKING DIAGNOSTIC STATUS…</div>
+<div id="state"><?php echo isset($_GET['started']) ? 'DIAGNOSTIC STARTED — CHECKING SERVER…' : 'CHECKING DIAGNOSTIC STATUS…'; ?></div>
 <p id="detail">The test runs on the GaugeIQ server. You can leave this page open while it works.</p>
-<button id="run" type="button">Run FTP test</button>
+<form id="run-form" method="post" action="api/hsaf-ftp-test-start.php"><button id="run" type="submit">Run FTP test</button></form>
 <pre id="output">Waiting for diagnostic output…</pre>
 <p class="meta">Tests authenticated FTP access and H60B directory listing only. Credentials are never displayed. Results are saved in GaugeIQ System logs.</p>
 </section></main>
 <script>
 (function(){
- const state=document.getElementById('state'),detail=document.getElementById('detail'),output=document.getElementById('output'),run=document.getElementById('run');
+ const state=document.getElementById('state'),detail=document.getElementById('detail'),output=document.getElementById('output'),run=document.getElementById('run'),form=document.getElementById('run-form');
  let timer=null;
  function show(data){
   const s=data.status||'unknown';
@@ -48,9 +48,10 @@ button:disabled{opacity:.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;backg
   try{const r=await fetch('api/hsaf-ftp-test-status.php',{cache:'no-store'});show(await r.json());}
   catch(e){state.textContent='STATUS CHECK TEMPORARILY UNAVAILABLE';detail.textContent='The server-side test is not cancelled. Retry the status check.';}
  }
- run.addEventListener('click',async function(){
+ form.addEventListener('submit',async function(event){
+  event.preventDefault();
   run.disabled=true;state.textContent='STARTING DIAGNOSTIC…';detail.textContent='Starting the FTP test on the server.';
-  try{const r=await fetch('api/hsaf-ftp-test-start.php',{method:'POST',cache:'no-store'});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||'Could not start diagnostic.');await poll();}
+  try{const r=await fetch(form.action,{method:'POST',cache:'no-store',headers:{'Accept':'application/json'}});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.message||'Could not start diagnostic.');await poll();}
   catch(e){state.textContent='COULD NOT START';state.className='failed';detail.textContent=e.message;run.disabled=false;}
  });
  poll();
