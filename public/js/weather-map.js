@@ -1111,6 +1111,13 @@ protocolOptions.fileReaderConfig = {
                 if (!map.getLayer(item.id)) return;
                 const visible = blendIds ? blendIds.has(item.frameId) : item.frameId === frame.id;
                 item.currentOpacity = visible ? item.opacity * (blendIds ? 0.5 : 1) : 0;
+                // Crossfade the outgoing and incoming observed frames together.
+                // This changes display opacity only; timestamps and source pixels
+                // remain untouched and no synthetic weather frames are created.
+                map.setPaintProperty(item.id, 'raster-opacity-transition', {
+                    duration: 320,
+                    delay: 0
+                });
                 map.setPaintProperty(item.id, 'raster-opacity',
                     item.variable === 'precipitation' && !precipitationEnabled ? 0 : item.currentOpacity);
             });
