@@ -62,7 +62,7 @@ The cPanel-native worker is the sole production H60B acquisition and decoding pa
 - `cron/refresh-h60b-native-local.sh` is invoked by the existing satellite prefetch cron and writes directly to the same local cache consumed by the map.
 - Missing exact-time local grids are unavailable; there is no GitHub-backed H60B fallback.
 
-The native worker is not production-scheduled. The packaged runtime and authenticated source acquisition still require validation on the actual cPanel host. See `docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md` for the staged migration sequence.
+The native worker is invoked by the existing satellite prefetch cron. The packaged decoder is parity-tested in CI; successful live acquisition still depends on the cPanel host reaching the registered H-SAF FTP service. See `docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md` for operational details.
 
 ### Follow-up sample: 17 December 2026, 16:15 UTC
 
