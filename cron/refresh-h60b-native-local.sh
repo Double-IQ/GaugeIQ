@@ -63,13 +63,30 @@ trap 'rm -rf "$WORK"' EXIT
 if [[ "$HSAF_FTP_USER$HSAF_FTP_PASSWORD" == *$'\n'* || "$HSAF_FTP_USER$HSAF_FTP_PASSWORD" == *$'\r'* ]]; then
   fail "H-SAF credentials must not contain newline characters."
 fi
-netrc_quote() {
+
+# curl only added quoted .netrc credentials in 7.84.0. Always quoting even
+# ordinary credentials sends literal quote characters on older cPanel builds,
+# which produces an FTP 530 despite correct account details.
+CURL_VERSION="$(curl --version | sed -n '1s/^curl \([0-9][0-9.]*\).*/\1/p')"
+[[ -n "$CURL_VERSION" ]] || fail "Could not determine the installed curl version."
+IFS=. read -r CURL_MAJOR CURL_MINOR _ <<< "$CURL_VERSION"
+NETRC_QUOTED_SUPPORTED=0
+if (( CURL_MAJOR > 7 || (CURL_MAJOR == 7 && CURL_MINOR >= 84) )); then
+  NETRC_QUOTED_SUPPORTED=1
+fi
+netrc_value() {
   local value="$1"
-  value="${value//\\/\\\\}"
+  if [[ "$value" != *[[:space:]]* && "$value" != *'"'* ]]; then
+    printf '%s' "$value"
+    return
+  fi
+  (( NETRC_QUOTED_SUPPORTED == 1 )) || fail "This cPanel curl version cannot safely encode whitespace or quotes in H-SAF credentials; upgrade curl to 7.84.0 or later."
+  [[ "$value" != *'\'* ]] || fail "A backslash in H-SAF credentials cannot be represented safely by this curl .netrc format."
+  [[ "$value" != *$'\t'* ]] || fail "A tab in H-SAF credentials cannot be represented safely by this curl .netrc format."
   value="${value//\"/\\\"}"
   printf '"%s"' "$value"
 }
-printf 'machine %s login %s password %s\n' "$HOST" "$(netrc_quote "$HSAF_FTP_USER")" "$(netrc_quote "$HSAF_FTP_PASSWORD")" > "$NETRC"
+printf 'machine %s login %s password %s\n' "$HOST" "$(netrc_value "$HSAF_FTP_USER")" "$(netrc_value "$HSAF_FTP_PASSWORD")" > "$NETRC"
 chmod 600 "$NETRC"
 
 list_remote_dir() {
