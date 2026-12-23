@@ -27,6 +27,18 @@ printf 'projdb-fixture\n' > "$ROOT/tools/h60b-inspect/native/linux-x86_64/proj-d
 cat > "$TEMP_ROOT/mock-bin/curl" <<'CURL'
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ "${1:-}" = "--version" ]]; then
+  echo "curl 7.61.1 (x86_64-redhat-linux-gnu) libcurl/7.61.1"
+  exit 0
+fi
+netrc=""
+for ((i=1;i<=$#;i++)); do
+  if [[ "${!i}" = "--netrc-file" ]]; then j=$((i+1)); netrc="${!j}"; fi
+done
+if [[ -n "$netrc" ]]; then
+  grep -Fq 'machine ftphsaf.meteoam.it login fixture-user password fixture-password' "$netrc"
+  ! grep -Fq '"fixture-user"' "$netrc"
+fi
 if [[ "${GAUGEIQ_TEST_FTP_DENIED:-0}" = "1" ]]; then
   echo "curl: (67) Access denied: 530" >&2
   exit 67
