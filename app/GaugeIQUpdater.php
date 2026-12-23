@@ -271,10 +271,14 @@ final class GaugeIQUpdater
             throw new RuntimeException('The release package could not be opened.');
         }
 
-        if (is_dir($stage)) {
-            $this->removeTree($stage);
+        if (file_exists($stage) || is_link($stage)) {
+            if (!$this->removeTree($stage)) {
+                throw new RuntimeException('The previous update stage could not be fully removed; refusing to reuse it.');
+            }
         }
-        mkdir($stage, 0750, true);
+        if (!mkdir($stage, 0750, true) && !is_dir($stage)) {
+            throw new RuntimeException('The update staging directory could not be created.');
+        }
 
         $prefix = $this->validateArchive($zip, $version);
         for ($i = 0; $i < $zip->numFiles; $i++) {
@@ -350,7 +354,9 @@ final class GaugeIQUpdater
             if (!$applicationHealthy) {
                 $this->restorePublicBackup();
             }
-            $this->removeTree($stage);
+            if (!$this->removeTree($stage)) {
+                error_log('GaugeIQ updater: update staging directory could not be completely removed: ' . $stage);
+            }
             @unlink($zipPath);
             @unlink($checksumPath);
             $this->releaseLock();
