@@ -2,13 +2,13 @@
 
 ## Scope and non-negotiable runtime boundary
 
-Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source control and release distribution only; GitHub Actions must not acquire, decode, publish, or serve runtime observations after cutover.
+Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source control and release distribution only; GitHub Actions must not acquire, decode, publish, or serve runtime observations.
 
 - H-SAF H60B: cPanel retrieves the native `.nc.gz` products matching the four exact UTC hourly cloud-frame timestamps over authenticated FTP using curl, runs the bundled native NetCDF/PROJ decoder, and stores exact-time `GIQH60B1` grids under the existing EUMETSAT cache tree. Missing H60B products disable precipitation only for those frames; they do not block cloud publication. This path does not require Python.
 - EUMETSAT MTG-LI: cPanel authenticates to collection `EO:EUM:DAT:0691`, searches/downloads recent product archives, extracts BODY NetCDF chunks, runs the validated native Linux decoder, and stores the validated compact JSON locally.
 - Existing PHP APIs and map rendering remain the consumer contract. Local files are published atomically; incomplete refreshes never replace the last good observation.
 - Both pipelines use independent kernel-managed `flock` locks and cron-managed output logs. The existing satellite prefetch cron selects the four exact hourly UTC cloud timestamps, invokes both optional workers, then prepares cloud imagery. Each worker failure is isolated and cannot block cloud publication. Locks are released automatically when a worker exits or is terminated. Source timestamps are retained in published metadata; H60B also records `local_published_at`.
-- Existing GitHub-backed sources remain fallback until cPanel parity, freshness, and stability checks pass. Cutover is an explicit later change, not part of the initial deployment.
+- H60B is now local-only at runtime: cPanel acquires, decodes and stores source observations directly. Missing exact-time local data stays unavailable; there is no GitHub data archive or fallback. GitHub remains source control and release distribution only.
 
 ## Verified current implementation
 
@@ -36,7 +36,7 @@ Move both observed feeds onto the GaugeIQ cPanel host. GitHub remains source con
 - Production root: `/home/bicheveb/GaugeIQ`; public document root: `/home/bicheveb/GaugeIQ/public`.
 - PHP CLI: `/opt/cpanel/ea-php84/root/usr/bin/php`.
 - Private config: `config/local.php`; storage remains outside `public/`.
-- Both native cron workers read `config/observed-feeds.env`, outside the document root and excluded by `.gitignore`. Keep it private with restrictive permissions (600). Both workers now publish to their live PHP cache paths by default, after validating each downloaded and decoded payload. Set `GAUGEIQ_OBSERVED_FEEDS_TARGET=staging` when deliberately isolating a host test. Keep the existing GitHub fallback and both `observed_feeds.*.local_only` switches false until real cPanel acquisition, freshness, and decoder parity have been verified. If `config/local.php` uses a custom `weather_map_cache.directory`, set `GAUGEIQ_WEATHER_MAP_CACHE` to the same absolute path.
+- Both native cron workers read `config/observed-feeds.env`, outside the document root and excluded by `.gitignore`. Keep it private with restrictive permissions (600). Both workers now publish to their live PHP cache paths by default, after validating each downloaded and decoded payload. Set `GAUGEIQ_OBSERVED_FEEDS_TARGET=staging` when deliberately isolating a host test. H60B has no GitHub fallback or local-only switch: its exact-time archive lookup is always local. MTG-LI retains its independent `observed_feeds.lightning.local_only` setting until its own cutover. If `config/local.php` uses a custom `weather_map_cache.directory`, set `GAUGEIQ_WEATHER_MAP_CACHE` to the same absolute path.
 - The read-only cPanel diagnostic must verify both native executables, their shared-library dependencies, curl, PHP ZipArchive, and private credential presence. Production cutover remains gated on real-host acquisition, freshness and decoder parity tests.
 
 ## Runtime preparation
@@ -79,9 +79,9 @@ The real cPanel host still needs acquisition, freshness and decoder-parity valid
 1. The native entrypoints are `cron/refresh-h60b-native-local.sh` and `cron/refresh-lightning-native-local.sh`. Each run validates its acquired/decoded output before atomic publication; use `GAUGEIQ_OBSERVED_FEEDS_TARGET=staging` to isolate initial host tests.
 2. Validate H60B acquisition, decode, binary header/timestamp, and source parity on cPanel. Confirm exact-time archives are written under `storage/weather-map-cache/native/observations`.
 3. Validate MTG-LI EUMDAC search/download, BODY extraction, native decoder execution and JSON parity on cPanel. Confirm `latest.json` is written under `storage/weather-map-cache/lightning`.
-4. Both workers default to their existing live PHP cache paths after successful per-run validation. Continue GitHub fallback during observation.
-5. Explicit local-only switches are wired for H60B archive lookup and the MTG-LI API (`observed_feeds.h60b.local_only` and `observed_feeds.lightning.local_only`). Both default to false and must not be enabled until the relevant local feed is validated. H60B fails closed when the exact local observation is missing or invalid; lightning fails closed when the local JSON cache is missing or invalid. Exercise these paths on cPanel before cutover.
-6. Only after both pipelines are stable, disable the corresponding GitHub Actions publisher schedules. Do not change the EUMETSAT cloud-image prefetch schedule, cloud processing, Satellite View presentation, or any unrelated feed.
+4. Both workers default to their existing live PHP cache paths after successful per-run validation. H60B has no remote fallback.
+5. H60B is unconditionally local-only and fails closed when the exact local observation is missing or invalid. MTG-LI retains its independent `observed_feeds.lightning.local_only` switch until its own migration is complete.
+6. The H60B GitHub Actions publisher has been removed. Do not reintroduce it as a runtime fallback. Do not change the EUMETSAT cloud-image prefetch schedule, cloud processing, Satellite View presentation, or any unrelated feed.
 7. The existing cPanel Cron UI entries for `cron/check-pressure.php` and `cron/prefetch-eumetsat-observations.php` now invoke their respective native workers through Bash. Do not add duplicate worker cron entries. Worker stdout/stderr is forwarded into the parent cron log.
 
    The existing EUMETSAT prefetch job controls both optional native-feed refreshes and cloud-frame preparation. Both optional workers run in the same job; H60B is matched against the four exact hourly frame timestamps. Do not add separate lightning or H60B cron entries. The cloud-image :09/:39 cadence is unchanged.
@@ -90,10 +90,10 @@ The real cPanel host still needs acquisition, freshness and decoder-parity valid
 
 Rollback must remain independent for H60B and MTG-LI; a problem in one feed must not require reverting the other.
 
-1. In `config/local.php`, set only the affected feed's `observed_feeds.<feed>.local_only` value back to `false` (`h60b` or `lightning`). This restores that feed's existing GitHub-backed fallback without changing the other feed's mode.
+1. H60B has no remote fallback. If direct H-SAF acquisition fails, the last valid local cache is retained and missing exact-time rainfall is marked unavailable. MTG-LI may still use its independently configured fallback.
 2. If the local worker itself is failing repeatedly, disable only its corresponding cPanel Cron UI entry. Do not remove the private environment file, EUMDAC authentication state, local cache, or diagnostic output during incident triage.
-3. Confirm the affected public API/prefetch path is again serving the existing fallback and check its feed freshness/status before considering the rollback complete.
-4. Keep the GitHub publisher workflow enabled until the relevant local feed has passed its agreed observation period. If that workflow has already been retired, restore its schedule before relying on GitHub fallback.
+3. Confirm the affected public API/prefetch path reports local feed freshness or explicitly marks the missing feed unavailable; never infer dry weather from a missing observation.
+4. Do not restore the retired H60B GitHub publisher or data archive.
 5. Preserve the last local payload and cron logs for diagnosis. Do not delete cache contents as part of rollback; cleanup is a separate, deliberate maintenance action.
 
 A rollback of one feed does not imply rollback of the other. Do not change Satellite View cloud imagery, its existing cron cadence, or unrelated application settings during this procedure.

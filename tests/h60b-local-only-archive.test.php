@@ -19,9 +19,8 @@ try {
     $time = '2026-12-21T10:30:00Z';
     $timestamp = (new DateTimeImmutable($time))->getTimestamp();
 
-    // Missing local data in local-only mode must return unavailable without
-    // trying the GitHub downloader.
-    $missing = H60BNativeGridArchive::pathForObservation($time, $root, '', true);
+    // Missing local data must return unavailable; the archive resolver has no remote fallback.
+    $missing = H60BNativeGridArchive::pathForObservation($time, $root);
     h60bArchiveAssert($missing === null, 'Missing local-only observation should return null.');
 
     $directory = $root . '/native/observations';
@@ -34,8 +33,8 @@ try {
     gzwrite($stream, 'GIQH60B1' . pack('P', $timestamp) . pack('V', 0));
     gzclose($stream);
 
-    $resolved = H60BNativeGridArchive::pathForObservation($time, $root, '', true);
-    h60bArchiveAssert($resolved === $path, 'Valid local observation should resolve in local-only mode.');
+    $resolved = H60BNativeGridArchive::pathForObservation($time, $root);
+    h60bArchiveAssert($resolved === $path, 'Valid local observation should resolve from the local cache.');
 
     // A valid-looking header with a missing record payload must be rejected.
     $stream = gzopen($path, 'wb9');
@@ -44,7 +43,7 @@ try {
     }
     gzwrite($stream, 'GIQH60B1' . pack('P', $timestamp) . pack('V', 1));
     gzclose($stream);
-    $truncated = H60BNativeGridArchive::pathForObservation($time, $root, '', true);
+    $truncated = H60BNativeGridArchive::pathForObservation($time, $root);
     h60bArchiveAssert($truncated === null, 'Archive with a truncated record payload should return null.');
 
     // Even a complete record payload is invalid when the gzip checksum fails.
@@ -61,12 +60,12 @@ try {
     $checksumOffset = strlen($compressed) - 8;
     $compressed[$checksumOffset] = chr(ord($compressed[$checksumOffset]) ^ 0xFF);
     file_put_contents($path, $compressed);
-    $badChecksum = H60BNativeGridArchive::pathForObservation($time, $root, '', true);
+    $badChecksum = H60BNativeGridArchive::pathForObservation($time, $root);
     h60bArchiveAssert($badChecksum === null, 'Archive with an invalid gzip checksum should return null.');
 
     // Corrupt local content must never be treated as a valid exact-time grid.
     file_put_contents($path, 'not-a-gzip-grid');
-    $corrupt = H60BNativeGridArchive::pathForObservation($time, $root, '', true);
+    $corrupt = H60BNativeGridArchive::pathForObservation($time, $root);
     h60bArchiveAssert($corrupt === null, 'Corrupt local-only observation should return null.');
 
     echo "PASS: H60B local-only lookup accepts valid local grids and never falls back for missing/corrupt grids.\n";

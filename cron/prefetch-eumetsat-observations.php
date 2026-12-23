@@ -419,9 +419,7 @@ foreach ($locations as $locationId) {
         // data disables only precipitation; it must not block cloud observations.
         $nativePath = H60BNativeGridArchive::pathForObservation(
             $nativeTime,
-            $prefetchCacheRoot,
-            (string)($config['github_actions']['token'] ?? ''),
-            !empty($config['observed_feeds']['h60b']['local_only'])
+            $prefetchCacheRoot
         );
         $fingerprint = is_string($nativePath) ? hash_file('sha256', $nativePath) : false;
         if (!is_string($fingerprint) || preg_match('/^[a-f0-9]{64}$/', $fingerprint) !== 1) {

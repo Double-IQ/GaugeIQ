@@ -42,31 +42,9 @@ python3 tools/h60b-inspect/test_h60b_sample.py storage/h60b-test/<downloaded-fil
 Supply matching `--point-lat` and `--point-lon` arguments for additional point samples. The decoder accepts either `.nc.gz` or uncompressed `.nc`. The GeoTIFFs are diagnostic integration inputs, not yet connected to GaugeIQ's live rainfall pipeline. No GaugeIQ database or cache writes are performed.
 
 
-## Automated source inspection
+## Runtime boundary
 
-The GitHub Actions workflow `.github/workflows/h60b-inspect.yml` checks the upstream product independently of the styled WMS overlay. It downloads the newest sample, reads native `rr` rainfall and `qind` quality grids, geolocates GaugeIQ East London (`-32.9870, 27.9325`), compares WMS GetFeatureInfo responses with native wet pixels, and uploads the outputs as the `hsaf-h60b-inspection` artifact (7-day retention). **WMS GetFeatureInfo is not a numeric rainfall feed:** it returns rendered `RED_BAND`, `GREEN_BAND`, and `BLUE_BAND` style values, not native `rr` (mm/h) or `qind` (%).
-
-Configure these repository Actions secrets under **Settings → Secrets and variables → Actions**:
-
-- `HSAF_FTP_USER`
-- `HSAF_FTP_PASSWORD`
-
-The workflow fails early if either secret is missing; credentials are never printed or committed. It supports manual execution from **Actions → H-SAF H60B inspection → Run workflow**, and automatically runs when this diagnostics directory or the workflow changes on `main`.
-
-A zero/missing rainfall value at East London is distinct from a missing feed. Use the surrounding rainfall raster and quality index to establish whether measurable rain exists nearby.
-
-
-## Verified WMS/native comparison (17 December 2026)
-
-The automated sample for 15:00 UTC reported:
-
-- East London target pixel: `rr = 0.0 mm/h`, `qind = 31%`.
-- Five nearest native wet pixels within 25 km: `0.2–0.4 mm/h`, approximately `19.82–23.97 km` away; all had `qind = 31%`.
-- WMS GetFeatureInfo returned RGB style bands only. It returned `0,0,0` at all five native wet-pixel probe locations, so those responses cannot be interpreted as numeric rainfall or used to validate the native measurements.
-- The target WMS response was `RGB = 223,242,190`; this is a rendered colour, not a rainfall rate.
-
-**Implementation decision:** use the H-SAF native NetCDF `rr` and `qind` fields for numeric rain confirmation. Keep the WMS layer for visual display only. A target pixel reading of zero with low surrounding quality must not be reported as a confirmed dry area; nearby native rainfall and quality need to be considered separately.
-
+The cPanel-native worker is the sole production H60B acquisition and decoding path. GitHub Actions no longer downloads, publishes, archives or serves runtime H60B observations. GitHub is used for source control, CI and release distribution only.
 
 ## Production native-grid pipeline
 
@@ -79,12 +57,12 @@ The automated sample for 15:00 UTC reported:
 - `tools/observed-feeds/test-h60b-native-cron.sh` exercises the worker with mock FTP, a mock decoder and mock PHP validator. `tools/h60b-inspect/test_native_h60b_parity.py` compares the native output with the Python reference exporter using a generated NetCDF fixture; the native build workflow runs this parity test. `tests/h60b-native-validator.test.php` verifies timestamp, record-count, truncation and gzip-CRC rejection.
 - The earlier `refresh_h60b_local.py` and Python export tools remain reference/diagnostic implementations and CI fixtures; the cPanel-native cron entrypoint does not require host Python.
 
-### Existing GitHub fallback (retained until cPanel validation)
+### Direct cPanel runtime (no GitHub data fallback)
 
-- `.github/workflows/h60b-inspect.yml` and the existing GitHub-backed publication path remain in place during migration.
-- `cron/prefetch-eumetsat-observations.php` continues to use the existing fallback while `observed_feeds.h60b.local_only` is false. Do not disable the workflow or enable local-only mode until the native worker has passed real H-SAF acquisition, source parity, exact-time cache, freshness and API-consumption checks.
+- `cron/refresh-h60b-native-local.sh` is invoked by the existing satellite prefetch cron and writes directly to the same local cache consumed by the map.
+- Missing exact-time local grids are unavailable; there is no GitHub-backed H60B fallback.
 
-The native worker is not production-scheduled. The packaged runtime and authenticated source acquisition still require validation on the actual cPanel host. See `docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md` for the staged migration sequence.
+The native worker is invoked by the existing satellite prefetch cron. The packaged decoder is parity-tested in CI; successful live acquisition still depends on the cPanel host reaching the registered H-SAF FTP service. See `docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md` for operational details.
 
 ### Follow-up sample: 17 December 2026, 16:15 UTC
 
@@ -103,4 +81,4 @@ This confirms the WMS RGB response cannot be converted into rainfall rates: at t
 - `tools/h60b-inspect/native/decode_h60b.c` is the native NetCDF/PROJ/zlib decoder. It reads the source `rr`, `qind`, `nx`, and `ny` arrays, applies rainfall scale/offset and missing-value filters, geolocates valid wet pixels, and writes the same `GIQH60B1` archive format consumed by GaugeIQ.
 - `.github/workflows/h60b-native-cpanel-build.yml` builds the decoder against the AlmaLinux 8 / glibc 2.28 baseline, bundles non-glibc shared libraries, and vendors the runtime into `tools/h60b-inspect/native/linux-x86_64` on this PR branch.
 - `cron/refresh-h60b-native-local.sh` is the Python-free cPanel acquisition entrypoint. It uses the host's curl command for authenticated passive FTP, decodes the newest H60B NetCDF file with the bundled native executable, publishes the local cache, and retains 20 timestamped observations. It defaults to isolated staging; live publication is explicit.
-- This is not production-ready until the native decoder passes source-fixture parity tests and the packaged runtime has been built and exercised on the target cPanel host. The native worker is not scheduled and no PHP local-only switch is enabled.
+- The native decoder is built and parity-tested in CI. Production acquisition still depends on the cPanel host successfully reaching the registered H-SAF FTP service; the worker writes directly to the live cache and the map never falls back to GitHub.
