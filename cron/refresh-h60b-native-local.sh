@@ -113,9 +113,13 @@ ftp_failure() {
 
 list_remote_dir() {
   local directory="$1" destination="$2" error_file="$WORK/ftp-list-error.log" status url
+  local connect_timeout=20 max_time=90 retries=2
+  if [[ "${GAUGEIQ_H60B_DIAGNOSTIC_ONLY:-0}" == "1" ]]; then
+    connect_timeout=8; max_time=15; retries=0
+  fi
   url="ftp://$HOST${directory%/}/"
   echo "H60B FTP directory probe: $directory"
-  if curl --silent --show-error --fail --ftp-pasv --connect-timeout 20 --max-time 90 --retry 2 --retry-delay 3 \
+  if curl --silent --show-error --fail --ftp-pasv --connect-timeout "$connect_timeout" --max-time "$max_time" --retry "$retries" --retry-delay 2 \
       --list-only --netrc-file "$NETRC" "$url" -o "$destination" 2>"$error_file"; then
     return 0
   else
@@ -123,7 +127,7 @@ list_remote_dir() {
   fi
   if [[ "$status" -eq 9 ]]; then
     echo "H60B FTP CWD was denied for $directory; retrying once with --ftp-method nocwd."
-    if curl --silent --show-error --fail --ftp-pasv --ftp-method nocwd --connect-timeout 20 --max-time 90 --retry 1 --retry-delay 3 \
+    if curl --silent --show-error --fail --ftp-pasv --ftp-method nocwd --connect-timeout "$connect_timeout" --max-time "$max_time" --retry 0 \
         --list-only --netrc-file "$NETRC" "$url" -o "$destination" 2>"$error_file"; then
       echo "H60B FTP directory listing succeeded using --ftp-method nocwd: $directory"
       return 0
@@ -195,6 +199,100 @@ if [[ -z "$FOUND" && -z "$REMOTE_DIR" ]]; then
   fi
 fi
 [[ -n "$FOUND" ]] || fail "could not discover an H60B current-month directory; set HSAF_FTP_REMOTE_DIR to the registered product path."
+
+if [[ "${GAUGEIQ_H60B_DIAGNOSTIC_ONLY:-0}" == "1" ]]; then
+  product_count="$(grep -Ec '\\.nc\\.gz
+# The shared scheduler supplies four exact UTC timestamps. Decode only the
+# matching native NetCDF files; never select the newest file as a substitute.
+IFS=',' read -r -a FRAME_TIMES <<< "${GAUGEIQ_OBSERVATION_FRAME_TIMES:-}"
+[[ "${#FRAME_TIMES[@]}" -eq 4 ]] || fail "four exact GAUGEIQ_OBSERVATION_FRAME_TIMES are required."
+declare -A TARGET_STAMPS=()
+for frame_time in "${FRAME_TIMES[@]}"; do
+  [[ "$frame_time" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:00Z$ ]] || fail "invalid observation timestamp (expected UTC minute boundary): $frame_time"
+  TARGET_STAMPS["${frame_time:0:4}${frame_time:5:2}${frame_time:8:2}T${frame_time:11:2}${frame_time:14:2}Z"]=1
+done
+
+VALIDATOR="$ROOT/tools/h60b-inspect/validate_native_grid.php"
+[[ -f "$VALIDATOR" ]] || fail "H60B archive validator is missing."
+matched=0
+published=0
+missing=0
+failed=0
+for frame_time in "${FRAME_TIMES[@]}"; do
+  stamp="${frame_time:0:4}${frame_time:5:2}${frame_time:8:2}T${frame_time:11:2}${frame_time:14:2}Z"
+  date_part="${stamp:0:8}"
+  hour_part="${stamp:9:4}"
+  product="$(grep -E "_${date_part}_${hour_part}_" "$LISTING" | LC_ALL=C sort | head -n 1 || true)"
+  if [[ -z "$product" ]]; then
+    missing=$((missing + 1))
+    echo "H60B exact frame unavailable: $stamp (no matching native product)."
+    continue
+  fi
+  product="${product##*/}"
+  matched=$((matched + 1))
+  archive="$OUT/$stamp.h60b.gz"
+  if [[ -s "$archive" ]] && "$PHP_BIN" "$VALIDATOR" "$archive" "$product" >/dev/null 2>&1; then
+    published=$((published + 1))
+    echo "H60B exact frame already verified: $stamp"
+    continue
+  fi
+
+  download="$WORK/$product"
+  DOWNLOAD_ERROR="$WORK/ftp-download-error.log"
+  DOWNLOAD_URL="ftp://$HOST$FOUND/$product"
+  if curl --silent --show-error --fail --ftp-pasv --connect-timeout 20 --max-time 180 --retry 2 --retry-delay 5 \
+      --netrc-file "$NETRC" "$DOWNLOAD_URL" -o "$download" 2>"$DOWNLOAD_ERROR"; then
+    :
+  else
+    status=$?
+    if [[ "$status" -eq 9 ]]; then
+      echo "H60B FTP download CWD was denied for $FOUND/$product; retrying once with --ftp-method nocwd."
+      if curl --silent --show-error --fail --ftp-pasv --ftp-method nocwd --connect-timeout 20 --max-time 180 --retry 1 --retry-delay 5 \
+          --netrc-file "$NETRC" "$DOWNLOAD_URL" -o "$download" 2>"$DOWNLOAD_ERROR"; then
+        status=0
+      else
+        status=$?
+      fi
+    fi
+    if [[ "$status" -ne 0 ]]; then
+      ftp_failure "$status" "product download" "$FOUND/$product" "$DOWNLOAD_ERROR"
+      failed=$((failed + 1))
+      echo "H60B exact frame download failed: $stamp; continuing with the remaining scheduled frames." >&2
+      continue
+    fi
+  fi
+  if [[ ! -s "$download" ]]; then
+    failed=$((failed + 1))
+    echo "H60B exact frame download was empty: $stamp; continuing with the remaining scheduled frames." >&2
+    continue
+  fi
+  if ! "$DECODER" "$download" "$OUT" 0.2; then
+    failed=$((failed + 1))
+    echo "H60B exact frame decode failed: $stamp; continuing with the remaining scheduled frames." >&2
+    continue
+  fi
+  if ! "$PHP_BIN" "$VALIDATOR" "$archive" "$product"; then
+    failed=$((failed + 1))
+    echo "H60B exact frame validation failed: $stamp; continuing with the remaining scheduled frames." >&2
+    continue
+  fi
+  published=$((published + 1))
+done
+
+# Missing products are normal optional-feed gaps. A failed transfer/decode is
+# reported only after all other exact scheduled frames have been attempted.
+echo "H60B exact-frame refresh complete: $published published/verified, $missing missing, $failed failed, four scheduled frames."
+if [[ "$failed" -gt 0 ]]; then
+  exit 1
+fi
+find "$OUT" -maxdepth 1 -type f -name '????????T????Z.h60b.gz' -printf '%f\n' \
+  | LC_ALL=C sort -r | tail -n +21 | while IFS= read -r old; do rm -f -- "$OUT/$old"; done
+ "$LISTING" || true)"
+  echo "H-SAF FTP TEST: SUCCESS — authenticated connection and directory listing completed."
+  echo "Remote directory: $FOUND"
+  echo "H60B NetCDF products listed: $product_count"
+  exit 0
+fi
 
 # The shared scheduler supplies four exact UTC timestamps. Decode only the
 # matching native NetCDF files; never select the newest file as a substitute.
