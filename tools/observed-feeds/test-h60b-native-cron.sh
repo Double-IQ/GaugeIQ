@@ -27,6 +27,10 @@ printf 'projdb-fixture\n' > "$ROOT/tools/h60b-inspect/native/linux-x86_64/proj-d
 cat > "$TEMP_ROOT/mock-bin/curl" <<'CURL'
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ "${GAUGEIQ_TEST_FTP_DENIED:-0}" = "1" ]]; then
+  echo "curl: (67) Access denied: 530" >&2
+  exit 67
+fi
 output=""
 list_only=0
 for ((i=1;i<=$#;i++)); do
@@ -117,4 +121,12 @@ done
 test ! -e "$ROOT/storage/observed-feed-staging/h60b/20261222T1000Z.h60b.gz"
 test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 14
 
-echo "PASS: H60B refresh acquires exact frames independently, tolerates missing products, continues after per-frame transfer failures, and supports staging."
+# FTP 530 is an account-access failure, not a missing-directory condition.
+if GAUGEIQ_TEST_FTP_DENIED=1 bash "$ROOT/cron/refresh-h60b-native-local.sh" >"$TEMP_ROOT/ftp-denied.log" 2>&1; then
+  echo "Expected H-SAF FTP 530 denial to fail." >&2
+  exit 1
+fi
+grep -Fq 'H-SAF FTP rejected account access (530)' "$TEMP_ROOT/ftp-denied.log"
+! grep -Fq 'could not discover an H60B current-month directory' "$TEMP_ROOT/ftp-denied.log"
+
+echo "PASS: H60B exact-frame acquisition, optional gaps, per-frame failures, staging, and explicit FTP 530 authentication diagnostics."
