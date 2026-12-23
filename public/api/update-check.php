@@ -12,7 +12,7 @@ header('X-Content-Type-Options: nosniff');
 
 try {
     $updater = new GaugeIQUpdater(dirname(__DIR__, 2));
-    $release = $updater->latestReleaseInfo();
+    $release = $updater->latestReleaseInfo(true);
     $currentVersion = GaugeIQVersion::VERSION;
     $latestVersion = (string)$release['latest_version'];
 
