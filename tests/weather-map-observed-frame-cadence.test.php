@@ -61,7 +61,7 @@ if (!is_string($h60bWorker) ||
 
 $lightningPublisher = file_get_contents(dirname(__DIR__) . '/tools/mtg-lightning/publish_local.php');
 if (!is_string($lightningPublisher) ||
-    !str_contains($lightningPublisher, "preg_match('/^\\\\d{4}-\\\\d{2}-\\\\d{2}T\\\\d{2}:\\\\d{2}:\\\\d{2}'")) {
+    !str_contains($lightningPublisher, "preg_match('/^" . chr(92) . "d{4}-" . chr(92) . "d{2}-" . chr(92) . "d{2}T")) {
     throw new RuntimeException('MTG-LI publisher UTC timestamp parser must use single regex escapes.');
 }
 $utcPattern = '/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.[0-9]{1,6})?Z$/D';
