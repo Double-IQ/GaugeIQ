@@ -32,6 +32,18 @@ const appearanceDefaults = {
             console.warn('Could not read saved weather-map appearance settings.', error);
         }
 
+        // Apply the requested 65% precipitation opacity once to existing saved
+        // browser preferences. Later user-selected opacity changes remain intact.
+        if (Number(appearance.weatherMapPrecipitationOpacityFixVersion || 0) < 1) {
+            appearance.precipitationOpacity = 65;
+            appearance.weatherMapPrecipitationOpacityFixVersion = 1;
+            try {
+                localStorage.setItem('gaugeiqWeatherMapAppearance', JSON.stringify(appearance));
+            } catch (error) {
+                console.warn('Could not save the precipitation-opacity migration.', error);
+            }
+        }
+
         // Regional weather coverage must always use a flat Mercator map.
         // Older saved preferences may still contain the Globe projection.
         appearance.mapProjection = 'mercator';
