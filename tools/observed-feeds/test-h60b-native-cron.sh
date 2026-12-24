@@ -81,7 +81,7 @@ test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 4
 
 # Existing exact-time grids are validated and not decoded again.
 bash "$ROOT/cron/refresh-h60b-native-local.sh"
-test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 5
+test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 4
 
 # Staging mode remains isolated from the live precipitation cache.
 GAUGEIQ_OBSERVED_FEEDS_TARGET=staging bash "$ROOT/cron/refresh-h60b-native-local.sh"
