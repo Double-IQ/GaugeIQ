@@ -6025,7 +6025,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 .climate-gauge-card .climate-graph-selector{align-self:flex-start;margin-left:auto}
 @media(max-width:760px){
 .climate-gauge-card{padding:14px}
-.climate-gauge-card .climate-bar-row{grid-template-columns:minmax(0,1fr) minmax(88px,108px);grid-template-rows:18px 44px 18px 16px;column-gap:10px;row-gap:0;padding:8px}
+.climate-gauge-card .climate-bar-row{grid-template-columns:minmax(0,1fr) minmax(88px,108px) 40px;grid-template-rows:18px 44px 18px;column-gap:10px;row-gap:0;padding:8px}
 .climate-gauge-card .climate-bar-label{grid-column:1 / -1;grid-row:1;align-self:end;justify-self:stretch;width:100%;margin:0;text-align:left!important}
 .climate-gauge-card .climate-bar-value{grid-column:2;grid-row:3;align-self:center;justify-self:center;padding:0;font-size:12px;text-align:center}
 .climate-gauge-card .climate-mobile-gauge{display:block;grid-column:2;grid-row:2;width:100%;height:44px;align-self:center;overflow:visible}
@@ -6035,13 +6035,13 @@ body.gaugeiq-menu-open{overflow:hidden}
 .climate-gauge-card .climate-mobile-gauge-ticks line.major{stroke:#22d3ee;stroke-width:1.2}
 .climate-gauge-card .climate-mobile-gauge-needle{fill:#a3e635;stroke:none}
 .climate-gauge-card .climate-mobile-gauge-endpoint,.climate-gauge-card .climate-mobile-gauge-pivot{fill:#a3e635;stroke:#07182b;stroke-width:1.2}
-.climate-gauge-card .climate-bar-change{grid-column:2;grid-row:4;align-self:center;justify-self:center;font-size:10px;text-align:center}
+.climate-gauge-card .climate-bar-change{grid-column:3;grid-row:1;align-self:end;justify-self:center;font-size:11px;text-align:center}
 .climate-gauge-card .climate-segment-track{display:none}
 .climate-gauge-card .climate-bar-sparkline,.climate-gauge-card .climate-bar-sparkline-unavailable{grid-column:1;grid-row:2 / span 3;align-self:stretch;width:100%;height:100%;min-height:0;margin:0;padding:0 8px 0 2px;border-left:0;border-right:1px solid rgba(117,164,211,.12)}
 }
 @media(max-width:420px){
 .climate-gauge-card{padding:12px}
-.climate-gauge-card .climate-bar-row{grid-template-columns:minmax(0,1fr) minmax(82px,96px);grid-template-rows:17px 42px 17px 15px;column-gap:8px;padding:7px}
+.climate-gauge-card .climate-bar-row{grid-template-columns:minmax(0,1fr) minmax(82px,96px) 36px;grid-template-rows:17px 42px 17px;column-gap:8px;padding:7px}
 .climate-gauge-card .climate-mobile-gauge{height:42px}
 .climate-gauge-card .climate-bar-sparkline,.climate-gauge-card .climate-bar-sparkline-unavailable{height:100%}
 }
