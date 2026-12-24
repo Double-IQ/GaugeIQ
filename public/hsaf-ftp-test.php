@@ -61,7 +61,13 @@ button:disabled{opacity:.5}pre{white-space:pre-wrap;overflow-wrap:anywhere;backg
   state.textContent=s==='running'||s==='starting'?'DIAGNOSTIC RUNNING':s==='success'?'CONNECTION SUCCESSFUL':s==='failed'?'CONNECTION FAILED':s==='idle'?'READY TO TEST':'STATUS UNAVAILABLE';
   state.className=s==='success'?'success':s==='failed'?'failed':'';
   detail.textContent=s==='running'?'The server is testing the H-SAF account and checking the H60B directory.':s==='success'?'The H-SAF account authenticated and the H60B directory was listed.':s==='failed'?'The server test finished with an error. The output below identifies the failure.':(data.message||'Start a fresh server-side FTP test.');
-  output.textContent=data.output||'No output recorded yet.';
+  const raw=data.output||'No output recorded yet.';
+  // Diagnostic timestamps are stored in UTC (Z); display them in the
+  // browser as South African Standard Time without changing the log file.
+  output.textContent=raw.replace(/\\[(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2})Z\\]/g,function(match,stamp){
+   const d=new Date(stamp+'Z');
+   return '['+new Intl.DateTimeFormat('en-ZA',{timeZone:'Africa/Johannesburg',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(d)+' SAST]';
+  });
   run.disabled=s==='running'||s==='starting';
   run.textContent=run.disabled?'Test running…':s==='success'||s==='failed'?'Run again':'Run FTP test';
   if(s==='running'||s==='starting'){if(!timer)timer=setInterval(poll,2500);}
