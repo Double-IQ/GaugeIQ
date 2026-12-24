@@ -249,7 +249,15 @@ try {
                 }
             }
         }
-        if (!$nameNodes || $nameNodes->length !== 1) throw new RuntimeException('Required EUMETSAT layer is missing after a fresh catalogue check: ' . $layerName);
+        if (!$nameNodes || $nameNodes->length !== 1) {
+            if ($layerName === 'msg_fes:h60b') {
+                // H60B is an optional rainfall overlay. Preserve its array slot
+                // so cloud-mask and Natural Colour RGB remain the required feeds.
+                $layerTimes[] = [];
+                continue;
+            }
+            throw new RuntimeException('Required EUMETSAT cloud imagery layer is missing after a fresh catalogue check: ' . $layerName);
+        }
         $layer = $nameNodes->item(0)->parentNode;
         $timeNode = null;
         for ($node = $layer; $node instanceof DOMElement && $timeNode === null; $node = $node->parentNode) {
@@ -262,7 +270,10 @@ try {
                 }
             }
         }
-        if (!$timeNode) throw new RuntimeException('EUMETSAT time dimension is missing: ' . $layerName);
+        if (!$timeNode) {
+            if ($layerName === 'msg_fes:h60b') { $layerTimes[] = []; continue; }
+            throw new RuntimeException('EUMETSAT time dimension is missing: ' . $layerName);
+        }
         $dimension = trim((string)$timeNode->textContent);
         $available = [];
         foreach (preg_split('/\s*,\s*/', $dimension, -1, PREG_SPLIT_NO_EMPTY) as $entry) {
@@ -288,14 +299,19 @@ try {
                 $available[$parsed->getTimestamp()] = true;
                 continue;
             }
+            if ($layerName === 'msg_fes:h60b') { $available = []; break; }
             throw new RuntimeException('Unsupported EUMETSAT time dimension format for ' . $layerName . '.');
         }
-        if ($available === []) throw new RuntimeException('EUMETSAT has no usable observation timestamps for ' . $layerName . '.');
+        if ($available === []) {
+            if ($layerName === 'msg_fes:h60b') { $layerTimes[] = []; continue; }
+            throw new RuntimeException('EUMETSAT has no usable observation timestamps for ' . $layerName . '.');
+        }
         $completedLayerTimes = array_values(array_filter(
             array_map('intval', array_keys($available)),
             static fn(int $timestamp): bool => $timestamp <= $nowTimestamp
         ));
         if ($completedLayerTimes === []) {
+            if ($layerName === 'msg_fes:h60b') { $layerTimes[] = []; continue; }
             throw new RuntimeException('EUMETSAT has no completed observation available for ' . $layerName . '.');
         }
         $layerLatestTimestamps[$layerName] = gmdate('Y-m-d\\TH:i:s\\Z', max($completedLayerTimes));
@@ -322,7 +338,7 @@ try {
         static fn(int $timestamp): bool => $timestamp <= $nowTimestamp
     ));
     if ($eligibleTimes === []) {
-        throw new RuntimeException('EUMETSAT has no completed common observation available for precipitation, cloud-mask and Natural Colour RGB layers.');
+        throw new RuntimeException('EUMETSAT has no completed common cloud-mask and Natural Colour RGB observation available.');
     }
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
