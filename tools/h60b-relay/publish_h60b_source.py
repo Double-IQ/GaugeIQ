@@ -19,7 +19,7 @@ REMOTE_CANDIDATES = (
     "h60/h60_cur_mon_data",
 )
 PATTERN = re.compile(r"^h60_(\d{8})_(\d{4})_fdk\.nc\.gz$")
-MAX_FRAMES = 20
+MAX_FRAMES = 4
 BRANCH = "h60b-source"
 
 def enter_h60b_directory(ftp) -> str:

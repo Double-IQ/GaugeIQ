@@ -40,7 +40,6 @@ done
 if [[ "$url" == */manifest.json ]]; then
   cat > "$output" <<'JSON'
 {"source":"H-SAF H60B original NetCDF","frames":[
-{"time":"2026-12-22T09:00:00Z","source_file":"h60_20261222_0900_fdk.nc.gz"},
 {"time":"2026-12-22T10:00:00Z","source_file":"h60_20261222_1000_fdk.nc.gz"},
 {"time":"2026-12-22T11:00:00Z","source_file":"h60_20261222_1100_fdk.nc.gz"},
 {"time":"2026-12-22T12:00:00Z","source_file":"h60_20261222_1200_fdk.nc.gz"},
@@ -77,19 +76,19 @@ export GAUGEIQ_H60B_CANDIDATE_TIMES='2026-12-22T08:00:00Z,2026-12-22T08:15:00Z,2
 bash "$ROOT/cron/refresh-h60b-native-local.sh"
 test -x "$ROOT/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
 OUT="$ROOT/storage/weather-map-cache/eumetsat/native/observations"
-for stamp in 20261222T0900Z 20261222T1000Z 20261222T1100Z 20261222T1200Z 20261222T1230Z; do test -s "$OUT/$stamp.h60b.gz"; done
-test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 5
+for stamp in 20261222T1000Z 20261222T1100Z 20261222T1200Z 20261222T1230Z; do test -s "$OUT/$stamp.h60b.gz"; done
+test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 4
 
 # Existing exact-time grids are validated and not decoded again.
 bash "$ROOT/cron/refresh-h60b-native-local.sh"
-test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 5
+test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 4
 
 # Staging mode remains isolated from the live precipitation cache.
 GAUGEIQ_OBSERVED_FEEDS_TARGET=staging bash "$ROOT/cron/refresh-h60b-native-local.sh"
-for stamp in 20261222T0900Z 20261222T1000Z 20261222T1100Z 20261222T1200Z 20261222T1230Z; do
+for stamp in 20261222T1000Z 20261222T1100Z 20261222T1200Z 20261222T1230Z; do
   test -s "$ROOT/storage/observed-feed-staging/h60b/$stamp.h60b.gz"
 done
-test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 10
+test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 8
 
 # A failed HTTPS source transfer is isolated; the other exact frames still publish.
 rm -rf "$ROOT/storage/observed-feed-staging/h60b"
@@ -98,10 +97,10 @@ if GAUGEIQ_TEST_FAIL_STAMP='h60_20261222_1000' GAUGEIQ_OBSERVED_FEEDS_TARGET=sta
   echo "Expected the isolated HTTPS source transfer failure to be reported." >&2
   exit 1
 fi
-for stamp in 20261222T0900Z 20261222T1100Z 20261222T1200Z 20261222T1230Z; do
+for stamp in 20261222T1100Z 20261222T1200Z 20261222T1230Z; do
   test -s "$ROOT/storage/observed-feed-staging/h60b/$stamp.h60b.gz"
 done
 test ! -e "$ROOT/storage/observed-feed-staging/h60b/20261222T1000Z.h60b.gz"
-test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 14
+test "$(wc -l < "$TEMP_ROOT/decoder.log")" -eq 11
 
 echo "PASS: H60B source-relay manifest, independent quarter-hour candidate downloads, local native decoding, and staging isolation."
