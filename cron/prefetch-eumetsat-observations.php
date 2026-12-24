@@ -427,37 +427,84 @@ foreach ($locations as $locationId) {
         $reason = is_array($schedule) ? trim((string)($schedule['error'] ?? '')) : '';
         throw new RuntimeException('The EUMETSAT API did not return the expected complete observed frame set for Location ' . $locationId . '.' . ($reason !== '' ? ' ' . $reason : ''));
     }
-    // Rainfall for every published satellite frame must come from the exact
-    // timestamped native NetCDF observation. Never substitute WMS RGB or a
-    // nearby/stale NetCDF frame when the exact observation is unavailable.
+    // H60B observations are genuine quarter-hour products (:00, :15, :30,
+    // :45). Prefer a four-frame hourly rainfall sequence; if unavailable,
+    // accept four observations 30 minutes apart. Each rainfall observation
+    // must map to its corresponding cloud frame within +/-60 minutes.
     $nativeGridPathsByTime = [];
     $nativeGridFingerprintsByTime = [];
     $nativeGridObservationTimesByFrame = [];
-    $nativeCandidates = [];
+    $nativeCandidatesByEpoch = [];
     foreach (array_keys($h60bCandidateTimes) as $candidateEpoch) {
         $candidateTime = (string)$h60bCandidateTimes[$candidateEpoch];
         $candidatePath = H60BNativeGridArchive::pathForObservation($candidateTime, $prefetchCacheRoot);
         if (is_string($candidatePath)) {
             $candidateFingerprint = hash_file('sha256', $candidatePath);
             if (is_string($candidateFingerprint) && preg_match('/^[a-f0-9]{64}$/', $candidateFingerprint) === 1) {
-                $nativeCandidates[] = ['time' => $candidateTime, 'epoch' => (int)$candidateEpoch, 'path' => $candidatePath, 'sha256' => $candidateFingerprint];
+                $minute = (int)gmdate('i', (int)$candidateEpoch);
+                if (!in_array($minute, [0, 15, 30, 45], true)) continue;
+                $nativeCandidatesByEpoch[(int)$candidateEpoch] = [
+                    'time' => $candidateTime,
+                    'epoch' => (int)$candidateEpoch,
+                    'path' => $candidatePath,
+                    'sha256' => $candidateFingerprint,
+                ];
             }
         }
     }
-    foreach ($schedule['frames'] as $nativeFrame) {
-        $cloudTime = (string)($nativeFrame['time'] ?? '');
-        $cloudEpoch = (new DateTimeImmutable($cloudTime, new DateTimeZone('UTC')))->getTimestamp();
-        $best = null;
-        foreach ($nativeCandidates as $candidate) {
-            $age = abs($candidate['epoch'] - $cloudEpoch);
-            if ($age > 3600) continue;
-            if ($best === null || $age < $best['age'] ||
-                ($age === $best['age'] && $candidate['epoch'] < $best['epoch'])) {
-                $best = $candidate + ['age' => $age];
+    krsort($nativeCandidatesByEpoch, SORT_NUMERIC);
+    $cloudFrameTimes = array_values(array_map(
+        static fn(array $frame): string => (string)($frame['time'] ?? ''),
+        $schedule['frames']
+    ));
+    $cloudFrameEpochs = array_map(
+        static fn(string $time): int => (new DateTimeImmutable($time, new DateTimeZone('UTC')))->getTimestamp(),
+        $cloudFrameTimes
+    );
+
+    // Find a distinct, consistently spaced rainfall sequence before assigning
+    // any H60B product to a published cloud frame. The 30-minute sequence can
+    // therefore use quarter-hour source timestamps such as :00, :15, :30, :45.
+    $selectedRainCandidates = null;
+    foreach ([3600, 1800] as $rainCadenceSeconds) {
+        foreach (array_keys($nativeCandidatesByEpoch) as $anchorEpoch) {
+            $sequence = [];
+            $complete = true;
+            for ($slot = 0; $slot < 4; $slot++) {
+                $requiredEpoch = (int)$anchorEpoch - ($slot * $rainCadenceSeconds);
+                $candidate = $nativeCandidatesByEpoch[$requiredEpoch] ?? null;
+                if (!is_array($candidate) ||
+                    !isset($cloudFrameEpochs[$slot]) ||
+                    abs($candidate['epoch'] - $cloudFrameEpochs[$slot]) > 3600) {
+                    $complete = false;
+                    break;
+                }
+                $sequence[] = $candidate;
+            }
+            if ($complete) {
+                $selectedRainCandidates = $sequence;
+                break 2;
             }
         }
-        // Nearest valid H60B observation wins within +/-60 minutes. Equal
-        // distances deterministically prefer the earlier observation.
+    }
+
+    foreach ($cloudFrameTimes as $slot => $cloudTime) {
+        $cloudEpoch = $cloudFrameEpochs[$slot];
+        $best = is_array($selectedRainCandidates[$slot] ?? null)
+            ? $selectedRainCandidates[$slot]
+            : null;
+        if ($best === null) {
+            // Preserve the existing optional per-frame overlay when a complete
+            // rainfall sequence is unavailable; never substitute a fake frame.
+            foreach ($nativeCandidatesByEpoch as $candidate) {
+                $age = abs($candidate['epoch'] - $cloudEpoch);
+                if ($age > 3600) continue;
+                if ($best === null || $age < $best['age'] ||
+                    ($age === $best['age'] && $candidate['epoch'] < $best['epoch'])) {
+                    $best = $candidate + ['age' => $age];
+                }
+            }
+        }
         $nativeGridPathsByTime[$cloudTime] = $best['path'] ?? null;
         $nativeGridFingerprintsByTime[$cloudTime] = $best['sha256'] ?? '';
         $nativeGridObservationTimesByFrame[$cloudTime] = $best !== null ? $best['time'] : null;
