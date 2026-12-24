@@ -12,6 +12,7 @@ $prefetch = file_get_contents(__DIR__ . '/../cron/prefetch-eumetsat-observations
 $frames = file_get_contents(__DIR__ . '/../public/api/weather-map-frames.php');
 $tiles = file_get_contents(__DIR__ . '/../public/api/weather-map-observation-tile.php');
 $archive = file_get_contents(__DIR__ . '/../app/H60BNativeGridArchive.php');
+$h60bWorker = file_get_contents(__DIR__ . '/../cron/refresh-h60b-native-local.sh');
 
 assertNativeSatellite(is_string($prefetch) && str_contains($prefetch, 'H60BNativeGridArchive::pathForObservation'), 'Satellite prefetch must attempt an exact native NetCDF observation for each frame.');
 assertNativeSatellite(!str_contains($archive, 'GitHubH60BDataDownloader') && !str_contains($archive, 'raw.githubusercontent.com'), 'H60B archive lookup must never depend on GitHub.');
@@ -21,8 +22,12 @@ assertNativeSatellite(str_contains($prefetch, "['precipitation' => null, 'cloud_
 assertNativeSatellite(!str_contains($prefetch, '$recolourPrecipitation('), 'WMS colour-based rainfall recolouring must not be used.');
 assertNativeSatellite(str_contains($prefetch, 'continue;') && str_contains($prefetch, 'precipitationAvailable'), 'A missing exact native grid must leave the cloud frame publishable while rainfall remains explicitly unavailable.');
 assertNativeSatellite(str_contains($prefetch, '$expectedTilePixels = $variable === \'cloud_cover\' ? 1024 : 512;') && str_contains($prefetch, 'H60BNativeGrid::renderTiles'), 'Native H60B precipitation tiles must be rendered at the preferred 512px resolution.');
-assertNativeSatellite(str_contains($frames, '$commonTimes = array_intersect_key($layerTimes[1], $layerTimes[2])') && str_contains($frames, '$layerTimes[1]') && str_contains($frames, '$layerTimes[2]') && !str_contains($frames, 'isset($nativeTimes[$timestamp])'), 'Prefetch frame selection must use genuine timestamps shared by cloud mask and Natural Colour RGB, independently of the delayed H60B archive.');
-assertNativeSatellite(str_contains($prefetch, "is_string(\$nativePath) ? hash_file('sha256', \$nativePath) : false") && str_contains($prefetch, "if (\$variable === 'precipitation' && !is_string(\$nativeGridPathsByTime[\$time] ?? null))") && str_contains($prefetch, "if (\$verifyVariable === 'precipitation' && !is_string(\$nativeGridPathsByTime[\$time] ?? null))"), 'Missing exact H60B frames must skip only precipitation download and verification while cloud frames continue.');
+assertNativeSatellite(str_contains($frames, '$commonTimes = array_intersect_key($layerTimes[1], $layerTimes[2])') && str_contains($frames, '$layerTimes[1]') && str_contains($frames, '$layerTimes[2]') && !str_contains($frames, '$rainTimestampSet'), 'Cloud animation selection must use genuine timestamps shared by cloud mask and Natural Colour RGB, independently of H60B availability.');
+assertNativeSatellite(str_contains($prefetch, '$h60bCandidateTimes') && str_contains($prefetch, 'for ($offset = -3600; $offset <= 3600; $offset += 900)'), 'H60B must search quarter-hour candidates across the +/-60-minute window around every cloud frame.');
+assertNativeSatellite(str_contains($prefetch, '$nativeGridObservationTimesByFrame') && str_contains($prefetch, '$age === $best[\'age\'] && $candidate[\'epoch\'] < $best[\'epoch\']'), 'Each cloud frame must use its nearest available H60B observation, with deterministic earlier-time tie-breaking.');
+assertNativeSatellite(str_contains($prefetch, "'precipitationObservationTime'") && str_contains($frames, "'precipitationObservationTime'"), 'Published frame metadata must expose the actual H60B observation timestamp separately from cloud time.');
+assertNativeSatellite(is_string($h60bWorker) && str_contains($h60bWorker, 'GAUGEIQ_H60B_CANDIDATE_TIMES') && str_contains($h60bWorker, '(00|15|30|45)'), 'The H60B worker must retrieve exact quarter-hour candidate observations.');
+assertNativeSatellite(str_contains($prefetch, "\$nativeGridPathsByTime[\$cloudTime] = \$best['path'] ?? null") && str_contains($prefetch, "if (\$variable === 'precipitation' && !is_string(\$nativeGridPathsByTime[\$time] ?? null))") && str_contains($prefetch, "if (\$verifyVariable === 'precipitation' && !is_string(\$nativeGridPathsByTime[\$time] ?? null))"), 'Missing H60B matches must skip only precipitation download and verification while cloud frames continue.');
 assertNativeSatellite(str_contains($prefetch, "'precipitationAvailable' => \$nativeFingerprint !== ''") && str_contains($prefetch, "'precipitationSource' => \$nativeFingerprint !== '' ? 'H60B native NetCDF' : null"), 'Cloud-only frames must be published with explicit unavailable precipitation metadata, never as dry rainfall.');
 assertNativeSatellite(str_contains($prefetch, 'never reuse') && str_contains($prefetch, 'older precipitation tile'), 'A frame without its exact native H60B grid must never reuse stale precipitation.');
 assertNativeSatellite(str_contains($wmap = file_get_contents(__DIR__ . '/../public/js/weather-map.js'), 'RAIN DATA UNAVAILABLE'), 'The map must identify frames without matching native rainfall data.');
@@ -34,7 +39,7 @@ assertNativeSatellite(str_contains($frames, "'rainfallThresholdMmPerHour'"), 'Th
 assertNativeSatellite(is_string($tiles) && str_contains($tiles, 'Native NetCDF rainfall tile is not prepared'), 'The tile API must reject legacy WMS rainfall tiles.');
 assertNativeSatellite(is_string($archive) && str_contains($archive, 'H60B archive lookup requires an exact UTC observation timestamp'), 'The native archive must reject non-exact observation timestamps.');
 assertNativeSatellite(str_contains($archive, 'public static function pruneCache'), 'The local native NetCDF archive cache must support bounded retention.');
-assertNativeSatellite(str_contains($prefetch, 'H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 20)'), 'The prefetcher must prune old local NetCDF grids after completing all regions.');
+assertNativeSatellite(str_contains($prefetch, 'H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 32)'), 'The prefetcher must prune old local NetCDF grids after completing all regions.');
 
 $cacheRoot = sys_get_temp_dir() . '/gaugeiq-native-cache-' . bin2hex(random_bytes(5));
 $observationDirectory = $cacheRoot . '/native/observations';

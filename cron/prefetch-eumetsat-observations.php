@@ -70,11 +70,21 @@ $workerSchedule = (static function (): array {
     return $times;
 })();
 require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';
+$h60bCandidateTimes = [];
 if (count($workerSchedule) === 4) {
+    foreach ($workerSchedule as $cloudTime) {
+        $cloudEpoch = (new DateTimeImmutable($cloudTime, new DateTimeZone('UTC')))->getTimestamp();
+        for ($offset = -3600; $offset <= 3600; $offset += 900) {
+            $h60bCandidateTimes[$cloudEpoch + $offset] = gmdate('Y-m-d\\TH:i:s\\Z', $cloudEpoch + $offset);
+        }
+    }
+    ksort($h60bCandidateTimes, SORT_NUMERIC);
+    putenv('GAUGEIQ_H60B_CANDIDATE_TIMES=' . implode(',', array_values($h60bCandidateTimes)));
     putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES=' . implode(',', $workerSchedule));
-    // Each feed is optional. Worker failures must never prevent cloud tiles
-    // from being fetched, recoloured, and atomically published below.
+    // H60B searches quarter-hour candidates independently. Lightning retains
+    // the cloud-frame schedule because it is rendered as a frame-specific feed.
     ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-h60b-native-local.sh', 'H-SAF H60B');
+    putenv('GAUGEIQ_H60B_CANDIDATE_TIMES');
     ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh', 'MTG-LI lightning');
     putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES');
 } else {
@@ -413,21 +423,35 @@ foreach ($locations as $locationId) {
     // nearby/stale NetCDF frame when the exact observation is unavailable.
     $nativeGridPathsByTime = [];
     $nativeGridFingerprintsByTime = [];
-    foreach ($schedule['frames'] as $nativeFrame) {
-        $nativeTime = (string)($nativeFrame['time'] ?? '');
-        // H60B is optional for this frame. Missing or delayed native rainfall
-        // data disables only precipitation; it must not block cloud observations.
-        $nativePath = H60BNativeGridArchive::pathForObservation(
-            $nativeTime,
-            $prefetchCacheRoot
-        );
-        $fingerprint = is_string($nativePath) ? hash_file('sha256', $nativePath) : false;
-        if (!is_string($fingerprint) || preg_match('/^[a-f0-9]{64}$/', $fingerprint) !== 1) {
-            $nativePath = null;
-            $fingerprint = '';
+    $nativeGridObservationTimesByFrame = [];
+    $nativeCandidates = [];
+    foreach (array_keys($h60bCandidateTimes) as $candidateEpoch) {
+        $candidateTime = (string)$h60bCandidateTimes[$candidateEpoch];
+        $candidatePath = H60BNativeGridArchive::pathForObservation($candidateTime, $prefetchCacheRoot);
+        if (is_string($candidatePath)) {
+            $candidateFingerprint = hash_file('sha256', $candidatePath);
+            if (is_string($candidateFingerprint) && preg_match('/^[a-f0-9]{64}$/', $candidateFingerprint) === 1) {
+                $nativeCandidates[] = ['time' => $candidateTime, 'epoch' => (int)$candidateEpoch, 'path' => $candidatePath, 'sha256' => $candidateFingerprint];
+            }
         }
-        $nativeGridPathsByTime[$nativeTime] = $nativePath;
-        $nativeGridFingerprintsByTime[$nativeTime] = $fingerprint;
+    }
+    foreach ($schedule['frames'] as $nativeFrame) {
+        $cloudTime = (string)($nativeFrame['time'] ?? '');
+        $cloudEpoch = (new DateTimeImmutable($cloudTime, new DateTimeZone('UTC')))->getTimestamp();
+        $best = null;
+        foreach ($nativeCandidates as $candidate) {
+            $age = abs($candidate['epoch'] - $cloudEpoch);
+            if ($age > 3600) continue;
+            if ($best === null || $age < $best['age'] ||
+                ($age === $best['age'] && $candidate['epoch'] < $best['epoch'])) {
+                $best = $candidate + ['age' => $age];
+            }
+        }
+        // Nearest valid H60B observation wins within +/-60 minutes. Equal
+        // distances deterministically prefer the earlier observation.
+        $nativeGridPathsByTime[$cloudTime] = $best['path'] ?? null;
+        $nativeGridFingerprintsByTime[$cloudTime] = $best['sha256'] ?? '';
+        $nativeGridObservationTimesByFrame[$cloudTime] = $best !== null ? $best['time'] : null;
     }
     $diagnostics = is_array($schedule['diagnostics'] ?? null) ? $schedule['diagnostics'] : [];
     $latestByLayer = is_array($diagnostics['latestByLayer'] ?? null) ? $diagnostics['latestByLayer'] : [];
@@ -438,6 +462,8 @@ foreach ($locations as $locationId) {
         'latestCommon' => $diagnostics['latestCommon'] ?? null,
         'latestCommonAgeMinutes' => $diagnostics['latestCommonAgeMinutes'] ?? null,
         'selectedFrames' => array_values(array_map(static fn(array $f): string => (string)($f['time'] ?? ''), $schedule['frames'])),
+        'h60bCandidateTimes' => array_values($h60bCandidateTimes),
+        'rainMatches' => $nativeGridObservationTimesByFrame,
     ];
     // Measure when each catalogue observation is first detected by GaugeIQ.
     // This is an upper-bound publication-delay sample (the true publication
@@ -914,6 +940,8 @@ foreach ($locations as $locationId) {
             'rainfallThresholdMmPerHour' => 0.2,
             'precipitationAvailable' => $nativeFingerprint !== '',
             'precipitationSource' => $nativeFingerprint !== '' ? 'H60B native NetCDF' : null,
+            'precipitationObservationTime' => $nativeFingerprint !== '' ? ($nativeGridObservationTimesByFrame[$time] ?? null) : null,
+            'precipitationAgeMinutes' => $nativeFingerprint !== '' ? (int)floor(abs((new DateTimeImmutable($time))->getTimestamp() - (new DateTimeImmutable((string)$nativeGridObservationTimesByFrame[$time]))->getTimestamp()) / 60) : null,
             'nativeGridSha256' => $nativeFingerprint,
         ];
         $tmp = $marker . '.' . bin2hex(random_bytes(5)) . '.tmp';
@@ -944,7 +972,9 @@ foreach ($locations as $locationId) {
             ($verifiedData['rainfallSource'] ?? '') !== 'H60B native NetCDF' ||
             (float)($verifiedData['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
             (bool)($verifiedData['precipitationAvailable'] ?? false) !== ((string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '') !== '') ||
-            ($verifiedData['nativeGridSha256'] ?? '') !== (string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '')) {
+            ($verifiedData['nativeGridSha256'] ?? '') !== (string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '') ||
+            ($verifiedData['precipitationObservationTime'] ?? null) !== ($nativeGridObservationTimesByFrame[$verifiedTime] ?? null) ||
+            ($verifiedData['precipitationAvailable'] ?? false) !== ((string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '') !== '')) {
             throw new RuntimeException('Location ' . $locationId . ' is missing a valid prepared marker for observed frame ' . $verifiedTime . '.');
         }
         $verifiedPreparedFrames[] = $verifiedTime;
@@ -955,6 +985,8 @@ foreach ($locations as $locationId) {
             'rainfallThresholdMmPerHour' => 0.2,
             'precipitationAvailable' => (bool)$verifiedData['precipitationAvailable'],
             'precipitationSource' => $verifiedData['precipitationSource'] ?? null,
+            'precipitationObservationTime' => $verifiedData['precipitationObservationTime'] ?? null,
+            'precipitationAgeMinutes' => $verifiedData['precipitationAgeMinutes'] ?? null,
             'nativeGridSha256' => (string)$verifiedData['nativeGridSha256'],
         ];
     }
@@ -1043,7 +1075,7 @@ if (is_dir($preparedDir)) {
     }
 }
 
-H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 20);
+H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 32);
 
 $locationProgress['downloaded_tiles'] = $downloadedTileRequests;
 $locationProgress['downloaded_bytes'] = $downloadedBytes;

@@ -6,7 +6,7 @@ const appearanceDefaults = {
             mapStyle: 'dark',
             mapProjection: 'mercator',
             interpolation: 'cubic',
-            precipitationOpacity: 100,
+            precipitationOpacity: 65,
             cloudOpacity: 100,
             precipitationColors: ['#00E5FF', '#A6FF00', '#FF8C00', '#FFD000', '#FF3030'],
             precipitationColorOpacities: [100, 100, 100, 100, 100],
@@ -957,12 +957,12 @@ protocolOptions.fileReaderConfig = {
             return selection === 'precipitation_cloud_cover'
                 ? [
                     { variable: 'cloud_cover', opacity: Math.max(0, Math.min(100, Number(appearance.cloudOpacity ?? 100))) / 100 },
-                    { variable: 'precipitation', opacity: Math.max(0, Math.min(100, Number(appearance.precipitationOpacity ?? 100))) / 100 }
+                    { variable: 'precipitation', opacity: Math.max(0, Math.min(100, Number(appearance.precipitationOpacity ?? 65))) / 100 }
                 ]
                 : [{
                     variable: selection,
                     opacity: selection === 'precipitation'
-                        ? Math.max(0, Math.min(100, Number(appearance.precipitationOpacity ?? 100))) / 100
+                        ? Math.max(0, Math.min(100, Number(appearance.precipitationOpacity ?? 65))) / 100
                         : selection === 'cloud_cover'
                             ? Math.max(0, Math.min(100, Number(appearance.cloudOpacity ?? 100))) / 100
                             : 1
