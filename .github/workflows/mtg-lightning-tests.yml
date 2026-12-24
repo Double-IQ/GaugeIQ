@@ -32,7 +32,7 @@ jobs:
           python-version: "3.12"
       - name: Install decoder dependencies
         run: python -m pip install --upgrade pip netCDF4 numpy pytest
-      - name: Run decoder tests
-        run: python -m pytest -q tools/mtg-lightning/test_decode_lightning.py
+      - name: Run decoder and archive extraction tests
+        run: python -m pytest -q tools/mtg-lightning/test_decode_lightning.py tools/mtg-lightning/test_refresh_lightning_local.py
       - name: Check weather-map module syntax
         run: node --input-type=module --check < public/js/weather-map.js
