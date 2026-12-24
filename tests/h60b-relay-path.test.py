@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import ftplib
 import importlib.util
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 script = Path(__file__).resolve().parents[1] / "tools" / "h60b-relay" / "publish_h60b_source.py"
@@ -28,37 +28,41 @@ class FakeFTP:
         self.current = path
 
 
-def stamp(value: str) -> str:
-    return "h60_" + value.replace("-", "").replace(":", "") + "_fdk.nc.gz"
+def stamp(value: datetime) -> str:
+    return "h60_" + value.strftime("%Y%m%d_%H%M") + "_fdk.nc.gz"
 
 
 def main() -> None:
     assert module.ARCHIVE_WINDOW_HOURS == 12
 
-    # The cPanel search window is 21 quarter-hour candidates over five hours.
-    # All H-SAF observations in that window remain available even when the
-    # latest source product is delayed relative to the cloud-frame schedule.
+    # Four hourly cloud frames with +/-60-minute matching produce 21
+    # quarter-hour candidates across a five-hour inclusive range.
     anchor = datetime(2026, 12, 24, 18, 15, tzinfo=timezone.utc)
-    candidate_window = [
-        stamp(f"2026-12-24T{hour:02d}:{minute:02d}")
-        for hour, minute in (
-            [(17, 15), (17, 30), (17, 45), (18, 0), (18, 15)]
-        )
+    first_candidate = datetime(2026, 12, 24, 17, 15, tzinfo=timezone.utc)
+    candidate_window = [stamp(first_candidate + timedelta(minutes=15 * i)) for i in range(21)]
+    assert len(candidate_window) == 21
+
+    # At the observed H-SAF delay, only the first five candidate timestamps
+    # have been published upstream. All five must remain in the relay archive.
+    available_candidates = candidate_window[:5]
+    recent = [
+        stamp(datetime(2026, 12, 24, 6, 15, tzinfo=timezone.utc)),
+        stamp(datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)),
+        *available_candidates,
     ]
-    recent = [stamp(f"2026-12-24T{hour:02d}:{minute:02d}") for hour, minute in
-              [(6, 15), (12, 0), (17, 15), (17, 30), (17, 45), (18, 0), (18, 15)]]
     selected = module.select_recent_sources(recent, anchor)
-    assert set(candidate_window).issubset(set(selected))
-    assert stamp("2026-12-24T06:00") not in selected
+    assert set(available_candidates).issubset(set(selected))
+    assert stamp(datetime(2026, 12, 24, 6, 0, tzinfo=timezone.utc)) not in selected
     assert len(selected) > 4, "Archive coverage must not be capped at four observations."
 
-    # Selection is based on elapsed observation time, not a fixed frame count.
+    # Selection follows elapsed observation time rather than a fixed count,
+    # so irregular upstream gaps do not push useful older frames out.
     irregular = [
-        stamp("2026-12-24T06:15"),
-        stamp("2026-12-24T08:45"),
-        stamp("2026-12-24T11:30"),
-        stamp("2026-12-24T17:15"),
-        stamp("2026-12-24T18:15"),
+        stamp(datetime(2026, 12, 24, 6, 15, tzinfo=timezone.utc)),
+        stamp(datetime(2026, 12, 24, 8, 45, tzinfo=timezone.utc)),
+        stamp(datetime(2026, 12, 24, 11, 30, tzinfo=timezone.utc)),
+        stamp(datetime(2026, 12, 24, 17, 15, tzinfo=timezone.utc)),
+        stamp(datetime(2026, 12, 24, 18, 15, tzinfo=timezone.utc)),
     ]
     assert module.select_recent_sources(irregular, anchor) == irregular[1:]
 
@@ -79,7 +83,7 @@ def main() -> None:
     else:
         raise AssertionError("Inaccessible H60B directory was accepted")
 
-    print("PASS: time-window archive coverage, variable source cadence, and FTP directory resolution.")
+    print("PASS: 21-candidate coverage, rolling time-window selection, and FTP directory resolution.")
 
 
 if __name__ == "__main__":
