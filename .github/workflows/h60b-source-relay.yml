@@ -26,6 +26,7 @@ jobs:
     env:
       HSAF_FTP_USER: ${{ secrets.HSAF_FTP_USER }}
       HSAF_FTP_PASSWORD: ${{ secrets.HSAF_FTP_PASSWORD }}
+      HSAF_FTP_REMOTE_DIR: ${{ secrets.HSAF_FTP_REMOTE_DIR }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
