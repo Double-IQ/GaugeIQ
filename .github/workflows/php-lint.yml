@@ -55,6 +55,8 @@ jobs:
         run: php -l tests/weather-map-native-netcdf.test.php && php tests/weather-map-native-netcdf.test.php
       - name: Run EUMETSAT prefetch dependency regression test
         run: php -l tests/weather-map-prefetch-dependencies.test.php && php tests/weather-map-prefetch-dependencies.test.php
+      - name: Check H60B source relay syntax
+        run: python3 -m py_compile tools/h60b-relay/publish_h60b_source.py && php -l tools/h60b-relay/select_source_files.php && bash -n cron/refresh-h60b-native-local.sh tools/observed-feeds/test-h60b-native-cron.sh
       - name: Check H60B reference decoder Python syntax
         run: python3 -m py_compile tools/h60b-inspect/fetch_h60b_sample.py tools/h60b-inspect/export_h60b_native_grid.py
       - name: Validate local H60B exact-time archive lookup

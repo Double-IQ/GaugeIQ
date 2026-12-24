@@ -44,7 +44,7 @@ Supply matching `--point-lat` and `--point-lon` arguments for additional point s
 
 ## Runtime boundary
 
-The cPanel-native worker is the sole production H60B acquisition and decoding path. GitHub Actions no longer downloads, publishes, archives or serves runtime H60B observations. GitHub is used for source control, CI and release distribution only.
+The cPanel-native worker is the sole production H60B decoding and cache-publication path. GitHub Actions retrieves and publishes only the original H60B NetCDF source files; cPanel fetches those files over HTTPS and performs all decoding and processing locally.
 
 ## Production native-grid pipeline
 
@@ -57,10 +57,11 @@ The cPanel-native worker is the sole production H60B acquisition and decoding pa
 - `tools/observed-feeds/test-h60b-native-cron.sh` exercises the worker with mock FTP, a mock decoder and mock PHP validator. `tools/h60b-inspect/test_native_h60b_parity.py` compares the native output with the Python reference exporter using a generated NetCDF fixture; the native build workflow runs this parity test. `tests/h60b-native-validator.test.php` verifies timestamp, record-count, truncation and gzip-CRC rejection.
 - The earlier `refresh_h60b_local.py` and Python export tools remain reference/diagnostic implementations and CI fixtures; the cPanel-native cron entrypoint does not require host Python.
 
-### Direct cPanel runtime (no GitHub data fallback)
+### cPanel-native decoding with GitHub source-file relay
 
-- `cron/refresh-h60b-native-local.sh` is invoked by the existing satellite prefetch cron and writes directly to the same local cache consumed by the map.
-- Missing exact-time local grids are unavailable; there is no GitHub-backed H60B fallback.
+- `.github/workflows/h60b-source-relay.yml` retrieves the rolling original NetCDF files and publishes them to the `h60b-source` branch.
+- `cron/refresh-h60b-native-local.sh` is invoked by the existing satellite prefetch cron, fetches exact source frames over HTTPS, and writes decoded grids to the local cache consumed by the map.
+- Missing exact-time source frames remain unavailable; GitHub transports source files only and never supplies decoded map grids.
 
 The native worker is invoked by the existing satellite prefetch cron. The packaged decoder is parity-tested in CI; successful live acquisition still depends on the cPanel host reaching the registered H-SAF FTP service. See `docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md` for operational details.
 
@@ -82,3 +83,10 @@ This confirms the WMS RGB response cannot be converted into rainfall rates: at t
 - `.github/workflows/h60b-native-cpanel-build.yml` builds the decoder against the AlmaLinux 8 / glibc 2.28 baseline, bundles non-glibc shared libraries, and vendors the runtime into `tools/h60b-inspect/native/linux-x86_64` on this PR branch.
 - `cron/refresh-h60b-native-local.sh` is the Python-free cPanel acquisition entrypoint. It uses the host's curl command for authenticated passive FTP, decodes the newest H60B NetCDF file with the bundled native executable, publishes the local cache, and retains 20 timestamped observations. It defaults to isolated staging; live publication is explicit.
 - The native decoder is built and parity-tested in CI. Production acquisition still depends on the cPanel host successfully reaching the registered H-SAF FTP service; the worker writes directly to the live cache and the map never falls back to GitHub.
+
+
+## Current H60B delivery architecture
+
+The scheduled workflow `.github/workflows/h60b-source-relay.yml` retrieves the original H-SAF H60B `.nc.gz` files and publishes a rolling 20-frame source archive on the `h60b-source` branch. It does not decode or transform the NetCDF data. The cPanel worker `cron/refresh-h60b-native-local.sh` fetches the manifest and exact matching source files over HTTPS, then runs the packaged native decoder locally and writes the existing GaugeIQ native-grid cache. The cPanel host no longer needs outbound FTP access to H-SAF, and H-SAF credentials are held only as GitHub Actions secrets.
+
+GitHub is a source-file transport relay only. It is not involved in GaugeIQ's NetCDF decoding, precipitation processing, cache generation, tile serving, or map rendering. The relay keeps only the latest 20 original source files; cPanel keeps its own bounded local native-grid cache.

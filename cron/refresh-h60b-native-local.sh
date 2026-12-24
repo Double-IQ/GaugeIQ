@@ -10,7 +10,6 @@ exec > >(tee -a "$LOG_FILE") 2>&1
 printf "\n[%s] H-SAF H60B native refresh started.\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 ENV_FILE="$ROOT/config/observed-feeds.env"
 LOCK_FILE="$ROOT/storage/locks/h60b-refresh.lock"
-HOST="ftphsaf.meteoam.it"
 NATIVE="$ROOT/tools/h60b-inspect/native/linux-x86_64"
 DECODER="$NATIVE/bin/decode_h60b"
 PROJ_LIB="$NATIVE/proj-data"
@@ -22,8 +21,6 @@ set -a
 # shellcheck disable=SC1090
 source "$ENV_FILE"
 set +a
-: "${HSAF_FTP_USER:?HSAF_FTP_USER is missing from the private observed-feed environment}"
-: "${HSAF_FTP_PASSWORD:?HSAF_FTP_PASSWORD is missing from the private observed-feed environment}"
 [[ -f "$DECODER" ]] || fail "packaged native H60B decoder is absent: $DECODER. Install a GaugeIQ release that includes the native H60B runtime."
 # cPanel Git checkouts and some archive extraction paths can lose executable
 # mode bits. Restore the mode for the packaged binary when it is present.
@@ -32,7 +29,7 @@ if [[ ! -x "$DECODER" ]]; then
 fi
 [[ -x "$DECODER" ]] || fail "packaged native H60B decoder is still not executable: $DECODER"
 [[ -s "$PROJ_LIB/proj.db" ]] || fail "bundled PROJ datum database is missing."
-command -v curl >/dev/null 2>&1 || fail "curl is required for authenticated H-SAF FTP acquisition."
+command -v curl >/dev/null 2>&1 || fail "curl is required for HTTPS H60B source retrieval."
 command -v flock >/dev/null 2>&1 || fail "flock is required for crash-safe worker locking."
 
 PHP_BIN="${GAUGEIQ_PHP_BIN:-/opt/cpanel/ea-php84/root/usr/bin/php}"
@@ -58,144 +55,18 @@ if flock -n -E 200 9; then :; else
 fi
 
 WORK="$(mktemp -d "$ROOT/storage/.h60b-refresh.XXXXXX")"
-NETRC="$WORK/netrc"
 trap 'rm -rf "$WORK"' EXIT
-if [[ "$HSAF_FTP_USER$HSAF_FTP_PASSWORD" == *$'\n'* || "$HSAF_FTP_USER$HSAF_FTP_PASSWORD" == *$'\r'* ]]; then
-  fail "H-SAF credentials must not contain newline characters."
-fi
 
-# curl only added quoted .netrc credentials in 7.84.0. Always quoting even
-# ordinary credentials sends literal quote characters on older cPanel builds,
-# which produces an FTP 530 despite correct account details.
-CURL_VERSION="$(curl --version | sed -n '1s/^curl \([0-9][0-9.]*\).*/\1/p')"
-[[ -n "$CURL_VERSION" ]] || fail "Could not determine the installed curl version."
-IFS=. read -r CURL_MAJOR CURL_MINOR _ <<< "$CURL_VERSION"
-NETRC_QUOTED_SUPPORTED=0
-if (( CURL_MAJOR > 7 || (CURL_MAJOR == 7 && CURL_MINOR >= 84) )); then
-  NETRC_QUOTED_SUPPORTED=1
-fi
-netrc_value() {
-  local value="$1"
-  if [[ "$value" != *[[:space:]]* && "$value" != *'"'* ]]; then
-    printf '%s' "$value"
-    return
-  fi
-  (( NETRC_QUOTED_SUPPORTED == 1 )) || fail "This cPanel curl version cannot safely encode whitespace or quotes in H-SAF credentials; upgrade curl to 7.84.0 or later."
-  [[ "$value" != *'\'* ]] || fail "A backslash in H-SAF credentials cannot be represented safely by this curl .netrc format."
-  [[ "$value" != *$'\t'* ]] || fail "A tab in H-SAF credentials cannot be represented safely by this curl .netrc format."
-  value="${value//\"/\\\"}"
-  printf '"%s"' "$value"
-}
-printf 'machine %s login %s password %s\n' "$HOST" "$(netrc_value "$HSAF_FTP_USER")" "$(netrc_value "$HSAF_FTP_PASSWORD")" > "$NETRC"
-chmod 600 "$NETRC"
-echo "H60B FTP diagnostics: host=$HOST curl=$CURL_VERSION mode=passive connect_timeout=20s transfer_timeout=90s."
-
-# FTP directory failures and transport failures need different remedies. Keep
-# the server response in the private worker log, but never print credentials.
-ftp_failure() {
-  local status="$1" operation="$2" target="$3" error_file="$4"
-  if grep -Eqi '(^|[^0-9])530([^0-9]|$)|access denied|login denied|authentication failed' "$error_file"; then
-    fail "H-SAF FTP rejected account access (530) during $operation for $target. Check the registered account and H60B product entitlement."
-  fi
-  case "$status" in
-    7|28)
-      echo "H60B FTP connectivity failure: curl exit $status during $operation for $target; could not establish/complete the connection to $HOST:21. Check outbound FTP access and the H-SAF endpoint availability." >&2
-      ;;
-    9)
-      echo "H60B FTP directory failure: curl exit 9 during $operation for $target; the server refused the FTP CWD/path operation. The worker will try the no-CWD FTP method where possible." >&2
-      ;;
-    *)
-      echo "H60B FTP request failed: curl exit $status during $operation for $target." >&2
-      ;;
-  esac
-  [[ ! -s "$error_file" ]] || sed 's/^/H60B FTP server: /' "$error_file" >&2
-}
-
-list_remote_dir() {
-  local directory="$1" destination="$2" error_file="$WORK/ftp-list-error.log" status url
-  local connect_timeout=20 max_time=90 retries=2
-  if [[ "${GAUGEIQ_H60B_DIAGNOSTIC_ONLY:-0}" == "1" ]]; then
-    connect_timeout=8; max_time=15; retries=0
-  fi
-  url="ftp://$HOST${directory%/}/"
-  echo "H60B FTP directory probe: $directory"
-  if curl --silent --show-error --fail --ftp-pasv --connect-timeout "$connect_timeout" --max-time "$max_time" --retry "$retries" --retry-delay 2 \
-      --list-only --netrc-file "$NETRC" "$url" -o "$destination" 2>"$error_file"; then
-    return 0
-  else
-    status=$?
-  fi
-  if [[ "$status" -eq 9 ]]; then
-    echo "H60B FTP CWD was denied for $directory; retrying once with --ftp-method nocwd."
-    if curl --silent --show-error --fail --ftp-pasv --ftp-method nocwd --connect-timeout "$connect_timeout" --max-time "$max_time" --retry 0 \
-        --list-only --netrc-file "$NETRC" "$url" -o "$destination" 2>"$error_file"; then
-      echo "H60B FTP directory listing succeeded using --ftp-method nocwd: $directory"
-      return 0
-    else
-      status=$?
-    fi
-  fi
-  # Some FTP servers advertise an unroutable/private PASV data address.
-  # Retry passive mode against the control-connection host before switching
-  # to active FTP; this is especially relevant on shared cPanel hosting.
-  if [[ "$status" -eq 7 || "$status" -eq 28 ]]; then
-    echo "H60B FTP passive listing failed (curl exit $status); retrying passive mode with --ftp-skip-pasv-ip: $directory"
-    if curl --silent --show-error --fail --ftp-pasv --ftp-skip-pasv-ip --connect-timeout "$connect_timeout" --max-time "$max_time" --retry 0 \
-        --list-only --netrc-file "$NETRC" "$url" -o "$destination" 2>"$error_file"; then
-      echo "H60B FTP directory listing succeeded using --ftp-skip-pasv-ip: $directory"
-      return 0
-    else
-      status=$?
-      echo "H60B FTP passive listing with --ftp-skip-pasv-ip also failed (curl exit $status): $directory" >&2
-    fi
-  fi
-  # Active FTP reverses the data-channel direction: H-SAF connects back to
-  # the ephemeral port opened by curl on this hosting server. Test it after
-  # both passive methods instead of assuming passive-only access.
-  if [[ "$status" -eq 7 || "$status" -eq 28 ]]; then
-    echo "H60B FTP passive listing failed (curl exit $status); testing active FTP with --ftp-port -: $directory"
-    if curl --silent --show-error --fail --ftp-port - --connect-timeout "$connect_timeout" --max-time "$max_time" --retry 0 \
-        --list-only --netrc-file "$NETRC" "$url" -o "$destination" 2>"$error_file"; then
-      echo "H60B FTP directory listing succeeded using active FTP: $directory"
-      return 0
-    else
-      status=$?
-      echo "H60B FTP active-mode listing also failed (curl exit $status): $directory" >&2
-    fi
-  fi
-  ftp_failure "$status" "directory listing" "$directory" "$error_file"
-  return "$status"
-}
-has_h60b_products() { grep -E '^h60_[0-9]{8}_[0-9]{4}_fdk\.nc\.gz$' "$1" >/dev/null 2>&1; }
-
-REMOTE_DIR="${HSAF_FTP_REMOTE_DIR:-}"
-if [[ -n "$REMOTE_DIR" ]]; then
-  CANDIDATES=("$REMOTE_DIR")
-else
-  # H-SAF's H60B manual specifies the legacy H60 repository path.
-  CANDIDATES=(
-    "/products/h60/h60_cur_mon_data"
-  )
-fi
-
+MANIFEST_URL="https://raw.githubusercontent.com/Double-IQ/GaugeIQ/h60b-source/manifest.json"
+SOURCE_BASE="https://raw.githubusercontent.com/Double-IQ/GaugeIQ/h60b-source/observations"
+MANIFEST="$WORK/manifest.json"
 LISTING="$WORK/listing.txt"
-FOUND=""
-for directory in "${CANDIDATES[@]}"; do
-  if list_remote_dir "$directory" "$LISTING" && has_h60b_products "$LISTING"; then
-    FOUND="$directory"
-    break
-  fi
-done
-
-[[ -n "$FOUND" ]] || fail "could not discover an H60B current-month directory; set HSAF_FTP_REMOTE_DIR to the registered product path."
-if [[ "${GAUGEIQ_H60B_DIAGNOSTIC_ONLY:-0}" == "1" ]]; then
-  product_count="$(grep -E -c '([.]nc[.]gz)$' "$LISTING" || true)"
-  echo "H-SAF FTP TEST: SUCCESS — authenticated connection and directory listing completed."
-  echo "Remote directory: $FOUND"
-  echo "H60B NetCDF products listed: $product_count"
-  exit 0
-fi
-
+echo "H60B source relay: retrieving manifest over HTTPS from GitHub."
+curl --silent --show-error --fail --location --connect-timeout 15 --max-time 45 --retry 2 --retry-delay 3 "$MANIFEST_URL" -o "$MANIFEST" || fail "could not retrieve the published H60B source manifest over HTTPS."
+SELECTOR="$ROOT/tools/h60b-relay/select_source_files.php"
+[[ -f "$SELECTOR" ]] || fail "H60B source manifest selector is missing."
+"$PHP_BIN" "$SELECTOR" "$MANIFEST" > "$LISTING" || fail "published H60B source manifest is invalid or contains no usable observations."
+echo "H60B HTTPS source manifest validated; $(wc -l < "$LISTING" | tr -d ' ') source files available."
 # The shared scheduler supplies four exact UTC timestamps. Decode only the
 # matching native NetCDF files; never select the newest file as a substitute.
 IFS=',' read -r -a FRAME_TIMES <<< "${GAUGEIQ_OBSERVATION_FRAME_TIMES:-}"
@@ -233,49 +104,11 @@ for frame_time in "${FRAME_TIMES[@]}"; do
 
   download="$WORK/$product"
   DOWNLOAD_ERROR="$WORK/ftp-download-error.log"
-  DOWNLOAD_URL="ftp://$HOST$FOUND/$product"
-  if curl --silent --show-error --fail --ftp-pasv --connect-timeout 20 --max-time 180 --retry 2 --retry-delay 5 \
-      --netrc-file "$NETRC" "$DOWNLOAD_URL" -o "$download" 2>"$DOWNLOAD_ERROR"; then
-    :
-  else
-    status=$?
-    if [[ "$status" -eq 9 ]]; then
-      echo "H60B FTP download CWD was denied for $FOUND/$product; retrying once with --ftp-method nocwd."
-      if curl --silent --show-error --fail --ftp-pasv --ftp-method nocwd --connect-timeout 20 --max-time 180 --retry 1 --retry-delay 5 \
-          --netrc-file "$NETRC" "$DOWNLOAD_URL" -o "$download" 2>"$DOWNLOAD_ERROR"; then
-        status=0
-      else
-        status=$?
-      fi
-    fi
-    if [[ "$status" -eq 7 || "$status" -eq 28 ]]; then
-      echo "H60B FTP passive product download failed (curl exit $status); retrying passive mode with --ftp-skip-pasv-ip."
-      if curl --silent --show-error --fail --ftp-pasv --ftp-skip-pasv-ip --connect-timeout 20 --max-time 180 --retry 0 \
-          --netrc-file "$NETRC" "$DOWNLOAD_URL" -o "$download" 2>"$DOWNLOAD_ERROR"; then
-        status=0
-        echo "H60B FTP product download succeeded using --ftp-skip-pasv-ip: $product"
-      else
-        status=$?
-        echo "H60B FTP passive product download with --ftp-skip-pasv-ip also failed (curl exit $status): $product" >&2
-      fi
-    fi
-    if [[ "$status" -eq 7 || "$status" -eq 28 ]]; then
-      echo "H60B FTP passive product download failed (curl exit $status); retrying once using active FTP."
-      if curl --silent --show-error --fail --ftp-port - --connect-timeout 20 --max-time 180 --retry 0 \
-          --netrc-file "$NETRC" "$DOWNLOAD_URL" -o "$download" 2>"$DOWNLOAD_ERROR"; then
-        status=0
-        echo "H60B FTP product download succeeded using active FTP: $product"
-      else
-        status=$?
-        echo "H60B FTP active-mode product download also failed (curl exit $status): $product" >&2
-      fi
-    fi
-    if [[ "$status" -ne 0 ]]; then
-      ftp_failure "$status" "product download" "$FOUND/$product" "$DOWNLOAD_ERROR"
-      failed=$((failed + 1))
-      echo "H60B exact frame download failed: $stamp; continuing with the remaining scheduled frames." >&2
-      continue
-    fi
+  DOWNLOAD_URL="$SOURCE_BASE/$product"
+  if ! curl --silent --show-error --fail --location --connect-timeout 15 --max-time 180 --retry 2 --retry-delay 5 "$DOWNLOAD_URL" -o "$download"; then
+    echo "H60B HTTPS source download failed: $product; continuing with the remaining scheduled frames." >&2
+    failed=$((failed + 1))
+    continue
   fi
   if [[ ! -s "$download" ]]; then
     failed=$((failed + 1))
