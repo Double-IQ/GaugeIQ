@@ -1164,12 +1164,12 @@ if ($current && !empty($current['observed_at'])) {
             </div>
             <div class="gaugeiq-weather-map-server-status is-loading" id="map-server-status" role="status" aria-live="polite">LOADING…</div>
             <div class="gaugeiq-weather-map-controls">
-                <button type="button" class="gaugeiq-weather-map-action gaugeiq-lightning-toggle" id="weatherMapLightningToggle" aria-pressed="false" aria-label="Show observed lightning detections">⚡ LIGHTNING <span class="gaugeiq-lightning-toggle-state">OFF</span></button>
-                <button type="button" class="gaugeiq-weather-map-action gaugeiq-precipitation-toggle" id="weatherMapPrecipitationToggle" aria-pressed="true" aria-label="Hide satellite precipitation layer">🌧 PRECIP <span class="gaugeiq-precipitation-toggle-state">ON</span></button>
+                <button type="button" class="gaugeiq-weather-map-action gaugeiq-lightning-toggle" id="weatherMapLightningToggle" aria-pressed="false" aria-label="Show observed lightning detections">⚡ LIGHTNING </button>
+                <button type="button" class="gaugeiq-weather-map-action gaugeiq-precipitation-toggle" id="weatherMapPrecipitationToggle" aria-pressed="true" aria-label="Hide satellite precipitation layer">🌧 PRECIP </button>
                 <span class="gaugeiq-lightning-health is-checking" id="weatherMapLightningHealth" role="status" aria-live="polite">FEED · CHECKING</span>
             </div>
         </header>
-        <div class="weather-map-prefetch-strip data-usage-footer weather-map-frame-info" data-usage-section="weather-map"><span id="weatherMapFeedDelay">FEED DELAY · —</span><span id="weatherMapMode">MODE · —</span><span id="weatherMapDisplayedFrame">FRAME · —</span></div>
+        <div class="weather-map-prefetch-strip data-usage-footer weather-map-frame-info" data-usage-section="weather-map"><span id="weatherMapFeedDelay">FEED DELAY · —</span><span id="weatherMapDisplayedFrame">FRAME · —</span></div>
         <div id="map" class="gaugeiq-weather-map-canvas"
              data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES, 'UTF-8') ?>"
              data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
