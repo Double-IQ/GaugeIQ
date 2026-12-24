@@ -1121,7 +1121,7 @@ protocolOptions.fileReaderConfig = {
                     // frame selected for animation, and schedule the exact 45-minute
                     // transition even while playback is paused.
                     if (observationFreshnessTimer !== null) window.clearTimeout(observationFreshnessTimer);
-                    const remainingFreshMs = Math.max(0, latestFrameTimestamp + (45 * 60 * 1000) - Date.now());
+                    const remainingFreshMs = Math.max(0, latestFrameTimestamp + (2 * 60 * 60 * 1000) - Date.now());
                     observationFreshnessTimer = window.setTimeout(() => {
                         observationFreshnessTimer = null;
                         if (mapTileState === 'online') updateServerStatus('online');
