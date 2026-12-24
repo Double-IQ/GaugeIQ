@@ -13,12 +13,20 @@ with tempfile.TemporaryDirectory(prefix="gaugeiq-mtg-extract-test-") as temp:
     root = Path(temp)
     downloads, output = root / "downloads", root / "output"
     downloads.mkdir()
-    with zipfile.ZipFile(downloads / "valid.zip", "w") as archive:
-        archive.writestr("BODY/chunk-BODY.nc", b"netcdf-data")
-        archive.writestr("TRAIL/summary.nc", b"summary")
+    with zipfile.ZipFile(downloads / "product-1.zip", "w") as archive:
+        archive.writestr("manifest.xml", b"catalogue-manifest")
+        archive.writestr("EOPMetadata.xml", b"product-metadata-1")
+        archive.writestr("BODY/chunk-1-BODY.nc", b"netcdf-data-1")
+    with zipfile.ZipFile(downloads / "product-2.zip", "w") as archive:
+        archive.writestr("manifest.xml", b"catalogue-manifest")
+        archive.writestr("EOPMetadata.xml", b"product-metadata-2")
+        archive.writestr("BODY/chunk-2-BODY.nc", b"netcdf-data-2")
     count, archives = module.extract_archives(downloads, output)
-    assert (count, archives) == (2, 1)
-    assert (output / "BODY/chunk-BODY.nc").read_bytes() == b"netcdf-data"
+    assert (count, archives) == (2, 2)
+    assert (output / "BODY/chunk-1-BODY.nc").read_bytes() == b"netcdf-data-1"
+    assert (output / "BODY/chunk-2-BODY.nc").read_bytes() == b"netcdf-data-2"
+    assert not (output / "EOPMetadata.xml").exists()
+    assert not (output / "manifest.xml").exists()
 
     unsafe = root / "unsafe"
     unsafe.mkdir()
