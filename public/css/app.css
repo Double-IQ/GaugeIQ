@@ -7674,3 +7674,19 @@ body.gaugeiq-menu-open{overflow:hidden}
 .gaugeiq-map-feed-dot.is-offline{background:#f04444;box-shadow:0 0 8px rgba(240,68,68,.6)}
 .gaugeiq-map-feed-dot.is-checking{background:#8996a3}
 :root[data-theme="light"] .gaugeiq-map-feed-dots{background:rgba(245,249,252,.88);border-color:rgba(45,78,110,.22)}
+
+
+/* Weather layer switches: subdued when disabled, full colour when enabled. */
+.weather-map-dashboard-card .gaugeiq-lightning-toggle[aria-pressed="false"],
+.weather-map-dashboard-card .gaugeiq-precipitation-toggle[aria-pressed="false"]{
+  color:#8492a6;border-color:rgba(132,146,166,.28);background:rgba(72,83,99,.18);
+  box-shadow:none;filter:saturate(.35);
+}
+.weather-map-dashboard-card .gaugeiq-lightning-toggle[aria-pressed="true"]{
+  color:#ff8bd8;border-color:rgba(224,0,255,.68);background:rgba(104,24,112,.22);
+  box-shadow:inset 0 0 12px rgba(224,0,255,.08),0 0 10px rgba(224,0,255,.08);filter:none;
+}
+.weather-map-dashboard-card .gaugeiq-precipitation-toggle[aria-pressed="true"]{
+  color:#9be8ff;border-color:rgba(104,210,255,.68);background:rgba(8,90,120,.22);
+  box-shadow:inset 0 0 12px rgba(53,196,235,.08),0 0 10px rgba(53,196,235,.08);filter:none;
+}
