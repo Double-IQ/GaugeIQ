@@ -231,7 +231,7 @@ protocolOptions.fileReaderConfig = {
         const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {}, addEventListener() {} };
         const frameTimeLabel = document.getElementById('map-frame-time');
         const feedDelayLabel = document.getElementById('weatherMapFeedDelay');
-        const mapModeLabel = document.getElementById('weatherMapMode');
+
         const displayedFrameLabel = document.getElementById('weatherMapDisplayedFrame');
         const frameProgressBar = document.getElementById('map-frame-progress');
         const config = {
@@ -478,8 +478,7 @@ protocolOptions.fileReaderConfig = {
             if (lightningToggle) {
                 lightningToggle.setAttribute('aria-pressed', lightningEnabled ? 'true' : 'false');
                 lightningToggle.setAttribute('aria-label', (lightningEnabled ? 'Hide' : 'Show') + ' observed lightning detections');
-                const state = lightningToggle.querySelector('.gaugeiq-lightning-toggle-state');
-                if (state) state.textContent = lightningEnabled ? 'ON' : 'OFF';
+
             }
 
             // Lightning is an independent observed feed. Initialise it as soon as
@@ -838,8 +837,7 @@ protocolOptions.fileReaderConfig = {
             if (precipitationToggle) {
                 precipitationToggle.setAttribute('aria-pressed', precipitationEnabled ? 'true' : 'false');
                 precipitationToggle.setAttribute('aria-label', (precipitationEnabled ? 'Hide' : 'Show') + ' satellite precipitation layer');
-                const state = precipitationToggle.querySelector('.gaugeiq-precipitation-toggle-state');
-                if (state) state.textContent = precipitationEnabled ? 'ON' : 'OFF';
+
             }
             activeLayers.forEach((id, index) => {
                 if (activeLayerVariables[index] !== 'precipitation' || !map.getLayer(id)) return;
@@ -1079,7 +1077,7 @@ protocolOptions.fileReaderConfig = {
                 hour: '2-digit',
                 minute: '2-digit'
             });
-            if (feedDelayLabel || mapModeLabel || displayedFrameLabel) {
+            if (feedDelayLabel || displayedFrameLabel) {
                 // Feed delay describes the newest available observation, not the
                 // older frame currently being shown during animation playback.
                 const latestFrameTimestamp = animationFrames
@@ -1113,15 +1111,7 @@ protocolOptions.fileReaderConfig = {
                         timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
                     }) + ' SAST' + rainfallLabel;
                 }
-                if (mapModeLabel) {
-                    const timestamps = animationFrames
-                        .map(item => typeof item.time === 'number' ? item.time : Date.parse(item.time))
-                        .filter(Number.isFinite)
-                        .sort((a, b) => a - b);
-                    const gaps = timestamps.slice(1).map((value, i) => value - timestamps[i]).filter(value => value > 0);
-                    const cadence = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 60 * 60 * 1000;
-                    mapModeLabel.textContent = 'MODE · ' + (cadence <= 45 * 60 * 1000 ? '30 MIN' : '1 HOUR');
-                }
+
             }
             if (frameTimeLabel && frameProgressBar) {
                 frameTimeLabel.textContent = label + (frame.interpolated ? ' · 50:50' : '');
