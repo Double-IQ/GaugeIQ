@@ -135,9 +135,23 @@ list_remote_dir() {
       status=$?
     fi
   fi
+  # Some FTP servers advertise an unroutable/private PASV data address.
+  # Retry passive mode against the control-connection host before switching
+  # to active FTP; this is especially relevant on shared cPanel hosting.
+  if [[ "$status" -eq 7 || "$status" -eq 28 ]]; then
+    echo "H60B FTP passive listing failed (curl exit $status); retrying passive mode with --ftp-skip-pasv-ip: $directory"
+    if curl --silent --show-error --fail --ftp-pasv --ftp-skip-pasv-ip --connect-timeout "$connect_timeout" --max-time "$max_time" --retry 0 \
+        --list-only --netrc-file "$NETRC" "$url" -o "$destination" 2>"$error_file"; then
+      echo "H60B FTP directory listing succeeded using --ftp-skip-pasv-ip: $directory"
+      return 0
+    else
+      status=$?
+      echo "H60B FTP passive listing with --ftp-skip-pasv-ip also failed (curl exit $status): $directory" >&2
+    fi
+  fi
   # Active FTP reverses the data-channel direction: H-SAF connects back to
   # the ephemeral port opened by curl on this hosting server. Test it after
-  # passive transport failures instead of assuming passive-only access.
+  # both passive methods instead of assuming passive-only access.
   if [[ "$status" -eq 7 || "$status" -eq 28 ]]; then
     echo "H60B FTP passive listing failed (curl exit $status); testing active FTP with --ftp-port -: $directory"
     if curl --silent --show-error --fail --ftp-port - --connect-timeout "$connect_timeout" --max-time "$max_time" --retry 0 \
@@ -232,6 +246,17 @@ for frame_time in "${FRAME_TIMES[@]}"; do
         status=0
       else
         status=$?
+      fi
+    fi
+    if [[ "$status" -eq 7 || "$status" -eq 28 ]]; then
+      echo "H60B FTP passive product download failed (curl exit $status); retrying passive mode with --ftp-skip-pasv-ip."
+      if curl --silent --show-error --fail --ftp-pasv --ftp-skip-pasv-ip --connect-timeout 20 --max-time 180 --retry 0 \
+          --netrc-file "$NETRC" "$DOWNLOAD_URL" -o "$download" 2>"$DOWNLOAD_ERROR"; then
+        status=0
+        echo "H60B FTP product download succeeded using --ftp-skip-pasv-ip: $product"
+      else
+        status=$?
+        echo "H60B FTP passive product download with --ftp-skip-pasv-ip also failed (curl exit $status): $product" >&2
       fi
     fi
     if [[ "$status" -eq 7 || "$status" -eq 28 ]]; then

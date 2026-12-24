@@ -47,6 +47,10 @@ if [[ "${GAUGEIQ_TEST_FTP_TIMEOUT:-0}" = "1" ]]; then
   echo "curl: (7) Failed to connect to ftphsaf.meteoam.it port 21: Connection timed out" >&2
   exit 7
 fi
+if [[ "${GAUGEIQ_TEST_FTP_BAD_PASV_IP:-0}" = "1" && "$*" != *"--ftp-skip-pasv-ip"* ]]; then
+  echo "curl: (28) FTP data connection timed out using advertised PASV address" >&2
+  exit 28
+fi
 if [[ "${GAUGEIQ_TEST_FTP_CWD_DENIED:-0}" = "1" ]]; then
   if [[ "$*" != *"--ftp-method nocwd"* || "${GAUGEIQ_TEST_FTP_NOCWD_DENIED:-0}" = "1" ]]; then
     echo "curl: (9) Server denied you to change to the given directory" >&2
@@ -156,6 +160,13 @@ grep -Fq 'H-SAF FTP rejected account access (530)' "$TEMP_ROOT/ftp-denied.log"
 GAUGEIQ_TEST_FTP_CWD_DENIED=1 bash "$ROOT/cron/refresh-h60b-native-local.sh" >"$TEMP_ROOT/ftp-nocwd.log" 2>&1
 grep -Fq 'retrying once with --ftp-method nocwd' "$TEMP_ROOT/ftp-nocwd.log"
 grep -Fq 'succeeded using --ftp-method nocwd' "$TEMP_ROOT/ftp-nocwd.log"
+
+# A broken/private PASV data address should retry passive mode while ignoring
+# the address advertised by the server, before attempting active FTP.
+GAUGEIQ_TEST_FTP_BAD_PASV_IP=1 GAUGEIQ_H60B_DIAGNOSTIC_ONLY=1 \
+  bash "$ROOT/cron/refresh-h60b-native-local.sh" >"$TEMP_ROOT/ftp-skip-pasv-ip.log" 2>&1
+grep -Fq 'retrying passive mode with --ftp-skip-pasv-ip' "$TEMP_ROOT/ftp-skip-pasv-ip.log"
+grep -Fq 'succeeded using --ftp-skip-pasv-ip' "$TEMP_ROOT/ftp-skip-pasv-ip.log"
 
 # If both directory methods are refused, report the exact operation and path.
 if GAUGEIQ_TEST_FTP_CWD_DENIED=1 GAUGEIQ_TEST_FTP_NOCWD_DENIED=1 \
