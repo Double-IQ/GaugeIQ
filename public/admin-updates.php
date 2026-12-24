@@ -54,6 +54,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $save = $pdo->prepare('INSERT INTO gaugeiq_settings (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)');
                 }
                 $save->execute(['automatic_release_updates', $automaticUpdatesEnabled ? '1' : '0']);
+                $release = $updater->latestRelease();
                 $success = $automaticUpdatesEnabled ? 'Automatic release installation is enabled.' : 'Automatic release installation is paused.';
                 gaugeIqUpdaterLog($success);
             } else {
