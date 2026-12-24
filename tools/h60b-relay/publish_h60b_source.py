@@ -19,7 +19,9 @@ REMOTE_CANDIDATES = (
     "h60/h60_cur_mon_data",
 )
 PATTERN = re.compile(r"^h60_(\d{8})_(\d{4})_fdk\.nc\.gz$")
-MAX_FRAMES = 4
+# cPanel checks 21 quarter-hour timestamps per H60B matching window.
+# Keep the same number of recent source observations available over HTTPS.
+MAX_FRAMES = 21
 BRANCH = "h60b-source"
 
 def enter_h60b_directory(ftp) -> str:
