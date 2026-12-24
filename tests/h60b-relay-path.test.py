@@ -33,7 +33,7 @@ def stamp(value: datetime) -> str:
 
 
 def main() -> None:
-    assert module.ARCHIVE_WINDOW_HOURS == 12
+    assert module.ARCHIVE_WINDOW_HOURS == 6
 
     # Four hourly cloud frames with +/-60-minute matching produce 21
     # quarter-hour candidates across a five-hour inclusive range.
@@ -42,7 +42,8 @@ def main() -> None:
     candidate_window = [stamp(first_candidate + timedelta(minutes=15 * i)) for i in range(21)]
     assert len(candidate_window) == 21
 
-    # With the source delayed, only the first five candidates have arrived.
+    # A four-hour publication lag does not extend retention: the window is
+    # measured backwards from the newest observation H-SAF has actually listed.
     available_candidates = candidate_window[:5]
     recent = [
         stamp(datetime(2026, 12, 24, 6, 15, tzinfo=timezone.utc)),
@@ -54,12 +55,12 @@ def main() -> None:
     assert stamp(datetime(2026, 12, 24, 6, 0, tzinfo=timezone.utc)) not in selected
     assert len(selected) > 4, "Archive coverage must not be capped at four observations."
 
-    # Selection follows elapsed observation time rather than a fixed count,
-    # so irregular upstream gaps do not push useful older frames out.
+    # Six hours retains the full five-hour candidate span plus one hour of
+    # operational margin; source cadence may be irregular.
     irregular = [
-        stamp(datetime(2026, 12, 24, 6, 0, tzinfo=timezone.utc)),
-        stamp(datetime(2026, 12, 24, 8, 45, tzinfo=timezone.utc)),
-        stamp(datetime(2026, 12, 24, 11, 30, tzinfo=timezone.utc)),
+        stamp(datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)),
+        stamp(datetime(2026, 12, 24, 12, 30, tzinfo=timezone.utc)),
+        stamp(datetime(2026, 12, 24, 14, 45, tzinfo=timezone.utc)),
         stamp(datetime(2026, 12, 24, 17, 15, tzinfo=timezone.utc)),
         stamp(datetime(2026, 12, 24, 18, 15, tzinfo=timezone.utc)),
     ]
