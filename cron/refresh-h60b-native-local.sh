@@ -67,14 +67,12 @@ SELECTOR="$ROOT/tools/h60b-relay/select_source_files.php"
 [[ -f "$SELECTOR" ]] || fail "H60B source manifest selector is missing."
 "$PHP_BIN" "$SELECTOR" "$MANIFEST" > "$LISTING" || fail "published H60B source manifest is invalid or contains no usable observations."
 echo "H60B HTTPS source manifest validated; $(wc -l < "$LISTING" | tr -d ' ') source files available."
-# The shared scheduler supplies four exact UTC timestamps. Decode only the
-# matching native NetCDF files; never select the newest file as a substitute.
-IFS=',' read -r -a FRAME_TIMES <<< "${GAUGEIQ_OBSERVATION_FRAME_TIMES:-}"
-[[ "${#FRAME_TIMES[@]}" -eq 4 ]] || fail "four exact GAUGEIQ_OBSERVATION_FRAME_TIMES are required."
-declare -A TARGET_STAMPS=()
+# Search every quarter-hour H60B candidate in the +/-60-minute window around
+# each selected cloud frame. Cloud frame timestamps remain independently chosen.
+IFS=',' read -r -a FRAME_TIMES <<< "${GAUGEIQ_H60B_CANDIDATE_TIMES:-}"
+[[ "${#FRAME_TIMES[@]}" -ge 4 ]] || fail "H60B candidate timestamp list is missing or incomplete."
 for frame_time in "${FRAME_TIMES[@]}"; do
-  [[ "$frame_time" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:00Z$ ]] || fail "invalid observation timestamp (expected UTC minute boundary): $frame_time"
-  TARGET_STAMPS["${frame_time:0:4}${frame_time:5:2}${frame_time:8:2}T${frame_time:11:2}${frame_time:14:2}Z"]=1
+  [[ "$frame_time" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:(00|15|30|45):00Z$ ]] || fail "invalid H60B candidate timestamp (expected :00, :15, :30 or :45 UTC): $frame_time"
 done
 
 VALIDATOR="$ROOT/tools/h60b-inspect/validate_native_grid.php"
@@ -130,7 +128,7 @@ done
 
 # Missing products are normal optional-feed gaps. A failed transfer/decode is
 # reported only after all other exact scheduled frames have been attempted.
-echo "H60B exact-frame refresh complete: $published published/verified, $missing missing, $failed failed, four scheduled frames."
+echo "H60B quarter-hour candidate refresh complete: $published published/verified, $missing missing, $failed failed, ${#FRAME_TIMES[@]} candidate frames."
 if [[ "$failed" -gt 0 ]]; then
   exit 1
 fi
