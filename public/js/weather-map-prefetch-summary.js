@@ -52,16 +52,15 @@
  let pollHandle=null;
  let firstLoad=true;
  async function loadSnapshot(){
-  if(firstLoad)tiles.textContent='Tiles: —/—';
+  if(firstLoad)tiles.setAttribute('aria-label','Cloud, rain and lightning feed status');
   try{
    const response=await fetch('api/weather-map-prefetch-status.php',{cache:'no-store'});
    if(!response.ok)throw new Error('HTTP '+response.status);
    const data=await response.json();
    const progress=Number(data.progress_tiles ?? data.downloaded_tiles);
    const total=Number(data.progress_total ?? data.total_downloads);
-   tiles.textContent='Tiles: '+(Number.isFinite(progress)&&Number.isFinite(total)
-    ? progress.toLocaleString()+'/'+total.toLocaleString()
-    : '—/—');
+   // The tile-progress counter position is now occupied by feed-status dots.
+   tiles.setAttribute('data-prefetch-progress',Number.isFinite(progress)&&Number.isFinite(total)?progress+'/'+total:'unknown');
    strip.classList.remove('is-error','is-running');
    const prefetchFailed=data.status==='failed';
    if(serverStatus){
@@ -82,7 +81,7 @@
     if(pollHandle===null)pollHandle=setInterval(loadSnapshot,2500);
    }else if(pollHandle!==null){clearInterval(pollHandle);pollHandle=null;}
   }catch(error){
-   tiles.textContent='Tiles: —/—';
+   tiles.setAttribute('data-prefetch-progress','unavailable');
    strip.classList.remove('is-running');strip.classList.add('is-error');
    if(serverStatus){serverStatus.dataset.prefetchDelay='true';serverStatus.classList.remove('is-online','is-offline','is-checking','is-loading');serverStatus.classList.add('is-delay');serverStatus.textContent='DELAY';}
    if(pollHandle!==null){clearInterval(pollHandle);pollHandle=null;}
