@@ -62,17 +62,26 @@ $workerSchedule = (static function (): array {
         if (preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$/D', $time) === 1) $times[] = $time;
     }
     $times = array_values(array_unique($times));
-    if (count($times) !== 4) return [];
+    if (count($times) !== 4) return ['times' => [], 'cadence' => ''];
     $epochs = array_map(static fn(string $time): int => (new DateTimeImmutable($time))->getTimestamp(), $times);
+    $intervalSeconds = abs($epochs[0] - $epochs[1]);
+    if (!in_array($intervalSeconds, [1800, 3600], true)) return ['times' => [], 'cadence' => ''];
     for ($i = 1; $i < 4; $i++) {
-        if (abs($epochs[$i - 1] - $epochs[$i]) !== 3600) return [];
+        if (abs($epochs[$i - 1] - $epochs[$i]) !== $intervalSeconds) {
+            return ['times' => [], 'cadence' => ''];
+        }
     }
-    return $times;
+    return [
+        'times' => $times,
+        'cadence' => $intervalSeconds === 1800 ? 'approximately-30-minute' : 'approximately-hourly',
+    ];
 })();
+$workerScheduleTimes = $workerSchedule['times'];
+$workerScheduleCadence = $workerSchedule['cadence'];
 require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';
 $h60bCandidateTimes = [];
-if (count($workerSchedule) === 4) {
-    foreach ($workerSchedule as $cloudTime) {
+if (count($workerScheduleTimes) === 4) {
+    foreach ($workerScheduleTimes as $cloudTime) {
         $cloudEpoch = (new DateTimeImmutable($cloudTime, new DateTimeZone('UTC')))->getTimestamp();
         for ($offset = -3600; $offset <= 3600; $offset += 900) {
             $h60bCandidateTimes[$cloudEpoch + $offset] = gmdate('Y-m-d\\TH:i:s\\Z', $cloudEpoch + $offset);
@@ -80,7 +89,7 @@ if (count($workerSchedule) === 4) {
     }
     ksort($h60bCandidateTimes, SORT_NUMERIC);
     putenv('GAUGEIQ_H60B_CANDIDATE_TIMES=' . implode(',', array_values($h60bCandidateTimes)));
-    putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES=' . implode(',', $workerSchedule));
+    putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES=' . implode(',', $workerScheduleTimes));
     // H60B searches quarter-hour candidates independently. Lightning retains
     // the cloud-frame schedule because it is rendered as a frame-specific feed.
     ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-h60b-native-local.sh', 'H-SAF H60B');
@@ -88,7 +97,7 @@ if (count($workerSchedule) === 4) {
     ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh', 'MTG-LI lightning');
     putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES');
 } else {
-    error_log('GaugeIQ observed-feed workers skipped: four exact hourly cloud frame timestamps were not available.');
+    error_log('GaugeIQ observed-feed workers skipped: four consistent cloud frame timestamps at the selected cadence were not available.');
 }
 
 $statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
@@ -401,15 +410,15 @@ foreach ($locations as $locationId) {
     // The catalogue can advance while a long prefetch is running. Keep every
     // location and optional feed on the one timestamp set captured before the
     // workers started, rather than silently switching frames mid-run.
-    if (count($workerSchedule) === 4 && is_array($schedule['frames'] ?? null) && count($schedule['frames']) === 4) {
-        foreach ($workerSchedule as $slot => $scheduledTime) {
+    if (count($workerScheduleTimes) === 4 && is_array($schedule['frames'] ?? null) && count($schedule['frames']) === 4) {
+        foreach ($workerScheduleTimes as $slot => $scheduledTime) {
             if (!is_array($schedule['frames'][$slot] ?? null)) {
                 throw new RuntimeException('The location-specific EUMETSAT frame set is invalid.');
             }
             $schedule['frames'][$slot]['slot'] = $slot;
             $schedule['frames'][$slot]['time'] = $scheduledTime;
         }
-        $schedule['cadence'] = 'approximately-hourly';
+        $schedule['cadence'] = $workerScheduleCadence;
     }
     $scheduleCadence = (string)($schedule['cadence'] ?? '');
     $expectedFrameCount = in_array($scheduleCadence, ['approximately-hourly', 'approximately-30-minute', 'approximately-hourly-fallback'], true) ? 4 : 0;
