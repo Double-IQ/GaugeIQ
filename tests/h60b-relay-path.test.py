@@ -57,7 +57,7 @@ def main() -> None:
     # Selection follows elapsed observation time rather than a fixed count,
     # so irregular upstream gaps do not push useful older frames out.
     irregular = [
-        stamp(datetime(2026, 12, 24, 6, 15, tzinfo=timezone.utc)),
+        stamp(datetime(2026, 12, 24, 6, 0, tzinfo=timezone.utc)),
         stamp(datetime(2026, 12, 24, 8, 45, tzinfo=timezone.utc)),
         stamp(datetime(2026, 12, 24, 11, 30, tzinfo=timezone.utc)),
         stamp(datetime(2026, 12, 24, 17, 15, tzinfo=timezone.utc)),
