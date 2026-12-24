@@ -75,7 +75,7 @@ for ($slot = 1; $slot < 4; $slot++) {
     }
 }
 
-echo "Observed-frame hourly-first and 30-minute fallback checks passed.\\n";
+echo "Observed-frame hourly-first and 30-minute fallback checks passed.\n";
 
 $h60bWorker = file_get_contents(dirname(__DIR__) . '/cron/refresh-h60b-native-local.sh');
 if (!is_string($h60bWorker) ||
