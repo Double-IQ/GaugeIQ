@@ -959,8 +959,15 @@ foreach ($locations as $locationId) {
             (int)($verifiedData['maxZoom'] ?? 0) !== 2 ||
             ($verifiedData['rainfallSource'] ?? '') !== 'H60B native NetCDF' ||
             (float)($verifiedData['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
-            (bool)($verifiedData['precipitationAvailable'] ?? false) !== ((string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '') !== '') ||
-            ($verifiedData['nativeGridSha256'] ?? '') !== (string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '')) {
+            (bool)($verifiedData['precipitationAvailable'] ?? false) !== (
+                (string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '') !== '' &&
+                !isset($precipitationFailedByTime[$verifiedTime])
+            ) ||
+            ($verifiedData['nativeGridSha256'] ?? '') !== (
+                isset($precipitationFailedByTime[$verifiedTime])
+                    ? ''
+                    : (string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '')
+            )) {
             throw new RuntimeException('Location ' . $locationId . ' is missing a valid prepared marker for observed frame ' . $verifiedTime . '.');
         }
         $verifiedPreparedFrames[] = $verifiedTime;
