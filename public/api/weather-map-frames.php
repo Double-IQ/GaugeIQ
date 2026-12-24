@@ -75,8 +75,9 @@ try {
             $precipitationAvailable = $nativeNetcdfSet && (bool)($marker['precipitationAvailable'] ?? false);
             $rainObservationTime = (string)($marker['precipitationObservationTime'] ?? '');
             $rainObservationDate = $rainObservationTime !== '' ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $rainObservationTime, new DateTimeZone('UTC')) : false;
-            $rainAgeMinutes = $rainObservationDate ? (int)floor(abs($dateTimestamp = 0) / 60) : 0;
-            if ($rainObservationDate) $rainAgeMinutes = (int)floor(abs($date->getTimestamp() - $rainObservationDate->getTimestamp()) / 60);
+            $rainAgeMinutes = $rainObservationDate instanceof DateTimeImmutable
+                ? (int)floor(abs($date->getTimestamp() - $rainObservationDate->getTimestamp()) / 60)
+                : 0;
             $nativeGridSha256 = (string)($marker['nativeGridSha256'] ?? '');
             $precipitationSource = $nativeNetcdfSet ? ($marker['precipitationSource'] ?? null) : null;
             $publishedNativeHash = (string)($publishedFrame['nativeGridSha256'] ?? '');
@@ -94,10 +95,16 @@ try {
                             ($publishedFrame['precipitationSource'] ?? null) === 'H60B native NetCDF' &&
                             preg_match('/^[a-f0-9]{64}$/', $nativeGridSha256) === 1 &&
                             $publishedNativeHash === $nativeGridSha256 &&
+                            ($publishedFrame['precipitationObservationTime'] ?? null) === $rainObservationTime &&
+                            (int)($publishedFrame['precipitationAgeMinutes'] ?? -1) === $rainAgeMinutes &&
                             (bool)($publishedFrame['precipitationAvailable'] ?? false)
                         : $precipitationSource === null &&
                             ($publishedFrame['precipitationSource'] ?? null) === null &&
                             $nativeGridSha256 === '' && $publishedNativeHash === '' &&
+                            ($marker['precipitationObservationTime'] ?? null) === null &&
+                            ($marker['precipitationAgeMinutes'] ?? null) === null &&
+                            ($publishedFrame['precipitationObservationTime'] ?? null) === null &&
+                            ($publishedFrame['precipitationAgeMinutes'] ?? null) === null &&
                             !(bool)($publishedFrame['precipitationAvailable'] ?? false))
                 : !isset($marker['rainfallSource']) &&
                     !isset($marker['rainfallThresholdMmPerHour']) &&
@@ -135,8 +142,6 @@ try {
                 'precipitationThresholdMmPerHour' => 0.2,
                 'precipitationObservationTime' => $precipitationAvailable ? $rainObservationTime : null,
                 'precipitationAgeMinutes' => $precipitationAvailable ? $rainAgeMinutes : null,
-                'precipitationObservationTime' => $precipitationAvailable ? (string)($marker['precipitationObservationTime'] ?? '') : null,
-                'precipitationAgeMinutes' => $precipitationAvailable ? (int)($marker['precipitationAgeMinutes'] ?? 0) : null,
             ];
         }
 
