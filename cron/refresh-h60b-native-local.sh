@@ -135,4 +135,4 @@ if [[ "$failed" -gt 0 ]]; then
   exit 1
 fi
 find "$OUT" -maxdepth 1 -type f -name '????????T????Z.h60b.gz' -printf '%f\n' \
-  | LC_ALL=C sort -r | tail -n +21 | while IFS= read -r old; do rm -f -- "$OUT/$old"; done
+  | LC_ALL=C sort -r | tail -n +5 | while IFS= read -r old; do rm -f -- "$OUT/$old"; done
