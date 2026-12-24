@@ -1167,7 +1167,7 @@ if ($current && !empty($current['observed_at'])) {
         <header class="gaugeiq-weather-map-toolbar">
             <div class="gaugeiq-weather-map-heading">
                 <span class="gaugeiq-weather-map-kicker">G-IQ // METEOROLOGY</span>
-                <strong id="interactiveWeatherMapsTitle">Satellite View</strong>
+                <strong id="interactiveWeatherMapsTitle">Satellite</strong>
                 <span class="gaugeiq-weather-map-subtitle">LIVE OBSERVATION</span>
             </div>
             <div class="gaugeiq-weather-map-server-status is-loading" id="map-server-status" role="status" aria-live="polite">LOADING…</div>
