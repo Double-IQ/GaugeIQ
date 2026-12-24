@@ -243,25 +243,26 @@ protocolOptions.fileReaderConfig = {
             throw new Error('GaugeIQ weather map configuration is missing or invalid.');
         }
 
-        // Minimal, unlabeled feed-health indicators in the map's lower-right corner.
-        const feedStatusDots = document.createElement('div');
-        feedStatusDots.className = 'gaugeiq-map-feed-dots';
-        feedStatusDots.setAttribute('role', 'group');
-        feedStatusDots.setAttribute('aria-label', 'Satellite feed status');
-        [
-            ['cloud', 'Cloud feed'],
-            ['rain', 'Rain feed'],
-            ['lightning', 'Lightning feed']
-        ].forEach(([feed, label]) => {
-            const dot = document.createElement('span');
-            dot.className = 'gaugeiq-map-feed-dot is-checking';
-            dot.dataset.feed = feed;
-            dot.setAttribute('role', 'img');
-            dot.setAttribute('aria-label', label + ': checking');
-            dot.title = label + ': checking';
-            feedStatusDots.appendChild(dot);
-        });
-        mapElement.appendChild(feedStatusDots);
+        // Reuse the bottom-left Tiles counter position for the three feed-health dots.
+        const feedStatusDots = document.getElementById('weatherMapPrefetchTiles');
+        if (feedStatusDots) {
+            feedStatusDots.classList.add('gaugeiq-map-feed-dots');
+            feedStatusDots.setAttribute('role', 'group');
+            feedStatusDots.setAttribute('aria-label', 'Cloud, rain and lightning feed status');
+            [
+                ['cloud', 'Cloud feed'],
+                ['rain', 'Rain feed'],
+                ['lightning', 'Lightning feed']
+            ].forEach(([feed, label]) => {
+                const dot = document.createElement('span');
+                dot.className = 'gaugeiq-map-feed-dot is-checking';
+                dot.dataset.feed = feed;
+                dot.setAttribute('role', 'img');
+                dot.setAttribute('aria-label', label + ': checking');
+                dot.title = label + ': checking';
+                feedStatusDots.appendChild(dot);
+            });
+        }
 
         function updateMapFeedDot(feed, state, detail = '') {
             const dot = feedStatusDots.querySelector('[data-feed="' + feed + '"]');
