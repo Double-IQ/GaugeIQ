@@ -973,7 +973,8 @@ foreach ($locations as $locationId) {
             (float)($verifiedData['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
             (bool)($verifiedData['precipitationAvailable'] ?? false) !== ((string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '') !== '') ||
             ($verifiedData['nativeGridSha256'] ?? '') !== (string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '') ||
-            ($verifiedData['precipitationObservationTime'] ?? null) !== ($nativeGridObservationTimesByFrame[$verifiedTime] ?? null)) {
+            ($verifiedData['precipitationObservationTime'] ?? null) !== ($nativeGridObservationTimesByFrame[$verifiedTime] ?? null) ||
+            ($verifiedData['precipitationAvailable'] ?? false) !== ((string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '') !== '')) {
             throw new RuntimeException('Location ' . $locationId . ' is missing a valid prepared marker for observed frame ' . $verifiedTime . '.');
         }
         $verifiedPreparedFrames[] = $verifiedTime;
@@ -1074,7 +1075,7 @@ if (is_dir($preparedDir)) {
     }
 }
 
-H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 20);
+H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 32);
 
 $locationProgress['downloaded_tiles'] = $downloadedTileRequests;
 $locationProgress['downloaded_bytes'] = $downloadedBytes;
