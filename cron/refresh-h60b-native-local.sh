@@ -75,6 +75,31 @@ for frame_time in "${FRAME_TIMES[@]}"; do
   [[ "$frame_time" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:(00|15|30|45):00Z$ ]] || fail "invalid H60B candidate timestamp (expected :00, :15, :30 or :45 UTC): $frame_time"
 done
 
+# GitHub scheduled runs can overlap the cPanel :09/:39 refresh despite the
+# nine-minute head start. If the manifest is older than ten minutes, wait
+# once and fetch it again so a publication finishing during this run is seen.
+manifest_epoch="$("$PHP_BIN" -r '$data=json_decode((string)file_get_contents($argv[1]), true); $time=is_array($data) ? strtotime((string)($data["generated_at"] ?? "")) : false; echo $time === false ? "" : (string)$time;' "$MANIFEST")"
+now_epoch="$(date -u +%s)"
+if [[ -z "$manifest_epoch" ]] || (( now_epoch - manifest_epoch > 600 )); then
+  echo "H60B source manifest is stale; waiting 60 seconds for an in-progress relay publication, then retrying HTTPS retrieval."
+  sleep 60
+  RETRY_MANIFEST="$WORK/manifest.retry.json"
+  RETRY_LISTING="$WORK/listing.retry.txt"
+  if curl --silent --show-error --fail --location --connect-timeout 15 --max-time 45 --retry 2 --retry-delay 3 "$MANIFEST_URL" -o "$RETRY_MANIFEST" &&
+     "$PHP_BIN" "$SELECTOR" "$RETRY_MANIFEST" > "$RETRY_LISTING"; then
+    retry_epoch="$("$PHP_BIN" -r '$data=json_decode((string)file_get_contents($argv[1]), true); $time=is_array($data) ? strtotime((string)($data["generated_at"] ?? "")) : false; echo $time === false ? "" : (string)$time;' "$RETRY_MANIFEST")"
+    if [[ -n "$retry_epoch" && ( -z "$manifest_epoch" || "$retry_epoch" -gt "$manifest_epoch" ) ]]; then
+      mv "$RETRY_MANIFEST" "$MANIFEST"
+      mv "$RETRY_LISTING" "$LISTING"
+      echo "H60B source relay manifest advanced on retry; using refreshed publication generated at $(date -u -d "@$retry_epoch" +%Y-%m-%dT%H:%M:%SZ)."
+    else
+      echo "H60B source relay manifest did not advance on retry; retaining the previously validated manifest."
+    fi
+  else
+    echo "H60B source manifest retry failed; retaining the previously validated manifest."
+  fi
+fi
+
 VALIDATOR="$ROOT/tools/h60b-inspect/validate_native_grid.php"
 [[ -f "$VALIDATOR" ]] || fail "H60B archive validator is missing."
 matched=0
