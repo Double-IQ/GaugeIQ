@@ -73,6 +73,10 @@ try {
             $markerContents = is_file($markerPath) ? file_get_contents($markerPath) : false;
             $marker = is_string($markerContents) ? json_decode($markerContents, true) : null;
             $precipitationAvailable = $nativeNetcdfSet && (bool)($marker['precipitationAvailable'] ?? false);
+            $rainObservationTime = (string)($marker['precipitationObservationTime'] ?? '');
+            $rainObservationDate = $rainObservationTime !== '' ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $rainObservationTime, new DateTimeZone('UTC')) : false;
+            $rainAgeMinutes = $rainObservationDate ? (int)floor(abs($dateTimestamp = 0) / 60) : 0;
+            if ($rainObservationDate) $rainAgeMinutes = (int)floor(abs($date->getTimestamp() - $rainObservationDate->getTimestamp()) / 60);
             $nativeGridSha256 = (string)($marker['nativeGridSha256'] ?? '');
             $precipitationSource = $nativeNetcdfSet ? ($marker['precipitationSource'] ?? null) : null;
             $publishedNativeHash = (string)($publishedFrame['nativeGridSha256'] ?? '');
@@ -83,6 +87,10 @@ try {
                     (float)($publishedFrame['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2 &&
                     ($precipitationAvailable
                         ? $precipitationSource === 'H60B native NetCDF' &&
+                            $rainObservationDate instanceof DateTimeImmutable &&
+                            $rainObservationDate->format('Y-m-d\\TH:i:s\\Z') === $rainObservationTime &&
+                            $rainAgeMinutes <= 60 &&
+                            (int)($marker['precipitationAgeMinutes'] ?? -1) === $rainAgeMinutes &&
                             ($publishedFrame['precipitationSource'] ?? null) === 'H60B native NetCDF' &&
                             preg_match('/^[a-f0-9]{64}$/', $nativeGridSha256) === 1 &&
                             $publishedNativeHash === $nativeGridSha256 &&
@@ -125,6 +133,10 @@ try {
                 'precipitationSource' => $precipitationSource,
                 'precipitationAvailable' => $precipitationAvailable,
                 'precipitationThresholdMmPerHour' => 0.2,
+                'precipitationObservationTime' => $precipitationAvailable ? $rainObservationTime : null,
+                'precipitationAgeMinutes' => $precipitationAvailable ? $rainAgeMinutes : null,
+                'precipitationObservationTime' => $precipitationAvailable ? (string)($marker['precipitationObservationTime'] ?? '') : null,
+                'precipitationAgeMinutes' => $precipitationAvailable ? (int)($marker['precipitationAgeMinutes'] ?? 0) : null,
             ];
         }
 
@@ -379,10 +391,10 @@ try {
         $eligibleTimes = $preparedTimes;
     }
 
-    // Search both sides of the feed intersection. Prefer a four-frame sequence
-    // that exists in cloud-mask, Natural Colour RGB, and H60B catalogues at
-    // identical timestamps. If H60B is behind, retain a cloud-only sequence so
-    // optional rainfall never delays publication of observed cloud imagery.
+    // Cloud-mask and Natural Colour RGB alone determine the animation.
+    // Search all genuine catalogue timestamps, so hourly sequences may be
+    // anchored at :00, :15, :30 or :45. Rainfall is matched independently
+    // during prefetch and can never move the cloud animation backwards.
     $eligibleTimes = array_values(array_unique(array_map('intval', $eligibleTimes)));
     rsort($eligibleTimes, SORT_NUMERIC);
     if ($eligibleTimes === []) {
@@ -392,22 +404,6 @@ try {
     $selectedCadenceSeconds = 3600;
     $selectedCadenceLabel = 'approximately-hourly';
     $cloudTimestampSet = array_fill_keys($eligibleTimes, true);
-    $rainTimestampSet = array_intersect_key($layerTimes[0], $cloudTimestampSet);
-
-    // On public requests, a catalogue timestamp is only considered a genuine
-    // rain match when the already-published marker confirms its exact native
-    // H60B NetCDF grid is present. During prefetch, the native archive is
-    // verified immediately after this schedule is returned.
-    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
-        foreach (array_keys($rainTimestampSet) as $timestamp) {
-            $marker = $preparedFrameMarkers[(int)$timestamp] ?? null;
-            if (!is_array($marker) || !(bool)($marker['precipitationAvailable'] ?? false) ||
-                ($marker['precipitationSource'] ?? null) !== 'H60B native NetCDF') {
-                unset($rainTimestampSet[$timestamp]);
-            }
-        }
-    }
-
     $findHourlySequence = static function (array $timestampSet) use ($selectedCadenceSeconds): ?array {
         $timestamps = array_map('intval', array_keys($timestampSet));
         rsort($timestamps, SORT_NUMERIC);
@@ -427,13 +423,10 @@ try {
         return null;
     };
 
-    // Joint search first: the newest exact hourly sequence shared by cloud
-    // and native-rain availability wins, regardless of its minute offset.
-    $selectedTimestamps = $findHourlySequence($rainTimestampSet);
-    if ($selectedTimestamps === null) {
-        // Preserve cloud availability when H60B is late or incomplete.
-        $selectedTimestamps = $findHourlySequence($cloudTimestampSet);
-    }
+    // Pick the newest complete cloud sequence, regardless of the minute
+    // position. A delayed or missing H60B observation only removes rainfall
+    // from the affected frame; it never changes the selected cloud timestamps.
+    $selectedTimestamps = $findHourlySequence($cloudTimestampSet);
     if ($selectedTimestamps === null) {
         throw new RuntimeException(
             'Four genuine common cloud observations exactly 60 minutes apart are not available.'
