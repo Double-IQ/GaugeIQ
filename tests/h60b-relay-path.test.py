@@ -42,8 +42,10 @@ def main() -> None:
     candidate_window = [stamp(first_candidate + timedelta(minutes=15 * i)) for i in range(21)]
     assert len(candidate_window) == 21
 
-    # A four-hour publication lag does not extend retention: the window is
-    # measured backwards from the newest observation H-SAF has actually listed.
+    # At 22:15 UTC, H-SAF's newest listed observation is 18:15 UTC (4h lag).
+    # Retention is measured from 18:15, so the lag is not added a second time.
+    wall_clock = anchor + timedelta(hours=4)
+    assert wall_clock - anchor == timedelta(hours=4)
     available_candidates = candidate_window[:5]
     recent = [
         stamp(datetime(2026, 12, 24, 6, 15, tzinfo=timezone.utc)),
