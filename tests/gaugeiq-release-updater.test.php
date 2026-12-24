@@ -24,6 +24,7 @@ mkdir($root . '/storage', 0750, true);
 mkdir($stage, 0700, true);
 mkdir($rollback, 0700, true);
 file_put_contents($root . '/app/example.php', "<?php return 'old';");
+chmod($root . '/app/example.php', 0751);
 file_put_contents($root . '/config/local.php', "<?php return ['secret' => 'keep'];");
 file_put_contents($root . '/storage/user-data.json', '{"keep":true}');
 
@@ -55,6 +56,7 @@ $apply->invoke($updater, ['app/example.php' => $files['app/example.php']], $roll
 assertReleaseUpdater(str_contains((string)file_get_contents($root . '/app/example.php'), "'new'"), 'New application file was not activated.');
 $rollbackMethod->invoke($updater, $journal, $rollback);
 assertReleaseUpdater(str_contains((string)file_get_contents($root . '/app/example.php'), "'old'"), 'Rollback did not restore the previous file.');
+assertReleaseUpdater((fileperms($root . '/app/example.php') & 0777) === 0751, 'Rollback did not restore the original file permissions.');
 assertReleaseUpdater(str_contains((string)file_get_contents($root . '/config/local.php'), 'keep'), 'Local configuration was modified.');
 assertReleaseUpdater(str_contains((string)file_get_contents($root . '/storage/user-data.json'), 'true'), 'Persistent storage was modified.');
 
