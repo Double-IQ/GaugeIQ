@@ -28,6 +28,9 @@ class FakeFTP:
 
 
 def main() -> None:
+    registered = FakeFTP("/", {"/registered/provider/h60b"})
+    assert module.enter_h60b_directory(registered, "/registered/provider/h60b") == "/registered/provider/h60b"
+
     full_root = FakeFTP("/", {"/products/h60/h60_cur_mon_data"})
     assert module.enter_h60b_directory(full_root) == "/products/h60/h60_cur_mon_data"
 
