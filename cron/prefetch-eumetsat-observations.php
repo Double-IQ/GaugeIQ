@@ -70,11 +70,14 @@ $workerSchedule = (static function (): array {
     return $times;
 })();
 require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';
+$h60bWorkerSucceeded = false;
+$h60bWorkerAttempted = false;
 if (count($workerSchedule) === 4) {
     putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES=' . implode(',', $workerSchedule));
     // Each feed is optional. Worker failures must never prevent cloud tiles
     // from being fetched, recoloured, and atomically published below.
-    ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-h60b-native-local.sh', 'H-SAF H60B');
+    $h60bWorkerAttempted = true;
+    $h60bWorkerSucceeded = ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-h60b-native-local.sh', 'H-SAF H60B');
     ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh', 'MTG-LI lightning');
     putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES');
 } else {
@@ -85,7 +88,12 @@ $statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
 $statusDir = dirname($statusPath);
 if (!is_dir($statusDir)) @mkdir($statusDir, 0750, true);
 $prefetchStartedAt = gmdate('c');
-$prefetchDiagnostics = [];
+$prefetchDiagnostics = [
+    'h60b_worker' => [
+        'status' => !$h60bWorkerAttempted ? 'skipped' : ($h60bWorkerSucceeded ? 'ready' : 'error'),
+        'updated_at' => $prefetchStartedAt,
+    ],
+];
 $locationProgress = [];
 $downloadedTileRequests = 0;
 $downloadedBytes = 0;
