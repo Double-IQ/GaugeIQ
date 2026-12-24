@@ -20,7 +20,7 @@ REMOTE_CANDIDATES = (
     "h60/h60_cur_mon_data",
 )
 PATTERN = re.compile(r"^h60_(\d{8})_(\d{4})_fdk\.nc\.gz$")
-ARCHIVE_WINDOW_HOURS = 12
+ARCHIVE_WINDOW_HOURS = 6
 BRANCH = "h60b-source"
 
 
