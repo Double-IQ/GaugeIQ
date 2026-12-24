@@ -18,6 +18,21 @@ function updatePageEscape(string $value): string
     return htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+function gaugeIqUpdaterLog(string $message): void
+{
+    $directory = dirname(__DIR__) . '/storage/logs';
+    if (!is_dir($directory)) {
+        @mkdir($directory, 0750, true);
+    }
+    if (is_dir($directory) && is_writable($directory)) {
+        @file_put_contents(
+            $directory . '/gaugeiq-updater.log',
+            '[' . gmdate('Y-m-d H:i:s') . ' UTC] ' . str_replace(["\\r", "\\n"], ' ', $message) . PHP_EOL,
+            FILE_APPEND | LOCK_EX
+        );
+    }
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!AdminAuth::verifyCsrf((string)($_POST['csrf'] ?? ''))) {
         http_response_code(403);
@@ -31,10 +46,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $installed = $updater->install($release);
             $success = 'GaugeIQ ' . $installed . ' was installed and verified successfully.';
+            gaugeIqUpdaterLog('Installed GaugeIQ ' . $installed . ' successfully.');
             $currentVersion = $installed;
         } catch (Throwable $exception) {
             $error = $exception->getMessage();
-            error_log('[GaugeIQ updater] ' . $error);
+            gaugeIqUpdaterLog('Update failed: ' . $error);
         }
     }
 } else {
