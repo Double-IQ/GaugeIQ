@@ -762,9 +762,13 @@ foreach ($locations as $locationId) {
     $publishTileProgress();
 
     $nativeRenderedTilesByTime = [];
+    $precipitationFailedByTime = [];
     foreach ($recolourWork as $work) {
         $time = $work['time'];
         $variable = $work['variable'];
+        // A bad/missing rain grid must not prevent the cloud tiles for this
+        // timestamp from being recoloured and published.
+        if ($variable === 'precipitation' && isset($precipitationFailedByTime[$time])) continue;
         $path = $work['path'];
         $z = (int)$work['z']; $x = (int)$work['x']; $y = (int)$work['y'];
         if ($variable === 'precipitation') {
@@ -783,12 +787,18 @@ foreach ($locations as $locationId) {
                             }
                         }
                     }
-                    $nativeRenderedTilesByTime[$time] = H60BNativeGrid::renderTiles(
-                        (string)$work['native_grid_path'],
-                        $requestedNativeTiles,
-                        2,
-                        512
-                    );
+                    try {
+                        $nativeRenderedTilesByTime[$time] = H60BNativeGrid::renderTiles(
+                            (string)$work['native_grid_path'],
+                            $requestedNativeTiles,
+                            2,
+                            512
+                        );
+                    } catch (Throwable $error) {
+                        $precipitationFailedByTime[$time] = true;
+                        printf("H60B precipitation unavailable for %s; cloud publication continues: %s\n", $time, $error->getMessage());
+                        continue;
+                    }
                 }
                 $recoloured = $nativeRenderedTilesByTime[$time][$nativeTileKey] ?? null;
             } else {
@@ -798,7 +808,10 @@ foreach ($locations as $locationId) {
                 continue;
             }
             if (!is_string($recoloured) || substr($recoloured, 0, 8) !== "\x89PNG\r\n\x1a\n") {
-                throw new RuntimeException('Native H60B NetCDF renderer did not produce tile ' . $time . ' ' . $nativeTileKey . '.');
+                $precipitationFailedByTime[$time] = true;
+                unset($nativeRenderedTilesByTime[$time]);
+                printf("H60B precipitation renderer returned an invalid tile for %s; cloud publication continues.\n", $time);
+                continue;
             }
         } else {
             $rawPng = is_file($work['raw_path']) ? file_get_contents($work['raw_path']) : false;
@@ -849,7 +862,8 @@ foreach ($locations as $locationId) {
         $frameContentChanged = (bool)$frameWork[$time]['content_changed'];
         $cloudSatelliteComplete = (bool)$frameWork[$time]['cloud_satellite_complete'];
         foreach (['precipitation', 'cloud_cover'] as $verifyVariable) {
-            if ($verifyVariable === 'precipitation' && !is_string($nativeGridPathsByTime[$time] ?? null)) {
+            if ($verifyVariable === 'precipitation' &&
+                (!is_string($nativeGridPathsByTime[$time] ?? null) || isset($precipitationFailedByTime[$time]))) {
                 continue;
             }
             foreach ($tileCoverage as $coverage) {
@@ -892,7 +906,9 @@ foreach ($locations as $locationId) {
         $publishTileProgress();
         $cloudStyleVersion = $cloudSatelliteComplete ? 14 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
-        $nativeFingerprint = (string)($nativeGridFingerprintsByTime[$time] ?? '');
+        $nativeFingerprint = isset($precipitationFailedByTime[$time])
+            ? ''
+            : (string)($nativeGridFingerprintsByTime[$time] ?? '');
         $previousMarkerMatches = is_array($previousMarker) &&
             ($previousMarker['time'] ?? '') === $time &&
             ($previousMarker['bounds'] ?? null) === $bounds &&
