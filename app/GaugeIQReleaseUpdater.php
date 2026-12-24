@@ -404,7 +404,18 @@ final class GaugeIQReleaseUpdater
                 }
                 chmod($backupPath, 0600);
             }
-            $journal['entries'][] = ['path' => $relative, 'had_old' => $hadOld, 'mode' => $oldMode];
+            // Record the temporary activation filename before creating it. If PHP is
+            // interrupted between copy() and rename(), rollback can remove the
+            // abandoned temporary file as well as restore the original file.
+            $temporaryRelative = $stagedPath === null
+                ? null
+                : $relative . '.gaugeiq-new-' . bin2hex(random_bytes(4));
+            $journal['entries'][] = [
+                'path' => $relative,
+                'had_old' => $hadOld,
+                'mode' => $oldMode,
+                'temporary' => $temporaryRelative,
+            ];
             $this->writeJournal($journalPath, $journal);
 
             if ($stagedPath === null) {
@@ -417,7 +428,7 @@ final class GaugeIQReleaseUpdater
             if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
                 throw new RuntimeException('Could not create application directory for ' . $relative . '.');
             }
-            $temporary = $target . '.gaugeiq-new-' . bin2hex(random_bytes(4));
+            $temporary = $this->safeTarget((string)$temporaryRelative);
             if (!copy($stagedPath, $temporary)) {
                 throw new RuntimeException('Could not prepare application file ' . $relative . '.');
             }
@@ -472,6 +483,14 @@ final class GaugeIQReleaseUpdater
                 throw new RuntimeException('The update recovery journal contains an unsafe path.');
             }
             $target = $this->safeTarget($relative);
+            $temporaryRelative = $entry['temporary'] ?? null;
+            if (is_string($temporaryRelative) && $temporaryRelative !== '') {
+                $temporaryPath = $this->safeTarget($temporaryRelative);
+                // Never follow a link while cleaning up an interrupted write.
+                if (is_file($temporaryPath) && !is_link($temporaryPath) && !unlink($temporaryPath)) {
+                    throw new RuntimeException('Could not remove an abandoned temporary update file for ' . $relative . '.');
+                }
+            }
             if (!empty($entry['had_old'])) {
                 $backup = $rollback . '/' . $relative;
                 if (!is_file($backup)) {

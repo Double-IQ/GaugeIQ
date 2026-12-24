@@ -207,10 +207,11 @@ Open **Administration → Software updates** while signed in as an administrator
 Before changing application files, it:
 - Downloads the release and verifies the SHA-256 checksum.
 - Rejects unsafe ZIP paths, symbolic links, invalid PHP syntax, and a package/version mismatch.
-- Stages the package and records a temporary rollback journal.
+- Stages the package and keeps temporary rollback copies and a transaction journal under `storage/update-work/` only while the update is running.
 - Preserves `config/local.php`, `config/observed-feeds.env`, `config/installed.lock`, and the complete `storage/` directory.
+- Activates files individually with same-directory atomic renames; it never removes or swaps the live `public/` directory.
 - Removes retired updater files from older installations as part of the same transaction.
-- Rolls back replaced files if an installation operation fails; temporary transaction data is deleted after success or successful rollback.
+- Restores the original files if an installation operation fails. Temporary package, staging, rollback, journal, and abandoned per-file temporary files are deleted after success or successful rollback. If the process is interrupted, the next updater run rolls back the incomplete transaction before starting another update; recovery data is retained only if rollback itself cannot complete.
 
 The Administration → Software updates screen supports a manual install. Automatic installation is handled separately by `cron/update-release.php`; retain/configure its cPanel cron entry at the established 15-minute interval. It respects the existing `automatic_release_updates` setting (missing setting means enabled). Both paths use the same checksum validation and transactional installer. The updater requires PHP cURL and ZIP extensions and write access to the GaugeIQ application files and `storage/` directory. Weather monitoring, satellite prefetching, and notification cron jobs remain independent and are not changed by software updates.
 
