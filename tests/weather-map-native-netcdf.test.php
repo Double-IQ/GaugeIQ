@@ -37,6 +37,8 @@ assertNativeSatellite(is_string($tiles) && str_contains($tiles, 'Native NetCDF r
 assertNativeSatellite(is_string($archive) && str_contains($archive, 'H60B archive lookup requires an exact UTC observation timestamp'), 'The native archive must reject non-exact observation timestamps.');
 assertNativeSatellite(str_contains($archive, 'public static function pruneCache'), 'The local native NetCDF archive cache must support bounded retention.');
 assertNativeSatellite(str_contains($prefetch, 'H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 4)'), 'The prefetcher must prune old local NetCDF grids after completing all regions.');
+$h60bWorker = file_get_contents(__DIR__ . '/../cron/refresh-h60b-native-local.sh');
+assertNativeSatellite(is_string($h60bWorker) && str_contains($h60bWorker, 'tail -n +5'), 'The local H60B worker must retain only four verified observations and prune only after successful refresh.');
 
 $cacheRoot = sys_get_temp_dir() . '/gaugeiq-native-cache-' . bin2hex(random_bytes(5));
 $observationDirectory = $cacheRoot . '/native/observations';
