@@ -2,13 +2,20 @@
 declare(strict_types=1);
 
 require __DIR__ . '/../app/AdminAuth.php';
+require __DIR__ . '/../app/Database.php';
 require __DIR__ . '/../app/Version.php';
 require __DIR__ . '/../app/GaugeIQReleaseUpdater.php';
 
 AdminAuth::requireLogin();
 $csrf = AdminAuth::csrfToken();
+$config = require __DIR__ . '/../config/local.php';
+$database = new Database($config);
+$pdo = $database->pdo();
 $updater = new GaugeIQReleaseUpdater(dirname(__DIR__));
 $currentVersion = GaugeIQVersion::VERSION;
+$settingQuery = $pdo->prepare("SELECT value FROM gaugeiq_settings WHERE `key` = ? LIMIT 1");
+$settingQuery->execute(['automatic_release_updates']);
+$automaticUpdatesEnabled = $settingQuery->fetchColumn() !== '0';
 $release = null;
 $error = '';
 $success = '';
@@ -39,15 +46,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Your security token expired. Reload this page and try again.';
     } else {
         try {
-            @set_time_limit(0);
-            $release = $updater->latestRelease();
-            if (version_compare($release['version'], $currentVersion, '<=')) {
-                throw new RuntimeException('GaugeIQ is already on the latest published version.');
+            if ((string)($_POST['action'] ?? '') === 'save_setting') {
+                $automaticUpdatesEnabled = (string)($_POST['enabled'] ?? '0') === '1';
+                if ((string)$pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+                    $save = $pdo->prepare('INSERT INTO gaugeiq_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value');
+                } else {
+                    $save = $pdo->prepare('INSERT INTO gaugeiq_settings (`key`, `value`) VALUES (?, ?) ON DUPLICATE KEY UPDATE `value` = VALUES(`value`)');
+                }
+                $save->execute(['automatic_release_updates', $automaticUpdatesEnabled ? '1' : '0']);
+                $success = $automaticUpdatesEnabled ? 'Automatic release installation is enabled.' : 'Automatic release installation is paused.';
+                gaugeIqUpdaterLog($success);
+            } else {
+                @set_time_limit(0);
+                $release = $updater->latestRelease();
+                if (version_compare($release['version'], $currentVersion, '<=')) {
+                    throw new RuntimeException('GaugeIQ is already on the latest published version.');
+                }
+                $installed = $updater->install($release);
+                $success = 'GaugeIQ ' . $installed . ' was installed and verified successfully.';
+                gaugeIqUpdaterLog('Installed GaugeIQ ' . $installed . ' successfully.');
+                $currentVersion = $installed;
             }
-            $installed = $updater->install($release);
-            $success = 'GaugeIQ ' . $installed . ' was installed and verified successfully.';
-            gaugeIqUpdaterLog('Installed GaugeIQ ' . $installed . ' successfully.');
-            $currentVersion = $installed;
         } catch (Throwable $exception) {
             $error = $exception->getMessage();
             gaugeIqUpdaterLog('Update failed: ' . $error);
@@ -107,9 +126,18 @@ $updateAvailable = $release !== null && version_compare($release['version'], $cu
     <?php if ($error !== ''): ?><div class="updater-message updater-error" role="alert"><?= updatePageEscape($error) ?></div><?php endif; ?>
     <?php if ($success !== ''): ?><div class="updater-message updater-success" role="status"><?= updatePageEscape($success) ?></div><?php endif; ?>
     <?php if ($release && $release['url'] !== ''): ?><p><a href="<?= updatePageEscape($release['url']) ?>" target="_blank" rel="noopener noreferrer">View release notes</a></p><?php endif; ?>
+    <form method="post" class="updater-actions">
+        <input type="hidden" name="csrf" value="<?= updatePageEscape($csrf) ?>">
+        <input type="hidden" name="action" value="save_setting">
+        <input type="hidden" name="enabled" value="0">
+        <label><input type="checkbox" name="enabled" value="1" <?= $automaticUpdatesEnabled ? 'checked' : '' ?>> Allow automatic installation of stable releases</label>
+        <button class="admin-console-button" type="submit">Save automatic update setting</button>
+    </form>
+    <p class="updater-note">The scheduled updater runs through <code>cron/update-release.php</code> on the 15-minute cPanel schedule. You can pause automatic installation here; manual installation remains available.</p>
     <?php if ($updateAvailable): ?>
     <form method="post" class="updater-actions">
         <input type="hidden" name="csrf" value="<?= updatePageEscape($csrf) ?>">
+        <input type="hidden" name="action" value="install">
         <button class="updater-install" type="submit">Install GaugeIQ <?= updatePageEscape($release['version']) ?></button>
     </form>
     <?php elseif ($release && !$error && $success === ''): ?>
