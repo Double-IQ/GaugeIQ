@@ -124,10 +124,12 @@ try {
                 }
             }
 
-            // Every EUMETSAT product ZIP carries its own root manifest.xml.
-            // It is catalogue metadata, not decoder input; omit it rather than
-            // treating the expected repetition across products as a collision.
-            if (strcasecmp($normalized, 'manifest.xml') === 0) {
+            // Every EUMETSAT product ZIP carries repeated root-level
+            // catalogue metadata (manifest.xml and EOPMetadata.xml). These
+            // files are not decoder input; omit them. Keep duplicate checks
+            // strict for all product data paths.
+            if (!str_contains($normalized, '/') &&
+                in_array(strtolower($normalized), ['manifest.xml', 'eopmetadata.xml'], true)) {
                 continue;
             }
 
