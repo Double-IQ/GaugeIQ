@@ -61,45 +61,9 @@
 .admin-console-button:hover{filter:brightness(1.12)}
 .admin-theme-label{display:block;margin:0 0 7px;color:var(--muted);font-size:12px;font-weight:700}
 .admin-theme-select{width:100%;max-width:260px;min-height:42px;border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--text);padding:9px 12px;font:inherit}
-.admin-updates-panel{display:flex;align-items:center;gap:15px;margin:16px 0;padding:18px 20px}
-/* The updates panel uses flex display, so explicitly honour the HTML hidden state. */
-.admin-updates-panel[hidden]{display:none!important}
-.admin-updates-icon{display:grid;place-items:center;flex:0 0 42px;height:42px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text);font-size:24px}
-.admin-updates-copy{min-width:0;flex:1}.admin-updates-copy h2{font-size:18px}.admin-updates-copy .admin-muted{margin:4px 0 0}
-.admin-update-details{display:flex;flex-direction:column;align-items:flex-start;gap:10px}.admin-update-details[hidden]{display:none!important}.admin-update-details p{margin:0;color:var(--text);font-size:13px}.admin-update-details form{margin:0}
-.admin-console-footer{display:flex;justify-content:space-between;gap:12px;margin-top:18px;padding:12px 2px 0;border-top:1px solid var(--border);color:var(--muted);font-size:10px;font-weight:700;letter-spacing:.1em}
-.admin-console-footer a{color:var(--text);text-decoration:none;letter-spacing:0}
-.admin-console .admin-console-button:focus-visible,.admin-console-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-@media(max-width:640px){
- .gaugeiq-admin-page .admin-console{width:min(100%,760px);padding:18px 14px 32px}
- .admin-console-header{grid-template-columns:56px minmax(0,1fr);gap:10px;padding-bottom:15px}
- .admin-header-account{grid-column:2;grid-row:2;align-items:flex-start;text-align:left;gap:3px}
- .admin-header-version{font-size:9px}
- .admin-header-account .admin-user{font-size:11px}
- .admin-heading-title-row{gap:8px}
- .admin-brand{width:56px;height:56px}.admin-brand img{width:56px;height:56px}.admin-console-heading h1{font-size:23px}.admin-console-heading .admin-kicker{font-size:9px}.admin-user{font-size:11px}
- .admin-console-nav{grid-column:1/-1;flex-direction:row;justify-content:flex-end;min-width:0}.admin-console-link{flex:1;min-height:38px}
- .admin-monitor-panel{padding:17px}.admin-panel-heading h2{font-size:20px}
- .admin-metrics-grid{gap:7px;margin-top:13px}.admin-metric{padding:11px 9px}.admin-metric>span{font-size:10px}.admin-metric strong{font-size:19px}.admin-metric small{font-size:10px}
- .admin-module-grid{grid-auto-rows:170px;gap:9px}.admin-module{height:170px;min-height:0;padding:14px}.admin-module-icon{width:42px;height:42px;margin-bottom:12px}.admin-module h2{font-size:16px}
- .admin-module-actions{gap:6px}.admin-console-button{width:100%;min-height:38px;padding:9px 11px}
- .admin-updates-panel{align-items:flex-start;flex-wrap:wrap;padding:16px}.admin-update-details{width:100%;padding-left:57px}
 }
 @media(max-width:380px){.admin-module-grid{grid-auto-rows:180px}.admin-module{height:180px}.admin-console-header{grid-template-columns:52px minmax(0,1fr);gap:9px}.admin-brand{width:48px;height:48px}.admin-brand img{width:48px;height:48px}.admin-console-heading h1{font-size:20px}.admin-module{min-height:180px;padding:12px}.admin-module h2{font-size:15px}.admin-metric strong{font-size:17px}}
 @media(prefers-reduced-motion:reduce){.admin-console *{scroll-behavior:auto!important;transition:none!important;animation:none!important}.admin-console-button.gaugeiq-is-loading::after,.admin-console-nav .admin-console-link.gaugeiq-is-loading::after{animation:none;transform:translateX(0);opacity:.25}}
-
-
-/* Full-screen GaugeIQ identity while a release is being installed. */
-.gaugeiq-update-loading-screen{position:fixed;inset:0;z-index:10000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;background:#07131d;color:#f3f4f6;text-align:center}
-.gaugeiq-update-loading-screen[hidden]{display:none!important}
-.gaugeiq-update-loading-screen img{display:block;width:min(300px,76vw);height:auto;object-fit:contain}
-.gaugeiq-update-loading-screen p{margin:0;color:#e8f7fb;font-size:15px;font-weight:750;letter-spacing:.04em}
-.gaugeiq-update-loading-screen small{max-width:300px;color:#9fb2bd;font-size:12px;line-height:1.5}
-.gaugeiq-update-progress{position:relative;width:min(280px,76vw);height:6px;overflow:hidden;border:1px solid rgba(54,223,255,.28);border-radius:999px;background:rgba(255,255,255,.09);box-shadow:0 0 12px rgba(54,223,255,.08)}
-.gaugeiq-update-progress span{position:absolute;top:0;bottom:0;left:0;width:38%;border-radius:inherit;background:linear-gradient(90deg,rgba(34,211,238,.55),#36dfff);box-shadow:0 0 12px rgba(54,223,255,.65);will-change:transform;animation:gaugeiq-update-progress 1.35s linear infinite}
-@keyframes gaugeiq-update-progress{0%{transform:translate3d(-105%,0,0)}100%{transform:translate3d(265%,0,0)}}
-body.gaugeiq-update-running{overflow:hidden}
-@media(prefers-reduced-motion:reduce){.gaugeiq-update-progress span{animation:none;left:0;width:100%;opacity:.75}}
 
 
 
