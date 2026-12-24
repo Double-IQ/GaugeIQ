@@ -31,6 +31,10 @@ def extract_archives(source: Path, destination: Path) -> tuple[int, int]:
                     target = destination.joinpath(*path.parts)
                     if destination not in target.parents:
                         raise RuntimeError(f"Archive entry escapes staging directory: {raw}")
+                    # EUMETSAT repeats these catalogue files at the root of
+                    # every product ZIP. They are not decoder input.
+                    if len(path.parts) == 1 and path.name.lower() in {"manifest.xml", "eopmetadata.xml"}:
+                        continue
                     if member.is_dir():
                         target.mkdir(mode=0o700, parents=True, exist_ok=True)
                         continue
