@@ -898,7 +898,7 @@ protocolOptions.fileReaderConfig = {
                 : 0;
             const observationDelayed = displayState === 'online' &&
                 latestObservationTimestamp > 0 &&
-                observationAgeMs >= 45 * 60 * 1000;
+                observationAgeMs >= 2 * 60 * 60 * 1000;
             if (observationDelayed) {
                 serverStatus.classList.add('is-delay');
                 serverStatus.textContent = 'DELAY';
