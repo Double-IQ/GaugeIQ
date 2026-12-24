@@ -874,6 +874,18 @@ protocolOptions.fileReaderConfig = {
             if (status) status.hidden = true;
         }
 
+        // South Africa uses a fixed UTC+02:00 offset year-round. Apply it to
+        // the UTC observation epoch before formatting in UTC so browser locale,
+        // device timezone, and Intl timezone-data quirks cannot shift frame labels.
+        const formatSastTimestamp = (value, options = {}) => {
+            const timestamp = typeof value === 'number' ? value : Date.parse(String(value || ''));
+            if (!Number.isFinite(timestamp)) return '';
+            return new Intl.DateTimeFormat('en-ZA', {
+                ...options,
+                timeZone: 'UTC'
+            }).format(new Date(timestamp + (2 * 60 * 60 * 1000)));
+        };
+
         function updateEumetsatHealth(schedule) {
             const card = document.getElementById('eumetsatHealth');
             if (!card) return;
@@ -898,8 +910,8 @@ protocolOptions.fileReaderConfig = {
             const formatObservation = value => {
                 const timestamp = Date.parse(String(value || ''));
                 if (!Number.isFinite(timestamp)) return 'Latest observation unavailable';
-                return 'Latest · ' + new Date(timestamp).toLocaleString('en-ZA', {
-                    timeZone: 'Africa/Johannesburg', day: '2-digit', month: 'short',
+                return 'Latest · ' + formatSastTimestamp(timestamp, {
+                    day: '2-digit', month: 'short',
                     hour: '2-digit', minute: '2-digit', hour12: false
                 }) + ' SAST';
             };
@@ -925,7 +937,7 @@ protocolOptions.fileReaderConfig = {
             const checkedAt = Date.parse(String(schedule?.refreshedAt || ''));
             checked.textContent = Number.isFinite(checkedAt)
                 ? (schedule?.sourceMode === 'prepared-cache' ? 'Prepared frames checked · ' : 'Catalogue checked · ') +
-                    new Date(checkedAt).toLocaleTimeString('en-ZA', { timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hour12: false }) + ' SAST'
+                    formatSastTimestamp(checkedAt, { hour: '2-digit', minute: '2-digit', hour12: false }) + ' SAST'
                 : 'Last checked unavailable';
             const states = [cloud, rain];
             const state = states.includes('unavailable') ? 'unavailable'
@@ -1028,7 +1040,7 @@ protocolOptions.fileReaderConfig = {
         function updateFrameLabel(index) {
             const frame = selectedAnimationFrames()[index];
             if (!frame) return;
-            const label = new Date(frame.time).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg',
+            const label = formatSastTimestamp(frame.time, {
                 weekday: 'short',
                 hour: '2-digit',
                 minute: '2-digit'
@@ -1063,8 +1075,8 @@ protocolOptions.fileReaderConfig = {
                     const rainfallLabel = frame.precipitationAvailable === true
                         ? ' · NETCDF DATA'
                         : ' · RAIN DATA UNAVAILABLE';
-                    displayedFrameLabel.textContent = 'FRAME · ' + new Date(frameTimestamp).toLocaleTimeString('en-ZA', {
-                        timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+                    displayedFrameLabel.textContent = 'FRAME · ' + formatSastTimestamp(frameTimestamp, {
+                        hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
                     }) + ' SAST' + rainfallLabel;
                 }
                 if (mapModeLabel) {
@@ -1269,7 +1281,10 @@ protocolOptions.fileReaderConfig = {
                     showFrame(animationCurrentFrame);
                     const lastFrame = selectedAnimationFrames()[animationCurrentFrame] || selectedAnimationFrames()[0];
                     const lastTime = lastFrame
-                        ? new Date(lastFrame.frameTime || lastFrame.time).toLocaleString('en-ZA', { timeZone: 'Africa/Johannesburg' })
+                        ? formatSastTimestamp(lastFrame.frameTime || lastFrame.time, {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+            })
                         : 'unknown time';
                     setStatus('Update failed · could not load the new observations. Still showing the last successful frame from ' + lastTime + '.' + (detail ? ' ' + detail : ''));
                     if (previousAnimation.wasPlaying) runAnimation();
