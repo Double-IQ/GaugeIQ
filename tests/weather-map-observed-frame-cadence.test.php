@@ -7,50 +7,86 @@ if (!is_string($source)) {
     throw new RuntimeException('Could not read the observed-frame API.');
 }
 
-$required = [
-    '$rainTimestampSet = array_intersect_key($layerTimes[0], $cloudTimestampSet);',
-    '$selectedTimestamps = $findHourlySequence($rainTimestampSet);',
-    '$selectedTimestamps = $findHourlySequence($cloudTimestampSet);',
-    '$requiredTimestamp = $anchorTimestamp - ($slot * $selectedCadenceSeconds);',
+$apiRequired = [
+    '$findCadenceSequence = static function (array $timestampSet, int $cadenceSeconds): ?array {',
+    '$selectedTimestamps = $findCadenceSequence($cloudTimestampSet, $selectedCadenceSeconds);',
     '$selectedCadenceSeconds = 3600;',
+    '$selectedCadenceSeconds = 1800;',
+    "$selectedCadenceLabel = 'approximately-30-minute';",
 ];
-foreach ($required as $fragment) {
+foreach ($apiRequired as $fragment) {
     if (!str_contains($source, $fragment)) {
-        throw new RuntimeException('Observed-frame joint cadence search is missing: ' . $fragment);
+        throw new RuntimeException('Observed-frame cadence fallback is missing: ' . $fragment);
     }
 }
-if (str_contains($source, "gmdate('i:s', \$timestamp) === '00:00'")) {
+$cronSource = file_get_contents(dirname(__DIR__) . '/cron/prefetch-eumetsat-observations.php');
+if (!is_string($cronSource) ||
+    !str_contains($cronSource, '$workerScheduleCadence') ||
+    !str_contains($cronSource, 'in_array($intervalSeconds, [1800, 3600], true)')) {
+    throw new RuntimeException('Prefetch workers must accept and preserve the selected 30- or 60-minute cadence.');
+}
+$rainRequired = [
+    'foreach ([3600, 1800] as $rainCadenceSeconds)',
+    '$nativeCandidatesByEpoch[$requiredEpoch] ?? null',
+    'abs($candidate[\'epoch\'] - $cloudFrameEpochs[$slot]) > 3600',
+    '$minute, [0, 15, 30, 45]',
+];
+foreach ($rainRequired as $fragment) {
+    if (!str_contains($cronSource, $fragment)) {
+        throw new RuntimeException('H60B rainfall hourly-first / 30-minute quarter-hour matching is missing: ' . $fragment);
+    }
+}
+if (str_contains($source, "gmdate('i:s', \\$timestamp) === '00:00'")) {
     throw new RuntimeException('Observed-frame selection must not require UTC hour-boundary timestamps.');
 }
 
-// Model a feed where clouds and rain share a valid :30 sequence, while the
-// newest cloud-only observations are offset from the rain feed.
-$cloudTimes = [];
-$rainTimes = [];
+// A complete hourly sequence wins when both cadences are available.
+$findSequence = static function (array $timestampSet, int $cadenceSeconds): ?array {
+    $timestamps = array_map('intval', array_keys($timestampSet));
+    rsort($timestamps, SORT_NUMERIC);
+    foreach ($timestamps as $anchorTimestamp) {
+        $candidateFrames = [];
+        for ($slot = 0; $slot < 4; $slot++) {
+            $requiredTimestamp = $anchorTimestamp - ($slot * $cadenceSeconds);
+            if (!isset($timestampSet[$requiredTimestamp])) continue 2;
+            $candidateFrames[] = $requiredTimestamp;
+        }
+        return $candidateFrames;
+    }
+    return null;
+};
 $anchor = (new DateTimeImmutable('2026-12-22T10:30:00Z'))->getTimestamp();
-for ($slot = 0; $slot < 4; $slot++) {
-    $cloudTimes[$anchor - ($slot * 3600)] = true;
-    $rainTimes[$anchor - ($slot * 3600)] = true;
-}
-$cloudOnlyAnchor = $anchor + 1800;
-for ($slot = 0; $slot < 4; $slot++) {
-    $cloudTimes[$cloudOnlyAnchor - ($slot * 3600)] = true;
-}
-$jointTimes = array_intersect_key($rainTimes, $cloudTimes);
-if (count($jointTimes) !== 4) {
-    throw new RuntimeException('Joint cloud/rain timestamp intersection test failed.');
-}
-$selected = [];
-for ($slot = 0; $slot < 4; $slot++) {
-    $selected[] = $anchor - ($slot * 3600);
+$cloudTimes = [];
+for ($slot = 0; $slot < 4; $slot++) $cloudTimes[$anchor - ($slot * 3600)] = true;
+for ($slot = 0; $slot < 4; $slot++) $cloudTimes[$anchor + 1800 - ($slot * 1800)] = true;
+$hourly = $findSequence($cloudTimes, 3600);
+if ($hourly === null || count($hourly) !== 4) {
+    throw new RuntimeException('A complete hourly sequence must be selected when available.');
 }
 for ($slot = 1; $slot < 4; $slot++) {
-    if (($selected[$slot - 1] - $selected[$slot]) !== 3600) {
-        throw new RuntimeException('Joint hourly cadence must be exactly 60 minutes.');
+    if (($hourly[$slot - 1] - $hourly[$slot]) !== 3600) {
+        throw new RuntimeException('Hourly cadence must be exactly 60 minutes.');
     }
 }
 
-echo "Observed-frame joint hourly cadence checks passed.\n";
+// With no complete hourly sequence, a complete 30-minute sequence is accepted.
+$halfHourlyAnchor = (new DateTimeImmutable('2026-12-22T10:45:00Z'))->getTimestamp();
+$halfHourlyTimes = [];
+for ($slot = 0; $slot < 4; $slot++) $halfHourlyTimes[$halfHourlyAnchor - ($slot * 1800)] = true;
+if ($findSequence($halfHourlyTimes, 3600) !== null) {
+    throw new RuntimeException('The fallback fixture unexpectedly contains a complete hourly sequence.');
+}
+$halfHourly = $findSequence($halfHourlyTimes, 1800);
+if ($halfHourly === null || count($halfHourly) !== 4) {
+    throw new RuntimeException('The 30-minute fallback sequence was not selected.');
+}
+for ($slot = 1; $slot < 4; $slot++) {
+    if (($halfHourly[$slot - 1] - $halfHourly[$slot]) !== 1800) {
+        throw new RuntimeException('Fallback cadence must be exactly 30 minutes.');
+    }
+}
+
+echo "Observed-frame hourly-first and 30-minute fallback checks passed.\n";
 
 $h60bWorker = file_get_contents(dirname(__DIR__) . '/cron/refresh-h60b-native-local.sh');
 if (!is_string($h60bWorker) ||
