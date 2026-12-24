@@ -677,7 +677,7 @@ foreach ($locations as $locationId) {
                         $path = $directory . '/' . $y . '.png';
                         $cloudColourMarker = $path . '.cloud-colour-v14';
                         $precipitationColourMarker = $path . '.precip-netcdf-v1';
-                        $nativeFingerprint = (string)($nativeGridFingerprintsByTime[$time] ?? '');
+                        $nativeFingerprint = isset($precipitationFailedByTime[$time]) ? '' : (string)($nativeGridFingerprintsByTime[$time] ?? '');
                         $expectedTilePixels = $variable === 'cloud_cover' ? 1024 : 512;
                         clearstatcache(true, $path);
                         $cachedImageSize = is_file($path) ? @getimagesize($path) : false;
@@ -788,12 +788,14 @@ foreach ($locations as $locationId) {
     $publishTileProgress();
 
     $nativeRenderedTilesByTime = [];
+    $precipitationFailedByTime = [];
     foreach ($recolourWork as $work) {
         $time = $work['time'];
         $variable = $work['variable'];
         $path = $work['path'];
         $z = (int)$work['z']; $x = (int)$work['x']; $y = (int)$work['y'];
         if ($variable === 'precipitation') {
+            if (isset($precipitationFailedByTime[$time])) continue;
             $nativeTileKey = $z . '/' . $x . '/' . $y;
             if (is_string($work['native_grid_path'] ?? null)) {
                 if (!isset($nativeRenderedTilesByTime[$time])) {
@@ -809,12 +811,18 @@ foreach ($locations as $locationId) {
                             }
                         }
                     }
-                    $nativeRenderedTilesByTime[$time] = H60BNativeGrid::renderTiles(
-                        (string)$work['native_grid_path'],
-                        $requestedNativeTiles,
-                        2,
-                        512
+                    try {
+                        $nativeRenderedTilesByTime[$time] = H60BNativeGrid::renderTiles(
+                            (string)$work['native_grid_path'],
+                            $requestedNativeTiles,
+                            2,
+                            512
                     );
+                    } catch (Throwable $error) {
+                        $precipitationFailedByTime[$time] = true;
+                        printf("H60B precipitation unavailable for %s; cloud publication continues: %s\\n", $time, $error->getMessage());
+                        continue;
+                    }
                 }
                 $recoloured = $nativeRenderedTilesByTime[$time][$nativeTileKey] ?? null;
             } else {
@@ -824,7 +832,10 @@ foreach ($locations as $locationId) {
                 continue;
             }
             if (!is_string($recoloured) || substr($recoloured, 0, 8) !== "\x89PNG\r\n\x1a\n") {
-                throw new RuntimeException('Native H60B NetCDF renderer did not produce tile ' . $time . ' ' . $nativeTileKey . '.');
+                $precipitationFailedByTime[$time] = true;
+                unset($nativeRenderedTilesByTime[$time]);
+                printf("H60B precipitation renderer returned an invalid tile for %s; cloud publication continues.\\n", $time);
+                continue;
             }
         } else {
             $rawPng = is_file($work['raw_path']) ? file_get_contents($work['raw_path']) : false;
@@ -1075,7 +1086,7 @@ if (is_dir($preparedDir)) {
     }
 }
 
-H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 32);
+H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 4);
 
 $locationProgress['downloaded_tiles'] = $downloadedTileRequests;
 $locationProgress['downloaded_bytes'] = $downloadedBytes;
