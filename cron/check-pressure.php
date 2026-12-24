@@ -485,6 +485,3 @@ if ($successfulLocations === 0 || $failedLocations > 0) {
     exit(1);
 }
 
-// Install published stable releases from the existing scheduled cPanel monitor.
-// No second cron entry is required for automatic application updates.
-require_once __DIR__ . '/update-release.php';
