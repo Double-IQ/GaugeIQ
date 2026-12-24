@@ -57,7 +57,7 @@ def main() -> int:
     parser.add_argument("--out", type=Path, required=True,
                         help="existing GaugeIQ EUMETSAT native observation cache directory")
     parser.add_argument("--threshold", type=float, default=0.2)
-    parser.add_argument("--keep", type=int, default=20)
+    parser.add_argument("--keep", type=int, default=4)
     parser.add_argument("--host", default="ftphsaf.meteoam.it")
     args = parser.parse_args()
     if not 0.2 <= args.threshold <= 100:
