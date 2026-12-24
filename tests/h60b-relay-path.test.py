@@ -40,7 +40,7 @@ def main() -> None:
     except RuntimeError as error:
         message = str(error)
         assert "login succeeded" in message
-        assert "starting in '/'" in message
+        assert "from '/'" in message
         assert "550 Failed to change directory" in message
     else:
         raise AssertionError("Inaccessible H60B directory was accepted")
