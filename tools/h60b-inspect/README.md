@@ -44,7 +44,7 @@ Supply matching `--point-lat` and `--point-lon` arguments for additional point s
 
 ## Runtime boundary
 
-The cPanel-native worker is the sole production H60B acquisition and decoding path. GitHub Actions no longer downloads, publishes, archives or serves runtime H60B observations. GitHub is used for source control, CI and release distribution only.
+The cPanel-native worker is the sole production H60B decoding and cache-publication path. GitHub Actions retrieves and publishes only the original H60B NetCDF source files; cPanel fetches those files over HTTPS and performs all decoding and processing locally.
 
 ## Production native-grid pipeline
 
@@ -57,10 +57,11 @@ The cPanel-native worker is the sole production H60B acquisition and decoding pa
 - `tools/observed-feeds/test-h60b-native-cron.sh` exercises the worker with mock FTP, a mock decoder and mock PHP validator. `tools/h60b-inspect/test_native_h60b_parity.py` compares the native output with the Python reference exporter using a generated NetCDF fixture; the native build workflow runs this parity test. `tests/h60b-native-validator.test.php` verifies timestamp, record-count, truncation and gzip-CRC rejection.
 - The earlier `refresh_h60b_local.py` and Python export tools remain reference/diagnostic implementations and CI fixtures; the cPanel-native cron entrypoint does not require host Python.
 
-### Direct cPanel runtime (no GitHub data fallback)
+### cPanel-native decoding with GitHub source-file relay
 
-- `cron/refresh-h60b-native-local.sh` is invoked by the existing satellite prefetch cron and writes directly to the same local cache consumed by the map.
-- Missing exact-time local grids are unavailable; there is no GitHub-backed H60B fallback.
+- `.github/workflows/h60b-source-relay.yml` retrieves the rolling original NetCDF files and publishes them to the `h60b-source` branch.
+- `cron/refresh-h60b-native-local.sh` is invoked by the existing satellite prefetch cron, fetches exact source frames over HTTPS, and writes decoded grids to the local cache consumed by the map.
+- Missing exact-time source frames remain unavailable; GitHub transports source files only and never supplies decoded map grids.
 
 The native worker is invoked by the existing satellite prefetch cron. The packaged decoder is parity-tested in CI; successful live acquisition still depends on the cPanel host reaching the registered H-SAF FTP service. See `docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md` for operational details.
 
