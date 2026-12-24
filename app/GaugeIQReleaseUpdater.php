@@ -11,7 +11,6 @@ declare(strict_types=1);
  */
 final class GaugeIQReleaseUpdater
 {
-    private const REPOSITORY = 'Double-IQ/GaugeIQ';
     private const API = 'https://api.github.com/repos/Double-IQ/GaugeIQ/releases/latest';
     private const RETIRED_FILES = [
         'app/GaugeIQUpdater.php',
@@ -102,6 +101,8 @@ final class GaugeIQReleaseUpdater
         $zipPath = $work . '/release.zip';
         $sumPath = $work . '/release.sha256';
         try {
+            $this->assertReleaseAssetUrl((string)$release['zip_url']);
+            $this->assertReleaseAssetUrl((string)$release['checksum_url']);
             $this->download($release['zip_url'], $zipPath, 150 * 1024 * 1024);
             $this->download($release['checksum_url'], $sumPath, 4096);
             $checksumText = trim((string)file_get_contents($sumPath));
@@ -137,6 +138,15 @@ final class GaugeIQReleaseUpdater
                 );
             }
             throw $error;
+        }
+    }
+
+    private function assertReleaseAssetUrl(string $url): void
+    {
+        $host = strtolower((string)parse_url($url, PHP_URL_HOST));
+        if (!str_starts_with($url, 'https://') ||
+            !in_array($host, ['github.com', 'release-assets.githubusercontent.com', 'objects.githubusercontent.com'], true)) {
+            throw new RuntimeException('GitHub supplied an unexpected release asset URL.');
         }
     }
 
@@ -249,11 +259,21 @@ final class GaugeIQReleaseUpdater
         $prefix = 'GaugeIQ-' . $version . '/';
         $files = [];
         $versionFile = null;
+        $expandedBytes = 0;
+        if ($zip->numFiles > 10000) {
+            $zip->close();
+            throw new RuntimeException('The release ZIP contains too many entries.');
+        }
         try {
             for ($i = 0; $i < $zip->numFiles; $i++) {
                 $name = $zip->getNameIndex($i);
                 if (!is_string($name) || str_contains($name, "\0") || str_starts_with($name, '/') || preg_match('~(^|/)\.\.(?:/|$)~', $name) || preg_match('/^[A-Za-z]:/', $name)) {
                     throw new RuntimeException('The release ZIP contains an unsafe file path.');
+                }
+                $entryStat = $zip->statIndex($i);
+                $expandedBytes += (int)($entryStat['size'] ?? 0);
+                if ($expandedBytes > 400 * 1024 * 1024) {
+                    throw new RuntimeException('The release ZIP expands beyond the permitted package size.');
                 }
                 if (str_ends_with($name, '/')) {
                     continue;
