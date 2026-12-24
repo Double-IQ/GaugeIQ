@@ -224,7 +224,7 @@ try {
     // timestamps; the admin interface converts these to Johannesburg time.
     $nowTimestamp = time();
     $catalogueForceRefreshed = false;
-    foreach (['msg_fes:h60b', 'msg_fes:clm', 'msg_fes:rgb_naturalenhncd'] as $layerName) {
+    foreach (['msg_fes:clm', 'msg_fes:rgb_naturalenhncd'] as $layerName) {
         $nameNodes = $xpath->query('//*[local-name()="Layer"]/*[local-name()="Name" and normalize-space(text())="' . $layerName . '"]');
         // EUMETView can briefly serve a partial/stale capabilities document.
         // If a required layer is absent, bypass the hourly local cache once
@@ -316,7 +316,7 @@ try {
     // Satellite imagery freshness is governed by the cloud mask and Natural Colour RGB.
     // H60B rainfall is an optional overlay with its own slower publication cadence;
     // it must never hold the entire observed satellite animation several hours back.
-    $commonTimes = array_intersect_key($layerTimes[1], $layerTimes[2]);
+    $commonTimes = array_intersect_key($layerTimes[0], $layerTimes[1]);
     if ($commonTimes === []) throw new RuntimeException('EUMETSAT cloud-mask and Natural Colour RGB observations have no common timestamps.');
     $availableTimes = array_map('intval', array_keys($commonTimes));
     sort($availableTimes, SORT_NUMERIC);
@@ -333,7 +333,7 @@ try {
         static fn(int $timestamp): bool => $timestamp <= $nowTimestamp
     ));
     if ($eligibleTimes === []) {
-        throw new RuntimeException('EUMETSAT has no completed common observation available for precipitation, cloud-mask and Natural Colour RGB layers.');
+        throw new RuntimeException('EUMETSAT has no completed common observation available for cloud-mask and Natural Colour RGB layers.');
     }
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
