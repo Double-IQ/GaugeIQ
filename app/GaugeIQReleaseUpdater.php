@@ -19,7 +19,6 @@ final class GaugeIQReleaseUpdater
         'public/admin-auto-updates.php',
         'public/api/update-check.php',
         'api/update-check.php',
-        'cron/update-release.php',
         'cron/update-from-github.sh',
     ];
 
