@@ -34,7 +34,8 @@ assertNativeSatellite(str_contains($wmap = file_get_contents(__DIR__ . '/../publ
 assertNativeSatellite(str_contains($wmap, 'variablesForFrame(frame)'), 'The map must keep cloud imagery while omitting unavailable rainfall layers.');
 
 assertNativeSatellite(is_string($frames) && str_contains($frames, "'rainfallSource'"), 'The public frames API must require native NetCDF provenance.');
-assertNativeSatellite(str_contains($frames, '$legacyCloudOnlySet'), 'Legacy cloud imagery must remain available without exposing legacy WMS rainfall.');
+assertNativeSatellite(str_contains($frames, 'Cloud-frame publication is authoritative') && str_contains($frames, '$rainfallValid') && str_contains($frames, 'if ($rainfallValid)'), 'Invalid or missing optional H60B metadata must suppress rainfall only and must never reject a valid cloud frame set.');
+assertNativeSatellite(!str_contains($frames, '!$nativeRainMarkerValid') && !str_contains($frames, '(!$nativeNetcdfSet && !$legacyCloudOnlySet)'), 'Cloud-frame availability must not depend on native rainfall provenance.');
 assertNativeSatellite(str_contains($frames, "'rainfallThresholdMmPerHour'"), 'The public frames API must enforce the 0.2 mm/h threshold metadata.');
 assertNativeSatellite(is_string($tiles) && str_contains($tiles, 'Native NetCDF rainfall tile is not prepared'), 'The tile API must reject legacy WMS rainfall tiles.');
 assertNativeSatellite(is_string($archive) && str_contains($archive, 'H60B archive lookup requires an exact UTC observation timestamp'), 'The native archive must reject non-exact observation timestamps.');
