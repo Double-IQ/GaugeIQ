@@ -33,7 +33,7 @@ def stamp(value: datetime) -> str:
 
 
 def main() -> None:
-    assert module.ARCHIVE_WINDOW_HOURS == 6
+    assert module.ARCHIVE_WINDOW_HOURS == 5
 
     # Four hourly cloud frames with +/-60-minute matching produce 21
     # quarter-hour candidates across a five-hour inclusive range.
@@ -57,11 +57,11 @@ def main() -> None:
     assert stamp(datetime(2026, 12, 24, 6, 0, tzinfo=timezone.utc)) not in selected
     assert len(selected) > 4, "Archive coverage must not be capped at four observations."
 
-    # Six hours retains the full five-hour candidate span plus one hour of
-    # operational margin; source cadence may be irregular.
+    # Five hours exactly covers the inclusive matching span; source cadence
+    # may be irregular and is not assumed to be quarter-hourly.
     irregular = [
-        stamp(datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc)),
-        stamp(datetime(2026, 12, 24, 12, 30, tzinfo=timezone.utc)),
+        stamp(datetime(2026, 12, 24, 13, 0, tzinfo=timezone.utc)),
+        stamp(datetime(2026, 12, 24, 13, 30, tzinfo=timezone.utc)),
         stamp(datetime(2026, 12, 24, 14, 45, tzinfo=timezone.utc)),
         stamp(datetime(2026, 12, 24, 17, 15, tzinfo=timezone.utc)),
         stamp(datetime(2026, 12, 24, 18, 15, tzinfo=timezone.utc)),
