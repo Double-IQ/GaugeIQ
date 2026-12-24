@@ -22,14 +22,19 @@ PATTERN = re.compile(r"^h60_(\d{8})_(\d{4})_fdk\.nc\.gz$")
 MAX_FRAMES = 4
 BRANCH = "h60b-source"
 
-def enter_h60b_directory(ftp) -> str:
-    """Resolve the documented H60B path across full-root and chrooted FTP accounts."""
+def enter_h60b_directory(ftp, registered_directory: str = "") -> str:
+    """Use the provider-registered directory first, then known account layouts."""
     try:
         starting_directory = ftp.pwd()
     except Exception as error:
         starting_directory = f"(PWD unavailable: {error})"
     failures = []
-    for candidate in REMOTE_CANDIDATES:
+    candidates = []
+    registered_directory = registered_directory.strip()
+    if registered_directory:
+        candidates.append(registered_directory)
+    candidates.extend(path for path in REMOTE_CANDIDATES if path != registered_directory)
+    for candidate in candidates:
         try:
             ftp.cwd(candidate)
             print(
@@ -57,10 +62,11 @@ def main() -> None:
         with ftplib.FTP(HOST, timeout=45) as ftp:
             ftp.login(user, password)
             ftp.set_pasv(True)
-            enter_h60b_directory(ftp)
+            registered_directory = os.environ.get("HSAF_FTP_REMOTE_DIR", "").strip()
+            enter_h60b_directory(ftp, registered_directory)
             names = sorted(n for n in ftp.nlst() if PATTERN.fullmatch(Path(n).name))
             if not names:
-                raise RuntimeError(f"No H60B NetCDF files listed in {REMOTE}.")
+                raise RuntimeError("No H60B NetCDF files listed in the selected provider directory.")
             selected = names[-MAX_FRAMES:]
             frames = []
             for name in selected:
