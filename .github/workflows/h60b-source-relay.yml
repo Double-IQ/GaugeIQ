@@ -8,9 +8,9 @@ on:
       - ".github/workflows/h60b-source-relay.yml"
       - "tools/h60b-relay/publish_h60b_source.py"
   schedule:
-    # Publish well ahead of cPanel's :09/:39 native refreshes. GitHub
-    # scheduled jobs can start late, so avoid a one-minute hand-off window.
-    - cron: "5,35 * * * *"
+    # Start nine minutes before cPanel's :09/:39 native refreshes.
+    # The cPanel worker also retries once if this publication is still stale.
+    - cron: "0,30 * * * *"
 
 concurrency:
   group: hsaf-h60b-source-relay
