@@ -200,90 +200,10 @@ GaugeIQ test alert sent to 1 device(s).
 
 The test command is deliberately server-side. GaugeIQ does not expose a public test-push endpoint that an anonymous visitor could use to trigger notifications to every registered device.
 
-## 13. Installing a production release
+## 13. Production updates
 
-A published GaugeIQ release package includes the Composer production dependencies in vendor/. Do not use GitHub's **Code → Download ZIP** for installation; that source archive does not contain vendor/.
+GaugeIQ no longer includes an in-app manual or automatic software updater. Weather monitoring, satellite prefetching, and notification cron jobs remain separate and must not be removed as part of software deployment.
 
-For a new installation:
-
-1. Set the domain/subdomain document root to the GaugeIQ public/ directory.
-2. Upload and extract the release package outside the public web root.
-3. Open the GaugeIQ URL.
-4. Follow the /install/ wizard.
-5. Complete the monitoring location and database settings.
-6. Add GaugeIQ to the iPhone Home Screen and enable notifications.
-7. Configure the 15-minute cron job.
-
-You do not need to run Composer when using an official production release package.
-
-## 14. Administrator and updates
-
-The installer creates an administrator account. Use:
-
-```
-https://YOUR-GAUGЕIQ-URL/login.php
-```
-
-The admin session uses secure, HTTP-only, SameSite cookies and CSRF protection. Administrator login is required to install an update.
-
-From **Admin → Updates**, GaugeIQ checks the latest stable GitHub Release. If a newer release is published and its package assets are ready, Admin offers the existing **Install update** action. The server resolves the official release URLs itself; the browser cannot choose arbitrary package URLs.
-
-The updater:
-
-- verifies the official release package's SHA-256 checksum before installation
-- accepts only the expected versioned GaugeIQ release assets over HTTPS
-- validates archive paths and rejects entries outside the expected root or symbolic links
-- preserves `config/local.php`, `config/installed.lock`, and `storage/`
-- creates a temporary application and consistent SQLite rollback snapshot immediately before the file swap
-- runs the database migration with the PHP CLI interpreter and checks the installed version, dependencies, configuration, and database
-- restores the application and SQLite snapshot if installation, migration, or health checks fail
-- automatically deletes the temporary snapshot after a successful update; it is retained only if rollback itself fails and manual recovery may be needed
-- does not retain a rolling collection of successful update backups
-
-The updater never regenerates the VAPID keys or replaces the SQLite database with an empty one. Keep the administrator password private and do not expose update endpoints to unauthenticated users.
-
-## 14. Automatic release updates
-
-The existing scheduled deployment script checks the official GitHub Releases feed and automatically installs a newer stable release when its package and checksum assets are ready. It retries on the next scheduled run if GitHub has published the release but is still preparing those assets.
-
-A new release is picked up on the next cron run, so the delay depends on the configured schedule. The recommended cPanel schedule is every five minutes (`*/5 * * * *`).
-
-Only published stable Releases with the versioned ZIP and SHA-256 checksum are installed. A commit pushed to `main` on its own is no longer a production update after the release-based workflow is deployed. Publish a versioned GitHub Release to distribute production changes.
-
-The existing **Admin → Updates → Install update** action remains available for a manual update; it uses the same updater as the scheduled task.
-
-## 15. Scheduled release updates for `weather.bichet.co.za`
-
-The GaugeIQ repository checkout is:
-
-```
-/home/bicheveb/GaugeIQ
-```
-
-The subdomain document root should remain:
-
-```
-/home/bicheveb/GaugeIQ/public
-```
-
-Keep the cPanel deployment cron command:
-
-```
-/bin/bash /home/bicheveb/GaugeIQ/cron/update-from-github.sh
-```
-
-Set the schedule to every five minutes (`*/5 * * * *`). In GaugeIQ Admin, the **Automatic release updates** switch controls whether each run checks GitHub and installs releases. When switched off, the cron still launches every five minutes but exits before any GitHub request. Manual Admin updates remain available. Despite the legacy filename, `update-from-github.sh` no longer runs `git pull`; it invokes the shared PHP release updater and logs results to:
-
-```
-/home/bicheveb/logs/gaugeiq-auto-update.log
-```
-
-The script uses cPanel's PHP 8.4 CLI at `/opt/cpanel/ea-php84/root/usr/bin/php` when available. If your hosting account changes PHP versions, set `GAUGEIQ_PHP_BIN` in the cron environment or update the path in the script.
-
-This release-update cron is independent of `cron/check-pressure.php`, which continues collecting weather readings and processing notifications on its own schedule. Do not replace or remove the weather-monitor cron.
-
-The existing Git-based script can deploy this transition one final time. After the new script is deployed, production updates come from published GitHub Releases using the release-package updater, not commits pulled directly from `main`. The scheduled automatic installer is currently enabled for SQLite installations because it can create and restore a consistent database snapshot; non-SQLite installations are not automatically updated by this cron runner. Automatic installation can be paused at any time in Admin without deleting or disabling the cPanel cron.
- 
 ## Security rules
 
 - Use HTTPS.
