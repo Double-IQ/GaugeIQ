@@ -62,7 +62,7 @@ set -euo pipefail
 if [[ "\$1" = "-r" ]]; then exit 0; fi
 if [[ "\$1" == *select_source_files.php ]]; then exec "$REAL_PHP" "\$@"; fi
 archive="\$2"; source_name="\$3"
-[[ -s "\$archive" && "\$source_name" =~ _20261222_(0900|1000|1100|1200)_ ]]
+[[ -s "\$archive" && "\$source_name" =~ _20261222_(0900|1000|1100|1200|1230)_ ]]
 PHP
 chmod 0750 "$TEMP_ROOT/mock-bin/php"
 
