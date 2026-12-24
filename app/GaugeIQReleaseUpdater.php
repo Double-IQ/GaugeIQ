@@ -37,7 +37,6 @@ final class GaugeIQReleaseUpdater
 
     public function latestRelease(): array
     {
-        $this->recoverInterruptedInstall();
         $release = $this->requestJson(self::API);
         $tag = (string)($release['tag_name'] ?? '');
         if (!preg_match('/^v(\d+\.\d+\.\d+)$/', $tag, $match)) {
