@@ -282,14 +282,6 @@ if ($current && !empty($current['observed_at'])) {
     <span class="gaugeiq-loading-indicator" aria-hidden="true"></span>
 </div>
 <main class="shell">
-    <div id="updateNotice" class="update-notice" hidden role="status">
-        <strong id="updateNoticeTitle">GaugeIQ Update Available</strong>
-        <span id="updateNoticeText"></span>
-        <div class="update-notice-actions">
-            <a class="update-notice-primary" href="admin.php">Update Now</a>
-            <a id="updateNoticeLink" class="update-notice-secondary" href="#" target="_blank" rel="noopener">View Changes</a>
-        </div>
-    </div>
 
     <header class="dashboard-header">
         <div class="header-brand">

@@ -13,8 +13,6 @@ $pdo = $db->pdo();
 migrateDatabase($pdo);
 AdminAuth::requireLogin();
 $csrf = AdminAuth::csrfToken();
-$updated = trim((string)($_GET['updated'] ?? ''));
-$updateError = isset($_GET['update_error']);
 $notice = '';
 $errors = [];
 
@@ -57,8 +55,6 @@ function saveGaugeSetting(PDO $pdo, string $key, string $value): void {
 }
 
 $enabledRuleCount = (int)$pdo->query('SELECT COUNT(*) FROM gaugeiq_alert_rules WHERE location_id = 1 AND enabled = 1')->fetchColumn();
-$automaticReleaseUpdatesEnabled = gaugeSetting($pdo, 'automatic_release_updates', '1') !== '0';
-$updatesSaved = isset($_GET['updates_saved']);
 $secondLocationEnabled = gaugeSetting($pdo, 'second_location_enabled', '0') === '1';
 $secondLocationName = gaugeSetting($pdo, 'second_location_name', 'Location 2') ?? 'Location 2';
 $secondTimezoneName = 'Africa/Johannesburg';
@@ -108,14 +104,6 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 <title>GaugeIQ Administration</title>
 </head>
 <body class="gaugeiq-admin-page" data-gaugeiq-version="<?= h(GaugeIQVersion::VERSION) ?>">
-<div id="gaugeiqUpdateLoadingScreen" class="gaugeiq-update-loading-screen" role="status" aria-live="polite" aria-label="Updating GaugeIQ" hidden>
-    <img src="/branding/gaugeiq-logo-dark-background-original.png" alt="GaugeIQ" width="300" height="120" fetchpriority="high">
-    <p>Updating GaugeIQ…</p>
-    <div class="gaugeiq-update-progress" role="progressbar" aria-label="Update in progress" aria-valuetext="Update running">
-        <span></span>
-    </div>
-    <small>Please keep this page open while the update is installed.</small>
-</div>
 <main class="shell admin-shell admin-console">
 <header class="admin-console-header">
     <a class="admin-brand" href="./" aria-label="GaugeIQ dashboard">
@@ -137,45 +125,8 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
     </nav>
 </header>
 
-<?php if ($updated !== ''): ?>
-<section class="admin-notice admin-notice-success" role="status"><strong>GaugeIQ was updated to <?= h($updated) ?>.</strong><p>Return to the dashboard to verify the new release.</p></section>
-<?php endif; ?>
-<?php if ($updateError): ?>
-<section class="admin-notice admin-notice-error" role="alert"><strong>GaugeIQ could not complete the update.</strong><p>For details, open <code>storage/update/manual-update.log</code> in cPanel File Manager inside the GaugeIQ project folder.</p></section>
-<?php endif; ?>
-<?php if ($updatesSaved): ?><div class="admin-notice admin-notice-success" role="status">Automatic release update setting saved.</div><?php endif; ?>
 <?php if ($notice): ?><div class="admin-notice"><?= h($notice) ?></div><?php endif; ?>
 <?php if ($errors): ?><div class="admin-notice admin-notice-error"><?php foreach ($errors as $error): ?><div><?= h($error) ?></div><?php endforeach; ?></div><?php endif; ?>
-
-<section class="admin-panel admin-updates-panel" aria-labelledby="updatesTitle" hidden>
-    <div class="admin-updates-icon" aria-hidden="true">↻</div>
-    <div class="admin-updates-copy"><p class="admin-kicker">MAINTENANCE</p><h2 id="updatesTitle">Software updates</h2><p id="adminUpdateStatus" class="admin-muted">Checking for the latest release…</p></div>
-    <div id="adminUpdateDetails" class="admin-update-details" hidden>
-        <p><strong id="adminLatestVersion"></strong></p>
-        <form method="post" action="admin-update.php">
-            <input type="hidden" name="csrf" value="<?= h($csrf) ?>">
-            <input type="hidden" name="version" id="adminUpdateVersion">
-            <button class="admin-console-button button-link" type="submit">Install update <span aria-hidden="true">→</span></button>
-        </form>
-    </div>
-</section>
-
-<section class="admin-panel admin-auto-update-panel" aria-labelledby="automaticUpdatesTitle">
-    <div class="admin-panel-heading">
-        <div><p class="admin-kicker">RELEASE MANAGEMENT</p><h2 id="automaticUpdatesTitle">Automatic release updates</h2>
-        <p class="admin-muted">The existing check-pressure.php cPanel cron installs published stable releases after a successful monitoring cycle. When this setting is off, GaugeIQ skips release checks and installation. Manual updates remain available.</p></div>
-        <span class="admin-status-pill <?= $automaticReleaseUpdatesEnabled ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= $automaticReleaseUpdatesEnabled ? 'Automatic updates enabled' : 'Automatic updates paused' ?></span>
-    </div>
-    <form method="post" action="admin-auto-updates.php" class="admin-auto-update-form">
-        <input type="hidden" name="csrf" value="<?= h($csrf) ?>">
-        <input type="hidden" name="enabled" value="0">
-        <label class="admin-auto-update-control">
-            <input type="checkbox" name="enabled" value="1" <?= $automaticReleaseUpdatesEnabled ? 'checked' : '' ?>>
-            <span><strong>Allow automatic installation of stable releases</strong><small>Turn off to keep the scheduled cron active but skip all automatic update checks.</small></span>
-        </label>
-        <button class="admin-console-button" type="submit">Save update setting</button>
-    </form>
-</section>
 
 
 <section class="admin-panel admin-monitor-panel" aria-labelledby="monitoringTitle">
@@ -279,7 +230,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 <footer class="admin-console-footer"><span>GAUGЕIQ · ADMINISTRATION</span><a href="./">Return to dashboard</a></footer>
 
 <script src="js/admin-interactions.js?v=20261120-admin-action-shine" defer></script>
-<script src="js/admin.js?v=20261214-hide-updates-until-available" defer></script>
+<script src="js/admin.js?v=20261224-no-updater" defer></script>
 
 <script src="js/admin-eumetsat-health.js?v=20261204-live-health" defer></script>
 <script src="js/alerts.js?v=20261016-wvi-alerts" defer></script>
