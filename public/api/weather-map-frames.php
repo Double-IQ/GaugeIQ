@@ -391,26 +391,25 @@ try {
     }
 
     // Cloud-mask and Natural Colour RGB alone determine the animation.
-    // Search all genuine catalogue timestamps, so hourly sequences may be
-    // anchored at :00, :15, :30 or :45. Rainfall is matched independently
-    // during prefetch and can never move the cloud animation backwards.
+    // Prefer four genuine observations exactly 60 minutes apart. Only when no
+    // complete hourly sequence exists, fall back to four observations 30
+    // minutes apart. Rainfall is matched independently and cannot move the
+    // cloud animation backwards.
     $eligibleTimes = array_values(array_unique(array_map('intval', $eligibleTimes)));
     rsort($eligibleTimes, SORT_NUMERIC);
     if ($eligibleTimes === []) {
         throw new RuntimeException('EUMETSAT has no completed common cloud observations available.');
     }
 
-    $selectedCadenceSeconds = 3600;
-    $selectedCadenceLabel = 'approximately-hourly';
     $cloudTimestampSet = array_fill_keys($eligibleTimes, true);
-    $findHourlySequence = static function (array $timestampSet) use ($selectedCadenceSeconds): ?array {
+    $findCadenceSequence = static function (array $timestampSet, int $cadenceSeconds): ?array {
         $timestamps = array_map('intval', array_keys($timestampSet));
         rsort($timestamps, SORT_NUMERIC);
         foreach ($timestamps as $anchorTimestamp) {
             $candidateFrames = [];
             $complete = true;
             for ($slot = 0; $slot < 4; $slot++) {
-                $requiredTimestamp = $anchorTimestamp - ($slot * $selectedCadenceSeconds);
+                $requiredTimestamp = $anchorTimestamp - ($slot * $cadenceSeconds);
                 if (!isset($timestampSet[$requiredTimestamp])) {
                     $complete = false;
                     break;
@@ -422,13 +421,17 @@ try {
         return null;
     };
 
-    // Pick the newest complete cloud sequence, regardless of the minute
-    // position. A delayed or missing H60B observation only removes rainfall
-    // from the affected frame; it never changes the selected cloud timestamps.
-    $selectedTimestamps = $findHourlySequence($cloudTimestampSet);
+    $selectedCadenceSeconds = 3600;
+    $selectedCadenceLabel = 'approximately-hourly';
+    $selectedTimestamps = $findCadenceSequence($cloudTimestampSet, $selectedCadenceSeconds);
+    if ($selectedTimestamps === null) {
+        $selectedCadenceSeconds = 1800;
+        $selectedCadenceLabel = 'approximately-30-minute';
+        $selectedTimestamps = $findCadenceSequence($cloudTimestampSet, $selectedCadenceSeconds);
+    }
     if ($selectedTimestamps === null) {
         throw new RuntimeException(
-            'Four genuine common cloud observations exactly 60 minutes apart are not available.'
+            'Four genuine common cloud observations are not available at either 60-minute or 30-minute intervals.'
         );
     }
     $frames = [];
