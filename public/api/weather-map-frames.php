@@ -278,8 +278,13 @@ try {
         $available = [];
         foreach (preg_split('/\s*,\s*/', $dimension, -1, PREG_SPLIT_NO_EMPTY) as $entry) {
             if (preg_match('/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\/PT(10|15)M$/', $entry, $parts)) {
-                $rangeStart = new DateTimeImmutable($parts[1], new DateTimeZone('UTC'));
-                $last = new DateTimeImmutable($parts[2], new DateTimeZone('UTC'));
+                try {
+                    $rangeStart = new DateTimeImmutable($parts[1], new DateTimeZone('UTC'));
+                    $last = new DateTimeImmutable($parts[2], new DateTimeZone('UTC'));
+                } catch (Throwable $error) {
+                    if ($layerName === 'msg_fes:h60b') { $available = []; break; }
+                    throw $error;
+                }
                 $stepSeconds = (int)$parts[3] * 60;
 
                 // WMS time dimensions can span several years. Expanding the
@@ -295,7 +300,12 @@ try {
                 continue;
             }
             if (preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/', $entry)) {
-                $parsed = new DateTimeImmutable($entry, new DateTimeZone('UTC'));
+                try {
+                    $parsed = new DateTimeImmutable($entry, new DateTimeZone('UTC'));
+                } catch (Throwable $error) {
+                    if ($layerName === 'msg_fes:h60b') { $available = []; break; }
+                    throw $error;
+                }
                 $available[$parsed->getTimestamp()] = true;
                 continue;
             }
