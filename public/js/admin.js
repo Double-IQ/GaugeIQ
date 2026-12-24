@@ -43,18 +43,20 @@
 document.addEventListener('DOMContentLoaded', async () => {
     const form = document.querySelector('form[action="admin-update.php"]');
     if (form) {
-        form.addEventListener('submit', event => {
-            if (!window.confirm('Install this verified GaugeIQ release now?')) {
-                event.preventDefault();
-                return;
-            }
-
-            // Keep the current page visible while the server performs the
-            // update. The progress indicator is intentionally indeterminate:
-            // the updater does not expose reliable percentage milestones.
+        let updateInProgress = false;
+        form.addEventListener('submit', async event => {
             event.preventDefault();
+            if (updateInProgress) return;
+            if (!window.confirm('Install this verified GaugeIQ release now?')) return;
+
+            // Keep the current document alive while PHP downloads, verifies and
+            // activates the release. A normal form navigation unloads the PWA
+            // immediately; on iOS this can leave a white screen while the long
+            // update request is still running on the server.
+            updateInProgress = true;
             const overlay = document.getElementById('gaugeiqUpdateLoadingScreen');
             const submitButton = form.querySelector('button[type="submit"]');
+            const status = document.getElementById('adminUpdateStatus');
             if (submitButton) {
                 submitButton.disabled = true;
                 submitButton.setAttribute('aria-busy', 'true');
@@ -63,13 +65,56 @@ document.addEventListener('DOMContentLoaded', async () => {
                 overlay.hidden = false;
                 document.body.classList.add('gaugeiq-update-running');
             }
-            // Give Safari two rendering opportunities so the overlay is painted
-            // before the POST navigation starts (Chromium paints this more eagerly).
-            window.requestAnimationFrame(() => {
-                window.requestAnimationFrame(() => {
-                    window.setTimeout(() => HTMLFormElement.prototype.submit.call(form), 120);
+            const progressText = overlay?.querySelector('p');
+            if (progressText) progressText.textContent = 'Installing and verifying GaugeIQ…';
+
+            try {
+                const response = await fetch(form.action, {
+                    method: 'POST',
+                    body: new FormData(form),
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    redirect: 'follow',
+                    headers: { 'X-Requested-With': 'XMLHttpRequest' }
                 });
-            });
+                const destination = new URL(response.url || 'admin.php?update_error=1', window.location.href);
+                const responseType = response.headers.get('content-type') || 'not supplied';
+                if (!response.ok || destination.origin !== window.location.origin ||
+                    !destination.pathname.endsWith('/admin.php')) {
+                    let responseBody = '';
+                    try {
+                        responseBody = (await response.clone().text()).replace(/\\s+/g, ' ').trim().slice(0, 420);
+                    } catch (_) {
+                        responseBody = 'Response body could not be read.';
+                    }
+                    const details = [
+                        'HTTP ' + response.status + ' ' + response.statusText,
+                        'Final URL: ' + destination.pathname + destination.search,
+                        'Content-Type: ' + responseType,
+                        responseBody ? 'Response: ' + responseBody : ''
+                    ].filter(Boolean).join(' | ');
+                    throw new Error('Updater response could not be confirmed. ' + details);
+                }
+
+                // admin-update.php redirects only after the updater has finished
+                // (or after it has recorded an error). Navigate once, with a
+                // cache-busting query, after the server has answered.
+                destination.searchParams.set('_update_result', String(Date.now()));
+                window.location.replace(destination.href);
+            } catch (error) {
+                updateInProgress = false;
+                if (overlay) overlay.hidden = true;
+                document.body.classList.remove('gaugeiq-update-running');
+                if (submitButton) {
+                    submitButton.disabled = false;
+                    submitButton.removeAttribute('aria-busy');
+                }
+                if (status) {
+                    status.textContent = error instanceof Error
+                        ? error.message + ' You can retry the update; the current installation has not been confirmed as updated.'
+                        : 'GaugeIQ could not confirm the update. Please retry.';
+                }
+            }
         });
     }
 
