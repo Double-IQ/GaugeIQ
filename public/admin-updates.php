@@ -86,7 +86,7 @@ $updateAvailable = $release !== null && version_compare($release['version'], $cu
     <p class="updater-note">Checks the official GaugeIQ GitHub release, verifies its SHA-256 checksum, validates the package, and installs it with automatic rollback if a file operation fails.</p>
     <div class="updater-version-grid">
         <div class="updater-version"><span>Installed version</span><strong><?= updatePageEscape($currentVersion) ?></strong></div>
-        <div class="updater-version"><span>Latest verified release</span><strong><?= $release ? updatePageEscape($release['version']) : 'Unavailable' ?></strong></div>
+        <div class="updater-version"><span>Latest published release</span><strong><?= $release ? updatePageEscape($release['version']) : 'Unavailable' ?></strong></div>
     </div>
     <?php if ($error !== ''): ?><div class="updater-message updater-error" role="alert"><?= updatePageEscape($error) ?></div><?php endif; ?>
     <?php if ($success !== ''): ?><div class="updater-message updater-success" role="status"><?= updatePageEscape($success) ?></div><?php endif; ?>
