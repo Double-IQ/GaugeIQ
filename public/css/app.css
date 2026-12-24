@@ -7612,7 +7612,7 @@ body.gaugeiq-menu-open{overflow:hidden}
   margin-left:auto;padding:0 8px;min-height:28px;border-left:1px solid rgba(104,163,218,.2);
 }
 .weather-map-dashboard-card .weather-map-frame-info{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;
   padding:9px 12px;margin:0;border-radius:0;
 }
 .weather-map-dashboard-card .weather-map-frame-info>span{
