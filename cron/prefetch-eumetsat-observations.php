@@ -876,7 +876,7 @@ foreach ($locations as $locationId) {
                     );
                     } catch (Throwable $error) {
                         $precipitationFailedByTime[$time] = true;
-                        printf("H60B precipitation unavailable for %s; cloud publication continues: %s\\n", $time, $error->getMessage());
+                        printf("H60B precipitation unavailable for %s; cloud publication continues: %s\n", $time, $error->getMessage());
                         continue;
                     }
                 }
@@ -890,7 +890,7 @@ foreach ($locations as $locationId) {
             if (!is_string($recoloured) || substr($recoloured, 0, 8) !== "\x89PNG\r\n\x1a\n") {
                 $precipitationFailedByTime[$time] = true;
                 unset($nativeRenderedTilesByTime[$time]);
-                printf("H60B precipitation renderer returned an invalid tile for %s; cloud publication continues.\\n", $time);
+                printf("H60B precipitation renderer returned an invalid tile for %s; cloud publication continues.\n", $time);
                 continue;
             }
         } else {
