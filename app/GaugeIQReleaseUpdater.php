@@ -385,6 +385,7 @@ final class GaugeIQReleaseUpdater
             $target = $this->safeTarget($relative);
             $backupPath = $rollback . '/' . $relative;
             $hadOld = is_file($target);
+            $oldMode = $hadOld ? (fileperms($target) & 0777) : null;
             if (is_link($target) || (file_exists($target) && !$hadOld)) {
                 throw new RuntimeException('Refusing to replace a non-regular application path: ' . $relative);
             }
@@ -398,7 +399,7 @@ final class GaugeIQReleaseUpdater
                 }
                 chmod($backupPath, 0600);
             }
-            $journal['entries'][] = ['path' => $relative, 'had_old' => $hadOld];
+            $journal['entries'][] = ['path' => $relative, 'had_old' => $hadOld, 'mode' => $oldMode];
             $this->writeJournal($journalPath, $journal);
 
             if ($stagedPath === null) {
@@ -480,6 +481,7 @@ final class GaugeIQReleaseUpdater
                     @unlink($temporary);
                     throw new RuntimeException('Could not restore ' . $relative . '.');
                 }
+                chmod($target, (int)($entry['mode'] ?? 0644));
             } elseif (is_file($target) && !unlink($target)) {
                 throw new RuntimeException('Could not remove partially installed file ' . $relative . '.');
             }
