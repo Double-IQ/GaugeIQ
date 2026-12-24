@@ -211,7 +211,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
         <div class="admin-module-icon" aria-hidden="true">⌖</div><p class="admin-kicker">CONFIGURATION</p><h2>Location &amp; history</h2>
     </a>
 
-    <a class="admin-module system-logs-link-card" href="logs.php">
+    <a class="admin-module" href="admin-updates.php">\n        <div class="admin-module-icon" aria-hidden="true">↻</div><p class="admin-kicker">MAINTENANCE</p><h2>Software updates</h2>\n    </a>\n\n    <a class="admin-module system-logs-link-card" href="logs.php">
         <div class="admin-module-icon" aria-hidden="true">≡</div><p class="admin-kicker">CONFIGURATION</p><h2>System logs</h2>
     </a>
 
