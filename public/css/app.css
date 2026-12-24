@@ -153,7 +153,6 @@ button:disabled{ opacity: .55; cursor: default; }
 
 .history-range{display:flex;gap:6px;margin-top:14px;padding:4px;background:var(--surface);border:1px solid var(--border);border-radius:12px;width:max-content;max-width:100%}.history-range-button{padding:8px 12px;border-radius:9px;background:transparent;color:var(--muted);font-size:13px}.history-range-button.active{background:var(--accent);color:#fff}.history-range-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}@media(max-width:560px){.history-range{width:100%}.history-range-button{flex:1}}
 
-.update-notice{margin-bottom:16px;padding:14px 16px;border:1px solid var(--border);border-radius:16px;background:var(--card);display:grid;gap:4px}.update-notice span{color:var(--muted);font-size:14px}.update-notice a{color:var(--text);font-weight:800;text-decoration:none;margin-top:4px}.update-notice a:hover{text-decoration:underline}.update-notice[hidden]{display:none}
 
 .cron-setup-card{margin-top:16px;border-color:#f59e0b}.cron-command-wrap{display:flex;gap:10px;align-items:stretch;margin-top:16px}.cron-command-wrap code{flex:1;min-width:0;display:block;overflow:auto;padding:12px 13px;border:1px solid var(--border);border-radius:12px;background:var(--surface);font:12px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}.cron-copy-button{flex:0 0 auto}.cron-help{margin:12px 0 0;font-size:14px;color:var(--muted)}.cron-copy-status{min-height:1.2em;margin:8px 0 0;font-size:13px;font-weight:700}@media(max-width:560px){.cron-command-wrap{flex-direction:column}.cron-copy-button{width:100%}}:root[data-theme="dark"] .cron-setup-card{border-color:#d97706}
 
@@ -6419,12 +6418,6 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 
 /* Clear primary update action with a separate release-notes link. */
-.update-notice-actions{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin-top:8px}
-.update-notice-actions a{margin:0}
-.update-notice-actions .update-notice-primary{display:inline-flex;align-items:center;justify-content:center;padding:9px 16px;border:1px solid var(--accent);border-radius:10px;background:var(--accent);color:#fff;font-size:14px;font-weight:800;text-decoration:none}
-.update-notice-actions .update-notice-primary:hover{filter:brightness(1.08);text-decoration:none}
-.update-notice-actions .update-notice-secondary{color:var(--text);font-size:14px;font-weight:800;text-decoration:underline;text-underline-offset:3px}
-@media(max-width:420px){.update-notice-actions{gap:14px}.update-notice-actions .update-notice-primary{flex:1}}
 
 
 /* Restore readable wind-vector detail inside the compact half-width instrument. */
