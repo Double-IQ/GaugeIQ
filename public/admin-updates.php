@@ -58,7 +58,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $release = $updater->latestRelease();
     } catch (Throwable $exception) {
         $error = $exception->getMessage();
-        error_log('[GaugeIQ updater] ' . $error);
+        gaugeIqUpdaterLog('Update check failed: ' . $error);
     }
 }
 
