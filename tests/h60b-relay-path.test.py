@@ -28,6 +28,11 @@ class FakeFTP:
 
 
 def main() -> None:
+    assert module.MAX_FRAMES == 21, (
+        "The H60B relay must publish 21 source observations to cover "
+        "the 21 quarter-hour candidates checked by cPanel."
+    )
+
     full_root = FakeFTP("/", {"/products/h60/h60_cur_mon_data"})
     assert module.enter_h60b_directory(full_root) == "/products/h60/h60_cur_mon_data"
 
@@ -45,7 +50,7 @@ def main() -> None:
     else:
         raise AssertionError("Inaccessible H60B directory was accepted")
 
-    print("PASS: full-root, chrooted-root, and denied H60B FTP directory handling.")
+    print("PASS: 21-frame relay coverage and full-root, chrooted-root, and denied FTP directory handling.")
 
 
 if __name__ == "__main__":
