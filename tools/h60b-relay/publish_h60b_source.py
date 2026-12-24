@@ -12,10 +12,37 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 HOST = "ftphsaf.meteoam.it"
-REMOTE = "/products/h60/h60_cur_mon_data"
+REMOTE_CANDIDATES = (
+    "/products/h60/h60_cur_mon_data",
+    "products/h60/h60_cur_mon_data",
+    "/h60/h60_cur_mon_data",
+    "h60/h60_cur_mon_data",
+)
 PATTERN = re.compile(r"^h60_(\d{8})_(\d{4})_fdk\.nc\.gz$")
 MAX_FRAMES = 20
 BRANCH = "h60b-source"
+
+def enter_h60b_directory(ftp) -> str:
+    """Resolve the documented H60B path across full-root and chrooted FTP accounts."""
+    try:
+        starting_directory = ftp.pwd()
+    except Exception as error:
+        starting_directory = f"(PWD unavailable: {error})"
+    failures = []
+    for candidate in REMOTE_CANDIDATES:
+        try:
+            ftp.cwd(candidate)
+            print(
+                f"Using H60B FTP directory {candidate!r}; "
+                f"account started in {starting_directory!r}"
+            )
+            return candidate
+        except ftplib.error_perm as error:
+            failures.append(f"{candidate!r}: {error}")
+    raise RuntimeError(
+        "H-SAF FTP login succeeded, but no documented H60B data directory "
+        f"was accessible from {starting_directory!r}. Attempts: " + "; ".join(failures)
+    )
 
 def main() -> None:
     user = os.environ.get("HSAF_FTP_USER", "").strip()
@@ -30,7 +57,7 @@ def main() -> None:
         with ftplib.FTP(HOST, timeout=45) as ftp:
             ftp.login(user, password)
             ftp.set_pasv(True)
-            ftp.cwd(REMOTE)
+            enter_h60b_directory(ftp)
             names = sorted(n for n in ftp.nlst() if PATTERN.fullmatch(Path(n).name))
             if not names:
                 raise RuntimeError(f"No H60B NetCDF files listed in {REMOTE}.")

@@ -5,12 +5,16 @@ on:
     paths:
       - "cron/refresh-h60b-native-local.sh"
       - "tools/observed-feeds/test-h60b-native-cron.sh"
+      - "tools/h60b-relay/publish_h60b_source.py"
+      - "tests/h60b-relay-path.test.py"
       - ".github/workflows/test-h60b-native-cron.yml"
   push:
     branches: [main]
     paths:
       - "cron/refresh-h60b-native-local.sh"
       - "tools/observed-feeds/test-h60b-native-cron.sh"
+      - "tools/h60b-relay/publish_h60b_source.py"
+      - "tests/h60b-relay-path.test.py"
       - ".github/workflows/test-h60b-native-cron.yml"
 
 permissions:
@@ -22,6 +26,11 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test H60B FTP directory resolution
+        run: python tests/h60b-relay-path.test.py
       - name: Run isolated H-SAF FTP worker tests
         shell: bash
         run: |
