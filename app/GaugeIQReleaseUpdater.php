@@ -110,12 +110,7 @@ final class GaugeIQReleaseUpdater
         $transactionId = gmdate('YmdHis') . '-' . bin2hex(random_bytes(6));
         $work = $this->workRoot . '/' . $transactionId;
         $stage = $work . '/stage';
-        $rollback = $work . '/rollback';
         if (!mkdir($stage, 0700, true)) {
-            $this->removeTree($work);
-            throw new RuntimeException('Could not prepare the temporary update workspace.');
-        }
-        if (!mkdir($rollback, 0700, true)) {
             $this->removeTree($work);
             throw new RuntimeException('Could not prepare the temporary update workspace.');
         }
@@ -144,21 +139,19 @@ final class GaugeIQReleaseUpdater
             foreach (self::RETIRED_FILES as $relative) {
                 $plan[$relative] = null;
             }
-            $this->applyTransaction($plan, $rollback, $work . '/journal.json');
+            $this->applyTransaction($plan, $work, $work . '/journal.json');
             $this->removeTree($work);
             return $version;
         } catch (Throwable $error) {
-            try {
-                $this->rollbackJournal($work . '/journal.json', $rollback);
-                $this->removeTree($work);
-            } catch (Throwable $rollbackError) {
+            $journalPath = $work . '/journal.json';
+            $journal = is_file($journalPath) ? json_decode((string)file_get_contents($journalPath), true) : null;
+            if (is_array($journal) && empty($journal['complete'])) {
                 throw new RuntimeException(
-                    'Update failed and automatic rollback needs attention. Temporary recovery data remains in storage/update-work. Original error: '
-                    . $error->getMessage() . ' Rollback error: ' . $rollbackError->getMessage(),
-                    0,
-                    $error
+                    'The update was interrupted during activation. No backup copies were made; the staged transaction will resume automatically on the next updater run. Original error: '
+                    . $error->getMessage(), 0, $error
                 );
             }
+            $this->removeTree($work);
             throw $error;
         }
     }
@@ -382,53 +375,120 @@ final class GaugeIQReleaseUpdater
             || str_starts_with($relative, '.github/');
     }
 
-    private function applyTransaction(array $plan, string $rollback, string $journalPath): void
+    private function applyTransaction(array $plan, string $work, string $journalPath): void
     {
-        $journal = ['entries' => [], 'complete' => false];
-        $this->writeJournal($journalPath, $journal);
-        foreach ($plan as $relative => $stagedPath) {
-            $target = $this->safeTarget($relative);
-            $backupPath = $rollback . '/' . $relative;
-            $hadOld = is_file($target);
-            $oldMode = $hadOld ? (fileperms($target) & 0777) : null;
-            if (is_link($target) || (file_exists($target) && !$hadOld)) {
-                throw new RuntimeException('Refusing to replace a non-regular application path: ' . $relative);
-            }
-            if ($hadOld) {
-                $backupDirectory = dirname($backupPath);
-                if (!is_dir($backupDirectory) && !mkdir($backupDirectory, 0700, true) && !is_dir($backupDirectory)) {
-                    throw new RuntimeException('Could not prepare transaction recovery data.');
-                }
-                if (!copy($target, $backupPath)) {
-                    throw new RuntimeException('Could not prepare rollback data for ' . $relative . '.');
-                }
-                chmod($backupPath, 0600);
-            }
-            $journal['entries'][] = ['path' => $relative, 'had_old' => $hadOld, 'mode' => $oldMode];
-            $this->writeJournal($journalPath, $journal);
+        // Keep the version marker last: it is changed only after every other
+        // application file and retired updater entry point is ready.
+        $versionPath = 'app/Version.php';
+        $versionFile = $plan[$versionPath] ?? null;
+        unset($plan[$versionPath]);
+        $ordered = [];
+        foreach ($plan as $relative => $stagedPath) if ($stagedPath !== null) $ordered[$relative] = $stagedPath;
+        foreach ($plan as $relative => $stagedPath) if ($stagedPath === null) $ordered[$relative] = null;
+        if ($versionFile !== null) $ordered[$versionPath] = $versionFile;
 
-            if ($stagedPath === null) {
-                if ($hadOld && !unlink($target)) {
+        $entries = [];
+        $preparedTemps = [];
+        try {
+            foreach ($ordered as $relative => $stagedPath) {
+                $target = $this->safeTarget($relative);
+                if (is_link($target) || (file_exists($target) && !is_file($target))) {
+                    throw new RuntimeException('Refusing to replace a non-regular application path: ' . $relative);
+                }
+                if ($stagedPath === null) {
+                    $entries[] = ['path' => $relative, 'delete' => true];
+                    continue;
+                }
+                $directory = dirname($target);
+                if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
+                    throw new RuntimeException('Could not create application directory for ' . $relative . '.');
+                }
+                $temporaryRelative = $relative . '.gaugeiq-new-' . bin2hex(random_bytes(5));
+                $temporary = $this->safeTarget($temporaryRelative);
+                if (!copy($stagedPath, $temporary)) {
+                    throw new RuntimeException('Could not prepare application file ' . $relative . '.');
+                }
+                $mode = (fileperms($stagedPath) & 0111) ? 0755 : 0644;
+                chmod($temporary, $mode);
+                $preparedTemps[] = $temporary;
+                $entries[] = [
+                    'path' => $relative,
+                    'temporary' => $temporaryRelative,
+                    'staged' => 'stage/' . $relative,
+                    'sha256' => hash_file('sha256', $stagedPath),
+                    'mode' => $mode,
+                    'delete' => false,
+                ];
+            }
+            $this->writeJournal($journalPath, ['entries' => $entries, 'complete' => false]);
+        } catch (Throwable $error) {
+            foreach ($preparedTemps as $temporary) @unlink($temporary);
+            throw $error;
+        }
+        $this->completeJournal($work, $journalPath);
+    }
+
+    private function completeJournal(string $work, string $journalPath): void
+    {
+        if (!is_file($journalPath)) return;
+        $journal = json_decode((string)file_get_contents($journalPath), true);
+        if (!is_array($journal) || !isset($journal['entries']) || !is_array($journal['entries'])) {
+            throw new RuntimeException('The update transaction journal is unreadable.');
+        }
+        foreach ($journal['entries'] as $entry) {
+            $relative = (string)($entry['path'] ?? '');
+            if ($relative === '' || str_contains($relative, '..') || str_starts_with($relative, '/')) {
+                throw new RuntimeException('The update transaction journal contains an unsafe path.');
+            }
+            $target = $this->safeTarget($relative);
+            if (!empty($entry['delete'])) {
+                if (is_link($target) || (file_exists($target) && !is_file($target))) {
+                    throw new RuntimeException('Refusing to remove a non-regular application path: ' . $relative);
+                }
+                if (is_file($target) && !unlink($target)) {
                     throw new RuntimeException('Could not remove retired updater file ' . $relative . '.');
                 }
                 continue;
             }
-            $directory = dirname($target);
-            if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
-                throw new RuntimeException('Could not create application directory for ' . $relative . '.');
+
+            $temporaryRelative = (string)($entry['temporary'] ?? '');
+            $stagedRelative = (string)($entry['staged'] ?? '');
+            if ($temporaryRelative === '' || $stagedRelative === '' ||
+                str_contains($temporaryRelative, '..') || str_contains($stagedRelative, '..') ||
+                str_starts_with($temporaryRelative, '/') || str_starts_with($stagedRelative, '/')) {
+                throw new RuntimeException('The update transaction journal contains an invalid staged path.');
             }
-            $temporary = $target . '.gaugeiq-new-' . bin2hex(random_bytes(4));
-            if (!copy($stagedPath, $temporary)) {
-                throw new RuntimeException('Could not prepare application file ' . $relative . '.');
+            $temporary = $this->safeTarget($temporaryRelative);
+            $expectedHash = (string)($entry['sha256'] ?? '');
+            if (!preg_match('/^[a-f0-9]{64}$/', $expectedHash)) {
+                throw new RuntimeException('The update transaction journal contains an invalid file hash.');
             }
-            chmod($temporary, (fileperms($stagedPath) & 0111) ? 0755 : 0644);
+            if (is_file($temporary)) {
+                $temporaryHash = hash_file('sha256', $temporary);
+                if (!is_string($temporaryHash) || !hash_equals($expectedHash, $temporaryHash)) {
+                    throw new RuntimeException('A prepared update file failed its integrity check: ' . $relative . '.');
+                }
+            } else {
+                $targetHash = is_file($target) ? hash_file('sha256', $target) : false;
+                if (is_string($targetHash) && hash_equals($expectedHash, $targetHash)) continue;
+                $staged = $work . '/' . $stagedRelative;
+                if (!is_file($staged) || !copy($staged, $temporary)) {
+                    throw new RuntimeException('Could not recreate a prepared update file: ' . $relative . '.');
+                }
+                chmod($temporary, (int)($entry['mode'] ?? 0644));
+            }
             if (!rename($temporary, $target)) {
-                @unlink($temporary);
                 throw new RuntimeException('Could not activate application file ' . $relative . '.');
             }
+            chmod($target, (int)($entry['mode'] ?? 0644));
         }
         $journal['complete'] = true;
         $this->writeJournal($journalPath, $journal);
+    }
+
+    public function recoverPendingInstall(): void
+    {
+        $this->recoverInterruptedInstall();
     }
 
     private function safeTarget(string $relative): string
@@ -495,17 +555,16 @@ final class GaugeIQReleaseUpdater
 
     private function recoverInterruptedInstall(): void
     {
-        if (!is_dir($this->workRoot)) {
-            return;
-        }
+        if (!is_dir($this->workRoot)) return;
         $items = glob($this->workRoot . '/*', GLOB_ONLYDIR) ?: [];
         foreach ($items as $work) {
             $journal = $work . '/journal.json';
             if (is_file($journal)) {
                 $data = json_decode((string)file_get_contents($journal), true);
-                if (!is_array($data) || empty($data['complete'])) {
-                    $this->rollbackJournal($journal, $work . '/rollback');
+                if (!is_array($data)) {
+                    throw new RuntimeException('An interrupted update has an unreadable journal in storage/update-work.');
                 }
+                if (empty($data['complete'])) $this->completeJournal($work, $journal);
             }
             $this->removeTree($work);
         }
