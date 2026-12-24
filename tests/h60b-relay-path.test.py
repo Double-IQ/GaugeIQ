@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ftplib
 import importlib.util
+from datetime import datetime, timezone
 from pathlib import Path
 
 script = Path(__file__).resolve().parents[1] / "tools" / "h60b-relay" / "publish_h60b_source.py"
@@ -27,11 +28,39 @@ class FakeFTP:
         self.current = path
 
 
+def stamp(value: str) -> str:
+    return "h60_" + value.replace("-", "").replace(":", "") + "_fdk.nc.gz"
+
+
 def main() -> None:
-    assert module.MAX_FRAMES == 21, (
-        "The H60B relay must publish 21 source observations to cover "
-        "the 21 quarter-hour candidates checked by cPanel."
-    )
+    assert module.ARCHIVE_WINDOW_HOURS == 12
+
+    # The cPanel search window is 21 quarter-hour candidates over five hours.
+    # All H-SAF observations in that window remain available even when the
+    # latest source product is delayed relative to the cloud-frame schedule.
+    anchor = datetime(2026, 12, 24, 18, 15, tzinfo=timezone.utc)
+    candidate_window = [
+        stamp(f"2026-12-24T{hour:02d}:{minute:02d}")
+        for hour, minute in (
+            [(17, 15), (17, 30), (17, 45), (18, 0), (18, 15)]
+        )
+    ]
+    recent = [stamp(f"2026-12-24T{hour:02d}:{minute:02d}") for hour, minute in
+              [(6, 15), (12, 0), (17, 15), (17, 30), (17, 45), (18, 0), (18, 15)]]
+    selected = module.select_recent_sources(recent, anchor)
+    assert set(candidate_window).issubset(set(selected))
+    assert stamp("2026-12-24T06:00") not in selected
+    assert len(selected) > 4, "Archive coverage must not be capped at four observations."
+
+    # Selection is based on elapsed observation time, not a fixed frame count.
+    irregular = [
+        stamp("2026-12-24T06:15"),
+        stamp("2026-12-24T08:45"),
+        stamp("2026-12-24T11:30"),
+        stamp("2026-12-24T17:15"),
+        stamp("2026-12-24T18:15"),
+    ]
+    assert module.select_recent_sources(irregular, anchor) == irregular[1:]
 
     full_root = FakeFTP("/", {"/products/h60/h60_cur_mon_data"})
     assert module.enter_h60b_directory(full_root) == "/products/h60/h60_cur_mon_data"
@@ -50,7 +79,7 @@ def main() -> None:
     else:
         raise AssertionError("Inaccessible H60B directory was accepted")
 
-    print("PASS: 21-frame relay coverage and full-root, chrooted-root, and denied FTP directory handling.")
+    print("PASS: time-window archive coverage, variable source cadence, and FTP directory resolution.")
 
 
 if __name__ == "__main__":
