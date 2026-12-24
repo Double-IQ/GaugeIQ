@@ -7663,3 +7663,30 @@ body.gaugeiq-menu-open{overflow:hidden}
  .weather-map-legend-title{margin-bottom:7px}
  .weather-map-legend-items{gap:7px 9px}
 }
+
+
+/* Three unlabeled observed-feed status dots in the weather map's lower-right corner. */
+.gaugeiq-weather-map-canvas{position:relative}
+.gaugeiq-map-feed-dots{position:absolute;right:12px;bottom:12px;z-index:5;display:flex;align-items:center;gap:7px;padding:7px 9px;border:1px solid rgba(145,177,205,.24);border-radius:999px;background:rgba(5,15,25,.76);box-shadow:0 3px 12px rgba(0,0,0,.24);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none}
+.gaugeiq-map-feed-dot{display:block;width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#8996a3;box-shadow:0 0 0 2px rgba(255,255,255,.08)}
+.gaugeiq-map-feed-dot.is-online{background:#20d477;box-shadow:0 0 8px rgba(32,212,119,.7)}
+.gaugeiq-map-feed-dot.is-delay{background:#f5a623;box-shadow:0 0 8px rgba(245,166,35,.65)}
+.gaugeiq-map-feed-dot.is-offline{background:#f04444;box-shadow:0 0 8px rgba(240,68,68,.6)}
+.gaugeiq-map-feed-dot.is-checking{background:#8996a3}
+:root[data-theme="light"] .gaugeiq-map-feed-dots{background:rgba(245,249,252,.88);border-color:rgba(45,78,110,.22)}
+
+
+/* Weather layer switches: subdued when disabled, full colour when enabled. */
+.weather-map-dashboard-card .gaugeiq-lightning-toggle[aria-pressed="false"],
+.weather-map-dashboard-card .gaugeiq-precipitation-toggle[aria-pressed="false"]{
+  color:#8492a6;border-color:rgba(132,146,166,.28);background:rgba(72,83,99,.18);
+  box-shadow:none;filter:saturate(.35);
+}
+.weather-map-dashboard-card .gaugeiq-lightning-toggle[aria-pressed="true"]{
+  color:#ff8bd8;border-color:rgba(224,0,255,.68);background:rgba(104,24,112,.22);
+  box-shadow:inset 0 0 12px rgba(224,0,255,.08),0 0 10px rgba(224,0,255,.08);filter:none;
+}
+.weather-map-dashboard-card .gaugeiq-precipitation-toggle[aria-pressed="true"]{
+  color:#9be8ff;border-color:rgba(104,210,255,.68);background:rgba(8,90,120,.22);
+  box-shadow:inset 0 0 12px rgba(53,196,235,.08),0 0 10px rgba(53,196,235,.08);filter:none;
+}

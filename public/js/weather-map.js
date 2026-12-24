@@ -231,7 +231,7 @@ protocolOptions.fileReaderConfig = {
         const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {}, addEventListener() {} };
         const frameTimeLabel = document.getElementById('map-frame-time');
         const feedDelayLabel = document.getElementById('weatherMapFeedDelay');
-        const mapModeLabel = document.getElementById('weatherMapMode');
+
         const displayedFrameLabel = document.getElementById('weatherMapDisplayedFrame');
         const frameProgressBar = document.getElementById('map-frame-progress');
         const config = {
@@ -241,6 +241,42 @@ protocolOptions.fileReaderConfig = {
         if (!mapElement || !Number.isFinite(config.latitude) || !Number.isFinite(config.longitude)) {
             if (status) status.textContent = 'Map unavailable: location coordinates are missing.';
             throw new Error('GaugeIQ weather map configuration is missing or invalid.');
+        }
+
+        // Minimal, unlabeled feed-health indicators in the map's lower-right corner.
+        const feedStatusDots = document.createElement('div');
+        feedStatusDots.className = 'gaugeiq-map-feed-dots';
+        feedStatusDots.setAttribute('role', 'group');
+        feedStatusDots.setAttribute('aria-label', 'Satellite feed status');
+        [
+            ['cloud', 'Cloud feed'],
+            ['rain', 'Rain feed'],
+            ['lightning', 'Lightning feed']
+        ].forEach(([feed, label]) => {
+            const dot = document.createElement('span');
+            dot.className = 'gaugeiq-map-feed-dot is-checking';
+            dot.dataset.feed = feed;
+            dot.setAttribute('role', 'img');
+            dot.setAttribute('aria-label', label + ': checking');
+            dot.title = label + ': checking';
+            feedStatusDots.appendChild(dot);
+        });
+        mapElement.appendChild(feedStatusDots);
+
+        function updateMapFeedDot(feed, state, detail = '') {
+            const dot = feedStatusDots.querySelector('[data-feed="' + feed + '"]');
+            if (!dot) return;
+            const normalized = state === 'online' ? 'online'
+                : state === 'delay' || state === 'delayed' ? 'delay'
+                : state === 'checking' ? 'checking' : 'offline';
+            const label = feed === 'cloud' ? 'Cloud' : feed === 'rain' ? 'Rain' : 'Lightning';
+            dot.classList.remove('is-checking', 'is-online', 'is-delay', 'is-offline');
+            dot.classList.add('is-' + normalized);
+            const statusLabel = normalized === 'online' ? 'online'
+                : normalized === 'delay' ? 'delayed'
+                : normalized === 'offline' ? 'offline' : 'checking';
+            dot.setAttribute('aria-label', label + ' feed: ' + statusLabel);
+            dot.title = detail || (label + ' feed: ' + statusLabel);
         }
 
         const defaultRegionHalfLatitude = 2.25;
@@ -421,6 +457,7 @@ protocolOptions.fileReaderConfig = {
         let mapStyleReady = false;
 
         function updateLightningHealth(state, detail = '') {
+            updateMapFeedDot('lightning', state, detail || ('Observed lightning feed ' + state));
             if (!lightningHealth) return;
             lightningHealth.classList.remove('is-checking', 'is-online', 'is-delay', 'is-offline');
             lightningHealth.classList.add('is-' + state);
@@ -441,8 +478,7 @@ protocolOptions.fileReaderConfig = {
             if (lightningToggle) {
                 lightningToggle.setAttribute('aria-pressed', lightningEnabled ? 'true' : 'false');
                 lightningToggle.setAttribute('aria-label', (lightningEnabled ? 'Hide' : 'Show') + ' observed lightning detections');
-                const state = lightningToggle.querySelector('.gaugeiq-lightning-toggle-state');
-                if (state) state.textContent = lightningEnabled ? 'ON' : 'OFF';
+
             }
 
             // Lightning is an independent observed feed. Initialise it as soon as
@@ -801,8 +837,7 @@ protocolOptions.fileReaderConfig = {
             if (precipitationToggle) {
                 precipitationToggle.setAttribute('aria-pressed', precipitationEnabled ? 'true' : 'false');
                 precipitationToggle.setAttribute('aria-label', (precipitationEnabled ? 'Hide' : 'Show') + ' satellite precipitation layer');
-                const state = precipitationToggle.querySelector('.gaugeiq-precipitation-toggle-state');
-                if (state) state.textContent = precipitationEnabled ? 'ON' : 'OFF';
+
             }
             activeLayers.forEach((id, index) => {
                 if (activeLayerVariables[index] !== 'precipitation' || !map.getLayer(id)) return;
@@ -876,7 +911,6 @@ protocolOptions.fileReaderConfig = {
 
         function updateEumetsatHealth(schedule) {
             const card = document.getElementById('eumetsatHealth');
-            if (!card) return;
             const overall = document.getElementById('eumetsatHealthOverall');
             const summary = document.getElementById('eumetsatHealthSummary');
             const checked = document.getElementById('eumetsatHealthChecked');
@@ -903,30 +937,38 @@ protocolOptions.fileReaderConfig = {
                     hour: '2-digit', minute: '2-digit', hour12: false
                 }) + ' SAST';
             };
-            const feed = (timestampValue, stateElement, timeElement) => {
+            const feed = (name, timestampValue, stateElement, timeElement) => {
                 const timestamp = Date.parse(String(timestampValue || ''));
                 if (!Number.isFinite(timestamp)) {
-                    stateElement.textContent = 'Unavailable';
-                    stateElement.className = 'eumetsat-health-feed-state is-unavailable';
-                    timeElement.textContent = 'Latest observation unavailable';
+                    if (stateElement) {
+                        stateElement.textContent = 'Unavailable';
+                        stateElement.className = 'eumetsat-health-feed-state is-unavailable';
+                    }
+                    if (timeElement) timeElement.textContent = 'Latest observation unavailable';
+                    updateMapFeedDot(name, 'offline', name === 'cloud' ? 'Cloud observation unavailable' : 'Rain observation unavailable');
                     return 'unavailable';
                 }
                 const ageMinutes = Math.max(0, (now - timestamp) / 60000);
                 const state = ageMinutes <= 45 ? 'healthy' : ageMinutes <= 90 ? 'delayed' : 'stale';
-                stateElement.textContent = state === 'healthy' ? 'Operational' : state === 'delayed' ? 'Delayed' : 'Stale';
-                stateElement.className = 'eumetsat-health-feed-state is-' + state;
-                timeElement.textContent = formatObservation(timestampValue) + ' · ' + formatAge(ageMinutes);
+                if (stateElement) {
+                    stateElement.textContent = state === 'healthy' ? 'Operational' : state === 'delayed' ? 'Delayed' : 'Stale';
+                    stateElement.className = 'eumetsat-health-feed-state is-' + state;
+                }
+                if (timeElement) timeElement.textContent = formatObservation(timestampValue) + ' · ' + formatAge(ageMinutes);
+                updateMapFeedDot(name, state === 'healthy' ? 'online' : state === 'delayed' ? 'delay' : 'offline',
+                    (name === 'cloud' ? 'Cloud' : 'Rain') + ' observation ' + state + ' · ' + formatAge(ageMinutes));
                 return state;
             };
-            const cloud = feed(latest['msg_fes:clm'], cloudState, cloudTime);
-            const rain = feed(latest['msg_fes:h60b'], rainState, rainTime);
+            const cloud = feed('cloud', latest['msg_fes:clm'], cloudState, cloudTime);
+            const rain = feed('rain', latest['msg_fes:h60b'], rainState, rainTime);
             const commonAge = Number(diagnostics.latestCommonAgeMinutes);
-            sharedAge.textContent = Number.isFinite(commonAge) ? formatAge(commonAge) : 'Unavailable';
+            if (sharedAge) sharedAge.textContent = Number.isFinite(commonAge) ? formatAge(commonAge) : 'Unavailable';
             const checkedAt = Date.parse(String(schedule?.refreshedAt || ''));
-            checked.textContent = Number.isFinite(checkedAt)
+            if (checked) checked.textContent = Number.isFinite(checkedAt)
                 ? (schedule?.sourceMode === 'prepared-cache' ? 'Prepared frames checked · ' : 'Catalogue checked · ') +
                     new Date(checkedAt).toLocaleTimeString('en-ZA', { timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hour12: false }) + ' SAST'
                 : 'Last checked unavailable';
+            if (!card || !overall || !summary) return;
             const states = [cloud, rain];
             const state = states.includes('unavailable') ? 'unavailable'
                 : states.includes('stale') ? 'stale'
@@ -945,6 +987,8 @@ protocolOptions.fileReaderConfig = {
         }
 
         function setEumetsatUnavailable() {
+            updateMapFeedDot('cloud', 'offline', 'Cloud catalogue status check failed');
+            updateMapFeedDot('rain', 'offline', 'Rain catalogue status check failed');
             const overall = document.getElementById('eumetsatHealthOverall');
             const summary = document.getElementById('eumetsatHealthSummary');
             if (!overall || !summary) return;
@@ -1033,7 +1077,7 @@ protocolOptions.fileReaderConfig = {
                 hour: '2-digit',
                 minute: '2-digit'
             });
-            if (feedDelayLabel || mapModeLabel || displayedFrameLabel) {
+            if (feedDelayLabel || displayedFrameLabel) {
                 // Feed delay describes the newest available observation, not the
                 // older frame currently being shown during animation playback.
                 const latestFrameTimestamp = animationFrames
@@ -1067,15 +1111,7 @@ protocolOptions.fileReaderConfig = {
                         timeZone: 'Africa/Johannesburg', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
                     }) + ' SAST' + rainfallLabel;
                 }
-                if (mapModeLabel) {
-                    const timestamps = animationFrames
-                        .map(item => typeof item.time === 'number' ? item.time : Date.parse(item.time))
-                        .filter(Number.isFinite)
-                        .sort((a, b) => a - b);
-                    const gaps = timestamps.slice(1).map((value, i) => value - timestamps[i]).filter(value => value > 0);
-                    const cadence = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 60 * 60 * 1000;
-                    mapModeLabel.textContent = 'MODE · ' + (cadence <= 45 * 60 * 1000 ? '30 MIN' : '1 HOUR');
-                }
+
             }
             if (frameTimeLabel && frameProgressBar) {
                 frameTimeLabel.textContent = label + (frame.interpolated ? ' · 50:50' : '');
