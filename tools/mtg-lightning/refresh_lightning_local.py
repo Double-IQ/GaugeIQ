@@ -9,9 +9,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from extract_product_archives import extract_archives
 
 ROOT = Path(__file__).resolve().parents[2]
 NATIVE = ROOT / "tools" / "mtg-lightning" / "native" / "linux-x86_64"
@@ -35,23 +36,10 @@ def run(command: list[str], *, env: dict[str, str], capture: bool = False) -> st
 
 
 def safe_extract_archives(root: Path, destination: Path) -> int:
-    extracted = 0
-    destination.mkdir(parents=True, exist_ok=True)
-    for archive in root.rglob("*.zip"):
-        with zipfile.ZipFile(archive) as bundle:
-            for member in bundle.infolist():
-                if member.is_dir():
-                    continue
-                relative = Path(member.filename)
-                if relative.is_absolute() or ".." in relative.parts:
-                    raise RuntimeError(f"Unsafe path in EUMETSAT product archive: {member.filename}")
-                target = (destination / relative).resolve()
-                if destination.resolve() not in target.parents:
-                    raise RuntimeError(f"Archive member escapes extraction directory: {member.filename}")
-                target.parent.mkdir(parents=True, exist_ok=True)
-                with bundle.open(member) as source, target.open("wb") as output:
-                    shutil.copyfileobj(source, output, 1024 * 1024)
-                extracted += 1
+    # Use the same collision-safe extractor as the cPanel PHP worker's
+    # companion implementation. Every EUMETSAT ZIP repeats root catalogue
+    # metadata; those files are not BODY decoder inputs and must not collide.
+    extracted, _archives = extract_archives(root, destination)
     return extracted
 
 
