@@ -42,8 +42,7 @@ def main() -> None:
     candidate_window = [stamp(first_candidate + timedelta(minutes=15 * i)) for i in range(21)]
     assert len(candidate_window) == 21
 
-    # At the observed H-SAF delay, only the first five candidate timestamps
-    # have been published upstream. All five must remain in the relay archive.
+    # With the source delayed, only the first five candidates have arrived.
     available_candidates = candidate_window[:5]
     recent = [
         stamp(datetime(2026, 12, 24, 6, 15, tzinfo=timezone.utc)),
