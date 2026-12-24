@@ -7690,3 +7690,54 @@ body.gaugeiq-menu-open{overflow:hidden}
   color:#9be8ff;border-color:rgba(104,210,255,.68);background:rgba(8,90,120,.22);
   box-shadow:inset 0 0 12px rgba(53,196,235,.08),0 0 10px rgba(53,196,235,.08);filter:none;
 }
+
+
+/* Weather layer buttons have exactly two visual states: off (muted) and on (normal). */
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-precipitation-toggle,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle:hover,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-precipitation-toggle:hover,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle:active,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-precipitation-toggle:active,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle:focus,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-precipitation-toggle:focus {
+  transition:none!important;
+  transform:none!important;
+  outline:none;
+  box-shadow:none;
+  filter:none;
+}
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle[aria-pressed="false"],
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-precipitation-toggle[aria-pressed="false"],
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle[aria-pressed="false"]:hover,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-precipitation-toggle[aria-pressed="false"]:hover,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle[aria-pressed="false"]:active,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-precipitation-toggle[aria-pressed="false"]:active,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle[aria-pressed="false"]:focus,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-precipitation-toggle[aria-pressed="false"]:focus {
+  color:#8492a6!important;
+  border-color:rgba(132,146,166,.28)!important;
+  background:rgba(72,83,99,.18)!important;
+}
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle[aria-pressed="true"],
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-precipitation-toggle[aria-pressed="true"],
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle[aria-pressed="true"]:hover,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-precipitation-toggle[aria-pressed="true"]:hover,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle[aria-pressed="true"]:active,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-precipitation-toggle[aria-pressed="true"]:active,
+.weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle[aria-pressed="true"]:focus {
+  color:#26384b!important;
+  border-color:#aab4c0!important;
+  background:linear-gradient(180deg,#e7ebf0,#cbd2da)!important;
+}
+:root[data-theme="dark"] .weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle[aria-pressed="true"],
+:root[data-theme="dark"] .weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-precipitation-toggle[aria-pressed="true"],
+:root[data-theme="dark"] .weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle[aria-pressed="true"]:hover,
+:root[data-theme="dark"] .weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-precipitation-toggle[aria-pressed="true"]:hover,
+:root[data-theme="dark"] .weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle[aria-pressed="true"]:active,
+:root[data-theme="dark"] .weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-precipitation-toggle[aria-pressed="true"]:active,
+:root[data-theme="dark"] .weather-map-dashboard-card .gaugeiq-weather-map-controls .gaugeiq-lightning-toggle[aria-pressed="true"]:focus {
+  color:#dbeafe!important;
+  border-color:rgba(148,163,184,.4)!important;
+  background:#102b68!important;
+}
