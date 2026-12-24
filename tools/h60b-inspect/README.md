@@ -82,3 +82,10 @@ This confirms the WMS RGB response cannot be converted into rainfall rates: at t
 - `.github/workflows/h60b-native-cpanel-build.yml` builds the decoder against the AlmaLinux 8 / glibc 2.28 baseline, bundles non-glibc shared libraries, and vendors the runtime into `tools/h60b-inspect/native/linux-x86_64` on this PR branch.
 - `cron/refresh-h60b-native-local.sh` is the Python-free cPanel acquisition entrypoint. It uses the host's curl command for authenticated passive FTP, decodes the newest H60B NetCDF file with the bundled native executable, publishes the local cache, and retains 20 timestamped observations. It defaults to isolated staging; live publication is explicit.
 - The native decoder is built and parity-tested in CI. Production acquisition still depends on the cPanel host successfully reaching the registered H-SAF FTP service; the worker writes directly to the live cache and the map never falls back to GitHub.
+
+
+## Current H60B delivery architecture
+
+The scheduled workflow `.github/workflows/h60b-source-relay.yml` retrieves the original H-SAF H60B `.nc.gz` files and publishes a rolling 20-frame source archive on the `h60b-source` branch. It does not decode or transform the NetCDF data. The cPanel worker `cron/refresh-h60b-native-local.sh` fetches the manifest and exact matching source files over HTTPS, then runs the packaged native decoder locally and writes the existing GaugeIQ native-grid cache. The cPanel host no longer needs outbound FTP access to H-SAF, and H-SAF credentials are held only as GitHub Actions secrets.
+
+GitHub is a source-file transport relay only. It is not involved in GaugeIQ's NetCDF decoding, precipitation processing, cache generation, tile serving, or map rendering. The relay keeps only the latest 20 original source files; cPanel keeps its own bounded local native-grid cache.
