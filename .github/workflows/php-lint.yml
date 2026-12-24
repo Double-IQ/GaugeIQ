@@ -85,6 +85,8 @@ jobs:
           @rmdir($root . '/native');
           @rmdir($root);
           PHP
+      - name: Run verified release updater safety and rollback tests
+        run: php -l tests/gaugeiq-release-updater.test.php && php tests/gaugeiq-release-updater.test.php
       - name: Run dew point alert regression tests
         run: php -l tests/dew-point-alerts.test.php && php tests/dew-point-alerts.test.php
       - name: Run independent location alert tests

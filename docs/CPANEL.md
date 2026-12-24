@@ -202,7 +202,17 @@ The test command is deliberately server-side. GaugeIQ does not expose a public t
 
 ## 13. Production updates
 
-GaugeIQ no longer includes an in-app manual or automatic software updater. Weather monitoring, satellite prefetching, and notification cron jobs remain separate and must not be removed as part of software deployment.
+Open **Administration → Software updates** while signed in as an administrator. The installer checks the latest stable GitHub release and requires both the release ZIP and its SHA-256 checksum.
+
+Before changing application files, it:
+- Downloads the release and verifies the SHA-256 checksum.
+- Rejects unsafe ZIP paths, symbolic links, invalid PHP syntax, and a package/version mismatch.
+- Stages the package and records a temporary rollback journal.
+- Preserves `config/local.php`, `config/observed-feeds.env`, `config/installed.lock`, and the complete `storage/` directory.
+- Removes retired updater files from older installations as part of the same transaction.
+- Rolls back replaced files if an installation operation fails; temporary transaction data is deleted after success or successful rollback.
+
+The Administration → Software updates screen supports a manual install. Automatic installation is handled separately by `cron/update-release.php`; retain/configure its cPanel cron entry at the established 15-minute interval. It respects the existing `automatic_release_updates` setting (missing setting means enabled). Both paths use the same checksum validation and transactional installer. The updater requires PHP cURL and ZIP extensions and write access to the GaugeIQ application files and `storage/` directory. Weather monitoring, satellite prefetching, and notification cron jobs remain independent and are not changed by software updates.
 
 ## Security rules
 
