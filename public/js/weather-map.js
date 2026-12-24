@@ -1118,10 +1118,10 @@ protocolOptions.fileReaderConfig = {
                         : delayMinutes + ' min';
                     if (feedDelayLabel) feedDelayLabel.textContent = 'FEED DELAY · ' + delayText;
                     // Re-evaluate against the newest observation, never the older
-                    // frame selected for animation, and schedule the exact 45-minute
+                    // frame selected for animation, and schedule the exact two-hour
                     // transition even while playback is paused.
                     if (observationFreshnessTimer !== null) window.clearTimeout(observationFreshnessTimer);
-                    const remainingFreshMs = Math.max(0, latestFrameTimestamp + (45 * 60 * 1000) - Date.now());
+                    const remainingFreshMs = Math.max(0, latestFrameTimestamp + (2 * 60 * 60 * 1000) - Date.now());
                     observationFreshnessTimer = window.setTimeout(() => {
                         observationFreshnessTimer = null;
                         if (mapTileState === 'online') updateServerStatus('online');
