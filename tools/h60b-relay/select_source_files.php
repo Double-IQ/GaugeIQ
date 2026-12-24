@@ -20,7 +20,7 @@ foreach ($data['frames'] as $frame) {
     $name = (string)($frame['source_file'] ?? '');
     $time = (string)($frame['time'] ?? '');
     if (preg_match('/^h60_\d{8}_\d{4}_fdk\.nc\.gz$/D', $name) !== 1 ||
-        preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:00Z$/D', $time) !== 1) continue;
+        preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:00Z$/D', $time) !== 1) continue;
     echo $name, "\n";
     $count++;
 }
