@@ -6342,6 +6342,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 /* EUMETSAT service-health panel, placed immediately above map credits. */
 .eumetsat-health-card{
+  display:none;
   margin:14px 0 0;padding:16px 17px;color:#edf6ff;
   background:radial-gradient(ellipse at 8% 0%,rgba(38,132,201,.16),transparent 48%),linear-gradient(145deg,#10294a 0%,#07172e 58%,#041126 100%);
   border:1px solid rgba(104,163,218,.32);border-radius:16px;
