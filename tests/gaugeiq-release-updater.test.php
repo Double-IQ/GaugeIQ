@@ -61,7 +61,7 @@ assertReleaseUpdater(str_contains((string)file_get_contents($root . '/storage/us
 $unsafePath = $work . '/unsafe.zip';
 $zip = new ZipArchive();
 $zip->open($unsafePath, ZipArchive::CREATE);
-$zip->addFromString('../outside.php', '<?php');
+assertReleaseUpdater($zip->addFromString('../outside.php', '<?php') === true, 'Could not create unsafe ZIP fixture.');
 $zip->close();
 $rejected = false;
 try {
@@ -70,5 +70,22 @@ try {
     $rejected = true;
 }
 assertReleaseUpdater($rejected, 'ZIP path traversal was not rejected.');
+
+$lockPath = $root . '/storage/update-work/install.lock';
+$lockHandle = fopen($lockPath, 'c');
+assertReleaseUpdater(is_resource($lockHandle) && flock($lockHandle, LOCK_EX | LOCK_NB), 'Could not acquire updater lock fixture.');
+$locked = false;
+try {
+    $updater->install(['version' => '9.9.9']);
+} catch (RuntimeException $error) {
+    $locked = str_contains($error->getMessage(), 'already running');
+}
+flock($lockHandle, LOCK_UN);
+fclose($lockHandle);
+assertReleaseUpdater($locked, 'A concurrent manual/automatic installation was not blocked.');
+
+$removeTree = new ReflectionMethod($updater, 'removeTree');
+$removeTree->setAccessible(true);
+$removeTree->invoke($updater, $root);
 
 echo "GaugeIQ release updater tests passed.\n";
