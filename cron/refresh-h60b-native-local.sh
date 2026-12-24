@@ -10,7 +10,6 @@ exec > >(tee -a "$LOG_FILE") 2>&1
 printf "\n[%s] H-SAF H60B native refresh started.\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 ENV_FILE="$ROOT/config/observed-feeds.env"
 LOCK_FILE="$ROOT/storage/locks/h60b-refresh.lock"
-HOST="ftphsaf.meteoam.it"
 NATIVE="$ROOT/tools/h60b-inspect/native/linux-x86_64"
 DECODER="$NATIVE/bin/decode_h60b"
 PROJ_LIB="$NATIVE/proj-data"
@@ -30,7 +29,7 @@ if [[ ! -x "$DECODER" ]]; then
 fi
 [[ -x "$DECODER" ]] || fail "packaged native H60B decoder is still not executable: $DECODER"
 [[ -s "$PROJ_LIB/proj.db" ]] || fail "bundled PROJ datum database is missing."
-command -v curl >/dev/null 2>&1 || fail "curl is required for authenticated H-SAF FTP acquisition."
+command -v curl >/dev/null 2>&1 || fail "curl is required for HTTPS H60B source retrieval."
 command -v flock >/dev/null 2>&1 || fail "flock is required for crash-safe worker locking."
 
 PHP_BIN="${GAUGEIQ_PHP_BIN:-/opt/cpanel/ea-php84/root/usr/bin/php}"
@@ -57,30 +56,6 @@ fi
 
 WORK="$(mktemp -d "$ROOT/storage/.h60b-refresh.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
-
-PHP_BIN="${GAUGEIQ_PHP_BIN:-/opt/cpanel/ea-php84/root/usr/bin/php}"
-[[ -x "$PHP_BIN" ]] || PHP_BIN="$(command -v php || true)"
-[[ -n "$PHP_BIN" && -x "$PHP_BIN" ]] || fail "PHP CLI is required to validate native H60B archives."
-"$PHP_BIN" -r 'exit(extension_loaded("zlib") ? 0 : 1);' || fail "PHP zlib extension is required to validate native H60B archives."
-command -v curl >/dev/null 2>&1 || fail "curl is required to retrieve the published H60B source files."
-command -v flock >/dev/null 2>&1 || fail "flock is required for crash-safe worker locking."
-
-CACHE_ROOT="${GAUGEIQ_WEATHER_MAP_CACHE:-$ROOT/storage/weather-map-cache}"
-[[ "$CACHE_ROOT" = /* ]] || fail "GAUGEIQ_WEATHER_MAP_CACHE must be an absolute path."
-TARGET="${GAUGEIQ_OBSERVED_FEEDS_TARGET:-live}"
-case "$TARGET" in
-  staging) OUT="$ROOT/storage/observed-feed-staging/h60b" ;;
-  live) OUT="$CACHE_ROOT/eumetsat/native/observations" ;;
-  *) fail "GAUGEIQ_OBSERVED_FEEDS_TARGET must be staging or live." ;;
-esac
-
-mkdir -p "$ROOT/storage/locks" "$OUT"
-exec 9>"$LOCK_FILE"
-if flock -n -E 200 9; then :; else
-  status=$?
-  [[ "$status" -eq 200 ]] && { echo "H60B refresh skipped: another local refresh is already running."; exit 0; }
-  exit "$status"
-fi
 
 MANIFEST_URL="https://raw.githubusercontent.com/Double-IQ/GaugeIQ/h60b-source/manifest.json"
 SOURCE_BASE="https://raw.githubusercontent.com/Double-IQ/GaugeIQ/h60b-source/observations"
