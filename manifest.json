@@ -1,0 +1,31 @@
+{
+  "source": "H-SAF H60B original NetCDF",
+  "generated_at": "2026-12-24T19:35:50.541048Z",
+  "latest_source_file": "h60_20261224_1900_fdk.nc.gz",
+  "frames": [
+    {
+      "time": "2026-12-24T19:00:00Z",
+      "source_file": "h60_20261224_1900_fdk.nc.gz",
+      "file": "observations/h60_20261224_1900_fdk.nc.gz",
+      "size_bytes": 2271509
+    },
+    {
+      "time": "2026-12-24T18:45:00Z",
+      "source_file": "h60_20261224_1845_fdk.nc.gz",
+      "file": "observations/h60_20261224_1845_fdk.nc.gz",
+      "size_bytes": 2289809
+    },
+    {
+      "time": "2026-12-24T18:30:00Z",
+      "source_file": "h60_20261224_1830_fdk.nc.gz",
+      "file": "observations/h60_20261224_1830_fdk.nc.gz",
+      "size_bytes": 2323818
+    },
+    {
+      "time": "2026-12-24T18:15:00Z",
+      "source_file": "h60_20261224_1815_fdk.nc.gz",
+      "file": "observations/h60_20261224_1815_fdk.nc.gz",
+      "size_bytes": 2325386
+    }
+  ]
+}
