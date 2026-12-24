@@ -6,7 +6,7 @@ const appearanceDefaults = {
             mapStyle: 'dark',
             mapProjection: 'mercator',
             interpolation: 'cubic',
-            precipitationOpacity: 65,
+            precipitationOpacity: 35,
             cloudOpacity: 100,
             precipitationColors: ['#00E5FF', '#A6FF00', '#FF8C00', '#FFD000', '#FF3030'],
             precipitationColorOpacities: [100, 100, 100, 100, 100],
@@ -32,11 +32,11 @@ const appearanceDefaults = {
             console.warn('Could not read saved weather-map appearance settings.', error);
         }
 
-        // Apply the requested 65% precipitation opacity once to existing saved
-        // browser preferences. Later user-selected opacity changes remain intact.
-        if (Number(appearance.weatherMapPrecipitationOpacityFixVersion || 0) < 1) {
-            appearance.precipitationOpacity = 65;
-            appearance.weatherMapPrecipitationOpacityFixVersion = 1;
+        // Apply the requested 65% precipitation transparency (35% opacity) once
+        // to existing saved browser preferences. Later user-selected changes remain intact.
+        if (Number(appearance.weatherMapPrecipitationOpacityFixVersion || 0) < 2) {
+            appearance.precipitationOpacity = 35;
+            appearance.weatherMapPrecipitationOpacityFixVersion = 2;
             try {
                 localStorage.setItem('gaugeiqWeatherMapAppearance', JSON.stringify(appearance));
             } catch (error) {
