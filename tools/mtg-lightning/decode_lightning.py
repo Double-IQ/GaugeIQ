@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import math
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Iterable
@@ -152,7 +153,12 @@ def source_coverage(files: Iterable[Path]) -> tuple[str | None, str | None]:
                 raw = getattr(dataset, attribute, None)
                 if raw:
                     try:
-                        values.append(datetime.strptime(str(raw), "%Y%m%d%H%M%S").replace(tzinfo=timezone.utc))
+                        text = str(raw).strip()
+                        if re.fullmatch(r"\d{14}", text):
+                            parsed = datetime.strptime(text, "%Y%m%d%H%M%S")
+                        else:
+                            parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+                        values.append(_utc(parsed))
                     except ValueError:
                         continue
     earliest = min(starts).isoformat(timespec="seconds").replace("+00:00", "Z") if starts else None
