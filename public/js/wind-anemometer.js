@@ -27,25 +27,25 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
     const camera = new THREE.PerspectiveCamera(37, 1, 0.1, 50);
     camera.position.set(3.95, 4.47, 6.19);
     camera.lookAt(0, 0.72, 0);
-    scene.add(new THREE.HemisphereLight(0x9fe8f2, 0x071b2c, 2.0));
-    const key = new THREE.DirectionalLight(0x8effdf, 3.0);
+    scene.add(new THREE.HemisphereLight(0xf3f6fa, 0x26313d, 2.0));
+    const key = new THREE.DirectionalLight(0xffffff, 3.0);
     key.position.set(-4, 7, 5); scene.add(key);
-    const rim = new THREE.DirectionalLight(0x4aafff, 2.4);
+    const rim = new THREE.DirectionalLight(0xc5d0dc, 2.4);
     rim.position.set(5, 3, -4); scene.add(rim);
 
-    const cyan = new THREE.MeshStandardMaterial({color:0x55d9c0,metalness:.78,roughness:.24,emissive:0x073d3b,emissiveIntensity:.6});
-    const bright = new THREE.MeshStandardMaterial({color:0xa5fff0,metalness:.65,roughness:.2,emissive:0x125b59,emissiveIntensity:.45});
-    const darkMetal = new THREE.MeshStandardMaterial({color:0x17394b,metalness:.88,roughness:.28});
-    const cupMat = new THREE.MeshStandardMaterial({color:0x2c9d9e,metalness:.55,roughness:.3,transparent:true,opacity:.78,side:THREE.DoubleSide});
-    const wireMat = new THREE.LineBasicMaterial({color:0x8affdf,transparent:true,opacity:.9});
+    const silver = new THREE.MeshStandardMaterial({color:0xbfc7d0,metalness:.9,roughness:.22});
+    const bright = new THREE.MeshStandardMaterial({color:0xf0f3f6,metalness:.82,roughness:.18});
+    const darkMetal = new THREE.MeshStandardMaterial({color:0x59636f,metalness:.92,roughness:.26});
+    const cupMat = new THREE.MeshStandardMaterial({color:0xc5cbd2,metalness:.78,roughness:.24,transparent:true,opacity:.86,side:THREE.DoubleSide});
+    const wireMat = new THREE.LineBasicMaterial({color:0xf4f6f8,transparent:true,opacity:.95});
 
     const ground = new THREE.Group(); scene.add(ground);
-    const ringMat = new THREE.MeshBasicMaterial({color:0x347f9c,transparent:true,opacity:.48});
+    const ringMat = new THREE.MeshBasicMaterial({color:0x9ba8b6,transparent:true,opacity:.48});
     [1.55,1.28,.92].forEach((r,i)=>{
       const ring = new THREE.Mesh(new THREE.TorusGeometry(r,.008,5,96),ringMat);
       ring.rotation.x = Math.PI/2; ring.position.y=.055+i*.002; ground.add(ring);
     });
-    const tickMat = new THREE.LineBasicMaterial({color:0x66b8c8,transparent:true,opacity:.55});
+    const tickMat = new THREE.LineBasicMaterial({color:0xb3bdc8,transparent:true,opacity:.62});
     for(let i=0;i<48;i++){
       const a=i*Math.PI*2/48, r1=1.42, r2=i%4===0?1.58:1.49;
       const geo=new THREE.BufferGeometry().setFromPoints([
@@ -63,12 +63,12 @@ import * as THREE from 'https://unpkg.com/three@0.180.0/build/three.module.js';
 
     const rotor = new THREE.Group(); rotor.position.y=1.0; scene.add(rotor);
     const hub = new THREE.Mesh(new THREE.SphereGeometry(.14,24,18),bright); rotor.add(hub);
-    const hubRing = new THREE.Mesh(new THREE.TorusGeometry(.145,.018,8,32),cyan);
+    const hubRing = new THREE.Mesh(new THREE.TorusGeometry(.145,.018,8,32),silver);
     rotor.add(hubRing);
     const armGeo = new THREE.CylinderGeometry(.035,.055,1.12,10);
     for(let i=0;i<3;i++){
       const angle=i*Math.PI*2/3;
-      const arm=new THREE.Mesh(armGeo,cyan);
+      const arm=new THREE.Mesh(armGeo,silver);
       arm.rotation.z=Math.PI/2; arm.rotation.y=-angle;
       arm.position.set(Math.cos(angle)*.61,0,Math.sin(angle)*.61);
       rotor.add(arm);
