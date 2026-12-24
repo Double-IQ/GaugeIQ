@@ -962,6 +962,19 @@ protocolOptions.fileReaderConfig = {
             };
             const cloud = feed('cloud', latest['msg_fes:clm'], cloudState, cloudTime);
             const rain = feed('rain', latest['msg_fes:h60b'], rainState, rainTime);
+
+            // The three map dots report whether each layer is actually available
+            // to render, not whether its newest upstream observation is within
+            // the freshness threshold. Freshness remains visible in the feed
+            // details above, while a published layer stays green when usable.
+            const publishedFrames = Array.isArray(schedule?.frames) ? schedule.frames : [];
+            const cloudLayerAvailable = publishedFrames.length > 0;
+            const rainLayerAvailable = publishedFrames.some(frame => frame?.precipitationAvailable === true);
+            updateMapFeedDot('cloud', cloudLayerAvailable ? 'online' : 'offline',
+                cloudLayerAvailable ? 'Cloud layer available in published map frames' : 'No published cloud frames available');
+            updateMapFeedDot('rain', rainLayerAvailable ? 'online' : 'offline',
+                rainLayerAvailable ? 'Precipitation layer available in published map frames' : 'No published precipitation frames available');
+
             const commonAge = Number(diagnostics.latestCommonAgeMinutes);
             if (sharedAge) sharedAge.textContent = Number.isFinite(commonAge) ? formatAge(commonAge) : 'Unavailable';
             const checkedAt = Date.parse(String(schedule?.refreshedAt || ''));
