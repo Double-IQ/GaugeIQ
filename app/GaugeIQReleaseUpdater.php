@@ -73,6 +73,25 @@ final class GaugeIQReleaseUpdater
 
     public function install(array $release): string
     {
+        if (!is_dir($this->workRoot) && !mkdir($this->workRoot, 0700, true) && !is_dir($this->workRoot)) {
+            throw new RuntimeException('Could not create the updater lock directory.');
+        }
+        $lockPath = $this->workRoot . '/install.lock';
+        $lockHandle = fopen($lockPath, 'c');
+        if (!is_resource($lockHandle) || !flock($lockHandle, LOCK_EX | LOCK_NB)) {
+            if (is_resource($lockHandle)) fclose($lockHandle);
+            throw new RuntimeException('Another GaugeIQ update is already running. No files were changed.');
+        }
+        try {
+            return $this->installReleaseLocked($release);
+        } finally {
+            flock($lockHandle, LOCK_UN);
+            fclose($lockHandle);
+        }
+    }
+
+    private function installReleaseLocked(array $release): string
+    {
         if (!extension_loaded('curl') || !class_exists(ZipArchive::class)) {
             throw new RuntimeException('This hosting account needs the PHP cURL and ZIP extensions enabled before GaugeIQ can be updated.');
         }
