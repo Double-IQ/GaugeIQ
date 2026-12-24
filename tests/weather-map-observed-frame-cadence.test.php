@@ -25,6 +25,17 @@ if (!is_string($cronSource) ||
     !str_contains($cronSource, 'in_array($intervalSeconds, [1800, 3600], true)')) {
     throw new RuntimeException('Prefetch workers must accept and preserve the selected 30- or 60-minute cadence.');
 }
+$rainRequired = [
+    'foreach ([3600, 1800] as $rainCadenceSeconds)',
+    '$nativeCandidatesByEpoch[$requiredEpoch] ?? null',
+    'abs($candidate[\'epoch\'] - $cloudFrameEpochs[$slot]) > 3600',
+    '$minute, [0, 15, 30, 45]',
+];
+foreach ($rainRequired as $fragment) {
+    if (!str_contains($cronSource, $fragment)) {
+        throw new RuntimeException('H60B rainfall hourly-first / 30-minute quarter-hour matching is missing: ' . $fragment);
+    }
+}
 if (str_contains($source, "gmdate('i:s', \\$timestamp) === '00:00'")) {
     throw new RuntimeException('Observed-frame selection must not require UTC hour-boundary timestamps.');
 }
