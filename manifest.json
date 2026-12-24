@@ -1,8 +1,85 @@
 {
   "source": "H-SAF H60B original NetCDF",
-  "generated_at": "2026-12-24T19:35:50.541048Z",
-  "latest_source_file": "h60_20261224_1900_fdk.nc.gz",
+  "generated_at": "2026-12-24T22:31:33.851492Z",
+  "archive_window_hours": 5,
+  "latest_source_file": "h60_20261224_2200_fdk.nc.gz",
+  "latest_observation_at": "2026-12-24T22:00:00Z",
+  "listed_source_file_count": 6606,
+  "downloaded_source_file_count": 17,
+  "download_failures": [],
   "frames": [
+    {
+      "time": "2026-12-24T22:00:00Z",
+      "source_file": "h60_20261224_2200_fdk.nc.gz",
+      "file": "observations/h60_20261224_2200_fdk.nc.gz",
+      "size_bytes": 2251968
+    },
+    {
+      "time": "2026-12-24T21:45:00Z",
+      "source_file": "h60_20261224_2145_fdk.nc.gz",
+      "file": "observations/h60_20261224_2145_fdk.nc.gz",
+      "size_bytes": 2271809
+    },
+    {
+      "time": "2026-12-24T21:30:00Z",
+      "source_file": "h60_20261224_2130_fdk.nc.gz",
+      "file": "observations/h60_20261224_2130_fdk.nc.gz",
+      "size_bytes": 2276345
+    },
+    {
+      "time": "2026-12-24T21:15:00Z",
+      "source_file": "h60_20261224_2115_fdk.nc.gz",
+      "file": "observations/h60_20261224_2115_fdk.nc.gz",
+      "size_bytes": 2278751
+    },
+    {
+      "time": "2026-12-24T21:00:00Z",
+      "source_file": "h60_20261224_2100_fdk.nc.gz",
+      "file": "observations/h60_20261224_2100_fdk.nc.gz",
+      "size_bytes": 2282247
+    },
+    {
+      "time": "2026-12-24T20:45:00Z",
+      "source_file": "h60_20261224_2045_fdk.nc.gz",
+      "file": "observations/h60_20261224_2045_fdk.nc.gz",
+      "size_bytes": 2281602
+    },
+    {
+      "time": "2026-12-24T20:30:00Z",
+      "source_file": "h60_20261224_2030_fdk.nc.gz",
+      "file": "observations/h60_20261224_2030_fdk.nc.gz",
+      "size_bytes": 2284602
+    },
+    {
+      "time": "2026-12-24T20:15:00Z",
+      "source_file": "h60_20261224_2015_fdk.nc.gz",
+      "file": "observations/h60_20261224_2015_fdk.nc.gz",
+      "size_bytes": 2298501
+    },
+    {
+      "time": "2026-12-24T20:00:00Z",
+      "source_file": "h60_20261224_2000_fdk.nc.gz",
+      "file": "observations/h60_20261224_2000_fdk.nc.gz",
+      "size_bytes": 2283790
+    },
+    {
+      "time": "2026-12-24T19:45:00Z",
+      "source_file": "h60_20261224_1945_fdk.nc.gz",
+      "file": "observations/h60_20261224_1945_fdk.nc.gz",
+      "size_bytes": 2288028
+    },
+    {
+      "time": "2026-12-24T19:30:00Z",
+      "source_file": "h60_20261224_1930_fdk.nc.gz",
+      "file": "observations/h60_20261224_1930_fdk.nc.gz",
+      "size_bytes": 2286038
+    },
+    {
+      "time": "2026-12-24T19:15:00Z",
+      "source_file": "h60_20261224_1915_fdk.nc.gz",
+      "file": "observations/h60_20261224_1915_fdk.nc.gz",
+      "size_bytes": 2286662
+    },
     {
       "time": "2026-12-24T19:00:00Z",
       "source_file": "h60_20261224_1900_fdk.nc.gz",
@@ -26,6 +103,36 @@
       "source_file": "h60_20261224_1815_fdk.nc.gz",
       "file": "observations/h60_20261224_1815_fdk.nc.gz",
       "size_bytes": 2325386
+    },
+    {
+      "time": "2026-12-24T18:00:00Z",
+      "source_file": "h60_20261224_1800_fdk.nc.gz",
+      "file": "observations/h60_20261224_1800_fdk.nc.gz",
+      "size_bytes": 2297267
+    },
+    {
+      "time": "2026-12-24T17:45:00Z",
+      "source_file": "h60_20261224_1745_fdk.nc.gz",
+      "file": "observations/h60_20261224_1745_fdk.nc.gz",
+      "size_bytes": 2308929
+    },
+    {
+      "time": "2026-12-24T17:30:00Z",
+      "source_file": "h60_20261224_1730_fdk.nc.gz",
+      "file": "observations/h60_20261224_1730_fdk.nc.gz",
+      "size_bytes": 2309137
+    },
+    {
+      "time": "2026-12-24T17:15:00Z",
+      "source_file": "h60_20261224_1715_fdk.nc.gz",
+      "file": "observations/h60_20261224_1715_fdk.nc.gz",
+      "size_bytes": 2324134
+    },
+    {
+      "time": "2026-12-24T17:00:00Z",
+      "source_file": "h60_20261224_1700_fdk.nc.gz",
+      "file": "observations/h60_20261224_1700_fdk.nc.gz",
+      "size_bytes": 2333035
     }
   ]
 }
