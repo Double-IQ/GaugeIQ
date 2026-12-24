@@ -111,7 +111,12 @@ final class GaugeIQReleaseUpdater
         $work = $this->workRoot . '/' . $transactionId;
         $stage = $work . '/stage';
         $rollback = $work . '/rollback';
-        if (!mkdir($stage, 0700, true) || !mkdir($rollback, 0700, true)) {
+        if (!mkdir($stage, 0700, true)) {
+            $this->removeTree($work);
+            throw new RuntimeException('Could not prepare the temporary update workspace.');
+        }
+        if (!mkdir($rollback, 0700, true)) {
+            $this->removeTree($work);
             throw new RuntimeException('Could not prepare the temporary update workspace.');
         }
 
