@@ -13,6 +13,7 @@ $frames = file_get_contents(__DIR__ . '/../public/api/weather-map-frames.php');
 $tiles = file_get_contents(__DIR__ . '/../public/api/weather-map-observation-tile.php');
 $archive = file_get_contents(__DIR__ . '/../app/H60BNativeGridArchive.php');
 $h60bWorker = file_get_contents(__DIR__ . '/../cron/refresh-h60b-native-local.sh');
+$h60bRelayWorkflow = file_get_contents(__DIR__ . '/../.github/workflows/h60b-source-relay.yml');
 
 assertNativeSatellite(is_string($prefetch) && str_contains($prefetch, 'H60BNativeGridArchive::pathForObservation'), 'Satellite prefetch must attempt an exact native NetCDF observation for each frame.');
 assertNativeSatellite(!str_contains($archive, 'GitHubH60BDataDownloader') && !str_contains($archive, 'raw.githubusercontent.com'), 'H60B archive lookup must never depend on GitHub.');
@@ -27,6 +28,8 @@ assertNativeSatellite(str_contains($prefetch, '$h60bCandidateTimes') && str_cont
 assertNativeSatellite(str_contains($prefetch, '$nativeGridObservationTimesByFrame') && str_contains($prefetch, '$age === $best[\'age\'] && $candidate[\'epoch\'] < $best[\'epoch\']'), 'Each cloud frame must use its nearest available H60B observation, with deterministic earlier-time tie-breaking.');
 assertNativeSatellite(str_contains($prefetch, "'precipitationObservationTime'") && str_contains($frames, "'precipitationObservationTime'"), 'Published frame metadata must expose the actual H60B observation timestamp separately from cloud time.');
 assertNativeSatellite(is_string($h60bWorker) && str_contains($h60bWorker, 'GAUGEIQ_H60B_CANDIDATE_TIMES') && str_contains($h60bWorker, '(00|15|30|45)'), 'The H60B worker must retrieve exact quarter-hour candidate observations.');
+assertNativeSatellite(is_string($h60bRelayWorkflow) && str_contains($h60bRelayWorkflow, 'cron: "0,30 * * * *"'), 'The H60B source relay must start nine minutes before the cPanel :09/:39 refreshes.');
+assertNativeSatellite(is_string($h60bWorker) && str_contains($h60bWorker, 'source manifest is stale') && str_contains($h60bWorker, 'sleep 60') && str_contains($h60bWorker, 'manifest.retry.json'), 'The cPanel H60B worker must retry a stale relay manifest once after a short wait.');
 assertNativeSatellite(str_contains($prefetch, "\$nativeGridPathsByTime[\$cloudTime] = \$best['path'] ?? null") && str_contains($prefetch, "if (\$variable === 'precipitation' && !is_string(\$nativeGridPathsByTime[\$time] ?? null))") && str_contains($prefetch, "if (\$verifyVariable === 'precipitation' && !is_string(\$nativeGridPathsByTime[\$time] ?? null))"), 'Missing H60B matches must skip only precipitation download and verification while cloud frames continue.');
 assertNativeSatellite(str_contains($prefetch, "'precipitationAvailable' => \$nativeFingerprint !== ''") && str_contains($prefetch, "'precipitationSource' => \$nativeFingerprint !== '' ? 'H60B native NetCDF' : null"), 'Cloud-only frames must be published with explicit unavailable precipitation metadata, never as dry rainfall.');
 assertNativeSatellite(str_contains($prefetch, 'never reuse') && str_contains($prefetch, 'older precipitation tile'), 'A frame without its exact native H60B grid must never reuse stale precipitation.');
