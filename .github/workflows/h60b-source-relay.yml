@@ -26,4 +26,6 @@ jobs:
         with:
           python-version: "3.12"
       - name: Retrieve and publish original H60B NetCDF files
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python3 tools/h60b-relay/publish_h60b_source.py
