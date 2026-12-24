@@ -15,6 +15,7 @@ on:
       - "app/ObservedFeedWorkerRunner.php"
       - "tests/observed-feed-worker-runner.test.php"
       - "tests/observed-feed-cron-wiring.test.php"
+      - "tests/escaped-newline-output.test.php"
       - "tools/observed-feeds/test-lightning-native-cron.sh"
       - "tools/mtg-lightning/extract_product_archives.php"
       - "tools/mtg-lightning/publish_local.php"
@@ -30,6 +31,7 @@ on:
       - "tools/h60b-inspect/test_refresh_h60b_local.py"
       - "tools/mtg-lightning/refresh_lightning_local.py"
       - "tools/observed-feeds/check-cpanel-runtime.sh"
+      - "tests/escaped-newline-output.test.php"
       - ".github/workflows/cpanel-observed-feed-tests.yml"
       - ".github/workflows/publish-main-release.yml"
       - ".github/workflows/release.yml"
@@ -88,6 +90,8 @@ jobs:
           php tests/observed-feed-worker-runner.test.php
           php -l tests/observed-feed-cron-wiring.test.php
           php tests/observed-feed-cron-wiring.test.php
+          php -l tests/escaped-newline-output.test.php
+          php tests/escaped-newline-output.test.php
           php -l tools/mtg-lightning/extract_product_archives.php
           php -l tools/mtg-lightning/publish_local.php
           php -l tests/mtg-li-native-worker.test.php
