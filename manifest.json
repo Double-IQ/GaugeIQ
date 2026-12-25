@@ -1,138 +1,138 @@
 {
   "source": "H-SAF H60B original NetCDF",
-  "generated_at": "2026-12-25T03:16:01.496613Z",
+  "generated_at": "2026-12-25T10:54:53.689606Z",
   "archive_window_hours": 5,
-  "latest_source_file": "h60_20261225_0245_fdk.nc.gz",
-  "latest_observation_at": "2026-12-25T02:45:00Z",
-  "listed_source_file_count": 6529,
-  "downloaded_source_file_count": 16,
+  "latest_source_file": "h60_20261225_1030_fdk.nc.gz",
+  "latest_observation_at": "2026-12-25T10:30:00Z",
+  "listed_source_file_count": 6560,
+  "downloaded_source_file_count": 21,
   "download_failures": [],
   "frames": [
     {
-      "time": "2026-12-25T02:45:00Z",
-      "source_file": "h60_20261225_0245_fdk.nc.gz",
-      "file": "observations/h60_20261225_0245_fdk.nc.gz",
-      "size_bytes": 2226717
+      "time": "2026-12-25T10:30:00Z",
+      "source_file": "h60_20261225_1030_fdk.nc.gz",
+      "file": "observations/h60_20261225_1030_fdk.nc.gz",
+      "size_bytes": 1961039
     },
     {
-      "time": "2026-12-25T02:30:00Z",
-      "source_file": "h60_20261225_0230_fdk.nc.gz",
-      "file": "observations/h60_20261225_0230_fdk.nc.gz",
-      "size_bytes": 2224293
+      "time": "2026-12-25T10:15:00Z",
+      "source_file": "h60_20261225_1015_fdk.nc.gz",
+      "file": "observations/h60_20261225_1015_fdk.nc.gz",
+      "size_bytes": 1960989
     },
     {
-      "time": "2026-12-25T02:15:00Z",
-      "source_file": "h60_20261225_0215_fdk.nc.gz",
-      "file": "observations/h60_20261225_0215_fdk.nc.gz",
-      "size_bytes": 2250604
+      "time": "2026-12-25T10:00:00Z",
+      "source_file": "h60_20261225_1000_fdk.nc.gz",
+      "file": "observations/h60_20261225_1000_fdk.nc.gz",
+      "size_bytes": 1958214
     },
     {
-      "time": "2026-12-25T02:00:00Z",
-      "source_file": "h60_20261225_0200_fdk.nc.gz",
-      "file": "observations/h60_20261225_0200_fdk.nc.gz",
-      "size_bytes": 2237902
+      "time": "2026-12-25T09:45:00Z",
+      "source_file": "h60_20261225_0945_fdk.nc.gz",
+      "file": "observations/h60_20261225_0945_fdk.nc.gz",
+      "size_bytes": 1959750
     },
     {
-      "time": "2026-12-25T01:45:00Z",
-      "source_file": "h60_20261225_0145_fdk.nc.gz",
-      "file": "observations/h60_20261225_0145_fdk.nc.gz",
-      "size_bytes": 2241672
+      "time": "2026-12-25T09:30:00Z",
+      "source_file": "h60_20261225_0930_fdk.nc.gz",
+      "file": "observations/h60_20261225_0930_fdk.nc.gz",
+      "size_bytes": 1949217
     },
     {
-      "time": "2026-12-25T01:30:00Z",
-      "source_file": "h60_20261225_0130_fdk.nc.gz",
-      "file": "observations/h60_20261225_0130_fdk.nc.gz",
-      "size_bytes": 2220980
+      "time": "2026-12-25T09:15:00Z",
+      "source_file": "h60_20261225_0915_fdk.nc.gz",
+      "file": "observations/h60_20261225_0915_fdk.nc.gz",
+      "size_bytes": 1935292
     },
     {
-      "time": "2026-12-25T01:15:00Z",
-      "source_file": "h60_20261225_0115_fdk.nc.gz",
-      "file": "observations/h60_20261225_0115_fdk.nc.gz",
-      "size_bytes": 2207960
+      "time": "2026-12-25T09:00:00Z",
+      "source_file": "h60_20261225_0900_fdk.nc.gz",
+      "file": "observations/h60_20261225_0900_fdk.nc.gz",
+      "size_bytes": 1926657
     },
     {
-      "time": "2026-12-25T01:00:00Z",
-      "source_file": "h60_20261225_0100_fdk.nc.gz",
-      "file": "observations/h60_20261225_0100_fdk.nc.gz",
-      "size_bytes": 2209771
+      "time": "2026-12-25T08:45:00Z",
+      "source_file": "h60_20261225_0845_fdk.nc.gz",
+      "file": "observations/h60_20261225_0845_fdk.nc.gz",
+      "size_bytes": 1913774
     },
     {
-      "time": "2026-12-25T00:45:00Z",
-      "source_file": "h60_20261225_0045_fdk.nc.gz",
-      "file": "observations/h60_20261225_0045_fdk.nc.gz",
-      "size_bytes": 2199686
+      "time": "2026-12-25T08:30:00Z",
+      "source_file": "h60_20261225_0830_fdk.nc.gz",
+      "file": "observations/h60_20261225_0830_fdk.nc.gz",
+      "size_bytes": 1896039
     },
     {
-      "time": "2026-12-25T00:30:00Z",
-      "source_file": "h60_20261225_0030_fdk.nc.gz",
-      "file": "observations/h60_20261225_0030_fdk.nc.gz",
-      "size_bytes": 2229312
+      "time": "2026-12-25T08:15:00Z",
+      "source_file": "h60_20261225_0815_fdk.nc.gz",
+      "file": "observations/h60_20261225_0815_fdk.nc.gz",
+      "size_bytes": 1902492
     },
     {
-      "time": "2026-12-25T00:15:00Z",
-      "source_file": "h60_20261225_0015_fdk.nc.gz",
-      "file": "observations/h60_20261225_0015_fdk.nc.gz",
-      "size_bytes": 2239796
+      "time": "2026-12-25T08:00:00Z",
+      "source_file": "h60_20261225_0800_fdk.nc.gz",
+      "file": "observations/h60_20261225_0800_fdk.nc.gz",
+      "size_bytes": 1913661
     },
     {
-      "time": "2026-12-25T00:00:00Z",
-      "source_file": "h60_20261225_0000_fdk.nc.gz",
-      "file": "observations/h60_20261225_0000_fdk.nc.gz",
-      "size_bytes": 2220204
+      "time": "2026-12-25T07:45:00Z",
+      "source_file": "h60_20261225_0745_fdk.nc.gz",
+      "file": "observations/h60_20261225_0745_fdk.nc.gz",
+      "size_bytes": 1930517
     },
     {
-      "time": "2026-12-24T23:45:00Z",
-      "source_file": "h60_20261224_2345_fdk.nc.gz",
-      "file": "observations/h60_20261224_2345_fdk.nc.gz",
-      "size_bytes": 2208009
+      "time": "2026-12-25T07:30:00Z",
+      "source_file": "h60_20261225_0730_fdk.nc.gz",
+      "file": "observations/h60_20261225_0730_fdk.nc.gz",
+      "size_bytes": 1944815
     },
     {
-      "time": "2026-12-24T23:30:00Z",
-      "source_file": "h60_20261224_2330_fdk.nc.gz",
-      "file": "observations/h60_20261224_2330_fdk.nc.gz",
-      "size_bytes": 2223346
+      "time": "2026-12-25T07:15:00Z",
+      "source_file": "h60_20261225_0715_fdk.nc.gz",
+      "file": "observations/h60_20261225_0715_fdk.nc.gz",
+      "size_bytes": 1964516
     },
     {
-      "time": "2026-12-24T23:15:00Z",
-      "source_file": "h60_20261224_2315_fdk.nc.gz",
-      "file": "observations/h60_20261224_2315_fdk.nc.gz",
-      "size_bytes": 2236803
+      "time": "2026-12-25T07:00:00Z",
+      "source_file": "h60_20261225_0700_fdk.nc.gz",
+      "file": "observations/h60_20261225_0700_fdk.nc.gz",
+      "size_bytes": 1967528
     },
     {
-      "time": "2026-12-24T23:00:00Z",
-      "source_file": "h60_20261224_2300_fdk.nc.gz",
-      "file": "observations/h60_20261224_2300_fdk.nc.gz",
-      "size_bytes": 2234268
+      "time": "2026-12-25T06:45:00Z",
+      "source_file": "h60_20261225_0645_fdk.nc.gz",
+      "file": "observations/h60_20261225_0645_fdk.nc.gz",
+      "size_bytes": 1988222
     },
     {
-      "time": "2026-12-24T22:45:00Z",
-      "source_file": "h60_20261224_2245_fdk.nc.gz",
-      "file": "observations/h60_20261224_2245_fdk.nc.gz",
-      "size_bytes": 2232926
+      "time": "2026-12-25T06:30:00Z",
+      "source_file": "h60_20261225_0630_fdk.nc.gz",
+      "file": "observations/h60_20261225_0630_fdk.nc.gz",
+      "size_bytes": 1986388
     },
     {
-      "time": "2026-12-24T22:30:00Z",
-      "source_file": "h60_20261224_2230_fdk.nc.gz",
-      "file": "observations/h60_20261224_2230_fdk.nc.gz",
-      "size_bytes": 2238637
+      "time": "2026-12-25T06:15:00Z",
+      "source_file": "h60_20261225_0615_fdk.nc.gz",
+      "file": "observations/h60_20261225_0615_fdk.nc.gz",
+      "size_bytes": 2006782
     },
     {
-      "time": "2026-12-24T22:15:00Z",
-      "source_file": "h60_20261224_2215_fdk.nc.gz",
-      "file": "observations/h60_20261224_2215_fdk.nc.gz",
-      "size_bytes": 2238651
+      "time": "2026-12-25T06:00:00Z",
+      "source_file": "h60_20261225_0600_fdk.nc.gz",
+      "file": "observations/h60_20261225_0600_fdk.nc.gz",
+      "size_bytes": 2031933
     },
     {
-      "time": "2026-12-24T22:00:00Z",
-      "source_file": "h60_20261224_2200_fdk.nc.gz",
-      "file": "observations/h60_20261224_2200_fdk.nc.gz",
-      "size_bytes": 2251968
+      "time": "2026-12-25T05:45:00Z",
+      "source_file": "h60_20261225_0545_fdk.nc.gz",
+      "file": "observations/h60_20261225_0545_fdk.nc.gz",
+      "size_bytes": 2057458
     },
     {
-      "time": "2026-12-24T21:45:00Z",
-      "source_file": "h60_20261224_2145_fdk.nc.gz",
-      "file": "observations/h60_20261224_2145_fdk.nc.gz",
-      "size_bytes": 2271809
+      "time": "2026-12-25T05:30:00Z",
+      "source_file": "h60_20261225_0530_fdk.nc.gz",
+      "file": "observations/h60_20261225_0530_fdk.nc.gz",
+      "size_bytes": 2070340
     }
   ]
 }
