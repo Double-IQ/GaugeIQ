@@ -36,7 +36,7 @@ assertNativeSatellite(is_string($frames) && str_contains($frames, "'sourceMode' 
 assertNativeSatellite(str_contains($frames, '$candidateRainAge === 0 && $candidateRainTime === $time'), 'The public frames API must reject every non-exact precipitation timestamp.');
 assertNativeSatellite(str_contains($frames, '$expectedCount < 1 || $expectedCount > 4') && str_contains($frames, '$expectedPublishedCount < 1 || $expectedPublishedCount > 4'), 'The public API must accept partial published frame sets.');
 assertNativeSatellite(is_string($tiles) && str_contains($tiles, 'Native NetCDF rainfall tile is not prepared'), 'The tile API must reject legacy WMS rainfall tiles.');
-assertNativeSatellite(str_contains($tiles, "($marker['precipitationObservationTime'] ?? null) === $time") && str_contains($tiles, "(int)($marker['precipitationAgeMinutes'] ?? -1) === 0"), 'The tile API must serve precipitation only for exact timestamp matches.');
+assertNativeSatellite(str_contains($tiles, "(\$marker['precipitationObservationTime'] ?? null) === \$time") && str_contains($tiles, "(int)(\$marker['precipitationAgeMinutes'] ?? -1) === 0"), 'The tile API must serve precipitation only for exact timestamp matches.');
 assertNativeSatellite(is_string($wmap) && str_contains($wmap, 'schedule.frames.length < 1 || schedule.frames.length > 4') && str_contains($wmap, 'frames.length < 1 || frames.length > 4'), 'The map must accept one to four genuine frames.');
 
 assertNativeSatellite(is_string($homeSync) && str_contains($homeSync, '--ftp-pasv --netrc-file'), 'The home server must use passive H-SAF FTP with a private netrc file.');
