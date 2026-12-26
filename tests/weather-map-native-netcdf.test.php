@@ -17,6 +17,7 @@ $homeSync = file_get_contents(__DIR__ . '/../tools/h60b-home-server/sync-h60b-to
 $ingest = file_get_contents(__DIR__ . '/../public/api/rain-server-ingest.php');
 $timeline = file_get_contents(__DIR__ . '/../public/api/rain-server-timeline.php');
 $relayWorkflow = file_get_contents(__DIR__ . '/../.github/workflows/h60b-source-relay.yml');
+$decoderSource = file_get_contents(__DIR__ . '/../tools/h60b-inspect/native/decode_h60b.c');
 
 assertNativeSatellite(is_string($prefetch) && str_contains($prefetch, 'H60BNativeGridArchive::pathForObservation'), 'Satellite prefetch must validate exact native NetCDF observations.');
 assertNativeSatellite(str_contains($prefetch, 'ObservedFrameTimeline::select($rainServerTimelineTimes, $exactRainTimes'), 'The prefetcher must select the rolling timeline from exact uploaded H60B matches.');
@@ -43,6 +44,8 @@ assertNativeSatellite(str_contains($tiles, "(\$marker['precipitationObservationT
 assertNativeSatellite(is_string($wmap) && str_contains($wmap, 'schedule.frames.length < 1 || schedule.frames.length > 4') && str_contains($wmap, 'frames.length < 1 || frames.length > 4'), 'The map must accept one to four genuine frames.');
 
 assertNativeSatellite(is_string($homeSync) && str_contains($homeSync, '--ftp-pasv --netrc-file'), 'The home server must use passive H-SAF FTP with a private netrc file.');
+assertNativeSatellite(is_string($decoderSource) && str_contains($decoderSource, 'int has_bounds=argc==8;') && str_contains($decoderSource, 'o.xy.x>=min_lon'), 'The native decoder must clip H60B points to the configured GaugeIQ region bounds.');
+assertNativeSatellite(str_contains($homeSync, 'REGION_MIN_LON') && str_contains($homeSync, 'REGION_MAX_LAT'), 'The home server must derive clipping bounds from the authenticated cloud catalogue.');
 assertNativeSatellite(str_contains($homeSync, 'required=$((anchor - slot * 3600))') && str_contains($homeSync, 'RAIN_FILE_BY_EPOCH[$required]'), 'The home server must select exact H60B/cloud timestamp intersections at one-hour intervals.');
 assertNativeSatellite(!str_contains($homeSync, 'github.com') && !str_contains($homeSync, 'python'), 'The production home rain-server path must not depend on GitHub or Python.');
 assertNativeSatellite(str_contains($homeSync, 'acquisition_failed=true') && str_contains($homeSync, 'if (( paired_count > 0 )); then'), 'Failed acquisition must preserve the last published timeline and local last-good archives.');
