@@ -1344,8 +1344,8 @@ protocolOptions.fileReaderConfig = {
                 updateEumetsatHealth(schedule);
                 if (token !== animationToken) return;
 
-                if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) {
-                    throw new Error('The server has not supplied a complete prepared weather animation.');
+                if (!Array.isArray(schedule.frames) || schedule.frames.length < 1 || schedule.frames.length > 4) {
+                    throw new Error('The server has not supplied a valid prepared weather animation.');
                 }
 
                 // The server's saved Appearance coverage is authoritative. Use
@@ -1516,7 +1516,7 @@ protocolOptions.fileReaderConfig = {
                     layerIds: [],
                     sourceIds: []
                 }));
-                // Animate only the four genuine, synchronised observations supplied
+                // Animate only the genuine, synchronised observations supplied
                 // by the server. Never create synthetic midpoint frames.
                 animationSequence = [...animationFrames];
                 const addFrameSources = frame => {
@@ -1709,7 +1709,7 @@ protocolOptions.fileReaderConfig = {
             if (!response.ok) throw new Error('Observed EUMETSAT weather frames could not be loaded.');
             const schedule = await response.json();
             const frames = Array.isArray(schedule.frames) ? schedule.frames : [];
-            if (frames.length !== 4) throw new Error('The server has not supplied a complete observed weather animation.');
+            if (frames.length < 1 || frames.length > 4) throw new Error('The server has not supplied a valid observed weather animation.');
             const currentFrame = frames.slice().sort((a, b) => Date.parse(b.time) - Date.parse(a.time))[0];
             if (!currentFrame || !Number.isFinite(Date.parse(currentFrame.time))) throw new Error('No usable EUMETSAT observation was found.');
             return variables.map(item => {
@@ -1948,7 +1948,7 @@ protocolOptions.fileReaderConfig = {
 
         // Check the server's published four-frame satellite animation periodically.
         // The server prepares new observations in the background; the phone only
-        // stages a replacement after all four published frames are ready.
+        // stages a replacement after all selected published frames are ready.
         let scheduleCheckInProgress = false;
         const checkForNewObservationFrames = async () => {
             if (scheduleCheckInProgress || animationPreparing ||
@@ -1963,7 +1963,7 @@ protocolOptions.fileReaderConfig = {
                 }
                 const schedule = await response.json();
                 updateEumetsatHealth(schedule);
-                if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) return;
+                if (!Array.isArray(schedule.frames) || schedule.frames.length < 1 || schedule.frames.length > 4) return;
                 // A phone should fetch animation tiles only when the server publishes
                 // a frame timestamp that this phone has not already loaded.
                 // Marker rebuilds or styling metadata changes for the same
