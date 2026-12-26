@@ -56,6 +56,9 @@ jobs:
           php tests/weather-map-observed-frame-cadence.test.php
           bash -n tools/h60b-home-server/build-native-decoder.sh
           bash -n tools/h60b-home-server/sync-h60b-to-cpanel.sh
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libnetcdf-dev libproj-dev proj-data zlib1g-dev
+          bash tools/h60b-home-server/build-native-decoder.sh
       - name: Run H60B local-only archive tests
         run: php -l tests/h60b-local-only-archive.test.php && php tests/h60b-local-only-archive.test.php
       - name: Run cloud observation resolution regression test
