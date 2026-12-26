@@ -9,6 +9,7 @@ $paths = [
     'cron/prefetch-eumetsat-observations.php',
     'public/api/rain-server-ingest.php',
     'public/api/rain-server-timeline.php',
+    'public/api/rain-server-status.php',
 ];
 
 foreach ($paths as $relativePath) {
