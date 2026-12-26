@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <ctype.h>
 #include <time.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -66,6 +67,149 @@ static int64_t observation_epoch(const char *name) {
   fail("filename must contain _YYYYMMDD_HHMM_ observation time");
   return 0;
 }
+static int utc_suffix_only(const char *p) {
+  while (isspace((unsigned char)*p)) p++;
+  if (*p == '.') {
+    p++;
+    if (!isdigit((unsigned char)*p)) return 0;
+    while (isdigit((unsigned char)*p)) p++;
+  }
+  while (isspace((unsigned char)*p)) p++;
+  if (*p == 'Z' || *p == 'z') p++;
+  else if (strncmp(p, "UTC", 3) == 0) p += 3;
+  else if (strncmp(p, "+00:00", 6) == 0 || strncmp(p, "-00:00", 6) == 0) p += 6;
+  while (isspace((unsigned char)*p)) p++;
+  return *p == '\0';
+}
+
+static int parse_utc_metadata_time(const char *value, int64_t *epoch) {
+  static const char *formats[] = {
+    "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S",
+    "%Y%m%dT%H%M%S", "%Y%m%dT%H%M", "%Y%m%d_%H%M"
+  };
+  for (size_t i = 0; i < sizeof formats / sizeof formats[0]; i++) {
+    struct tm parsed = {0};
+    char *end = strptime(value, formats[i], &parsed);
+    if (!end || !utc_suffix_only(end)) continue;
+    parsed.tm_isdst = 0;
+    int64_t candidate = (int64_t)timegm(&parsed);
+    time_t candidate_time = (time_t)candidate;
+    struct tm check;
+    if (!gmtime_r(&candidate_time, &check)) continue;
+    if (check.tm_year != parsed.tm_year || check.tm_mon != parsed.tm_mon ||
+        check.tm_mday != parsed.tm_mday || check.tm_hour != parsed.tm_hour ||
+        check.tm_min != parsed.tm_min || check.tm_sec != parsed.tm_sec) continue;
+    *epoch = candidate;
+    return 1;
+  }
+  return 0;
+}
+
+static int read_text_attribute(int ncid, int varid, const char *name, char *buffer, size_t capacity) {
+  nc_type type;
+  size_t length = 0;
+  if (nc_inq_att(ncid, varid, name, &type, &length) != NC_NOERR || length == 0) return 0;
+  if (type == NC_CHAR) {
+    if (length >= capacity || nc_get_att_text(ncid, varid, name, buffer) != NC_NOERR) return 0;
+    buffer[length] = '\0';
+    return 1;
+  }
+  if (type == NC_STRING && length == 1) {
+    char *value = NULL;
+    if (nc_get_att_string(ncid, varid, name, &value) != NC_NOERR || !value) return 0;
+    snprintf(buffer, capacity, "%s", value);
+    nc_free_string(1, &value);
+    return 1;
+  }
+  return 0;
+}
+
+static int time_variable_matches(int ncid, int64_t expected_epoch, int *metadata_found) {
+  int varid;
+  if (nc_inq_varid(ncid, "time", &varid) != NC_NOERR) return 0;
+  nc_type type;
+  int dimensions = 0, dimids[NC_MAX_VAR_DIMS];
+  if (nc_inq_var(ncid, varid, NULL, &type, &dimensions, dimids, NULL) != NC_NOERR) return 0;
+  size_t count = 1;
+  for (int i = 0; i < dimensions; i++) {
+    size_t length = 0;
+    if (nc_inq_dimlen(ncid, dimids[i], &length) != NC_NOERR || length == 0 || count > 1024 / length) return 0;
+    count *= length;
+  }
+  if (count == 0 || count > 1024) return 0;
+
+  if (type == NC_CHAR) {
+    if (count >= 256) return 0;
+    char value[256] = {0};
+    if (nc_get_var_text(ncid, varid, value) != NC_NOERR) return 0;
+    int64_t candidate;
+    if (!parse_utc_metadata_time(value, &candidate)) return 0;
+    *metadata_found = 1;
+    return candidate == expected_epoch;
+  }
+  if (type == NC_STRING && count == 1) {
+    char *value = NULL;
+    if (nc_get_var_string(ncid, varid, &value) != NC_NOERR || !value) return 0;
+    int64_t candidate;
+    int parsed = parse_utc_metadata_time(value, &candidate);
+    nc_free_string(1, &value);
+    if (!parsed) return 0;
+    *metadata_found = 1;
+    return candidate == expected_epoch;
+  }
+
+  char units[256];
+  if (!read_text_attribute(ncid, varid, "units", units, sizeof units)) return 0;
+  char *since = strstr(units, " since ");
+  if (!since) return 0;
+  *since = '\0';
+  double scale = 0;
+  if (strncmp(units, "second", 6) == 0) scale = 1.0;
+  else if (strncmp(units, "minute", 6) == 0) scale = 60.0;
+  else if (strncmp(units, "hour", 4) == 0) scale = 3600.0;
+  else if (strncmp(units, "day", 3) == 0) scale = 86400.0;
+  if (scale == 0) return 0;
+  int64_t base_epoch;
+  if (!parse_utc_metadata_time(since + 7, &base_epoch)) return 0;
+  double *values = calloc(count, sizeof(double));
+  if (!values) fail("out of memory reading H60B time coordinate");
+  int status = nc_get_var_double(ncid, varid, values);
+  int matched = 0;
+  if (status == NC_NOERR) {
+    for (size_t i = 0; i < count; i++) {
+      if (!isfinite(values[i])) continue;
+      *metadata_found = 1;
+      double seconds = values[i] * scale;
+      if (seconds < -3155760000.0 || seconds > 3155760000.0) continue;
+      int64_t candidate = base_epoch + (int64_t)llround(seconds);
+      if (candidate == expected_epoch) { matched = 1; break; }
+    }
+  }
+  free(values);
+  return matched;
+}
+
+static void verify_observation_metadata(int ncid, int64_t expected_epoch) {
+  static const char *attributes[] = {
+    "time_coverage_start", "time_coverage_end", "time_coverage_midpoint",
+    "observation_time", "nominal_time", "product_time", "valid_time",
+    "start_time", "end_time"
+  };
+  int metadata_found = 0;
+  for (size_t i = 0; i < sizeof attributes / sizeof attributes[0]; i++) {
+    char value[256];
+    int64_t candidate;
+    if (read_text_attribute(ncid, NC_GLOBAL, attributes[i], value, sizeof value) &&
+        parse_utc_metadata_time(value, &candidate)) {
+      metadata_found = 1;
+      if (candidate == expected_epoch) return;
+    }
+  }
+  if (time_variable_matches(ncid, expected_epoch, &metadata_found)) return;
+  if (!metadata_found) fail("NetCDF has no readable observation-time metadata; refusing filename-only timestamp");
+  fail("NetCDF observation-time metadata does not match the filename timestamp");
+}
+
 static void gunzip_file(const char *src, char *dst, size_t cap) {
   snprintf(dst, cap, "/tmp/gaugeiq-h60b-%ld.nc", (long)getpid());
   gzFile in=gzopen(src,"rb"); if(!in) fail("cannot open gzip input");
@@ -102,6 +246,7 @@ int main(int argc,char **argv) {
   if(ilen>=3 && strcmp(input+ilen-3,".gz")==0) { gunzip_file(input,temp,sizeof temp); ncpath=temp; }
   int ncid, rrid, qid, nxid, nyid;
   if(nc_open(ncpath,NC_NOWRITE,&ncid)!=NC_NOERR) fail("NetCDF open failed");
+  verify_observation_metadata(ncid, epoch);
   if(nc_inq_varid(ncid,"rr",&rrid)||nc_inq_varid(ncid,"qind",&qid)||nc_inq_varid(ncid,"nx",&nxid)||nc_inq_varid(ncid,"ny",&nyid)) fail("required rr/qind/nx/ny variable missing");
   int nd=0, dims[NC_MAX_VAR_DIMS]; nc_inq_var(ncid,rrid,NULL,NULL,&nd,dims,NULL);
   if(nd!=2) fail("rr must be a two-dimensional grid");
