@@ -49,14 +49,13 @@ python tools/mtg-lightning/decode_lightning.py --input-dir ./sample --output ./l
 - `tests/mtg-li-native-worker.test.php` tests valid extraction, malicious ZIP rejection, fresh payload publication and stale-cache preservation.
 - The worker uses an independent kernel-managed lock under `storage/locks`. It is invoked by the existing `cron/prefetch-eumetsat-observations.php` job alongside H60B; no additional cPanel cron entry is required. Its detection payload remains an independent live overlay, not a fabricated hourly raster frame.
 - Each run atomically records a bounded status snapshot at `storage/observed-feed-state/lightning-refresh.json` with the last stage, result, timestamp and safe diagnostic message. `public/api/weather-map-lightning.php` exposes this as `native_worker` for diagnosis; credentials and raw command output are never exposed.
-- `public/api/weather-map-lightning.php` supports `observed_feeds.lightning.local_only`. The setting defaults to `false`, preserving the existing GitHub fallback. When explicitly enabled after cPanel validation, the API reads only the local JSON cache and fails closed if it is missing or invalid.
+- `public/api/weather-map-lightning.php` enforces local-only runtime acquisition. It reads only the locally published JSON cache and fails closed if that cache is missing or invalid. GitHub is not a lightning data source or fallback; GitHub Actions may build/test/package the worker, but does not acquire or publish live weather observations.
 
 The older `refresh_lightning_local.py` worker remains a reference implementation for CI only; it is not part of the cPanel runtime.
 
-### Existing GitHub fallback (retained until cPanel validation)
+### GitHub role
 
-- `.github/workflows/mtg-lightning-connection-check.yml` validates a single real product and preserves a short-lived sample artifact.
-- `.github/workflows/mtg-lightning-publish.yml` remains the current fallback publisher to the dedicated `lightning-data` branch.
-- The GitHub workflow and fallback must not be retired until the local worker has passed actual cPanel acquisition, native decoder execution, source freshness, and API parity checks.
+- GitHub Actions is limited to source, release packaging, syntax checks and test/decoder validation.
+- Live MTG-LI acquisition and publication run through GaugeIQ's local worker; no scheduled GitHub publisher or `lightning-data` branch is used as a runtime feed.
 
 The native decoder has passed strict compilation and reference-output parity, including a real 114-flash BODY sample. The cPanel host itself has not yet been validated. See `docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md` for the full staged migration and cutover sequence.
