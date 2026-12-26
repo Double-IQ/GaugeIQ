@@ -177,7 +177,13 @@ fi
 SELECTED_CADENCE="$(sed -n '1p' "$SEQUENCE_OUTPUT")"
 SELECTED_EPOCHS=()
 SELECTED_IDS=()
-while IFS=
+while read -r epoch product_id; do
+  [[ "$epoch" =~ ^[0-9]+$ && -n "$product_id" ]] || continue
+  SELECTED_EPOCHS+=("$epoch")
+  SELECTED_IDS+=("$product_id")
+done < <(tail -n +2 "$SEQUENCE_OUTPUT")
+[[ "${#SELECTED_IDS[@]}" -eq 4 ]] || fail "Cloud sequence selector returned an incomplete frame set."
+
 NEED_DOWNLOAD_IDS=()
 declare -A CACHED_VALID_BY_EPOCH=()
 for index in "${!SELECTED_IDS[@]}"; do
