@@ -1568,7 +1568,7 @@ protocolOptions.fileReaderConfig = {
                 const initialNextFrame = () => selectedAnimationFrames()[(animationCurrentFrame + 1) % selectedAnimationFrames().length];
                 // Load one frame at a time. In Combined mode that means only
                 // two new raster sources are introduced per step. This limits
-                // cold-cache network/decode bursts while all four animation
+                // cold-cache network/decode bursts while all selected animation
                 // frames are verified before playback begins.
                 const requiredFrames = animationFrames;
                 const isFrameLoaded = frame => isAnimationFrameLoaded(frame);
@@ -1935,18 +1935,18 @@ protocolOptions.fileReaderConfig = {
             // prepared weather observations; no global basemap coverage is loaded.
             installSatelliteBasemap(weatherRegionBounds);
 
-            // Keep the latest single weather layer visible while the six-frame
-            // animation is prepared sequentially. Once every frame is ready,
+            // Keep the latest single weather layer visible while the rolling
+            // animation (up to four frames) is prepared sequentially. Once every frame is ready,
             // prepareAnimation() starts playback automatically. Sequential loading
             // limits cold-cache network/decode bursts on mobile browsers.
             animationToggle.disabled = true;
             prepareAnimation(true);
             // Start the independent lightning overlay without waiting for the
-            // satellite animation's four prepared observation frames.
+            // satellite animation's selected prepared observation frames.
             updateLightningToggle();
         });
 
-        // Check the server's published four-frame satellite animation periodically.
+        // Check the server's published rolling satellite animation periodically.
         // The server prepares new observations in the background; the phone only
         // stages a replacement after all selected published frames are ready.
         let scheduleCheckInProgress = false;
