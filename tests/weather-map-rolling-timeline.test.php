@@ -88,6 +88,7 @@ $assert(str_contains($timelineSource, 'rain-server-timeline.json'), 'The rolling
 $homeSyncSource = file_get_contents(__DIR__ . '/../tools/h60b-home-server/sync-h60b-to-cpanel.sh');
 $assert(is_string($homeSyncSource), 'The home-server synchronization script must be readable.');
 $assert(str_contains($homeSyncSource, '--ftp-pasv --netrc-file'), 'H-SAF retrieval must use passive FTP and a private netrc file.');
+$assert(str_contains($homeSyncSource, 'GAUGEIQ_RAIN_STATUS_URL') && str_contains($homeSyncSource, 'report_sync_exit'), 'Home-sync failures must be reported to the app-visible rain-server log.');
 $assert(str_contains($homeSyncSource, 'required=$((anchor - slot * 3600))'), 'The home server must select exact one-hour cloud slots.');
 $assert(str_contains($homeSyncSource, 'RAIN_FILE_BY_EPOCH[$required]'), 'Only exact H60B/cloud timestamp intersections may be downloaded.');
 $assert(str_contains($homeSyncSource, 'REGION_MIN_LON') && str_contains($homeSyncSource, '"$REGION_MIN_LON" "$REGION_MIN_LAT" "$REGION_MAX_LON" "$REGION_MAX_LAT"'), 'The home server must pass the union of configured map regions to the native decoder.');
