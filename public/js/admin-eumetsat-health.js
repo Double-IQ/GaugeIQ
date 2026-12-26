@@ -57,7 +57,7 @@
         const diagnostics = schedule?.diagnostics || {};
         const latest = diagnostics.latestByLayer || {};
         const now = Date.now();
-        const cloud = renderFeed(latest['msg_fes:clm'], cloudState, cloudTime, now);
+        const cloud = renderFeed(latest['mtg_fci:clm'], cloudState, cloudTime, now);
         const rain = renderFeed(latest['msg_fes:h60b'], rainState, rainTime, now);
         const checkedAt = Date.parse(String(diagnostics.catalogueCheckedAt || ''));
         checked.textContent = Number.isFinite(checkedAt)
@@ -68,7 +68,7 @@
 
         const states = [cloud, rain];
         const ageMinutes = [
-            Date.parse(String(latest['msg_fes:clm'] || '')),
+            Date.parse(String(latest['mtg_fci:clm'] || '')),
             Date.parse(String(latest['msg_fes:h60b'] || ''))
         ].filter(Number.isFinite).map(timestamp => Math.max(0, (now - timestamp) / 60000));
         const worstAge = ageMinutes.length ? Math.max(...ageMinutes) : NaN;
