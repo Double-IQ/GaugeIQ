@@ -59,6 +59,7 @@ CATALOGUE="$WORK/cloud-catalogue.json"
 FTP_LIST="$WORK/h60b-listing.txt"
 echo "Fetching GaugeIQ's current cloud timestamp catalogue."
 curl --silent --show-error --fail --location --connect-timeout 15 --max-time 60 \
+  -H "X-GaugeIQ-Rain-Token: $GAUGEIQ_RAIN_SERVER_TOKEN" \
   "$GAUGEIQ_CLOUD_CATALOGUE_URL" -o "$CATALOGUE"
 [[ "$(jq -r '.sourceMode // empty' "$CATALOGUE")" == "cloud-catalogue" ]] || {
   echo "GaugeIQ did not return a valid cloud-catalogue response." >&2
