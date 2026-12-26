@@ -66,7 +66,7 @@ static void require_enum_byte(int ncid, int varid, const char *name) {
              "inspect NetCDF enum type");
     if (class_id != NC_ENUM || type_size != 1 || (base_type != NC_BYTE && base_type != NC_UBYTE)) {
         char message[256];
-        snprintf(message, sizeof(message), "%s enum representation is unsupported (type=%s size=%zu base=%d class=%d)",
+        snprintf(message, sizeof(message), "%.32s enum representation is unsupported (type=%.32s size=%zu base=%d class=%d)",
                  name, type_name, type_size, (int)base_type, class_id);
         fail(message);
     }
