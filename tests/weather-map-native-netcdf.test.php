@@ -46,6 +46,7 @@ assertNativeSatellite(is_string($wmap) && str_contains($wmap, 'schedule.frames.l
 
 assertNativeSatellite(is_string($homeSync) && str_contains($homeSync, '--ftp-pasv --netrc-file'), 'The home server must use passive H-SAF FTP with a private netrc file.');
 assertNativeSatellite(is_string($decoderSource) && str_contains($decoderSource, 'int has_bounds=argc==8;') && str_contains($decoderSource, 'o.xy.x>=min_lon'), 'The native decoder must clip H60B points to the configured GaugeIQ region bounds.');
+assertNativeSatellite(str_contains($decoderSource, 'if (!metadata_found) return;') && str_contains($decoderSource, 'NetCDF observation-time metadata does not match the filename timestamp'), 'Explicit H60B observation metadata must match the filename, while files without separate observation metadata use the documented filename timestamp.');
 assertNativeSatellite(str_contains($decoderSource, 'verify_observation_metadata(ncid, epoch)') && str_contains($decoderSource, 'time_coverage_start'), 'The native decoder must verify the filename timestamp against NetCDF observation-time metadata.');
 assertNativeSatellite(str_contains($homeSync, 'REGION_MIN_LON') && str_contains($homeSync, 'REGION_MAX_LAT'), 'The home server must derive clipping bounds from the authenticated cloud catalogue.');
 assertNativeSatellite(str_contains($homeSync, 'required=$((anchor - slot * 3600))') && str_contains($homeSync, 'RAIN_FILE_BY_EPOCH[$required]'), 'The home server must select exact H60B/cloud timestamp intersections at one-hour intervals.');
