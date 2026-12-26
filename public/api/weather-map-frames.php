@@ -45,7 +45,9 @@ try {
         $publishedSet = is_string($publishedSetContents) ? json_decode($publishedSetContents, true) : null;
         $publishedFrames = is_array($publishedSet['frames'] ?? null) ? $publishedSet['frames'] : [];
         $publishedCadence = (string)($publishedSet['cadence'] ?? '');
-        $expectedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly', 'approximately-hourly-fallback'], true) ? 4 : 0;
+        $expectedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly', 'approximately-hourly-fallback'], true)
+            ? min(4, max(1, (int)($publishedSet['expectedFrameCount'] ?? count($publishedFrames))))
+            : 0;
         // Cloud-frame publication is authoritative. H60B provenance is optional
         // metadata: a missing or inconsistent rainfall marker must suppress only
         // precipitation, never make the prepared cloud animation disappear.
@@ -56,8 +58,8 @@ try {
             ($publishedSet['bounds'] ?? null) !== $regionBounds ||
             (int)($publishedSet['minZoom'] ?? 0) !== 2 ||
             (int)($publishedSet['maxZoom'] ?? 0) !== 2 ||
-            $expectedCount !== 4 ||
-            count($publishedFrames) !== 4) {
+            $expectedCount < 1 || $expectedCount > 4 ||
+            count($publishedFrames) !== $expectedCount) {
             throw new RuntimeException('No complete prepared EUMETSAT observation set is currently published.');
         }
 
@@ -372,12 +374,14 @@ try {
         $publishedSet = is_string($publishedSetContents) ? json_decode($publishedSetContents, true) : null;
         $publishedFrames = is_array($publishedSet['frames'] ?? null) ? $publishedSet['frames'] : [];
         $publishedCadence = (string)($publishedSet['cadence'] ?? '');
-        $expectedPublishedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly', 'approximately-hourly-fallback'], true) ? 4 : 0;
+        $expectedPublishedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly', 'approximately-hourly-fallback'], true)
+            ? min(4, max(1, (int)($publishedSet['expectedFrameCount'] ?? count($publishedFrames))))
+            : 0;
         if (!is_array($publishedSet) ||
             ($publishedSet['bounds'] ?? null) !== $regionBounds ||
             (int)($publishedSet['minZoom'] ?? 0) !== 2 ||
             (int)($publishedSet['maxZoom'] ?? 0) !== 2 ||
-            $expectedPublishedCount === 0 ||
+            $expectedPublishedCount < 1 || $expectedPublishedCount > 4 ||
             count($publishedFrames) !== $expectedPublishedCount) {
             throw new RuntimeException('No complete prepared EUMETSAT observation set is currently published.');
         }
