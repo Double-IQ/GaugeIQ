@@ -1,0 +1,20 @@
+<?php
+declare(strict_types=1);
+
+$root = dirname(__DIR__);
+$api = file_get_contents($root . '/public/api/weather-map-lightning.php');
+$config = file_get_contents($root . '/config/config.example.php');
+if (!is_string($api) || !is_string($config)) {
+    throw new RuntimeException('Could not read lightning runtime configuration.');
+}
+if (!str_contains($api, '$localOnly = true;')) {
+    throw new RuntimeException('Lightning API must enforce local-only runtime acquisition.');
+}
+if (str_contains($api, 'raw.githubusercontent.com') ||
+    str_contains($api, 'github.com/Double-IQ/GaugeIQ/lightning-data')) {
+    throw new RuntimeException('Lightning API must not contain a GitHub runtime feed fallback.');
+}
+if (!str_contains($config, "'lightning' => ['local_only' => true]")) {
+    throw new RuntimeException('Example configuration must default lightning to local-only.');
+}
+echo "PASS: lightning runtime has no GitHub data fallback.\\n";
