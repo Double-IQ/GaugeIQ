@@ -89,5 +89,7 @@ $assert(str_contains($homeSyncSource, 'RAIN_FILE_BY_EPOCH[$required]'), 'Only ex
 $assert(str_contains($homeSyncSource, 'H60B source: $product'), 'The home server must download only the selected matching source files.');
 $assert(!str_contains($homeSyncSource, 'github.com'), 'The home-server rain path must not depend on GitHub at runtime.');
 $assert(!str_contains($homeSyncSource, 'python'), 'The production home-server path must use the native decoder, not Python.');
+$assert(str_contains($homeSyncSource, 'acquisition_failed=true'), 'A failed selected H60B transfer must preserve the previous published timeline.');
+$assert(str_contains($homeSyncSource, 'if (( paired_count > 0 )); then'), 'Local rain archives may be pruned only after a successful publication containing exact rain matches.');
 
 echo "Rolling exact-match cloud/rain timeline tests passed.\n";
