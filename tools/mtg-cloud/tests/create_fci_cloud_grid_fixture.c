@@ -33,22 +33,22 @@ int main(int argc, char **argv) {
     check(nc_def_dim(ncid, "number_of_columns", GRID, &xdim), "define columns");
 
     check(nc_def_enum(ncid, NC_BYTE, "cloud_mask", &cloud_type), "define cloud enum");
-    add_member(ncid, cloud_type, "Not processed (no or corrupt data)", 0);
-    add_member(ncid, cloud_type, "Cloud free (no cloud, snow or ice)", 1);
-    add_member(ncid, cloud_type, "Cloud contaminated (partial or semitransparent cloud)", 2);
-    add_member(ncid, cloud_type, "Cloud filled (opaque cloud filled)", 3);
-    add_member(ncid, cloud_type, "Dust contaminated", 4);
-    add_member(ncid, cloud_type, "Dust filled (opaque)", 5);
-    add_member(ncid, cloud_type, "Ash contaminated", 6);
-    add_member(ncid, cloud_type, "Ash filled (opaque)", 7);
-    add_member(ncid, cloud_type, "Snow or ice contaminated", 8);
+    add_member(ncid, cloud_type, "not_processed", 0);
+    add_member(ncid, cloud_type, "Cloud_free", 1);
+    add_member(ncid, cloud_type, "Cloud_contaminated", 2);
+    add_member(ncid, cloud_type, "Cloud_filled", 3);
+    add_member(ncid, cloud_type, "Dust_contaminated", 4);
+    add_member(ncid, cloud_type, "Dust_filled", 5);
+    add_member(ncid, cloud_type, "Ash_contaminated", 6);
+    add_member(ncid, cloud_type, "Ash_filled", 7);
+    add_member(ncid, cloud_type, "Snow_ice_contaminated", 8);
     add_member(ncid, cloud_type, "Undefined", 9);
 
     check(nc_def_enum(ncid, NC_BYTE, "quality_overall_processing_type", &quality_type), "define quality enum");
     add_member(ncid, quality_type, "Not processed (no or corrupt data)", 0);
-    add_member(ncid, quality_type, "Good quality (high confidence)", 1);
-    add_member(ncid, quality_type, "Poor quality (low confidence - reclassified after restoral tests)", 2);
-    add_member(ncid, quality_type, "Poor quality (low confidence - sunlight)", 3);
+    add_member(ncid, quality_type, "Good_quality", 1);
+    add_member(ncid, quality_type, "Poor_quality_restoral", 2);
+    add_member(ncid, quality_type, "Poor_quality_sunlight", 3);
 
     int dims[2] = {ydim, xdim};
     check(nc_def_var(ncid, "cloud_state", cloud_type, 2, dims, &cloud_var), "define cloud_state");
