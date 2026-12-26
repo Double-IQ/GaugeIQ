@@ -16,6 +16,10 @@
     const rainState = el('eumetsatRainState');
     const cloudTime = el('eumetsatCloudTime');
     const rainTime = el('eumetsatRainTime');
+    const cloudWorkerState = el('eumetsatCloudWorkerState');
+    const cloudWorkerMessage = el('eumetsatCloudWorkerMessage');
+    const lightningWorkerState = el('eumetsatLightningWorkerState');
+    const lightningWorkerMessage = el('eumetsatLightningWorkerMessage');
 
     const formatAge = minutes => {
         if (!Number.isFinite(minutes) || minutes < 0) return 'Age unavailable';
@@ -53,7 +57,27 @@
         return state;
     };
 
-    const render = schedule => {
+    const renderWorker = (worker, stateElement, messageElement) => {
+        if (!stateElement || !messageElement) return;
+        const status = String(worker?.status || 'idle');
+        const states = {
+            online: ['Operational', 'healthy'],
+            running: ['Refreshing', 'checking'],
+            skipped: ['Already running', 'checking'],
+            failed: ['Refresh failed', 'unavailable'],
+            idle: ['Not run', 'unavailable']
+        };
+        const [label, className] = states[status] || ['Status unknown', 'unavailable'];
+        stateElement.textContent = label;
+        stateElement.className = 'eumetsat-health-feed-state is-' + className;
+        const message = String(worker?.message || 'No worker status has been recorded.');
+        messageElement.textContent = message.slice(0, 220);
+    };
+
+    const render = (schedule, workerStatus) => {
+        const workers = workerStatus?.observed_feeds || {};
+        renderWorker(workers.cloud, cloudWorkerState, cloudWorkerMessage);
+        renderWorker(workers.lightning, lightningWorkerState, lightningWorkerMessage);
         const diagnostics = schedule?.diagnostics || {};
         const latest = diagnostics.latestByLayer || {};
         const now = Date.now();
@@ -104,16 +128,26 @@
         rainState.className = 'eumetsat-health-feed-state is-unavailable';
         rainTime.textContent = 'Latest observation unavailable';
         checked.textContent = 'Catalogue check failed';
+        renderWorker({status: 'failed', message: 'Admin worker status request failed.'}, cloudWorkerState, cloudWorkerMessage);
+        renderWorker({status: 'failed', message: 'Admin worker status request failed.'}, lightningWorkerState, lightningWorkerMessage);
     };
 
     const refresh = async () => {
         try {
-            const response = await fetch('api/weather-map-frames.php?location_id=' + locationId, {
-                cache: 'no-store',
-                credentials: 'same-origin'
-            });
+            const [response, workerResponse] = await Promise.all([
+                fetch('api/weather-map-frames.php?location_id=' + locationId, {
+                    cache: 'no-store',
+                    credentials: 'same-origin'
+                }),
+                fetch('api/admin-eumetsat-prefetch.php', {
+                    cache: 'no-store',
+                    credentials: 'same-origin'
+                })
+            ]);
             if (!response.ok) throw new Error('Catalogue request failed (' + response.status + ').');
-            render(await response.json());
+            const schedule = await response.json();
+            const workerStatus = workerResponse.ok ? await workerResponse.json() : {};
+            render(schedule, workerStatus);
         } catch (error) {
             console.warn('GaugeIQ EUMETSAT service health check failed:', error);
             fail();
