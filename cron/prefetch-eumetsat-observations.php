@@ -769,18 +769,6 @@ foreach ($locations as $locationId) {
                 throw new RuntimeException('EUMETSAT rainfall WMS recolouring failed for ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
             }
         } else {
-                // A missing exact-time H60B grid means rainfall is unavailable
-                // for this frame. Keep the cloud observation and never reuse
-                // an older precipitation tile as a substitute.
-                continue;
-            }
-            if (!is_string($recoloured) || substr($recoloured, 0, 8) !== "\x89PNG\r\n\x1a\n") {
-                $precipitationFailedByTime[$time] = true;
-                unset($nativeRenderedTilesByTime[$time]);
-                printf("H60B precipitation renderer returned an invalid tile for %s; cloud publication continues.\n", $time);
-                continue;
-            }
-        } else {
             $rawPng = is_file($work['raw_path']) ? file_get_contents($work['raw_path']) : false;
             if (!is_string($rawPng) || substr($rawPng, 0, 8) !== "\x89PNG\r\n\x1a\n") {
                 throw new RuntimeException('Staged raw cloud source PNG is missing or invalid for ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
@@ -806,7 +794,7 @@ foreach ($locations as $locationId) {
         clearstatcache(true, $path);
         if ($variable === 'precipitation') {
             file_put_contents($path . '.precip-colour-v2', 'wms-v2:' . (string)$work['rain_observation_time'], LOCK_EX);
-            @unlink($path . '.precip-colour-v2');
+            @unlink($path . '.precip-netcdf-v1');
         } else {
             file_put_contents($path . '.cloud-colour-v14', 'v14', LOCK_EX);
         }
