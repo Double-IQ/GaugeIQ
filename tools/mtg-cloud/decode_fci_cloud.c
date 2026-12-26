@@ -272,10 +272,9 @@ int main(int argc, char **argv) {
         FILE *output = fopen(output_path, "wb");
         if (!output) fail("cannot create cloud mask tile output");
         size_t bytes = (size_t)TILE_SIZE * TILE_SIZE;
-        if (fwrite(mask, 1, bytes, output) != bytes || fclose(output) != 0) {
-            fclose(output);
-            fail("could not write complete cloud mask tile");
-        }
+        size_t written = fwrite(mask, 1, bytes, output);
+        int close_status = fclose(output);
+        if (written != bytes || close_status != 0) fail("could not write complete cloud mask tile");
     }
 
     free(mask);
