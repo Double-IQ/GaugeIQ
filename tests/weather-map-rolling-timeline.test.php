@@ -65,6 +65,7 @@ $assert(str_contains($apiSource, "'frameLimit' => 4"), 'The catalogue must adver
 
 $clientSource = file_get_contents(__DIR__ . '/../public/js/weather-map.js');
 $assert(is_string($clientSource), 'The weather-map client source must be readable.');
+$assert(str_contains($clientSource, 'The rolling observed satellite timeline targets one-hour') && str_contains($clientSource, ': 1;'), 'A single available satellite frame must retain the one-hour target interval.');
 $assert(str_contains($clientSource, 'schedule.frames.length < 1 || schedule.frames.length > 4'), 'The client must accept one to four published frames.');
 $assert(str_contains($clientSource, 'frames.length < 1 || frames.length > 4'), 'The current-frame refresh must accept partial animations.');
 $assert(str_contains($apiSource, '$expectedCount < 1 || $expectedCount > 4'), 'The public API must accept a partial published set.');
