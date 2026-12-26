@@ -134,8 +134,10 @@ if [[ -s "$BOUNDS_STATE" ]] && jq -e --argjson current "$REGION_BOUNDS_JSON" '. 
 fi
 mapfile -t CLOUD_TIMES < <(jq -r '.cloudTimes[]?' "$CATALOGUE")
 (("${#CLOUD_TIMES[@]}" > 0)) || {
-  echo "No eligible cloud observations were returned; leaving the last published timeline unchanged."
-  exit 0
+  SYNC_PHASE="cloud-catalogue"
+  SYNC_LAST_ERROR="No eligible cloud observations were returned; the last published timeline was retained."
+  echo "$SYNC_LAST_ERROR" >&2
+  exit 1
 }
 
 SYNC_PHASE="hsaf-listing"
