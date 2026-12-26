@@ -26,7 +26,7 @@ STATE_DIR="$DATA_ROOT/state"
 DECODER="${GAUGEIQ_H60B_DECODER:-$ROOT/tools/h60b-home-server/bin/decode_h60b}"
 mkdir -p "$DOWNLOAD_DIR" "$NATIVE_DIR" "$STATE_DIR"
 
-for command_name in curl jq date sha256sum gzip; do
+for command_name in curl jq date sha256sum gzip flock; do
   command -v "$command_name" >/dev/null 2>&1 || {
     echo "Required command missing: $command_name" >&2
     exit 1
@@ -48,7 +48,11 @@ fi
 WORK="$(mktemp -d "$STATE_DIR/.sync.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 NETRC="$WORK/hsaf.netrc"
-printf 'machine %s login %s password %s\n' "$HSAF_FTP_HOST" "$HSAF_FTP_USER" "$HSAF_FTP_PASSWORD" > "$NETRC"
+netrc_user="${HSAF_FTP_USER//\\\\/\\\\\\\\}"
+netrc_user="${netrc_user//\"/\\\"}"
+netrc_password="${HSAF_FTP_PASSWORD//\\\\/\\\\\\\\}"
+netrc_password="${netrc_password//\"/\\\"}"
+printf 'machine %s login "%s" password "%s"\n' "$HSAF_FTP_HOST" "$netrc_user" "$netrc_password" > "$NETRC"
 chmod 0600 "$NETRC"
 
 CATALOGUE="$WORK/cloud-catalogue.json"
