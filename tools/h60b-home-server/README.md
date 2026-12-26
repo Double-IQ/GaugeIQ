@@ -72,8 +72,8 @@ The sync does the following:
 2. Lists the registered H-SAF H60B directory in passive FTP mode.
 3. Intersects the two catalogues by exact UTC timestamp before downloading.
 4. Selects the best available sequence of up to four cloud frames at exactly
-   one-hour intervals. The anchor can shift by 15 or 30 minutes as new exact
-   matches become available.
+   one-hour intervals. The anchor can shift in the available 15-minute increments
+   (for example, by 15 or 30 minutes) as new exact matches become available.
 5. Downloads only the H60B NetCDF files needed by the selected sequence.
 6. Decodes each source locally with the native C decoder and uploads the
    validated native archive to cPanel over outbound HTTPS.
