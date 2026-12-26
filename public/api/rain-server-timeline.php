@@ -4,9 +4,11 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
+require_once __DIR__ . '/../../app/RainServerLogger.php';
 
 function rainServerTimelineFail(int $status, string $message): never
 {
+    RainServerLogger::log('timeline-publish-failed', ['httpStatus' => $status, 'message' => $message]);
     http_response_code($status);
     echo json_encode(['ok' => false, 'error' => $message], JSON_UNESCAPED_SLASHES);
     exit;
@@ -43,6 +45,18 @@ try {
     }
     if ((int)($payload['intervalSeconds'] ?? 0) !== 3600) {
         rainServerTimelineFail(422, 'The rolling timeline must target one-hour intervals.');
+    }
+    $clipBounds = $payload['clipBounds'] ?? null;
+    if (!is_array($clipBounds) || count($clipBounds) !== 4 ||
+        !array_is_list($clipBounds) ||
+        array_filter($clipBounds, static fn(mixed $value): bool => !is_numeric($value) || !is_finite((float)$value)) !== []) {
+        rainServerTimelineFail(422, 'The timeline must include four finite geographic clip bounds.');
+    }
+    $clipBounds = array_map('floatval', $clipBounds);
+    if ($clipBounds[0] < -180 || $clipBounds[2] > 180 ||
+        $clipBounds[1] < -90 || $clipBounds[3] > 90 ||
+        $clipBounds[0] >= $clipBounds[2] || $clipBounds[1] >= $clipBounds[3]) {
+        rainServerTimelineFail(422, 'The timeline geographic clip bounds are invalid.');
     }
 
     require_once __DIR__ . '/../../app/H60BNativeGridArchive.php';
@@ -94,6 +108,7 @@ try {
     $manifest = [
         'source' => 'GaugeIQ home rain server',
         'intervalSeconds' => 3600,
+        'clipBounds' => $clipBounds,
         'frames' => $publishedFrames,
         'publishedAt' => gmdate('Y-m-d\\TH:i:s\\Z'),
     ];
@@ -106,14 +121,21 @@ try {
         rainServerTimelineFail(500, 'Could not atomically publish the rolling rain/cloud timeline.');
     }
 
+    $pairedFrameCount = count(array_filter(
+        $publishedFrames,
+        static fn(array $frame): bool => $frame['precipitationAvailable']
+    ));
+    RainServerLogger::log('timeline-published', [
+        'frameCount' => count($publishedFrames),
+        'pairedFrameCount' => $pairedFrameCount,
+        'times' => array_column($publishedFrames, 'time'),
+        'clipBounds' => $clipBounds,
+    ]);
     echo json_encode([
         'ok' => true,
         'status' => 'published',
         'frameCount' => count($publishedFrames),
-        'pairedFrameCount' => count(array_filter(
-            $publishedFrames,
-            static fn(array $frame): bool => $frame['precipitationAvailable']
-        )),
+        'pairedFrameCount' => $pairedFrameCount,
         'frames' => $publishedFrames,
         'publishedAt' => $manifest['publishedAt'],
     ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
