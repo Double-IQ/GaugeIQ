@@ -424,6 +424,7 @@ try {
     );
     $availableTimes = array_map('intval', array_keys($allRgbMatches));
     sort($availableTimes, SORT_NUMERIC);
+    $cloudTimestampSet = array_fill_keys($availableTimes, true);
     if ($availableTimes === []) {
         throw new RuntimeException('No Natural Colour RGB observations match the MTG-FCI cloud products within ten minutes.');
     }
