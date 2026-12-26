@@ -11,7 +11,7 @@ $apiRequired = [
     '$findCadenceSequence = static function (array $timestampSet, int $cadenceSeconds): ?array {',
     '$candidateSequence = $findCadenceSequence($cloudTimestampSet, $cadenceCandidate);',
     '$selectedCadenceSeconds = 3600;',
-    '$selectedCadenceSeconds = 1800;',
+    '$selectedCadenceSeconds = $cadenceCandidate;',
     "\$selectedCadenceLabel = 'approximately-30-minute';",
 ];
 foreach ($apiRequired as $fragment) {
