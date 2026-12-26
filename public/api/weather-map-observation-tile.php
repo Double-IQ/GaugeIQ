@@ -58,30 +58,34 @@ try {
     $regionDirectory = $cacheRoot . '/' . $regionHash;
     $directory = $regionDirectory . '/' . $date->format('YmdHi') . '/' . $variable . '/' . $z . '/' . $x;
 
-    // Rainfall PNGs are accepted only when their frame marker proves they
-    // were rendered from the exact native NetCDF observation. This also blocks
-    // legacy WMS-colour tiles when an older client still requests them.
+    $rainObservationTime = null;
     if ($variable === 'precipitation') {
         $preparedDirectory = $cacheRoot . '/prepared';
         $markerPath = $preparedDirectory . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
         $markerContents = is_file($markerPath) ? file_get_contents($markerPath) : false;
         $marker = is_string($markerContents) ? json_decode($markerContents, true) : null;
-        $nativeAvailable = is_array($marker) && (bool)($marker['precipitationAvailable'] ?? false);
-        $nativeHash = is_array($marker) ? (string)($marker['nativeGridSha256'] ?? '') : '';
-        $nativeSource = is_array($marker) ? ($marker['precipitationSource'] ?? null) : null;
-        $nativeTileProvenanceValid = $nativeAvailable
-            ? $nativeSource === 'H60B native NetCDF' &&
-                ($marker['precipitationObservationTime'] ?? null) === $time &&
-                (int)($marker['precipitationAgeMinutes'] ?? -1) === 0 &&
-                preg_match('/^[a-f0-9]{64}$/', $nativeHash) === 1
-            : $nativeSource === null && $nativeHash === '';
+        $candidateRainTime = is_array($marker) ? (string)($marker['precipitationObservationTime'] ?? '') : '';
+        $candidateRainDate = $candidateRainTime !== ''
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $candidateRainTime, new DateTimeZone('UTC'))
+            : false;
+        $rainOffsetSeconds = $candidateRainDate instanceof DateTimeImmutable
+            ? abs($date->getTimestamp() - $candidateRainDate->getTimestamp())
+            : PHP_INT_MAX;
+        $rainAgeMinutes = $candidateRainDate instanceof DateTimeImmutable
+            ? (int)floor($rainOffsetSeconds / 60)
+            : -1;
         if (!is_array($marker) ||
             ($marker['time'] ?? '') !== $time ||
-            ($marker['rainfallSource'] ?? '') !== 'H60B native NetCDF' ||
-            (float)($marker['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
-            !$nativeTileProvenanceValid) {
-            observationTileFail(503, 'Native NetCDF rainfall tile is not prepared for this observation frame.');
+            ($marker['rainfallSource'] ?? '') !== 'EUMETSAT WMS satellite imagery' ||
+            ($marker['precipitationSource'] ?? null) !== 'EUMETSAT WMS satellite imagery' ||
+            !(bool)($marker['precipitationAvailable'] ?? false) ||
+            !$candidateRainDate instanceof DateTimeImmutable ||
+            $candidateRainDate->format('Y-m-d\\TH:i:s\\Z') !== $candidateRainTime ||
+            $rainOffsetSeconds > 3600 ||
+            (int)($marker['precipitationAgeMinutes'] ?? -1) !== $rainAgeMinutes) {
+            observationTileFail(503, 'Satellite-image rainfall tile is not prepared for this cloud frame.');
         }
+        $rainObservationTime = $candidateRainTime;
     }
 
     // Legacy animation URLs carry the published generation. Resolve their
@@ -115,6 +119,17 @@ try {
         observationTileFail(503, 'Observed tile has not been prepared by the server yet.');
     }
     $path = $directory . '/' . $y . '.png';
+    if ($variable === 'precipitation') {
+        $rainTileMarker = $path . '.precip-colour-v2';
+        $rainTileMarkerValue = is_file($rainTileMarker) ? trim((string)@file_get_contents($rainTileMarker)) : '';
+        $rainTileSize = is_file($path) ? @getimagesize($path) : false;
+        if ($rainTileMarkerValue !== 'wms-v2:' . $rainObservationTime ||
+            !is_array($rainTileSize) ||
+            (int)$rainTileSize[0] !== 1024 ||
+            (int)$rainTileSize[1] !== 1024) {
+            observationTileFail(503, 'Prepared satellite-image rainfall tile failed provenance or dimension validation.');
+        }
+    }
     // Validate the current server file before evaluating conditional requests.
     // The frame timestamp and XYZ address can stay identical after Flush All,
     // even though the PNG has been rebuilt with different processing. An ETag
