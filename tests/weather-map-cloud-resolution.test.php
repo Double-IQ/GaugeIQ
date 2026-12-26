@@ -43,7 +43,7 @@ $assert(
     'Publication verification must validate both cloud and rainfall imagery at 1024px.'
 );
 $assert(
-    str_contains($source, "\$cloudColourMarker = \$path . '.cloud-colour-v15';") &&
+    str_contains($source, "\$cloudColourMarker = \$path . '.cloud-colour-v16';") &&
     str_contains($source, "\$cloudColourMarkerValue = 'fci-netcdf-v1:'") &&
     str_contains($source, '$cloudStyleVersion = $cloudSatelliteComplete ? 16 : 0;') &&
     str_contains($source, "'cloudStyleVersion' => \$cloudStyleVersion"),
