@@ -58,6 +58,7 @@ $assert(substr_count($apiSource, "&& !\$catalogueRequest") === 2, 'Catalogue req
 $assert(str_contains($apiSource, "'sourceMode' => 'cloud-catalogue'"), 'The catalogue response must identify its source mode.');
 $assert(str_contains($apiSource, 'HTTP_X_GAUGEIQ_RAIN_TOKEN') && str_contains($apiSource, 'hash_equals'), 'The home-server cloud catalogue must require shared-token authentication.');
 $assert(str_contains($apiSource, "'cloudTimes' => \$catalogueTimes"), 'The catalogue response must expose eligible cloud timestamps.');
+$assert(str_contains($apiSource, "'regions' => \$catalogueRegions"), 'The catalogue must expose all configured GaugeIQ regions for clipping.');
 $assert(str_contains($apiSource, "'intervalTargetSeconds' => 3600"), 'The catalogue must advertise the one-hour target interval.');
 
 
@@ -87,6 +88,7 @@ $assert(is_string($homeSyncSource), 'The home-server synchronization script must
 $assert(str_contains($homeSyncSource, '--ftp-pasv --netrc-file'), 'H-SAF retrieval must use passive FTP and a private netrc file.');
 $assert(str_contains($homeSyncSource, 'required=$((anchor - slot * 3600))'), 'The home server must select exact one-hour cloud slots.');
 $assert(str_contains($homeSyncSource, 'RAIN_FILE_BY_EPOCH[$required]'), 'Only exact H60B/cloud timestamp intersections may be downloaded.');
+$assert(str_contains($homeSyncSource, 'REGION_MIN_LON') && str_contains($homeSyncSource, '"$REGION_MIN_LON" "$REGION_MIN_LAT" "$REGION_MAX_LON" "$REGION_MAX_LAT"'), 'The home server must pass the union of configured map regions to the native decoder.');
 $assert(str_contains($homeSyncSource, 'H60B source: $product'), 'The home server must download only the selected matching source files.');
 $assert(!str_contains($homeSyncSource, 'github.com'), 'The home-server rain path must not depend on GitHub at runtime.');
 $assert(!str_contains($homeSyncSource, 'python'), 'The production home-server path must use the native decoder, not Python.');
