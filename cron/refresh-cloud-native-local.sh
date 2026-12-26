@@ -120,7 +120,7 @@ write_status "running" "Acquiring and validating MTG-FCI CLM NetCDF products."
 
 WORK="$(mktemp -d "$ROOT/storage/.cloud-refresh.XXXXXX")"
 TILE_LIST="$WORK/validate-tile-list.txt"
-printf '2 2 2\\n' > "$TILE_LIST"
+printf '2 2 2\n' > "$TILE_LIST"
 PYINSTALLER_TMP="$WORK/pyinstaller-tmp"
 mkdir -m 700 "$PYINSTALLER_TMP"
 export TMPDIR="$PYINSTALLER_TMP" TEMP="$PYINSTALLER_TMP" TMP="$PYINSTALLER_TMP"
@@ -247,7 +247,7 @@ for index in "${!SELECTED_IDS[@]}"; do
     READY_FINAL_PATHS+=("$final_path")
     READY_STAGED_PATHS+=("$staged_path")
   fi
-  printf '%s\\t%s\\t%s\\t%s\\t%s\\n' "$frame_iso" "$product_id" "$final_path" "$start_iso" "$end_iso" >> "$MANIFEST_INPUT"
+  printf '%s\t%s\t%s\t%s\t%s\n' "$frame_iso" "$product_id" "$final_path" "$start_iso" "$end_iso" >> "$MANIFEST_INPUT"
 done
 
 STEP="staged_product_publication"
