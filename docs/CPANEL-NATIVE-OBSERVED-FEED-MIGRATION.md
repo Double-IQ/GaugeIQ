@@ -51,7 +51,7 @@ Still required:
 - `tools/mtg-cloud/decode_fci_cloud.c` reads the NetCDF cloud-state and quality grids and geostationary projection, maps requested Web Mercator tiles to source pixels, and emits a 1024×1024 byte mask. Only supported good-quality cloud classes are accepted.
 - `app/EumetsatCloudTileRenderer.php` converts the mask to the cloud source PNG. The existing local satellite RGB/recolouring pipeline remains in use.
 - `cron/prefetch-eumetsat-observations.php` starts cloud and lightning workers concurrently through separate locks and isolated EUMDAC state directories. Rainfall WMS imagery is optional and cannot choose or suppress cloud frames.
-- CI has validated a real downloaded MTG-FCI CLM product and the synthetic native decoder fixture. The cPanel glibc 2.28 package build and full final-head CI must still pass before release.
+- CI validated a real downloaded MTG-FCI CLM product and the synthetic native decoder fixture. On PR head `8c5dba111ba7fb1e3666572011f449901a0f5c46`, the cPanel glibc 2.28 package build and all reported CI checks passed. Any subsequent code change must pass CI again.
 - Production deployment, live cPanel worker execution, full rainfall WMS tile verification and Spectral-IQ map verification remain outstanding.
 
 Do not use the legacy MSG/SEVIRI WMS cloud mask (`msg_fes:clm`) as a substitute for the MTG-FCI NetCDF source.
@@ -73,7 +73,7 @@ The native MTG-FCI cloud worker is now implemented in `cron/refresh-cloud-native
 
 Remaining work:
 - Deploy the vendored cPanel glibc 2.28 native runtime to the target cPanel installation and run the runtime diagnostic there.
-- Run all PHP, shell, native decoder, catalogue publisher, feed independence and newline-escaping tests on the final PR head.
+- Re-run all PHP, shell, native decoder, catalogue publisher, feed independence and newline-escaping tests if the PR head changes; these checks passed on `8c5dba111ba7fb1e3666572011f449901a0f5c46`.
 - Verify the actual EUMETSAT WMS rainfall tile palette, dimensions and transparency against a real observation.
 - Confirm rainfall WMS failures do not prevent cloud publication and that last-good rainfall/cloud frames survive failed refreshes.
 - Verify the animation and overlays using Spectral-IQ before merge/deployment.
