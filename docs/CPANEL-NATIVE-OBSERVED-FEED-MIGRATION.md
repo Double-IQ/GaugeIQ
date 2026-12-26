@@ -42,30 +42,19 @@ Still required:
 - Verify the live API and map overlay against real local payloads.
 - Update all lightning health/status surfaces to show the local worker's freshness and last result.
 
-### Cloud — NetCDF migration not yet implemented
+### Cloud — direct MTG-FCI NetCDF implementation in draft
 
-Target product contract (confirmed against the published MTG-FCI CLM product documentation and a 2026 study using this collection):
-- Collection: `EO:EUM:DAT:0678`; Data Tailor product identifier: `FCIL2CLM`.
-- NetCDF4 product variables include `cloud_state`, `quality_illumination`, `quality_MTG_parameters`, `quality_nwp_parameters` and `quality_overall_processing`.
-- The full-disk grid is 5568×5568 at approximately 2 km sampling and a 10-minute repeat cycle.
-- `cloud_state` is a NetCDF enum (base NC_BYTE): 0 not processed, 1 cloud-free, 2 cloud-contaminated, 3 cloud-filled/opaque, 4–5 dust, 6–7 ash, 8 snow/ice and 9 undefined. Only states 1–3 are cloud-mask candidates; dust/ash/snow/ice/undefined must not be painted as cloud.
-- `quality_overall_processing` is also an enum: 0 not processed, 1 good quality/high confidence, 2 low confidence after restoral tests, 3 low confidence due to sunlight. The native decoder currently accepts only quality value 1.
-- The 5568×5568 x/y axes are stored as NC_SHORT index values with `scale_factor`/`add_offset` scan-angle metadata. The grid mapping variable is `mtg_geos_projection` with geostationary height, ellipsoid and sweep-axis attributes; do not assume WKT or per-pixel latitude/longitude arrays.
+- Collection: `EO:EUM:DAT:0678`; product identifier: `FCIL2CLM`.
+- The authenticated EUMDAC product-validation workflow has downloaded and inspected a real 5568×5568 MTG-FCI CLM NetCDF product. The native inspector confirms the cloud-state and quality variables and the geostationary projection metadata.
+- `cron/refresh-cloud-native-local.sh` is the host-side worker. It uses the private `EUMDAC_USER`/`EUMDAC_PW` credentials, the standalone EUMDAC client, a cloud-specific client state directory and an independent worker lock/status file.
+- The worker selects four complete cloud products at approximately hourly cadence, with a 30-minute fallback, validates each through the native decoder and publishes the cloud catalogue atomically. A failed refresh retains the last published catalogue.
+- `tools/mtg-cloud/decode_fci_cloud.c` reads the NetCDF cloud-state and quality grids and geostationary projection, maps requested Web Mercator tiles to source pixels, and emits a 1024×1024 byte mask. Only supported good-quality cloud classes are accepted.
+- `app/EumetsatCloudTileRenderer.php` converts the mask to the cloud source PNG. The existing local satellite RGB/recolouring pipeline remains in use.
+- `cron/prefetch-eumetsat-observations.php` starts cloud and lightning workers concurrently through separate locks and isolated EUMDAC state directories. Rainfall WMS imagery is optional and cannot choose or suppress cloud frames.
+- CI has validated a real downloaded MTG-FCI CLM product and the synthetic native decoder fixture. The cPanel glibc 2.28 package build and full final-head CI must still pass before release.
+- Production deployment, live cPanel worker execution, full rainfall WMS tile verification and Spectral-IQ map verification remain outstanding.
 
-A native C metadata inspector is in `tools/mtg-cloud/inspect_fci_clm.c`; a native geostationary tile decoder is in `tools/mtg-cloud/decode_fci_cloud.c`. The CI-only workflow `.github/workflows/mtg-fci-cloud-product-validation.yml` compiles them, checks synthetic NetCDF4 fixtures and conditionally downloads/inspects/decodes a real collection product when repository EUMDAC credentials are configured. These are build/test steps only; they are not a production worker or runtime dependency.
-
-Before production decoder implementation:
-1. Confirm authenticated EUMDAC search and download for the registered account.
-2. Inspect one real downloaded NetCDF file to confirm exact variable/group paths, dimension order, coordinate units and direction, projection WKT/attributes, fill values and quality-flag encoding.
-3. Verify the product footprint covers the configured GaugeIQ regions, including East London.
-4. Implement the packaged native decoder to produce the existing 1024px cloud-mask source tiles from the native grid, then use the existing local cloud/RGB recolouring path.
-5. Publish cloud product metadata and tiles atomically to a cloud-specific cache, preserving the previous published set on any failure.
-6. Add synthetic fixture tests and real-product parity tests before wiring the cloud worker into the scheduled prefetch job.
-
-The EUMETSAT Data Store guide documents EUMDAC CLI product customisation through the `download --tailor` option. A published study using this exact collection/product reports the required variables and cloud class meanings. The Destination Earth MTG-FCI reader documentation confirms the CLM 5568×5568, 2 km grid and projection-aware georeferencing.
-
-Do not treat the existing MSG/SEVIRI WMS cloud mask (`msg_fes:clm`) as the new MTG-FCI NetCDF feed. It may remain only as the current display source until the new feed is validated and cut over.
-
+Do not use the legacy MSG/SEVIRI WMS cloud mask (`msg_fes:clm`) as a substitute for the MTG-FCI NetCDF source.
 ### Rain — restore the historical satellite image-tile path
 
 The target is the pre-native-NetCDF tile implementation from historical revision `4ea4672653ed2018d79a3614c9073103c13a1642`, not the H60B NetCDF architecture introduced later.
