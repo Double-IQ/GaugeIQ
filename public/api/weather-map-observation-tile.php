@@ -56,10 +56,12 @@ try {
     $layer = $variable === 'precipitation' ? 'msg_fes:h60b' : 'msg_fes:clm';
     $cacheRoot = rtrim($cacheBase, '/') . '/eumetsat';
     $regionDirectory = $cacheRoot . '/' . $regionHash;
-    $directory = $regionDirectory . '/' . $date->format('YmdHi') . '/' . $variable . '/' . $z . '/' . $x;
+    $frameCacheDirectory = $regionDirectory . '/' . $date->format('YmdHi');
+    $directory = $frameCacheDirectory . '/' . $variable . '/' . $z . '/' . $x;
+    $generation = trim((string)($_GET['v'] ?? ''));
 
     $rainObservationTime = null;
-    if ($variable === 'precipitation') {
+    if ($variable === 'precipitation' && preg_match('/^[a-f0-9]{24}$/', $generation) !== 1) {
         $preparedDirectory = $cacheRoot . '/prepared';
         $markerPath = $preparedDirectory . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
         $markerContents = is_file($markerPath) ? file_get_contents($markerPath) : false;
@@ -89,9 +91,8 @@ try {
     }
 
     // Legacy animation URLs carry the published generation. Resolve their
-    // timestamp through that immutable generation manifest so old clients can
-    // finish loading the previous complete animation during publication.
-    $generation = trim((string)($_GET['v'] ?? ''));
+    // timestamp and rainfall observation through that immutable generation
+    // manifest so old clients can finish loading the previous complete set.
     if (preg_match('/^[a-f0-9]{24}$/', $generation) === 1) {
         $manifestPath = $cacheRoot . '/prepared/animation-' . $regionHash . '-' . $generation . '.json';
         $manifest = is_file($manifestPath)
@@ -110,7 +111,40 @@ try {
             preg_match('~^animations/' . preg_quote($generation, '~') . '/frame-[0-6]$~', $cachePath) !== 1) {
             observationTileFail(503, 'The requested animation frame is not part of a published generation.');
         }
-        $directory = $regionDirectory . '/' . $cachePath . '/' . $variable . '/' . $z . '/' . $x;
+        $frameCacheDirectory = $regionDirectory . '/' . $cachePath;
+        if ($variable === 'precipitation') {
+            $rainObservationTime = (string)($matchedFrame['precipitationObservationTime'] ?? '');
+            $candidateRainDate = $rainObservationTime !== ''
+                ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $rainObservationTime, new DateTimeZone('UTC'))
+                : false;
+            $rainOffsetSeconds = $candidateRainDate instanceof DateTimeImmutable
+                ? abs($date->getTimestamp() - $candidateRainDate->getTimestamp())
+                : PHP_INT_MAX;
+            $rainAgeMinutes = $candidateRainDate instanceof DateTimeImmutable
+                ? (int)floor($rainOffsetSeconds / 60)
+                : -1;
+            if (($matchedFrame['rainfallSource'] ?? '') !== 'EUMETSAT WMS satellite imagery' ||
+                ($matchedFrame['precipitationSource'] ?? null) !== 'EUMETSAT WMS satellite imagery' ||
+                !(bool)($matchedFrame['precipitationAvailable'] ?? false) ||
+                !($candidateRainDate instanceof DateTimeImmutable) ||
+                $candidateRainDate->format('Y-m-d\\TH:i:s\\Z') !== $rainObservationTime ||
+                $rainOffsetSeconds > 3600 ||
+                (int)($matchedFrame['precipitationAgeMinutes'] ?? -1) !== $rainAgeMinutes) {
+                observationTileFail(503, 'Satellite-image rainfall tile is not prepared for this published animation frame.');
+            }
+        }
+    }
+
+    if ($variable === 'precipitation') {
+        $rainDateForPath = $rainObservationTime !== ''
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $rainObservationTime, new DateTimeZone('UTC'))
+            : false;
+        if (!$rainDateForPath instanceof DateTimeImmutable) {
+            observationTileFail(503, 'Satellite-image rainfall observation timestamp is invalid.');
+        }
+        $directory = $frameCacheDirectory . '/precipitation/' . $rainDateForPath->format('YmdHi') . '/' . $z . '/' . $x;
+    } else {
+        $directory = $frameCacheDirectory . '/cloud_cover/' . $z . '/' . $x;
     }
 
     // This endpoint is strictly read-only: only the hourly server prefetcher
