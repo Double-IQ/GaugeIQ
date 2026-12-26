@@ -48,8 +48,10 @@ if (str_contains($cronSource, 'foreach ([3600, 1800] as $rainCadenceSeconds)') |
     str_contains($cronSource, '$nativeCandidatesByEpoch')) {
     throw new RuntimeException('Rainfall observations must not be paired by cadence substitution.');
 }
-if (!str_contains($source, '$previousRequestedEpoch - $requestedEpoch !== 3600')) {
-    throw new RuntimeException('Manual cloud timeline requests must retain exact one-hour interval validation.');
+if (str_contains($source, "selected_times") ||
+    str_contains($source, '$previousRequestedEpoch') ||
+    str_contains($source, 'rain-server-timeline')) {
+    throw new RuntimeException('Cloud frame selection must be automatic and independent of the retired rain-server timeline.');
 }
 if (!str_contains($cronSource, "refresh-lightning-native-local.sh")) {
     throw new RuntimeException('The existing independent lightning refresh must remain wired.');
