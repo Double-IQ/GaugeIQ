@@ -57,43 +57,8 @@ try {
 }
 putenv('GAUGEIQ_WEATHER_MAP_CACHE');
 
-// Cloud and rainfall schedules are independent; rainfall matches are supplied per frame by the frames API.
+// Cloud-frame publication is independent of the optional rainfall overlay.
 
-// Resolve the current cloud animation schedule after the independent cloud worker has published its catalogue.
-$workerSchedule = (static function (): array {
-    $previousGet = $_GET ?? [];
-    $_GET = ['location_id' => 1];
-    ob_start();
-    try {
-        require __DIR__ . '/../public/api/weather-map-frames.php';
-        $response = (string)ob_get_contents();
-    } finally {
-        ob_end_clean();
-        $_GET = $previousGet;
-    }
-    $schedule = json_decode($response, true);
-    $frames = is_array($schedule['frames'] ?? null) ? $schedule['frames'] : [];
-    $times = [];
-    foreach ($frames as $frame) {
-        $time = is_array($frame) ? (string)($frame['time'] ?? '') : '';
-        if (preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$/D', $time) === 1) $times[] = $time;
-    }
-    $times = array_values(array_unique($times));
-    if (count($times) !== 4) return ['times' => [], 'cadence' => ''];
-    $epochs = array_map(static fn(string $time): int => (new DateTimeImmutable($time))->getTimestamp(), $times);
-    $intervalSeconds = abs($epochs[0] - $epochs[1]);
-    if (!in_array($intervalSeconds, [1800, 3600], true)) return ['times' => [], 'cadence' => ''];
-    for ($i = 1; $i < 4; $i++) {
-        if (abs($epochs[$i - 1] - $epochs[$i]) !== $intervalSeconds) {
-            return ['times' => [], 'cadence' => ''];
-        }
-    }
-    return [
-        'times' => $times,
-        'cadence' => $intervalSeconds === 1800 ? 'approximately-30-minute' : 'approximately-hourly',
-    ];
-})();
-// Cloud-frame publication is independent of the optional legacy rain timeline.
 $statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
 $statusDir = dirname($statusPath);
 if (!is_dir($statusDir)) @mkdir($statusDir, 0750, true);
