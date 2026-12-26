@@ -1,6 +1,7 @@
 #include <netcdf.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 
 static void check(int status, const char *operation) {
     if (status != NC_NOERR) {
@@ -49,21 +50,21 @@ int main(int argc, char **argv) {
     check(nc_def_var(ncid, "spatial_ref", NC_INT, 0, NULL, &projection_var), "define spatial_ref");
 
     check(nc_put_att_text(ncid, cloud_var, "long_name", 10, "Cloud Mask"), "cloud long_name");
-    check(nc_put_att_text(ncid, cloud_var, "grid_mapping", 10, "spatial_ref"), "cloud grid_mapping");
-    check(nc_put_att_text(ncid, cloud_var, "flag_meanings", 77,
+    check(nc_put_att_text(ncid, cloud_var, "grid_mapping", strlen("spatial_ref"), "spatial_ref"), "cloud grid_mapping");
+    check(nc_put_att_text(ncid, cloud_var, "flag_meanings", strlen("cloud_free cloud_contaminated cloud_opaque dust ash snow_ice undefined invalid reserved"),
         "cloud_free cloud_contaminated cloud_opaque dust ash snow_ice undefined invalid reserved"), "cloud flag_meanings");
-    check(nc_put_att_text(ncid, quality_var, "long_name", 25, "Overall processing quality"), "quality long_name");
+    check(nc_put_att_text(ncid, quality_var, "long_name", strlen("Overall processing quality"), "Overall processing quality"), "quality long_name");
     check(nc_put_att_text(ncid, x_var, "standard_name", 23, "projection_x_coordinate"), "x standard_name");
     check(nc_put_att_text(ncid, x_var, "units", 1, "m"), "x units");
     check(nc_put_att_text(ncid, y_var, "standard_name", 23, "projection_y_coordinate"), "y standard_name");
     check(nc_put_att_text(ncid, y_var, "units", 1, "m"), "y units");
-    check(nc_put_att_text(ncid, projection_var, "grid_mapping_name", 12, "geostationary"), "projection name");
+    check(nc_put_att_text(ncid, projection_var, "grid_mapping_name", strlen("geostationary"), "geostationary"), "projection name");
     check(nc_put_att_double(ncid, projection_var, "longitude_of_projection_origin", NC_DOUBLE, 1, (double[]){0.0}), "projection longitude");
     check(nc_put_att_double(ncid, projection_var, "perspective_point_height", NC_DOUBLE, 1, (double[]){35786400.0}), "projection height");
     check(nc_put_att_double(ncid, projection_var, "semi_major_axis", NC_DOUBLE, 1, (double[]){6378137.0}), "projection major axis");
     check(nc_put_att_double(ncid, projection_var, "semi_minor_axis", NC_DOUBLE, 1, (double[]){6356752.31414}), "projection minor axis");
     check(nc_put_att_text(ncid, projection_var, "sweep_angle_axis", 1, "y"), "projection sweep");
-    check(nc_put_att_text(ncid, projection_var, "crs_wkt", 29, "PROJCRS[\"MTG FCI geostationary\"]"), "projection WKT");
+    check(nc_put_att_text(ncid, projection_var, "crs_wkt", strlen("PROJCRS[\"MTG FCI geostationary\"]"), "PROJCRS[\"MTG FCI geostationary\"]"), "projection WKT");
     check(nc_put_att_text(ncid, NC_GLOBAL, "Conventions", 6, "CF-1.8"), "global conventions");
 
     check(nc_enddef(ncid), "end define mode");
