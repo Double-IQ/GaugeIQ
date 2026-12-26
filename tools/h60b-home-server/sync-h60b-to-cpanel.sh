@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ENV_FILE="${GAUGEIQ_RAIN_SERVER_ENV:-$ROOT/tools/h60b-home-server/.env}"
+[[ -r "$ENV_FILE" ]] || { echo "Missing private config: $ENV_FILE" >&2; exit 1; }
+set -a
+# shellcheck disable=SC1090
+source "$ENV_FILE"
+set +a
+
+: "${HSAF_FTP_USER:?HSAF_FTP_USER is required}"
+: "${HSAF_FTP_PASSWORD:?HSAF_FTP_PASSWORD is required}"
+: "${GAUGEIQ_CLOUD_CATALOGUE_URL:?GAUGEIQ_CLOUD_CATALOGUE_URL is required}"
+: "${GAUGEIQ_RAIN_INGEST_URL:?GAUGEIQ_RAIN_INGEST_URL is required}"
+: "${GAUGEIQ_RAIN_TIMELINE_URL:?GAUGEIQ_RAIN_TIMELINE_URL is required}"
+: "${GAUGEIQ_RAIN_SERVER_TOKEN:?GAUGEIQ_RAIN_SERVER_TOKEN is required}"
+
+HSAF_FTP_HOST="${HSAF_FTP_HOST:-ftphsaf.meteoam.it}"
+HSAF_FTP_REMOTE_DIR="${HSAF_FTP_REMOTE_DIR:-/h60/h60_cur_mon_data}"
+DATA_ROOT="${GAUGEIQ_RAIN_DATA_DIR:-$ROOT/storage/h60b-home-server}"
+DOWNLOAD_DIR="$DATA_ROOT/downloads"
+NATIVE_DIR="$DATA_ROOT/native"
+STATE_DIR="$DATA_ROOT/state"
+DECODER="${GAUGEIQ_H60B_DECODER:-$ROOT/tools/h60b-home-server/bin/decode_h60b}"
+mkdir -p "$DOWNLOAD_DIR" "$NATIVE_DIR" "$STATE_DIR"
+
+for command_name in curl jq date sha256sum gzip; do
+  command -v "$command_name" >/dev/null 2>&1 || {
+    echo "Required command missing: $command_name" >&2
+    exit 1
+  }
+done
+[[ -x "$DECODER" ]] || {
+  echo "Native decoder is missing or not executable: $DECODER" >&2
+  echo "Build it with: bash tools/h60b-home-server/build-native-decoder.sh" >&2
+  exit 1
+}
+
+LOCK_FILE="$STATE_DIR/sync.lock"
+exec 9>"$LOCK_FILE"
+if ! flock -n 9; then
+  echo "Rain sync skipped: another run is active."
+  exit 0
+fi
+
+WORK="$(mktemp -d "$STATE_DIR/.sync.XXXXXX")"
+trap 'rm -rf "$WORK"' EXIT
+NETRC="$WORK/hsaf.netrc"
+printf 'machine %s login %s password %s\n' "$HSAF_FTP_HOST" "$HSAF_FTP_USER" "$HSAF_FTP_PASSWORD" > "$NETRC"
+chmod 0600 "$NETRC"
+
+CATALOGUE="$WORK/cloud-catalogue.json"
+FTP_LIST="$WORK/h60b-listing.txt"
+echo "Fetching GaugeIQ's current cloud timestamp catalogue."
+curl --silent --show-error --fail --location --connect-timeout 15 --max-time 60 \
+  "$GAUGEIQ_CLOUD_CATALOGUE_URL" -o "$CATALOGUE"
+[[ "$(jq -r '.sourceMode // empty' "$CATALOGUE")" == "cloud-catalogue" ]] || {
+  echo "GaugeIQ did not return a valid cloud-catalogue response." >&2
+  exit 1
+}
+mapfile -t CLOUD_TIMES < <(jq -r '.cloudTimes[]?' "$CATALOGUE")
+(("${#CLOUD_TIMES[@]}" > 0)) || {
+  echo "No eligible cloud observations were returned; leaving the last published timeline unchanged."
+  exit 0
+}
+
+echo "Listing H-SAF H60B filenames before downloading any data."
+FTP_BASE="ftp://$HSAF_FTP_HOST$HSAF_FTP_REMOTE_DIR/"
+curl --silent --show-error --fail --ftp-pasv --netrc-file "$NETRC" \
+  --connect-timeout 20 --max-time 120 --list-only "$FTP_BASE" -o "$FTP_LIST"
+
+declare -A CLOUD_BY_EPOCH=()
+declare -A RAIN_FILE_BY_EPOCH=()
+for cloud_time in "${CLOUD_TIMES[@]}"; do
+  [[ "$cloud_time" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || continue
+  epoch="$(date -u -d "$cloud_time" +%s)"
+  CLOUD_BY_EPOCH["$epoch"]="$cloud_time"
+done
+
+while IFS= read -r entry; do
+  filename="${entry##*/}"
+  if [[ "$filename" =~ ^h60_([0-9]{8})_([0-9]{4})_fdk\.nc\.gz$ ]]; then
+    ymd="${BASH_REMATCH[1]}"
+    hm="${BASH_REMATCH[2]}"
+    iso="${ymd:0:4}-${ymd:4:2}-${ymd:6:2}T${hm:0:2}:${hm:2:2}:00Z"
+    epoch="$(date -u -d "$iso" +%s)"
+    RAIN_FILE_BY_EPOCH["$epoch"]="$filename"
+  fi
+done < "$FTP_LIST"
+
+# Pick the best real cloud sequence at exactly one-hour intervals. Exact
+# H60B timestamp matches score first; then prefer more cloud slots; then the
+# newest anchor. The anchor can move to any minute offered by both catalogues.
+mapfile -t ANCHORS < <(printf '%s\n' "${!CLOUD_BY_EPOCH[@]}" | sort -nr)
+best_pairs=-1
+best_count=0
+best_anchor=-1
+best_epochs=()
+for anchor in "${ANCHORS[@]}"; do
+  candidate_epochs=()
+  pair_count=0
+  for slot in 0 1 2 3; do
+    required=$((anchor - slot * 3600))
+    [[ -n "${CLOUD_BY_EPOCH[$required]:-}" ]] || break
+    candidate_epochs+=("$required")
+    [[ -n "${RAIN_FILE_BY_EPOCH[$required]:-}" ]] && pair_count=$((pair_count + 1))
+  done
+  candidate_count="${#candidate_epochs[@]}"
+  if (( pair_count > best_pairs ||
+        (pair_count == best_pairs && candidate_count > best_count) ||
+        (pair_count == best_pairs && candidate_count == best_count && anchor > best_anchor) )); then
+    best_pairs="$pair_count"
+    best_count="$candidate_count"
+    best_anchor="$anchor"
+    best_epochs=("${candidate_epochs[@]}")
+  fi
+done
+
+(("${#best_epochs[@]}" > 0)) || {
+  echo "No one-hour cloud sequence is available; retaining the last published timeline."
+  exit 0
+}
+
+frames_json='[]'
+for epoch in "${best_epochs[@]}"; do
+  observation_time="${CLOUD_BY_EPOCH[$epoch]}"
+  precipitation_available=false
+  product="${RAIN_FILE_BY_EPOCH[$epoch]:-}"
+  if [[ -n "$product" ]]; then
+    stamp="$(date -u -d "@$epoch" +%Y%m%dT%H%MZ)"
+    archive="$NATIVE_DIR/$stamp.h60b.gz"
+    if [[ ! -s "$archive" ]]; then
+      source_file="$DOWNLOAD_DIR/$product"
+      echo "Downloading exact-match H60B source: $product"
+      if curl --silent --show-error --fail --ftp-pasv --netrc-file "$NETRC" \
+          --connect-timeout 20 --max-time 240 --retry 2 --retry-delay 5 \
+          "$FTP_BASE$product" -o "$source_file" && [[ -s "$source_file" ]] &&
+          "$DECODER" "$source_file" "$NATIVE_DIR" 0.2 && [[ -s "$archive" ]]; then
+        rm -f "$source_file"
+      else
+        echo "H60B download/decode failed for $observation_time; this frame will remain cloud-only." >&2
+        rm -f "$source_file"
+      fi
+    fi
+
+    if [[ -s "$archive" ]] && gzip -t "$archive" >/dev/null 2>&1; then
+      upload_url="${GAUGEIQ_RAIN_INGEST_URL}?time=$observation_time"
+      if curl --silent --show-error --fail --location --connect-timeout 20 --max-time 180 \
+          -H "X-GaugeIQ-Rain-Token: $GAUGEIQ_RAIN_SERVER_TOKEN" \
+          -H 'Content-Type: application/gzip' --data-binary "@$archive" "$upload_url" \
+          -o "$WORK/upload-response.json" &&
+          [[ "$(jq -r '.ok // false' "$WORK/upload-response.json")" == "true" ]]; then
+        precipitation_available=true
+      else
+        echo "H60B upload failed for $observation_time; this frame will remain cloud-only until the next run." >&2
+      fi
+    fi
+  fi
+
+  frames_json="$(jq -c --arg time "$observation_time" --argjson rain "$precipitation_available" \
+    '. + [{time: $time, precipitationAvailable: $rain}]' <<< "$frames_json")"
+done
+
+TIMELINE_PAYLOAD="$(jq -cn --argjson frames "$frames_json" \
+  '{intervalSeconds: 3600, frames: $frames}')"
+echo "Publishing rolling timeline with $best_count cloud frames and $(jq '[.frames[] | select(.precipitationAvailable)] | length' <<< "$TIMELINE_PAYLOAD") exact rain matches."
+curl --silent --show-error --fail --location --connect-timeout 20 --max-time 60 \
+  -H "X-GaugeIQ-Rain-Token: $GAUGEIQ_RAIN_SERVER_TOKEN" \
+  -H 'Content-Type: application/json' --data-binary "$TIMELINE_PAYLOAD" \
+  "$GAUGEIQ_RAIN_TIMELINE_URL" -o "$WORK/timeline-response.json"
+[[ "$(jq -r '.ok // false' "$WORK/timeline-response.json")" == "true" ]] || {
+  echo "GaugeIQ rejected the rolling timeline; the previous published timeline remains active." >&2
+  cat "$WORK/timeline-response.json" >&2
+  exit 1
+}
+
+echo "Rain/cloud timeline published successfully."
+jq -r '"Published frames: " + (.frameCount|tostring) + " · exact rain matches: " + (.pairedFrameCount|tostring)' "$WORK/timeline-response.json"
