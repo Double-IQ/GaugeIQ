@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 SELECTOR="$ROOT/tools/mtg-cloud/select_cloud_sequence.sh"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
