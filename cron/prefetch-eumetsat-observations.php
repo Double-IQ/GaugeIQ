@@ -447,6 +447,9 @@ foreach ($locations as $locationId) {
     // the public API. Buffer its JSON response instead of making an HTTP loopback.
     $oldGet = $_GET;
     $_GET = ['location_id' => $locationId];
+    if ($rainServerTimelineValid) {
+        $_GET['selected_times'] = implode(',', $rainServerTimelineTimes);
+    }
     ob_start();
     try {
         require __DIR__ . '/../public/api/weather-map-frames.php';
@@ -459,7 +462,8 @@ foreach ($locations as $locationId) {
     // The catalogue can advance while a long prefetch is running. Keep every
     // location and optional feed on the one timestamp set captured before the
     // workers started, rather than silently switching frames mid-run.
-    if (count($workerScheduleTimes) === 4 && is_array($schedule['frames'] ?? null) && count($schedule['frames']) === 4) {
+    if (!$rainServerTimelineValid && count($workerScheduleTimes) === 4 &&
+        is_array($schedule['frames'] ?? null) && count($schedule['frames']) === 4) {
         foreach ($workerScheduleTimes as $slot => $scheduledTime) {
             if (!is_array($schedule['frames'][$slot] ?? null)) {
                 throw new RuntimeException('The location-specific EUMETSAT frame set is invalid.');
@@ -470,9 +474,11 @@ foreach ($locations as $locationId) {
         $schedule['cadence'] = $workerScheduleCadence;
     }
     $scheduleCadence = (string)($schedule['cadence'] ?? '');
-    $expectedFrameCount = in_array($scheduleCadence, ['approximately-hourly', 'approximately-30-minute', 'approximately-hourly-fallback'], true) ? 4 : 0;
-    if (!is_array($schedule['frames'] ?? null) || $expectedFrameCount === 0 ||
-        count($schedule['frames']) !== $expectedFrameCount) {
+    $expectedFrameCount = in_array($scheduleCadence, ['approximately-hourly', 'approximately-30-minute', 'approximately-hourly-fallback'], true)
+        ? count(is_array($schedule['frames'] ?? null) ? $schedule['frames'] : [])
+        : 0;
+    if (!is_array($schedule['frames'] ?? null) || $expectedFrameCount < 1 ||
+        $expectedFrameCount > 4 || count($schedule['frames']) !== $expectedFrameCount) {
         $reason = is_array($schedule) ? trim((string)($schedule['error'] ?? '')) : '';
         throw new RuntimeException('The EUMETSAT API did not return the expected complete observed frame set for Location ' . $locationId . '.' . ($reason !== '' ? ' ' . $reason : ''));
     }
