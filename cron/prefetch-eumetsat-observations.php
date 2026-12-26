@@ -467,20 +467,6 @@ foreach ($locations as $locationId) {
         $_GET = $oldGet;
     }
     $schedule = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
-    // The catalogue can advance while a long prefetch is running. Keep every
-    // location and optional feed on the one timestamp set captured before the
-    // workers started, rather than silently switching frames mid-run.
-    if (!$rainServerTimelineValid && count($workerScheduleTimes) === 4 &&
-        is_array($schedule['frames'] ?? null) && count($schedule['frames']) === 4) {
-        foreach ($workerScheduleTimes as $slot => $scheduledTime) {
-            if (!is_array($schedule['frames'][$slot] ?? null)) {
-                throw new RuntimeException('The location-specific EUMETSAT frame set is invalid.');
-            }
-            $schedule['frames'][$slot]['slot'] = $slot;
-            $schedule['frames'][$slot]['time'] = $scheduledTime;
-        }
-        $schedule['cadence'] = $workerScheduleCadence;
-    }
     $scheduleCadence = (string)($schedule['cadence'] ?? '');
     $expectedFrameCount = in_array($scheduleCadence, ['approximately-hourly', 'approximately-30-minute', 'approximately-hourly-fallback'], true)
         ? count(is_array($schedule['frames'] ?? null) ? $schedule['frames'] : [])
