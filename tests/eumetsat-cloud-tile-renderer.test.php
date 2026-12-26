@@ -36,4 +36,8 @@ $invalidMask = str_repeat("\0", EumetsatCloudTileRenderer::MASK_BYTES);
 $invalidMask[123] = "\3";
 assertCloudTileRenderer(EumetsatCloudTileRenderer::maskToPng($invalidMask) === null, 'Unknown mask classes must fail closed.');
 
-echo "EUMETSAT native cloud mask PNG renderer checks passed." . PHP_EOL;
+$prefetchSource = file_get_contents(__DIR__ . '/../cron/prefetch-eumetsat-observations.php');
+assertCloudTileRenderer(is_string($prefetchSource), 'Cloud prefetch source must be readable for style regression checks.');
+assertCloudTileRenderer(!str_contains($prefetchSource, '$nightBlend') && !str_contains($prefetchSource, '$nightGrey') && !str_contains($prefetchSource, '$solarElevation'), 'Cloud rendering must not apply solar-elevation-based nighttime brightness treatment.');
+assertCloudTileRenderer(str_contains($prefetchSource, '$red = (float)$sat[\'red\'];') && str_contains($prefetchSource, '$green = (float)$sat[\'green\'];') && str_contains($prefetchSource, '$blue = (float)$sat[\'blue\'];'), 'Cloud pixels must retain the original Natural Colour RGB channels.');
+echo "EUMETSAT native cloud mask and unmodified Natural Colour RGB checks passed." . PHP_EOL;
