@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Ensure both optional native observation workers run from the existing satellite prefetch cron. */
+/** Ensure H60B comes only from the home rain server and lightning stays independent. */
 $prefetchPath = __DIR__ . '/../cron/prefetch-eumetsat-observations.php';
 $pressurePath = __DIR__ . '/../cron/check-pressure.php';
 foreach ([$prefetchPath, $pressurePath] as $path) {
@@ -23,18 +23,32 @@ $stripComments = static function (string $path): string {
 };
 $prefetch = $stripComments($prefetchPath);
 $pressure = $stripComments($pressurePath);
-foreach (['refresh-h60b-native-local.sh', 'refresh-lightning-native-local.sh'] as $worker) {
-    $call = "ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/" . $worker . "',";
-    if (!str_contains($prefetch, $call)) {
-        throw new RuntimeException('Satellite prefetch does not execute native worker: ' . $worker);
-    }
+
+$lightningCall = "ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh',";
+if (!str_contains($prefetch, $lightningCall)) {
+    throw new RuntimeException('The existing satellite prefetch cron must continue to refresh lightning independently.');
+}
+$h60bCall = "ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-h60b-native-local.sh',";
+if (str_contains($prefetch, $h60bCall)) {
+    throw new RuntimeException('The cPanel prefetch cron must not acquire H60B; the home rain server is the sole source.');
 }
 if (str_contains($pressure, 'refresh-lightning-native-local.sh')) {
     throw new RuntimeException('Lightning worker is still coupled to the pressure-monitor cron.');
 }
-if (!str_contains($prefetch, 'GAUGEIQ_OBSERVATION_FRAME_TIMES') ||
-    !str_contains($prefetch, '3600') ||
-    !str_contains($prefetch, '$schedule[\'frames\'][$slot][\'time\'] = $scheduledTime')) {
-    throw new RuntimeException('Native workers and all locations are not pinned to the same exact hourly observation schedule.');
+foreach ([
+    'rain-server-timeline.json',
+    "'selected_times'",
+    'ObservedFrameTimeline::select($rainServerTimelineTimes, $exactRainTimes)',
+    'H60BNativeGridArchive::pathForObservation($cloudTime, $prefetchCacheRoot)',
+    'GAUGEIQ_OBSERVATION_FRAME_TIMES',
+    '$workerScheduleTimes',
+] as $required) {
+    if (!str_contains($prefetch, $required)) {
+        throw new RuntimeException('The prefetch cron is missing home-timeline or independent-lightning wiring: ' . $required);
+    }
 }
-echo "PASS: H60B and MTG-LI workers run from the existing satellite prefetch cron with shared hourly timestamps.\n";
+if (!str_contains($prefetch, 'if (!$rainServerTimelineValid)') ||
+    !str_contains($prefetch, 'last published cloud/rain animation is retained')) {
+    throw new RuntimeException('A missing home-server timeline must preserve the last published animation.');
+}
+echo "PASS: home server is the sole H60B source; lightning remains on its independent prefetch schedule.\n";

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <ctype.h>
 #include <time.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -66,6 +67,164 @@ static int64_t observation_epoch(const char *name) {
   fail("filename must contain _YYYYMMDD_HHMM_ observation time");
   return 0;
 }
+static int utc_suffix_only(const char *p) {
+  while (isspace((unsigned char)*p)) p++;
+  if (*p == '.') {
+    p++;
+    if (!isdigit((unsigned char)*p)) return 0;
+    while (isdigit((unsigned char)*p)) {
+      if (*p != '0') return 0;
+      p++;
+    }
+  }
+  while (isspace((unsigned char)*p)) p++;
+  if (*p == 'Z' || *p == 'z') p++;
+  else if (strncmp(p, "UTC", 3) == 0) p += 3;
+  else if (strncmp(p, "+00:00", 6) == 0 || strncmp(p, "-00:00", 6) == 0) p += 6;
+  while (isspace((unsigned char)*p)) p++;
+  return *p == '\0';
+}
+
+static int parse_utc_metadata_time(const char *value, int64_t *epoch) {
+  static const char *formats[] = {
+    "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S",
+    "%Y%m%dT%H%M%S", "%Y%m%dT%H%M", "%Y%m%d_%H%M",
+    "%Y%m%d%H%M%S", "%Y%m%d%H%M"
+  };
+  for (size_t i = 0; i < sizeof formats / sizeof formats[0]; i++) {
+    struct tm parsed = {0};
+    char *end = strptime(value, formats[i], &parsed);
+    if (!end || !utc_suffix_only(end)) continue;
+    parsed.tm_isdst = 0;
+    struct tm original = parsed;
+    int64_t candidate = (int64_t)timegm(&parsed);
+    time_t candidate_time = (time_t)candidate;
+    struct tm check;
+    if (!gmtime_r(&candidate_time, &check)) continue;
+    if (check.tm_year != original.tm_year || check.tm_mon != original.tm_mon ||
+        check.tm_mday != original.tm_mday || check.tm_hour != original.tm_hour ||
+        check.tm_min != original.tm_min || check.tm_sec != original.tm_sec) continue;
+    *epoch = candidate;
+    return 1;
+  }
+  return 0;
+}
+
+static int read_text_attribute(int ncid, int varid, const char *name, char *buffer, size_t capacity) {
+  nc_type type;
+  size_t length = 0;
+  if (nc_inq_att(ncid, varid, name, &type, &length) != NC_NOERR || length == 0) return 0;
+  if (type == NC_CHAR) {
+    if (length >= capacity || nc_get_att_text(ncid, varid, name, buffer) != NC_NOERR) return 0;
+    buffer[length] = '\0';
+    return 1;
+  }
+  if (type == NC_STRING && length == 1) {
+    char *value = NULL;
+    if (nc_get_att_string(ncid, varid, name, &value) != NC_NOERR || !value) return 0;
+    size_t copy_length = strnlen(value, capacity - 1);
+    memcpy(buffer, value, copy_length);
+    buffer[copy_length] = '\0';
+    nc_free_string(1, &value);
+    return 1;
+  }
+  return 0;
+}
+
+static int time_variable_matches(int ncid, int64_t expected_epoch, int *metadata_found) {
+  int varid;
+  if (nc_inq_varid(ncid, "time", &varid) != NC_NOERR) return 0;
+  nc_type type;
+  int dimensions = 0, dimids[NC_MAX_VAR_DIMS];
+  if (nc_inq_var(ncid, varid, NULL, &type, &dimensions, dimids, NULL) != NC_NOERR) return 0;
+  size_t count = 1;
+  for (int i = 0; i < dimensions; i++) {
+    size_t length = 0;
+    if (nc_inq_dimlen(ncid, dimids[i], &length) != NC_NOERR || length == 0 || count > 1024 / length) return 0;
+    count *= length;
+  }
+  if (count == 0 || count > 1024) return 0;
+
+  if (type == NC_CHAR) {
+    if (count >= 256) return 0;
+    char value[256] = {0};
+    if (nc_get_var_text(ncid, varid, value) != NC_NOERR) return 0;
+    int64_t candidate;
+    if (!parse_utc_metadata_time(value, &candidate)) return 0;
+    *metadata_found = 1;
+    return candidate == expected_epoch;
+  }
+  if (type == NC_STRING && count == 1) {
+    char *value = NULL;
+    if (nc_get_var_string(ncid, varid, &value) != NC_NOERR || !value) return 0;
+    int64_t candidate;
+    int parsed = parse_utc_metadata_time(value, &candidate);
+    nc_free_string(1, &value);
+    if (!parsed) return 0;
+    *metadata_found = 1;
+    return candidate == expected_epoch;
+  }
+
+  char units[256];
+  if (!read_text_attribute(ncid, varid, "units", units, sizeof units)) return 0;
+  char *since = strstr(units, " since ");
+  if (!since) return 0;
+  *since = '\0';
+  double scale = 0;
+  if (strncmp(units, "second", 6) == 0) scale = 1.0;
+  else if (strncmp(units, "minute", 6) == 0) scale = 60.0;
+  else if (strncmp(units, "hour", 4) == 0) scale = 3600.0;
+  else if (strncmp(units, "day", 3) == 0) scale = 86400.0;
+  if (scale == 0) return 0;
+  int64_t base_epoch;
+  if (!parse_utc_metadata_time(since + 7, &base_epoch)) return 0;
+  double *values = calloc(count, sizeof(double));
+  if (!values) fail("out of memory reading H60B time coordinate");
+  int status = nc_get_var_double(ncid, varid, values);
+  int matched = 0;
+  if (status == NC_NOERR) {
+    for (size_t i = 0; i < count; i++) {
+      if (!isfinite(values[i])) continue;
+      *metadata_found = 1;
+      double seconds = values[i] * scale;
+      if (seconds < -3155760000.0 || seconds > 3155760000.0) continue;
+      double rounded_seconds = round(seconds);
+      if (fabs(seconds - rounded_seconds) > 0.000001) continue;
+      int64_t candidate = base_epoch + (int64_t)rounded_seconds;
+      if (candidate == expected_epoch) { matched = 1; break; }
+    }
+  }
+  free(values);
+  return matched;
+}
+
+static void verify_observation_metadata(int ncid, int64_t expected_epoch) {
+  static const char *attributes[] = {
+    "time_coverage_start", "time_coverage_end", "time_coverage_midpoint",
+    "observation_time", "nominal_time", "product_time", "valid_time",
+    "start_time", "end_time"
+  };
+  int metadata_found = 0;
+  for (size_t i = 0; i < sizeof attributes / sizeof attributes[0]; i++) {
+    char value[256];
+    int64_t candidate;
+    if (read_text_attribute(ncid, NC_GLOBAL, attributes[i], value, sizeof value) &&
+        parse_utc_metadata_time(value, &candidate)) {
+      metadata_found = 1;
+      if (candidate == expected_epoch) return;
+    }
+  }
+  if (time_variable_matches(ncid, expected_epoch, &metadata_found)) return;
+  // The H-SAF H60B Product User Manual defines the product observation
+  // time in the filename (h60_YYYYMMDD_HHMM_fdk.nc.gz). Some valid NetCDF
+  // deliveries do not expose a separate observation-time attribute or CF
+  // time coordinate; do not mistake date_created for observation time.
+  // When an explicit, recognized observation-time value exists, however, it
+  // must match the filename timestamp exactly.
+  if (!metadata_found) return;
+  fail("NetCDF observation-time metadata does not match the filename timestamp");
+}
+
 static void gunzip_file(const char *src, char *dst, size_t cap) {
   snprintf(dst, cap, "/tmp/gaugeiq-h60b-%ld.nc", (long)getpid());
   gzFile in=gzopen(src,"rb"); if(!in) fail("cannot open gzip input");
@@ -76,9 +235,24 @@ static void gunzip_file(const char *src, char *dst, size_t cap) {
   if(fclose(out)!=0 || (zerr!=Z_OK && zerr!=Z_STREAM_END)) fail("gzip stream is truncated or corrupt");
 }
 int main(int argc,char **argv) {
-  if(argc<3 || argc>4) { fprintf(stderr,"Usage: %s input.nc[.gz] output-directory [threshold-mm-h]\n",argv[0]); return 2; }
-  const char *input=argv[1], *outdir=argv[2]; double threshold=argc==4?atof(argv[3]):0.2;
+  if(argc!=3 && argc!=4 && argc!=8) {
+    fprintf(stderr,"Usage: %s input.nc[.gz] output-directory [threshold-mm-h [min-lon min-lat max-lon max-lat]]\n",argv[0]);
+    return 2;
+  }
+  const char *input=argv[1], *outdir=argv[2];
+  double threshold=argc>=4?atof(argv[3]):0.2;
+  int has_bounds=argc==8;
+  double min_lon=0,min_lat=0,max_lon=0,max_lat=0;
   if(!isfinite(threshold)||threshold<0) fail("invalid rainfall threshold");
+  if(has_bounds) {
+    char *end=NULL;
+    min_lon=strtod(argv[4],&end); if(end==argv[4]||*end!='\0'||!isfinite(min_lon)) fail("invalid minimum longitude");
+    min_lat=strtod(argv[5],&end); if(end==argv[5]||*end!='\0'||!isfinite(min_lat)) fail("invalid minimum latitude");
+    max_lon=strtod(argv[6],&end); if(end==argv[6]||*end!='\0'||!isfinite(max_lon)) fail("invalid maximum longitude");
+    max_lat=strtod(argv[7],&end); if(end==argv[7]||*end!='\0'||!isfinite(max_lat)) fail("invalid maximum latitude");
+    if(min_lon < -180 || max_lon > 180 || min_lat < -90 || max_lat > 90 ||
+       min_lon >= max_lon || min_lat >= max_lat) fail("invalid geographic clipping bounds");
+  }
   struct stat st; if(stat(input,&st)||!S_ISREG(st.st_mode)) fail("input file not found");
   if(mkdir(outdir,0750)!=0 && access(outdir,W_OK)!=0) fail("output directory unavailable");
   int64_t epoch=observation_epoch(strrchr(input,'/')?strrchr(input,'/')+1:input);
@@ -87,6 +261,7 @@ int main(int argc,char **argv) {
   if(ilen>=3 && strcmp(input+ilen-3,".gz")==0) { gunzip_file(input,temp,sizeof temp); ncpath=temp; }
   int ncid, rrid, qid, nxid, nyid;
   if(nc_open(ncpath,NC_NOWRITE,&ncid)!=NC_NOERR) fail("NetCDF open failed");
+  verify_observation_metadata(ncid, epoch);
   if(nc_inq_varid(ncid,"rr",&rrid)||nc_inq_varid(ncid,"qind",&qid)||nc_inq_varid(ncid,"nx",&nxid)||nc_inq_varid(ncid,"ny",&nyid)) fail("required rr/qind/nx/ny variable missing");
   int nd=0, dims[NC_MAX_VAR_DIMS]; nc_inq_var(ncid,rrid,NULL,NULL,&nd,dims,NULL);
   if(nd!=2) fail("rr must be a two-dimensional grid");
@@ -126,7 +301,8 @@ int main(int argc,char **argv) {
       if(!isfinite(rr[col])||invalid_value(rr[col],&rr_markers)||!isfinite(rate)||rate<threshold||
          !isfinite(q[col])||invalid_value(q[col],&q_markers)||q[col]<0) continue;
       PJ_COORD in=proj_coord(nx[col]*height,ny[r]*height,0,0), o=proj_trans(tr,PJ_FWD,in);
-      if(isfinite(o.xy.x)&&isfinite(o.xy.y)&&fabs(o.xy.x)<=180&&fabs(o.xy.y)<=90) wet++;
+      if(isfinite(o.xy.x)&&isfinite(o.xy.y)&&fabs(o.xy.x)<=180&&fabs(o.xy.y)<=90 &&
+         (!has_bounds || (o.xy.x>=min_lon && o.xy.x<=max_lon && o.xy.y>=min_lat && o.xy.y<=max_lat))) wet++;
     }
   }
   if(wet>UINT32_MAX) fail("too many wet pixels");
@@ -151,6 +327,7 @@ int main(int argc,char **argv) {
          !isfinite(q[col])||invalid_value(q[col],&q_markers)||q[col]<0) continue;
       PJ_COORD in=proj_coord(nx[col]*height,ny[r]*height,0,0), o=proj_trans(tr,PJ_FWD,in);
       if(!isfinite(o.xy.x)||!isfinite(o.xy.y)||fabs(o.xy.x)>180||fabs(o.xy.y)>90) continue;
+      if(has_bounds && (o.xy.x<min_lon || o.xy.x>max_lon || o.xy.y<min_lat || o.xy.y>max_lat)) continue;
       record_t rec={(float)o.xy.y,(float)o.xy.x,rate,q[col]};
       if(fwrite(&rec,sizeof rec,1,bin)!=1) fail("record write failed");
     }
@@ -174,7 +351,10 @@ int main(int argc,char **argv) {
   FILE *m=fopen(meta_tmp,"w"); if(!m) fail("cannot write metadata");
   time_t published_epoch=time(NULL); struct tm published_tm; gmtime_r(&published_epoch,&published_tm);
   char published_at[32]; strftime(published_at,sizeof published_at,"%Y-%m-%dT%H:%M:%SZ",&published_tm);
-  fprintf(m,"{\n  \"source\": \"H-SAF H60B native NetCDF\",\n  \"observation_time\": \"%04d-%02d-%02dT%02d:%02d:00Z\",\n  \"local_published_at\": \"%s\",\n  \"threshold_mm_per_hour\": %.3f,\n  \"wet_pixel_count\": %u,\n  \"record_bytes\": 16,\n  \"rainfall_variable\": \"rr\",\n  \"quality_variable\": \"qind\",\n  \"rainfall_units\": \"mm/h\",\n  \"quality_units\": \"%%\",\n  \"binary_file\": \"latest.h60b.gz\",\n  \"observation_binary_file\": \"%s\",\n  \"binary_format\": \"GIQH60B1 | uint64_le unix_timestamp | uint32_le count | repeated float32_le latitude, longitude, rr_mm_h, qind_percent\"\n}\n",tmv.tm_year+1900,tmv.tm_mon+1,tmv.tm_mday,tmv.tm_hour,tmv.tm_min,published_at,threshold,n,stamp);
+  char clip_bounds_json[160];
+  if(has_bounds) snprintf(clip_bounds_json,sizeof clip_bounds_json,"[%.8f,%.8f,%.8f,%.8f]",min_lon,min_lat,max_lon,max_lat);
+  else snprintf(clip_bounds_json,sizeof clip_bounds_json,"null");
+  fprintf(m,"{\n  \"source\": \"H-SAF H60B native NetCDF\",\n  \"observation_time\": \"%04d-%02d-%02dT%02d:%02d:00Z\",\n  \"local_published_at\": \"%s\",\n  \"threshold_mm_per_hour\": %.3f,\n  \"wet_pixel_count\": %u,\n  \"record_bytes\": 16,\n  \"clip_bounds\": %s,\n  \"rainfall_variable\": \"rr\",\n  \"quality_variable\": \"qind\",\n  \"rainfall_units\": \"mm/h\",\n  \"quality_units\": \"%%\",\n  \"binary_file\": \"latest.h60b.gz\",\n  \"observation_binary_file\": \"%s\",\n  \"binary_format\": \"GIQH60B1 | uint64_le unix_timestamp | uint32_le count | repeated float32_le latitude, longitude, rr_mm_h, qind_percent\"\n}\n",tmv.tm_year+1900,tmv.tm_mon+1,tmv.tm_mday,tmv.tm_hour,tmv.tm_min,published_at,threshold,n,clip_bounds_json,stamp);
   fclose(m); if(rename(meta_tmp,metadata)) fail("atomic metadata publish failed");
   printf("Published %s: %u wet pixels\n",archive,n);
   nc_close(ncid); if(temp[0]) unlink(temp);

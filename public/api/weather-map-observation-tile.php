@@ -70,7 +70,10 @@ try {
         $nativeHash = is_array($marker) ? (string)($marker['nativeGridSha256'] ?? '') : '';
         $nativeSource = is_array($marker) ? ($marker['precipitationSource'] ?? null) : null;
         $nativeTileProvenanceValid = $nativeAvailable
-            ? $nativeSource === 'H60B native NetCDF' && preg_match('/^[a-f0-9]{64}$/', $nativeHash) === 1
+            ? $nativeSource === 'H60B native NetCDF' &&
+                ($marker['precipitationObservationTime'] ?? null) === $time &&
+                (int)($marker['precipitationAgeMinutes'] ?? -1) === 0 &&
+                preg_match('/^[a-f0-9]{64}$/', $nativeHash) === 1
             : $nativeSource === null && $nativeHash === '';
         if (!is_array($marker) ||
             ($marker['time'] ?? '') !== $time ||

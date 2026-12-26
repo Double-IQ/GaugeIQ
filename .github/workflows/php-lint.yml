@@ -45,6 +45,23 @@ jobs:
         run: php -l tests/retired-rain-radar.test.php && php tests/retired-rain-radar.test.php
       - name: Run native H60B grid reader tests
         run: php -l tests/h60b-native-grid.test.php && php tests/h60b-native-grid.test.php
+      - name: Run rolling exact-match rain/cloud timeline tests
+        run: |
+          php -l app/ObservedFrameTimeline.php
+          php -l public/api/rain-server-ingest.php
+          php -l public/api/rain-server-timeline.php
+          php -l public/api/rain-server-status.php
+          php -l tests/weather-map-rolling-timeline.test.php
+          php tests/weather-map-rolling-timeline.test.php
+          php -l tests/weather-map-observed-frame-cadence.test.php
+          php tests/weather-map-observed-frame-cadence.test.php
+          php -l tests/no-double-escaped-newline-logs.test.php
+          php tests/no-double-escaped-newline-logs.test.php
+          bash -n tools/h60b-home-server/build-native-decoder.sh
+          bash -n tools/h60b-home-server/sync-h60b-to-cpanel.sh
+          sudo apt-get update
+          sudo apt-get install -y build-essential pkg-config libnetcdf-dev libproj-dev proj-data zlib1g-dev
+          bash tools/h60b-home-server/build-native-decoder.sh
       - name: Run H60B local-only archive tests
         run: php -l tests/h60b-local-only-archive.test.php && php tests/h60b-local-only-archive.test.php
       - name: Run cloud observation resolution regression test

@@ -1344,8 +1344,8 @@ protocolOptions.fileReaderConfig = {
                 updateEumetsatHealth(schedule);
                 if (token !== animationToken) return;
 
-                if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) {
-                    throw new Error('The server has not supplied a complete prepared weather animation.');
+                if (!Array.isArray(schedule.frames) || schedule.frames.length < 1 || schedule.frames.length > 4) {
+                    throw new Error('The server has not supplied a valid prepared weather animation.');
                 }
 
                 // The server's saved Appearance coverage is authoritative. Use
@@ -1413,10 +1413,9 @@ protocolOptions.fileReaderConfig = {
                     throw new Error('The server schedule contains an incomplete or invalid past-frame set.');
                 }
 
-                // Open-Meteo requires delta_time_hours for accumulated variables
-                // such as precipitation. Derive it from the preceding valid time
-                // between past timestamps; native IFS 0.25° steps change
-                // from the native three-hourly cadence in the past schedule.
+                // The rolling observed satellite timeline targets one-hour
+                // intervals. If only one frame is available, retain that target
+                // rather than falling back to the old three-hourly forecast cadence.
                 pastFrames.sort((a, b) => a.time - b.time);
                 const chronologicalFrames = [...pastFrames]
                     .sort((a, b) => a.time - b.time);
@@ -1426,7 +1425,7 @@ protocolOptions.fileReaderConfig = {
                         : chronologicalFrames[index - 1];
                     const deltaHours = neighbour
                         ? Math.abs(frame.time - neighbour.time) / 3600000
-                        : 3;
+                        : 1;
                     if (!Number.isFinite(deltaHours) || deltaHours <= 0) {
                         throw new Error('The scheduled weather-map frame interval is invalid.');
                     }
@@ -1516,7 +1515,7 @@ protocolOptions.fileReaderConfig = {
                     layerIds: [],
                     sourceIds: []
                 }));
-                // Animate only the four genuine, synchronised observations supplied
+                // Animate only the genuine, synchronised observations supplied
                 // by the server. Never create synthetic midpoint frames.
                 animationSequence = [...animationFrames];
                 const addFrameSources = frame => {
@@ -1568,7 +1567,7 @@ protocolOptions.fileReaderConfig = {
                 const initialNextFrame = () => selectedAnimationFrames()[(animationCurrentFrame + 1) % selectedAnimationFrames().length];
                 // Load one frame at a time. In Combined mode that means only
                 // two new raster sources are introduced per step. This limits
-                // cold-cache network/decode bursts while all four animation
+                // cold-cache network/decode bursts while all selected animation
                 // frames are verified before playback begins.
                 const requiredFrames = animationFrames;
                 const isFrameLoaded = frame => isAnimationFrameLoaded(frame);
@@ -1709,7 +1708,7 @@ protocolOptions.fileReaderConfig = {
             if (!response.ok) throw new Error('Observed EUMETSAT weather frames could not be loaded.');
             const schedule = await response.json();
             const frames = Array.isArray(schedule.frames) ? schedule.frames : [];
-            if (frames.length !== 4) throw new Error('The server has not supplied a complete observed weather animation.');
+            if (frames.length < 1 || frames.length > 4) throw new Error('The server has not supplied a valid observed weather animation.');
             const currentFrame = frames.slice().sort((a, b) => Date.parse(b.time) - Date.parse(a.time))[0];
             if (!currentFrame || !Number.isFinite(Date.parse(currentFrame.time))) throw new Error('No usable EUMETSAT observation was found.');
             return variables.map(item => {
@@ -1935,20 +1934,20 @@ protocolOptions.fileReaderConfig = {
             // prepared weather observations; no global basemap coverage is loaded.
             installSatelliteBasemap(weatherRegionBounds);
 
-            // Keep the latest single weather layer visible while the six-frame
-            // animation is prepared sequentially. Once every frame is ready,
+            // Keep the latest single weather layer visible while the rolling
+            // animation (up to four frames) is prepared sequentially. Once every frame is ready,
             // prepareAnimation() starts playback automatically. Sequential loading
             // limits cold-cache network/decode bursts on mobile browsers.
             animationToggle.disabled = true;
             prepareAnimation(true);
             // Start the independent lightning overlay without waiting for the
-            // satellite animation's four prepared observation frames.
+            // satellite animation's selected prepared observation frames.
             updateLightningToggle();
         });
 
-        // Check the server's published four-frame satellite animation periodically.
+        // Check the server's published rolling satellite animation periodically.
         // The server prepares new observations in the background; the phone only
-        // stages a replacement after all four published frames are ready.
+        // stages a replacement after all selected published frames are ready.
         let scheduleCheckInProgress = false;
         const checkForNewObservationFrames = async () => {
             if (scheduleCheckInProgress || animationPreparing ||
@@ -1963,7 +1962,7 @@ protocolOptions.fileReaderConfig = {
                 }
                 const schedule = await response.json();
                 updateEumetsatHealth(schedule);
-                if (!Array.isArray(schedule.frames) || schedule.frames.length !== 4) return;
+                if (!Array.isArray(schedule.frames) || schedule.frames.length < 1 || schedule.frames.length > 4) return;
                 // A phone should fetch animation tiles only when the server publishes
                 // a frame timestamp that this phone has not already loaded.
                 // Marker rebuilds or styling metadata changes for the same

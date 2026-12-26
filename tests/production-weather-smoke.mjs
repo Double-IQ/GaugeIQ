@@ -50,13 +50,21 @@ try {
   const framesResponse = await page.context().request.get(base + '/api/weather-map-frames.php?location_id=1',{timeout:30000});
   frames = await framesResponse.json().catch(()=>null);
   check(framesResponse.status()===200 && frames?.source==='EUMETSAT' &&
-    frames?.sourceMode==='prepared-cache' && Array.isArray(frames.frames) && frames.frames.length===4 &&
+    frames?.sourceMode==='prepared-cache' && Array.isArray(frames.frames) &&
+    frames.frames.length>=1 && frames.frames.length<=4 &&
     frames.frames.every(frame=>frame.type==='past' && frame.serverProxy===true),
-    'Four complete prepared EUMETSAT observation frames are published');
-  check(Array.isArray(frames?.frames) && frames.frames.length===4 && frames.frames.every(frame=>
-    frame.precipitationAvailable===true && frame.precipitationSource==='H60B native NetCDF' &&
-    Number(frame.precipitationThresholdMmPerHour)===0.2),
-    'All four satellite precipitation frames use timestamp-matched native H60B NetCDF at the 0.2 mm/h threshold');
+    'One to four complete prepared EUMETSAT cloud frames are published');
+  const precipitationFrames = Array.isArray(frames?.frames)
+    ? frames.frames.filter(frame=>frame.precipitationAvailable===true)
+    : [];
+  check(Array.isArray(frames?.frames) && frames.frames.every(frame=>
+    frame.precipitationAvailable!==true ||
+    (frame.precipitationSource==='H60B native NetCDF' &&
+      frame.precipitationObservationTime===frame.time &&
+      Number(frame.precipitationAgeMinutes)===0 &&
+      Number(frame.precipitationThresholdMmPerHour)===0.2)),
+    'Every displayed precipitation frame is an exact cloud/H60B timestamp match at the 0.2 mm/h threshold');
+  if (precipitationFrames.length===0) warn('No exact H60B matches are currently available; the rolling cloud animation remains valid and cloud-only.');
   const mapAgeMinutes = Number(frames?.diagnostics?.latestCommonAgeMinutes);
   check(Number.isFinite(mapAgeMinutes) && mapAgeMinutes >= 0 && mapAgeMinutes <= 120,
     'Latest common EUMETSAT map observation is no more than 120 minutes old',

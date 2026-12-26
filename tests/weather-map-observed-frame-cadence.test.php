@@ -12,7 +12,7 @@ $apiRequired = [
     '$selectedTimestamps = $findCadenceSequence($cloudTimestampSet, $selectedCadenceSeconds);',
     '$selectedCadenceSeconds = 3600;',
     '$selectedCadenceSeconds = 1800;',
-    "$selectedCadenceLabel = 'approximately-30-minute';",
+    "\$selectedCadenceLabel = 'approximately-30-minute';",
 ];
 foreach ($apiRequired as $fragment) {
     if (!str_contains($source, $fragment)) {
@@ -26,17 +26,35 @@ if (!is_string($cronSource) ||
     throw new RuntimeException('Prefetch workers must accept and preserve the selected 30- or 60-minute cadence.');
 }
 $rainRequired = [
-    'foreach ([3600, 1800] as $rainCadenceSeconds)',
-    '$nativeCandidatesByEpoch[$requiredEpoch] ?? null',
-    'abs($candidate[\'epoch\'] - $cloudFrameEpochs[$slot]) > 3600',
-    '$minute, [0, 15, 30, 45]',
+    'ObservedFrameTimeline::select($rainServerTimelineTimes, $exactRainTimes)',
+    'H60BNativeGridArchive::pathForObservation($cloudTime, $prefetchCacheRoot)',
+    '$nativeGridObservationTimesByFrame[$cloudTime] = $validFingerprint ? $cloudTime : null;',
 ];
 foreach ($rainRequired as $fragment) {
     if (!str_contains($cronSource, $fragment)) {
-        throw new RuntimeException('H60B rainfall hourly-first / 30-minute quarter-hour matching is missing: ' . $fragment);
+        throw new RuntimeException('Exact-match rolling H60B timeline selection is missing: ' . $fragment);
     }
 }
-if (str_contains($source, "gmdate('i:s', \\$timestamp) === '00:00'")) {
+if (str_contains($cronSource, 'foreach ([3600, 1800] as $rainCadenceSeconds)') ||
+    str_contains($cronSource, '$nativeCandidatesByEpoch')) {
+    throw new RuntimeException('H60B observations must never be paired using cadence substitution or a time tolerance.');
+}
+if (!str_contains($source, '$previousRequestedEpoch - $requestedEpoch !== 3600')) {
+    throw new RuntimeException('The requested rolling cloud timeline must enforce exact one-hour intervals.');
+}
+if (!str_contains($source, "'cloudTimes' => \$catalogueTimes") ||
+    !str_contains($source, "'sourceMode' => 'cloud-catalogue'")) {
+    throw new RuntimeException('The public catalogue mode must expose genuine cloud timestamps to the home rain server.');
+}
+if (!str_contains($cronSource, "rain-server-timeline.json") ||
+    !str_contains($cronSource, "if (\$rainServerTimelineValid)") ||
+    !str_contains($cronSource, "'selected_times'")) {
+    throw new RuntimeException('The cPanel prefetch worker must consume the authenticated rolling timeline manifest.');
+}
+if (!str_contains($cronSource, "refresh-lightning-native-local.sh")) {
+    throw new RuntimeException('The existing independent lightning refresh must remain wired.');
+}
+if (str_contains($source, "gmdate('i:s', \$timestamp) === '00:00'")) {
     throw new RuntimeException('Observed-frame selection must not require UTC hour-boundary timestamps.');
 }
 
@@ -87,13 +105,6 @@ for ($slot = 1; $slot < 4; $slot++) {
 }
 
 echo "Observed-frame hourly-first and 30-minute fallback checks passed.\n";
-
-$h60bWorker = file_get_contents(dirname(__DIR__) . '/cron/refresh-h60b-native-local.sh');
-if (!is_string($h60bWorker) ||
-    !str_contains($h60bWorker, 'T[0-9]{2}:[0-9]{2}:00Z') ||
-    !str_contains($h60bWorker, '${frame_time:14:2}Z')) {
-    throw new RuntimeException('H60B worker must accept exact UTC minute-boundary frames and preserve minutes in native product stamps.');
-}
 
 $lightningPublisher = file_get_contents(dirname(__DIR__) . '/tools/mtg-lightning/publish_local.php');
 if (!is_string($lightningPublisher) ||

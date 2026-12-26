@@ -22,6 +22,11 @@ on:
       - ".github/workflows/eumdac-linux-cpanel-build.yml"
       - "tools/observed-feeds/test-h60b-native-cron.sh"
       - "tools/h60b-inspect/native/**"
+      - "tools/h60b-home-server/**"
+      - "public/api/rain-server-*.php"
+      - "app/RainServerLogger.php"
+      - "app/ObservedFrameTimeline.php"
+      - "tests/weather-map-rolling-timeline.test.php"
       - "tools/h60b-inspect/test_native_h60b_parity.py"
       - "tools/h60b-inspect/validate_native_grid.php"
       - "tests/h60b-native-validator.test.php"
@@ -30,6 +35,11 @@ on:
       - "tools/h60b-inspect/test_refresh_h60b_local.py"
       - "tools/mtg-lightning/refresh_lightning_local.py"
       - "tools/observed-feeds/check-cpanel-runtime.sh"
+      - "tools/h60b-home-server/**"
+      - "public/api/rain-server-*.php"
+      - "app/RainServerLogger.php"
+      - "app/ObservedFrameTimeline.php"
+      - "tests/weather-map-rolling-timeline.test.php"
       - ".github/workflows/cpanel-observed-feed-tests.yml"
       - ".github/workflows/publish-main-release.yml"
       - ".github/workflows/release.yml"
@@ -69,6 +79,8 @@ jobs:
           bash -n tools/observed-feeds/test-h60b-native-cron.sh
           bash tools/observed-feeds/test-h60b-native-cron.sh
           bash -n tools/observed-feeds/check-cpanel-runtime.sh
+          bash -n tools/h60b-home-server/build-native-decoder.sh
+          bash -n tools/h60b-home-server/sync-h60b-to-cpanel.sh
           bash -n tools/mtg-lightning/native/linux-x86_64/verify-runtime.sh
       - name: Run isolated H60B publication tests
         run: |
