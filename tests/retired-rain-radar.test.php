@@ -38,8 +38,8 @@ assertRetiredRadar(!str_contains($monitor, 'H60BRainAnalysisService') && !str_co
 $prefetch = file_get_contents($root . '/cron/prefetch-eumetsat-observations.php');
 assertRetiredRadar(is_string($prefetch) &&
     str_contains($prefetch, 'EumetsatRainfallTileRenderer::recolourPng($rawPng)') &&
-    str_contains($prefetch, "'layers' => $layer") &&
-    str_contains($prefetch, "'time' => $variable === 'precipitation' ? $rainObservationTime : $time") &&
+    str_contains($prefetch, '\'layers\' => $layer') &&
+    str_contains($prefetch, '\'time\' => $variable === \'precipitation\' ? $rainObservationTime : $time') &&
     !str_contains($prefetch, 'H60BNativeGrid'),
     'Satellite precipitation must use the restored independent WMS image-tile path, not the removed H60B NetCDF reader.');
 
