@@ -867,6 +867,7 @@ foreach ($locations as $locationId) {
                                         $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
                                             ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
                                             : null;
+                                        printf("EUMETSAT rainfall error: %s Rainfall skipped for this frame; cloud publication continues.\\n", $message);
                                         error_log($message . ' Rainfall skipped for this frame; cloud publication continues.');
                                         continue;
                                     }
@@ -883,6 +884,7 @@ foreach ($locations as $locationId) {
                                         $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
                                             ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
                                             : null;
+                                        printf("EUMETSAT rainfall error: Could not stage WMS tile for frame %s; cloud publication continues.\\n", $time);
                                         error_log('Could not stage EUMETSAT rainfall tile; cloud publication continues for ' . $time . '.');
                                         continue;
                                     }
@@ -968,6 +970,7 @@ foreach ($locations as $locationId) {
                 $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
                     ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
                     : null;
+                printf("EUMETSAT rainfall error: staged raw WMS PNG invalid for frame %s; cloud publication continues.\\n", $time);
                 error_log('Staged raw rainfall WMS PNG is invalid for ' . $time . '; cloud publication continues.');
                 continue;
             }
@@ -980,6 +983,7 @@ foreach ($locations as $locationId) {
                 $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
                     ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
                     : null;
+                printf("EUMETSAT rainfall error: WMS recolouring failed for frame %s; cloud publication continues.\\n", $time);
                 error_log('EUMETSAT rainfall WMS recolouring failed for ' . $time . '; cloud publication continues.');
                 continue;
             }
@@ -1009,6 +1013,7 @@ foreach ($locations as $locationId) {
                 $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
                     ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
                     : null;
+                printf("EUMETSAT rainfall error: could not store WMS tile for frame %s; cloud publication continues.\\n", $time);
                 error_log('Could not atomically store rainfall WMS tile for ' . $time . '; cloud publication continues.');
                 continue;
             }
