@@ -249,7 +249,6 @@ for epoch in "${best_epochs[@]}"; do
     else
       echo "H60B decode failed for $observation_time; preserving the last published timeline." >&2
       acquisition_failed=true
-      rm -f "$archive"
     fi
   elif [[ -n "${LOCAL_ARCHIVE_BY_EPOCH[$epoch]:-}" && "$BOUNDS_CHANGED" == false ]]; then
     archive="${LOCAL_ARCHIVE_BY_EPOCH[$epoch]}"
