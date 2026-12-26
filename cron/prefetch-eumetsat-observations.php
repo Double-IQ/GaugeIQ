@@ -580,7 +580,7 @@ foreach ($locations as $locationId) {
                 $rainObservationTimeByFrame[$fallbackCloudTime] = null;
                 $rainAgeMinutesByFrame[$fallbackCloudTime] = null;
             }
-            printf("EUMETSAT rainfall fallback rejected: Location %s, cloud frame %s; cached last-good tile set is incomplete.\\n",
+            printf("EUMETSAT rainfall fallback rejected: Location %s, cloud frame %s; cached last-good tile set is incomplete.\n",
                 $locationId, $fallbackCloudTime);
         }
     }
