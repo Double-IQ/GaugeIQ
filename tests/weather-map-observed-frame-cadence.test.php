@@ -11,8 +11,10 @@ $apiRequired = [
     '$findCadenceSequence = static function (array $timestampSet, int $cadenceSeconds): ?array {',
     '$candidateSequence = $findCadenceSequence($cloudTimestampSet, $cadenceCandidate);',
     '$selectedCadenceSeconds = 3600;',
+    'foreach ([3600, 1800] as $cadenceCandidate)',
     '$selectedCadenceSeconds = $cadenceCandidate;',
-    "\$selectedCadenceLabel = 'approximately-30-minute';",
+    "\$selectedCadenceLabel = $cadenceCandidate === 3600 ? 'approximately-hourly' : 'approximately-30-minute';",
+    'ObservedRainfallMatcher::match($candidateSequence, $rgbCandidateEpochs, 600)',
 ];
 foreach ($apiRequired as $fragment) {
     if (!str_contains($source, $fragment)) {
@@ -21,9 +23,11 @@ foreach ($apiRequired as $fragment) {
 }
 $cronSource = file_get_contents(dirname(__DIR__) . '/cron/prefetch-eumetsat-observations.php');
 if (!is_string($cronSource) ||
-    !str_contains($cronSource, '$workerScheduleCadence') ||
-    !str_contains($cronSource, 'in_array($intervalSeconds, [1800, 3600], true)')) {
-    throw new RuntimeException('Prefetch workers must accept and preserve the selected 30- or 60-minute cadence.');
+    !str_contains($cronSource, "refresh-cloud-native-local.sh") ||
+    !str_contains($cronSource, "refresh-lightning-native-local.sh") ||
+    str_contains($cronSource, '$workerScheduleCadence') ||
+    str_contains($cronSource, '$workerScheduleTimes')) {
+    throw new RuntimeException('Cloud and lightning workers must run independently of each other and of the selected map cadence.');
 }
 $rainRequired = [
     "ObservedRainfallMatcher::match(\$selectedTimestamps, \$rainCandidateEpochs, 3600)",
@@ -40,10 +44,7 @@ if (!is_string($cronSource) ||
     preg_match('/if\\s*\\(!\\$rainServerTimelineValid\\)\\s*\\{[^}]*\\breturn\\b/s', $cronSource) === 1) {
     throw new RuntimeException('Rain-server timeline must not select or gate cloud frame publication.');
 }
-if (!str_contains($cronSource, '$workerScheduleCadence') ||
-    !str_contains($cronSource, 'in_array($intervalSeconds, [1800, 3600], true)')) {
-    throw new RuntimeException('Prefetch workers must preserve the selected 30- or 60-minute cloud cadence.');
-}
+
 if (str_contains($cronSource, 'foreach ([3600, 1800] as $rainCadenceSeconds)') ||
     str_contains($cronSource, '$nativeCandidatesByEpoch')) {
     throw new RuntimeException('Rainfall observations must not be paired by cadence substitution.');
