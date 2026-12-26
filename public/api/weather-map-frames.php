@@ -87,8 +87,8 @@ try {
             }
 
             $cloudObservationTime = $time;
-            $naturalColourObservationTime = $time;
-            $naturalColourAgeMinutes = 0;
+            $naturalColourObservationTime = null;
+            $naturalColourAgeMinutes = null;
             $cloudSource = 'Legacy prepared cloud tiles';
             if ($nativeCloudSet) {
                 $cloudObservationTime = (string)($marker['cloudObservationTime'] ?? '');
