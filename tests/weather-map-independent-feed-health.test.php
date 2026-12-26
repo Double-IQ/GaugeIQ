@@ -45,8 +45,8 @@ if (!str_contains($health, "latest['msg_fes:clm']") ||
     throw new RuntimeException('Admin feed health must report independent cloud and rainfall freshness.');
 }
 if (!str_contains($admin, 'Precipitation (satellite imagery)') ||
-    str_contains($admin, 'Cloud and precipitation freshness are measured independently') ||
-    str_contains($admin, 'eumetsatHealthChecked')) {
+    !str_contains($admin, 'Cloud and precipitation freshness are measured independently') ||
+    !str_contains($admin, 'eumetsatHealthChecked')) {
     throw new RuntimeException('Admin health labels must describe the independent satellite feed architecture.');
 }
 
