@@ -1,26 +1,27 @@
-# Observed-feed cPanel migration
+# Observed satellite feeds — cPanel
 
-This page is retained as a short entry point for the cPanel runtime diagnostic. The current implementation and complete migration procedure are maintained in [CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md](CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md).
+The target architecture and migration checklist are maintained in [CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md](CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md).
 
-## Read-only host diagnostic
+## Target feed layout
 
-The diagnostic is included at `tools/observed-feeds/check-cpanel-runtime.sh`. It checks cPanel host capabilities only; it does not download products, decode observations, modify caches, change production APIs, or invoke live decoders.
+- Cloud: direct authenticated EUMDAC acquisition of MTG-FCI CLM NetCDF (`EO:EUM:DAT:0678`).
+- Rain: locally prepared EUMETSAT satellite image tiles using the historical WMS rainfall layer. No H60B NetCDF, FTP or home-server relay.
+- Lightning: direct authenticated EUMDAC acquisition of MTG-LI NetCDF (`EO:EUM:DAT:0691`).
 
-Run it from cPanel Cron Jobs with:
+Each feed must be independently acquired, validated, published and monitored. Failed refreshes preserve the last good published data. GitHub Actions is limited to CI, native runtime builds and release packaging; it is not a live data source or relay.
 
-```sh
-/bin/bash /home/bicheveb/GaugeIQ/tools/observed-feeds/check-cpanel-runtime.sh >> /home/bicheveb/gaugeiq-observed-feed-runtime.log 2>&1
-```
+## cPanel diagnostic status
 
-Temporarily schedule it once, inspect the log in File Manager, and then remove the temporary diagnostic entry. Do not change existing production cron jobs.
+`tools/observed-feeds/check-cpanel-runtime.sh` still contains checks for the retired H60B native decoder and home-server-era configuration. It is not yet aligned with the target architecture and must not be treated as the final migration acceptance check. The diagnostic will be updated after the cloud NetCDF worker and rain tile restoration are implemented.
 
-The diagnostic reports x86_64/glibc compatibility, the native H60B and MTG-LI decoders, the official EUMDAC standalone client, shared-library resolution, curl/netrc support, PHP ZipArchive and zlib, storage write access, disk space, and whether the required credential variable names are present in the private environment file or current process environment. It never prints credential values. No host Python installation is required.
+Do not add or change production cron entries during this migration. Preserve the existing satellite prefetch cadence and use the existing cPanel Cron UI only after the final worker wiring and release package have been reviewed.
 
 ## Current implementation status
 
-- Python-free native cPanel entrypoints are implemented: `cron/refresh-h60b-native-local.sh` and `cron/refresh-lightning-native-local.sh`.
-- Both local-only consumer switches exist and remain disabled by default. The official EUMDAC 4 standalone client is packaged separately from the already-validated native lightning decoder.
-- Existing GitHub-backed fallbacks and publishing workflows remain active until actual cPanel acquisition, decoder parity, freshness, and stability have been proven.
-- The implementation is prepared on a review branch: both native workers are coordinated by the existing satellite prefetch cron, with no additional cPanel cron entry. Production remains unchanged until the reviewed branch is merged and deployed.
+- Lightning API local-only cutover and removal of the GitHub runtime fallback are in the draft migration PR. Actual cPanel acquisition and deployed map verification remain outstanding.
+- Independent cloud/rain freshness reporting is being updated.
+- MTG-FCI cloud NetCDF acquisition/decoder is not yet implemented.
+- Historical WMS rain tile acquisition/recolouring has not yet been restored.
+- H60B native, FTP, home-server and relay paths have not yet been fully removed from runtime code, tests, configuration or workflows.
 
-See the canonical migration guide for the current worker paths, credential setup, tests, staging procedure, acceptance criteria, and cutover sequence.
+The migration is incomplete. Keep the draft PR unmerged until the acceptance gates in the canonical migration guide are met and the user approves the merge/deployment.
