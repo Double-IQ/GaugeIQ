@@ -808,7 +808,9 @@ foreach ($locations as $locationId) {
                         }
                         $path = $directory . '/' . $y . '.png';
                         $cloudColourMarker = $path . '.cloud-colour-v15';
-                        $cloudColourMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':rgb:' . $naturalColourObservationTime;
+                        $cloudColourMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':product:' .
+                            substr(hash('sha256', (string)($frame['cloudProductId'] ?? '')), 0, 12) .
+                            ':rgb:' . $naturalColourObservationTime;
                         $precipitationColourMarker = $path . '.precip-colour-v2';
                         $rainObservationTime = (string)($rainObservationTimeByFrame[$time] ?? '');
                         $expectedTilePixels = 1024;
@@ -847,7 +849,8 @@ foreach ($locations as $locationId) {
                                     $rawPng = is_string($nativeMaskPath) && is_file($nativeMaskPath)
                                         ? file_get_contents($nativeMaskPath)
                                         : false;
-                                    if (!is_string($rawPng) || !$rawValid($nativeMaskPath, $expectedTilePixels)) {
+                                    if (!is_string($nativeMaskPath) || !is_file($nativeMaskPath) ||
+                                        !is_string($rawPng) || !$rawValid($nativeMaskPath, $expectedTilePixels)) {
                                         throw new RuntimeException('Native MTG-FCI cloud mask PNG is missing or invalid for ' . $time . ' ' . $tileKey . '.');
                                     }
                                     $rawTmp = $rawPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
@@ -1045,10 +1048,18 @@ foreach ($locations as $locationId) {
             file_put_contents($path . '.precip-colour-v2', 'wms-v2:' . (string)$work['rain_observation_time'], LOCK_EX);
             @unlink($path . '.precip-netcdf-v1');
         } else {
-            file_put_contents($path . '.cloud-colour-v14', 'v14', LOCK_EX);
+            $cloudMarkerPath = (string)$work['cloud_colour_marker'];
+            $cloudMarkerValue = (string)$work['cloud_colour_marker_value'];
+            $cloudMarkerTmp = $cloudMarkerPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+            if (file_put_contents($cloudMarkerTmp, $cloudMarkerValue, LOCK_EX) !== strlen($cloudMarkerValue) ||
+                !rename($cloudMarkerTmp, $cloudMarkerPath)) {
+                @unlink($cloudMarkerTmp);
+                throw new RuntimeException('Could not atomically publish native FCI cloud tile provenance.');
+            }
         }
         @unlink($work['raw_path']);
         @unlink($work['satellite_raw_path']);
+        if (isset($work['satellite_raw_marker'])) @unlink($work['satellite_raw_marker']);
         $locationProgress['frame'] = $time;
         $locationProgress['layer'] = $variable;
         $locationProgress['tile'] = $z . '/' . $x . '/' . $y;
@@ -1113,7 +1124,7 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        $cloudStyleVersion = $cloudSatelliteComplete ? 14 : 0;
+        $cloudStyleVersion = $cloudSatelliteComplete ? 15 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
         $rainObservationTime = $rainObservationTimeByFrame[$time] ?? null;
         $rainAgeMinutes = $rainAgeMinutesByFrame[$time] ?? null;
