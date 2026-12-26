@@ -14,6 +14,9 @@ if (str_contains($api, 'raw.githubusercontent.com') ||
     str_contains($api, 'github.com/Double-IQ/GaugeIQ/lightning-data')) {
     throw new RuntimeException('Lightning API must not contain a GitHub runtime feed fallback.');
 }
+if (str_contains($api, 'The local observed lightning feed is stale; waiting for a successful cPanel refresh.')) {
+    throw new RuntimeException('A delayed refresh must not discard the last locally published lightning payload.');
+}
 if (!str_contains($config, "'lightning' => ['local_only' => true]")) {
     throw new RuntimeException('Example configuration must default lightning to local-only.');
 }
