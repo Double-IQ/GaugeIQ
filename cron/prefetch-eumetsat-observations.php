@@ -377,6 +377,8 @@ foreach ($locations as $locationId) {
     $rainAgeMinutesByFrame = [];
     $rainFallbackTimeByFrame = [];
     $rainFallbackAgeMinutesByFrame = [];
+    $rainTileStatsByFrame = [];
+    printf("EUMETSAT rainfall WMS prefetch started: Location %s, %d selected cloud frame(s).\n", $locationId, count($schedule['frames']));
     foreach ($schedule['frames'] as $scheduledFrame) {
         $cloudTime = (string)($scheduledFrame['time'] ?? '');
         $rainTime = (string)($scheduledFrame['precipitationObservationTime'] ?? '');
@@ -424,6 +426,16 @@ foreach ($locations as $locationId) {
         $rainFallbackAgeMinutesByFrame[$cloudTime] = $fallbackAge;
         $rainObservationTimeByFrame[$cloudTime] = $candidateTime ?? $fallbackTime;
         $rainAgeMinutesByFrame[$cloudTime] = $candidateAge ?? $fallbackAge;
+        $rainTileStatsByFrame[$cloudTime] = ['cached' => 0, 'fetched' => 0, 'published' => 0, 'verified' => 0];
+        if (is_string($rainObservationTimeByFrame[$cloudTime])) {
+            printf("EUMETSAT rainfall selected: Location %s, cloud frame %s, rain observation %s (%d min offset, %s).\n",
+                $locationId, $cloudTime, $rainObservationTimeByFrame[$cloudTime],
+                (int)($rainAgeMinutesByFrame[$cloudTime] ?? 0),
+                $candidateTime !== null ? 'catalogue match' : 'retained last-good fallback');
+        } else {
+            printf("EUMETSAT rainfall skipped: Location %s, cloud frame %s, no precipitation observation within 60 minutes.\n",
+                $locationId, $cloudTime);
+        }
     }
     $diagnostics = is_array($schedule['diagnostics'] ?? null) ? $schedule['diagnostics'] : [];
     $latestByLayer = is_array($diagnostics['latestByLayer'] ?? null) ? $diagnostics['latestByLayer'] : [];
@@ -790,6 +802,7 @@ foreach ($locations as $locationId) {
                                 trim((string)@file_get_contents($precipitationColourMarker)) === 'wms-v2:' . $rainObservationTime
                             ));
 
+                        if ($variable === 'precipitation' && $cachedTileReady) $rainTileStatsByFrame[$time]['cached']++;
                         if (!$cachedTileReady) {
                             // Keep raw sources separate from the published/recoloured PNG.
                             // A processed tile is never fed back into a recolour operation.
@@ -854,6 +867,7 @@ foreach ($locations as $locationId) {
                                         $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
                                             ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
                                             : null;
+                                        printf("EUMETSAT rainfall error: %s Rainfall skipped for this frame; cloud publication continues.\n", $message);
                                         error_log($message . ' Rainfall skipped for this frame; cloud publication continues.');
                                         continue;
                                     }
@@ -870,11 +884,13 @@ foreach ($locations as $locationId) {
                                         $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
                                             ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
                                             : null;
+                                        printf("EUMETSAT rainfall error: Could not stage WMS tile for frame %s; cloud publication continues.\n", $time);
                                         error_log('Could not stage EUMETSAT rainfall tile; cloud publication continues for ' . $time . '.');
                                         continue;
                                     }
                                     throw new RuntimeException('Could not save raw EUMETSAT source tile.');
                                 }
+                                if ($variable === 'precipitation') $rainTileStatsByFrame[$time]['fetched']++;
                                 }
                             }
 
@@ -954,6 +970,7 @@ foreach ($locations as $locationId) {
                 $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
                     ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
                     : null;
+                printf("EUMETSAT rainfall error: staged raw WMS PNG invalid for frame %s; cloud publication continues.\n", $time);
                 error_log('Staged raw rainfall WMS PNG is invalid for ' . $time . '; cloud publication continues.');
                 continue;
             }
@@ -966,6 +983,7 @@ foreach ($locations as $locationId) {
                 $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
                     ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
                     : null;
+                printf("EUMETSAT rainfall error: WMS recolouring failed for frame %s; cloud publication continues.\n", $time);
                 error_log('EUMETSAT rainfall WMS recolouring failed for ' . $time . '; cloud publication continues.');
                 continue;
             }
@@ -995,6 +1013,7 @@ foreach ($locations as $locationId) {
                 $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
                     ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
                     : null;
+                printf("EUMETSAT rainfall error: could not store WMS tile for frame %s; cloud publication continues.\n", $time);
                 error_log('Could not atomically store rainfall WMS tile for ' . $time . '; cloud publication continues.');
                 continue;
             }
@@ -1005,6 +1024,7 @@ foreach ($locations as $locationId) {
         // the verification pass sees the newly published PNG, not that stale miss.
         clearstatcache(true, $path);
         if ($variable === 'precipitation') {
+            $rainTileStatsByFrame[$time]['published']++;
             file_put_contents($path . '.precip-colour-v2', 'wms-v2:' . (string)$work['rain_observation_time'], LOCK_EX);
             @unlink($path . '.precip-netcdf-v1');
         } else {
@@ -1058,6 +1078,10 @@ foreach ($locations as $locationId) {
                             ? file_get_contents($verifyPath, false, null, 0, 8)
                             : false;
                         $size = is_file($verifyPath) ? @getimagesize($verifyPath) : false;
+                        if ($verifyVariable === 'precipitation' && $signature === "\x89PNG\r\n\x1a\n" && is_array($size) &&
+                            (int)$size[0] === $expectedVerifyPixels && (int)$size[1] === $expectedVerifyPixels) {
+                            $rainTileStatsByFrame[$time]['verified']++;
+                        }
                         if ($signature !== "\x89PNG\r\n\x1a\n" || !is_array($size) ||
                             (int)$size[0] !== $expectedVerifyPixels ||
                             (int)$size[1] !== $expectedVerifyPixels) {
@@ -1158,6 +1182,16 @@ foreach ($locations as $locationId) {
                 }
                 @rmdir($rainDirectoryEntry->getPathname());
             }
+        }
+        if (is_string($rainObservationTime)) {
+            $rainStats = $rainTileStatsByFrame[$time] ?? ['cached' => 0, 'fetched' => 0, 'published' => 0, 'verified' => 0];
+            printf("EUMETSAT rainfall result: Location %s, cloud frame %s, rain %s, cached=%d, fetched=%d, published=%d, verified=%d, status=%s.\n",
+                $locationId, $time, $rainObservationTime,
+                $rainStats['cached'], $rainStats['fetched'], $rainStats['published'], $rainStats['verified'],
+                isset($rainFailedByTime[$time]) ? 'failed; last-good fallback retained when available' : 'ready');
+        } else {
+            printf("EUMETSAT rainfall result: Location %s, cloud frame %s, unavailable; cloud frame published without rain.\n",
+                $locationId, $time);
         }
         printf("EUMETSAT frame prepared: Location %s, %s\n", $locationId, $time);
         $locationProgress['stage'] = 'frame ready';
