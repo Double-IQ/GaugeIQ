@@ -25,7 +25,8 @@ try {
 
     // Configure this shared secret in config/local.php and in the home server's
     // private environment file. It is never accepted in the URL or request body.
-    $expectedToken = trim((string)($config['rain_server_ingest_token'] ?? getenv('GAUGEIQ_RAIN_SERVER_TOKEN') ?: ''));
+    $tokenValue = $config['rain_server_ingest_token'] ?? getenv('GAUGEIQ_RAIN_SERVER_TOKEN');
+    $expectedToken = is_string($tokenValue) ? trim($tokenValue) : '';
     $providedToken = trim((string)($_SERVER['HTTP_X_GAUGEIQ_RAIN_TOKEN'] ?? ''));
     if ($expectedToken === '' || $providedToken === '' || !hash_equals($expectedToken, $providedToken)) {
         rainServerIngestFail(401, 'Rain-server authentication failed.');
