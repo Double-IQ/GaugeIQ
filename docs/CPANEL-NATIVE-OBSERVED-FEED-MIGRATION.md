@@ -141,7 +141,7 @@ Do not call the migration complete until all of the following are verified:
 4. All map/status/admin surfaces show accurate independent source and freshness information.
 5. Obsolete tests, cron wiring, configuration, docs and workflows have been removed or updated only after reference checks.
 6. CI is green on the final PR head.
-7. Spectral-IQ confirms the deployed cloud, rain and lightning map layers, animation and last-good behaviour.
-8. The user approves merging and deployment.
+7. The user approves merging and deployment after the code, package and automated checks are reviewed.
+8. After deployment, Spectral-IQ confirms the live cloud, rain and lightning map layers, animation and last-good behaviour.
 
-The migration remains incomplete until the native cPanel package, final CI, real WMS rainfall verification and Spectral-IQ map verification are complete. The draft PR must remain unmerged until every gate above is satisfied.
+The cPanel-compatible native cloud package, real MTG-FCI product validation and all automated CI checks passed on PR head `9d2e7fd83def8aedebe97abbf9b6f7c31a0e788e`. Remaining gates are live cPanel worker/configuration validation, real WMS rainfall tile verification, user approval to merge/deploy, and post-deployment Spectral-IQ verification. The draft PR remains unmerged and undeployed until approval.
