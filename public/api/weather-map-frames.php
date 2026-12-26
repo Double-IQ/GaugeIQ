@@ -386,7 +386,7 @@ try {
     // tiles exist. Public clients consume only the last atomically published
     // complete set, so a partially prepared replacement never leaks to phones.
     $preparedFrameMarkers = [];
-    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH') && !$catalogueRequest) {
+    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
         $preparedDirectory = $directory . '/prepared';
         $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
         $publishedSetPath = $preparedDirectory . '/published-set-' . $regionHash . '.json';
