@@ -101,17 +101,9 @@ try {
         }
     }
 
-    // Prefer a fresh cPanel-published observation for its full source-coverage
-    // window. The old 120-second file-mtime gate caused the API to ignore a
-    // perfectly fresh native feed between cPanel cron runs and fetch GitHub.
-    $payload = $localOnly
-        ? $localPayload
-        : ($localCoverageIsFresh ? $localPayload : null);
-
-    if ($payload === null && $localOnly) {
-        throw new RuntimeException('The local observed lightning feed is not available yet.');
-    }
-
+    // Serve only the locally published worker output. Never fetch weather data
+    // from GitHub or another remote runtime fallback.
+    $payload = $localPayload;
     if ($payload === null) {
         throw new RuntimeException('The local observed lightning feed is not available yet; no remote runtime fallback is configured.');
     }
