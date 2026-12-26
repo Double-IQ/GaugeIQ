@@ -190,7 +190,10 @@ int main(int argc,char **argv) {
   FILE *m=fopen(meta_tmp,"w"); if(!m) fail("cannot write metadata");
   time_t published_epoch=time(NULL); struct tm published_tm; gmtime_r(&published_epoch,&published_tm);
   char published_at[32]; strftime(published_at,sizeof published_at,"%Y-%m-%dT%H:%M:%SZ",&published_tm);
-  fprintf(m,"{\n  \"source\": \"H-SAF H60B native NetCDF\",\n  \"observation_time\": \"%04d-%02d-%02dT%02d:%02d:00Z\",\n  \"local_published_at\": \"%s\",\n  \"threshold_mm_per_hour\": %.3f,\n  \"wet_pixel_count\": %u,\n  \"record_bytes\": 16,\n  \"clip_bounds\": %s,\n  \"rainfall_variable\": \"rr\",\n  \"quality_variable\": \"qind\",\n  \"rainfall_units\": \"mm/h\",\n  \"quality_units\": \"%%\",\n  \"binary_file\": \"latest.h60b.gz\",\n  \"observation_binary_file\": \"%s\",\n  \"binary_format\": \"GIQH60B1 | uint64_le unix_timestamp | uint32_le count | repeated float32_le latitude, longitude, rr_mm_h, qind_percent\"\n}\n",tmv.tm_year+1900,tmv.tm_mon+1,tmv.tm_mday,tmv.tm_hour,tmv.tm_min,published_at,threshold,n,has_bounds?"[bounds]":"null",stamp);
+  char clip_bounds_json[160];
+  if(has_bounds) snprintf(clip_bounds_json,sizeof clip_bounds_json,"[%.8f,%.8f,%.8f,%.8f]",min_lon,min_lat,max_lon,max_lat);
+  else snprintf(clip_bounds_json,sizeof clip_bounds_json,"null");
+  fprintf(m,"{\n  \"source\": \"H-SAF H60B native NetCDF\",\n  \"observation_time\": \"%04d-%02d-%02dT%02d:%02d:00Z\",\n  \"local_published_at\": \"%s\",\n  \"threshold_mm_per_hour\": %.3f,\n  \"wet_pixel_count\": %u,\n  \"record_bytes\": 16,\n  \"clip_bounds\": %s,\n  \"rainfall_variable\": \"rr\",\n  \"quality_variable\": \"qind\",\n  \"rainfall_units\": \"mm/h\",\n  \"quality_units\": \"%%\",\n  \"binary_file\": \"latest.h60b.gz\",\n  \"observation_binary_file\": \"%s\",\n  \"binary_format\": \"GIQH60B1 | uint64_le unix_timestamp | uint32_le count | repeated float32_le latitude, longitude, rr_mm_h, qind_percent\"\n}\n",tmv.tm_year+1900,tmv.tm_mon+1,tmv.tm_mday,tmv.tm_hour,tmv.tm_min,published_at,threshold,n,clip_bounds_json,stamp);
   fclose(m); if(rename(meta_tmp,metadata)) fail("atomic metadata publish failed");
   printf("Published %s: %u wet pixels\n",archive,n);
   nc_close(ncid); if(temp[0]) unlink(temp);
