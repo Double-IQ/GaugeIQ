@@ -55,13 +55,13 @@ final class ObservedFeedWorkerRunner
     {
         $root = realpath($projectRoot);
         if ($root === false) {
-            fwrite(STDERR, "GaugeIQ observed-feed workers skipped: project root is unavailable.\\n");
+            fwrite(STDERR, "GaugeIQ observed-feed workers skipped: project root is unavailable.\n");
             return [];
         }
         if (!function_exists('proc_open')) {
             foreach ($workers as $worker) {
                 $label = (string)($worker['label'] ?? 'observed feed');
-                fwrite(STDERR, "GaugeIQ {$label} worker unavailable: PHP proc_open is disabled.\\n");
+                fwrite(STDERR, "GaugeIQ {$label} worker unavailable: PHP proc_open is disabled.\n");
             }
             return [];
         }
@@ -75,7 +75,7 @@ final class ObservedFeedWorkerRunner
             if ($label === '' || $path === false ||
                 !str_starts_with($path, rtrim($root, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR) ||
                 !is_file($path)) {
-                fwrite(STDERR, "GaugeIQ {$label} worker skipped: worker script is missing or outside the project.\\n");
+                fwrite(STDERR, "GaugeIQ {$label} worker skipped: worker script is missing or outside the project.\n");
                 if ($label !== '') $results[$label] = false;
                 continue;
             }
@@ -91,7 +91,7 @@ final class ObservedFeedWorkerRunner
                 $root
             );
             if (!is_resource($process)) {
-                fwrite(STDERR, "GaugeIQ {$label} worker could not be started.\\n");
+                fwrite(STDERR, "GaugeIQ {$label} worker could not be started.\n");
                 $results[$label] = false;
                 continue;
             }
@@ -101,7 +101,7 @@ final class ObservedFeedWorkerRunner
         foreach ($running as $label => $process) {
             $status = proc_close($process);
             if ($status !== 0) {
-                fwrite(STDERR, "GaugeIQ {$label} native refresh failed with exit code {$status}; existing published data is retained.\\n");
+                fwrite(STDERR, "GaugeIQ {$label} native refresh failed with exit code {$status}; existing published data is retained.\n");
                 $results[$label] = false;
             } else {
                 $results[$label] = true;
