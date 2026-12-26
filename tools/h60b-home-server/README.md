@@ -47,7 +47,7 @@ Do not put the token in a URL, source file, GitHub secret, or public log.
 
 ### Cloudflare access
 
-The production host may present a browser challenge to raw command-line HTTP clients. If the home server receives a Cloudflare challenge instead of JSON, add a narrowly scoped Cloudflare custom rule for these requests only:
+The production host currently presents a browser challenge to raw command-line HTTP clients. Before running the home sync, add a narrowly scoped Cloudflare custom rule for these requests only:
 
 - `/api/weather-map-frames.php` when the query includes `catalogue=1`
 - `/api/rain-server-ingest.php`
