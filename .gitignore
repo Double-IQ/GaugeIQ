@@ -5,3 +5,4 @@
 /.env
 *.log
 .DS_Store
+/tools/h60b-home-server/.env
