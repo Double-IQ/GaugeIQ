@@ -26,7 +26,7 @@ STATE_DIR="$DATA_ROOT/state"
 DECODER="${GAUGEIQ_H60B_DECODER:-$ROOT/tools/h60b-home-server/bin/decode_h60b}"
 mkdir -p "$DOWNLOAD_DIR" "$NATIVE_DIR" "$STATE_DIR"
 
-for command_name in curl jq date gzip flock; do
+for command_name in curl jq date gzip flock head wc od tr; do
   command -v "$command_name" >/dev/null 2>&1 || {
     echo "Required command missing: $command_name" >&2
     exit 1
@@ -54,6 +54,27 @@ netrc_password="${HSAF_FTP_PASSWORD//\\\\/\\\\\\\\}"
 netrc_password="${netrc_password//\"/\\\"}"
 printf 'machine %s login "%s" password "%s"\n' "$HSAF_FTP_HOST" "$netrc_user" "$netrc_password" > "$NETRC"
 chmod 0600 "$NETRC"
+
+valid_native_archive() {
+  local archive_path="$1"
+  local expected_time="$2"
+  local header_path="$WORK/native-header.bin"
+  local header_magic header_epoch header_count expected_epoch
+  [[ -s "$archive_path" ]] || return 1
+  gzip -t "$archive_path" >/dev/null 2>&1 || return 1
+  set +o pipefail
+  gzip -dc "$archive_path" 2>/dev/null | head -c 20 > "$header_path"
+  local header_status=$?
+  set -o pipefail
+  [[ "$header_status" -eq 0 && "$(wc -c < "$header_path")" -eq 20 ]] || return 1
+  header_magic="$(head -c 8 "$header_path")"
+  [[ "$header_magic" == "GIQH60B1" ]] || return 1
+  header_epoch="$(od -An -tu8 -j 8 -N 8 "$header_path" | tr -d '[:space:]')"
+  header_count="$(od -An -tu4 -j 16 -N 4 "$header_path" | tr -d '[:space:]')"
+  expected_epoch="$(date -u -d "$expected_time" +%s)"
+  [[ "$header_epoch" == "$expected_epoch" && "$header_count" =~ ^[0-9]+$ ]] || return 1
+  (( header_count <= 20000000 ))
+}
 
 CATALOGUE="$WORK/cloud-catalogue.json"
 FTP_LIST="$WORK/h60b-listing.txt"
@@ -142,7 +163,7 @@ for epoch in "${best_epochs[@]}"; do
   product="${RAIN_FILE_BY_EPOCH[$epoch]:-}"
   stamp="$(date -u -d "@$epoch" +%Y%m%dT%H%MZ)"
   archive="$NATIVE_DIR/$stamp.h60b.gz"
-  if [[ -s "$archive" ]] && ! gzip -t "$archive" >/dev/null 2>&1; then
+  if [[ -s "$archive" ]] && ! valid_native_archive "$archive" "$observation_time"; then
     rm -f "$archive"
   fi
   if [[ -n "$product" && ! -s "$archive" ]]; then
@@ -151,7 +172,7 @@ for epoch in "${best_epochs[@]}"; do
     if curl --silent --show-error --fail --ftp-pasv --netrc-file "$NETRC" \
         --connect-timeout 20 --max-time 240 --retry 2 --retry-delay 5 \
         "$FTP_BASE$product" -o "$source_file" && [[ -s "$source_file" ]] &&
-        "$DECODER" "$source_file" "$NATIVE_DIR" 0.2 && [[ -s "$archive" ]]; then
+        "$DECODER" "$source_file" "$NATIVE_DIR" 0.2 && valid_native_archive "$archive" "$observation_time"; then
       rm -f "$source_file"
     else
       echo "H60B download/decode failed for $observation_time; preserving the last published timeline." >&2
@@ -162,7 +183,7 @@ for epoch in "${best_epochs[@]}"; do
 
   # Reuse an already decoded exact-time archive even if the source listing has
   # since rolled forward. Upload it if needed; never substitute another time.
-  if [[ -s "$archive" ]] && gzip -t "$archive" >/dev/null 2>&1; then
+  if valid_native_archive "$archive" "$observation_time"; then
     keep_archives+=("$archive")
     upload_url="${GAUGEIQ_RAIN_INGEST_URL}?time=$observation_time"
     if curl --silent --show-error --fail --location --connect-timeout 20 --max-time 180 \
