@@ -43,9 +43,11 @@ $assert(
     'Publication verification must validate both cloud and rainfall imagery at 1024px.'
 );
 $assert(
-    str_contains($source, ".cloud-colour-v15', 'v15'") &&
-    str_contains($source, '$cloudStyleVersion = $cloudSatelliteComplete ? 15 : 0;'),
-    'The stored cloud marker and published cloud style version must both be v15.'
+    str_contains($source, "\$cloudColourMarker = \$path . '.cloud-colour-v15';") &&
+    str_contains($source, "\$cloudMarkerValue = 'fci-netcdf-v1:'") &&
+    str_contains($source, '$cloudStyleVersion = $cloudSatelliteComplete ? 15 : 0;') &&
+    str_contains($source, "'cloudStyleVersion' => \$cloudStyleVersion"),
+    'The stored cloud marker must identify the native FCI product and publish cloud style version 15.'
 );
 $assert(
     str_contains($source, '$retryableResponse = in_array($status, $retryableStatuses, true) || ($status === 200 && !$valid);'),
