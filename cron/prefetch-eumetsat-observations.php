@@ -545,9 +545,9 @@ foreach ($locations as $locationId) {
         'diagnostics' => $prefetchDiagnostics,
     ]);
     printf(
-        "EUMETSAT catalogue Location %s: cloud latest %s; precipitation latest %s; latest common %s (%s min old).\n",
+        "EUMETSAT catalogue Location %s: MTG-FCI cloud latest %s; precipitation latest %s; latest common %s (%s min old).\n",
         $locationId,
-        (string)($latestByLayer['msg_fes:clm'] ?? 'unknown'),
+        (string)($latestByLayer['mtg_fci:clm'] ?? 'unknown'),
         (string)($latestByLayer['msg_fes:h60b'] ?? 'unknown'),
         (string)($diagnostics['latestCommon'] ?? 'unknown'),
         (string)($diagnostics['latestCommonAgeMinutes'] ?? 'unknown')
