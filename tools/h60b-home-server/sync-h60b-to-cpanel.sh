@@ -275,12 +275,19 @@ for epoch in "${best_epochs[@]}"; do
 
     if [[ -n "$source_file" && -s "$source_file" ]]; then
       echo "Decoding exact-match H60B source for $observation_time with current GaugeIQ region bounds."
+      SYNC_PHASE="h60b-decode:$observation_time"
+      SYNC_LAST_ERROR="Native H60B decode or timestamp metadata validation failed for $observation_time."
       if "$DECODER" "$source_file" "$NATIVE_DIR" 0.2 \
-          "$REGION_MIN_LON" "$REGION_MIN_LAT" "$REGION_MAX_LON" "$REGION_MAX_LAT" &&
+          "$REGION_MIN_LON" "$REGION_MIN_LAT" "$REGION_MAX_LON" "$REGION_MAX_LAT" \
+          2>"$WORK/decoder-error.log" &&
           valid_native_archive "$archive" "$observation_time"; then
         keep_sources+=("$source_file")
         keep_archives+=("$archive")
       else
+        decoder_error="$(tr '\\r\\n' ' ' < "$WORK/decoder-error.log" 2>/dev/null | head -c 500)"
+        if [[ -n "$decoder_error" ]]; then
+          SYNC_LAST_ERROR="Native H60B decode or timestamp metadata validation failed for $observation_time: $decoder_error"
+        fi
         echo "H60B decode failed for $observation_time; preserving the last published timeline." >&2
         acquisition_failed=true
       fi
