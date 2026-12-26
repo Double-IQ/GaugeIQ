@@ -83,7 +83,7 @@ The WMS rainfall source-tile download, historical PNG recolouring, independent t
 The native MTG-FCI cloud worker is now implemented in `cron/refresh-cloud-native-local.sh`. It authenticates directly to collection `EO:EUM:DAT:0678`, selects four hourly products where possible (30-minute fallback), reuses validated local products, validates new products with the native decoder, and atomically publishes a cloud catalogue. The prefetch cron invokes cloud and lightning acquisition independently. The frames API uses native FCI product times, matches Natural Colour RGB within ten minutes and treats rainfall WMS imagery as an optional overlay matched within one hour. The native cloud decoder and PHP mask-to-PNG adapter are integrated into the prefetch tile pipeline.
 
 Remaining work:
-- Complete the cPanel glibc 2.28 native runtime build and verify the vendored binary/libs/PROJ database.
+- Deploy the vendored cPanel glibc 2.28 native runtime to the target cPanel installation and run the runtime diagnostic there.
 - Run all PHP, shell, native decoder, catalogue publisher, feed independence and newline-escaping tests on the final PR head.
 - Verify the actual EUMETSAT WMS rainfall tile palette, dimensions and transparency against a real observation.
 - Confirm rainfall WMS failures do not prevent cloud publication and that last-good rainfall/cloud frames survive failed refreshes.
