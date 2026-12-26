@@ -291,6 +291,7 @@ try {
         throw new RuntimeException('A complete validated MTG-FCI cloud product catalogue is unavailable.');
     }
     $previousCloudEpoch = null;
+    $cloudCadenceDirection = null;
     foreach ($cloudManifestFrames as $cloudProductFrame) {
         if (!is_array($cloudProductFrame)) throw new RuntimeException('MTG-FCI cloud catalogue frame is invalid.');
         $cloudTime = (string)($cloudProductFrame['time'] ?? '');
@@ -309,8 +310,17 @@ try {
             throw new RuntimeException('MTG-FCI cloud catalogue contains an invalid product reference.');
         }
         $cloudEpoch = $cloudDate->getTimestamp();
-        if ($previousCloudEpoch !== null && $cloudEpoch - $previousCloudEpoch !== $cloudCadence) {
-            throw new RuntimeException('MTG-FCI cloud product timestamps do not match the published cadence.');
+        if ($previousCloudEpoch !== null) {
+            // The native selector publishes newest-first frames. Validate the
+            // cadence in either direction while rejecting duplicates, gaps and
+            // a catalogue whose ordering changes partway through the sequence.
+            $cloudDelta = $cloudEpoch - $previousCloudEpoch;
+            $cloudDirection = $cloudDelta <=> 0;
+            if (abs($cloudDelta) !== $cloudCadence ||
+                ($cloudCadenceDirection !== null && $cloudDirection !== $cloudCadenceDirection)) {
+                throw new RuntimeException('MTG-FCI cloud product timestamps do not match the published cadence.');
+            }
+            $cloudCadenceDirection = $cloudDirection;
         }
         $previousCloudEpoch = $cloudEpoch;
         $cloudTimestampSet[$cloudEpoch] = true;
