@@ -40,7 +40,7 @@ Completed in the current draft PR:
 Still required:
 - Verify authenticated EUMDAC acquisition and native decoder execution on the actual cPanel host.
 - Verify the live API and map overlay against real local payloads.
-- Update all lightning health/status surfaces to show the local worker's freshness and last result.
+- Confirm on the live cPanel deployment that the lightning health panel displays the local worker's freshness and last result.
 
 ### Cloud — direct MTG-FCI NetCDF implementation in draft
 
