@@ -26,15 +26,21 @@ if (!is_string($cronSource) ||
     throw new RuntimeException('Prefetch workers must accept and preserve the selected 30- or 60-minute cadence.');
 }
 $rainRequired = [
-    'foreach ([3600, 1800] as $rainCadenceSeconds)',
-    '$nativeCandidatesByEpoch[$requiredEpoch] ?? null',
-    'abs($candidate[\'epoch\'] - $cloudFrameEpochs[$slot]) > 3600',
-    '$minute, [0, 15, 30, 45]',
+    'ObservedFrameTimeline::select($rainServerTimelineTimes, $exactRainTimes)',
+    'H60BNativeGridArchive::pathForObservation($cloudTime, $prefetchCacheRoot)',
+    '$nativeGridObservationTimesByFrame[$cloudTime] = $validFingerprint ? $cloudTime : null;',
 ];
 foreach ($rainRequired as $fragment) {
     if (!str_contains($cronSource, $fragment)) {
-        throw new RuntimeException('H60B rainfall hourly-first / 30-minute quarter-hour matching is missing: ' . $fragment);
+        throw new RuntimeException('Exact-match rolling H60B timeline selection is missing: ' . $fragment);
     }
+}
+if (str_contains($cronSource, 'foreach ([3600, 1800] as $rainCadenceSeconds)') ||
+    str_contains($cronSource, "abs($candidate['epoch'] - $cloudFrameEpochs[$slot]) > 3600")) {
+    throw new RuntimeException('H60B observations must never be paired using cadence substitution or a time tolerance.');
+}
+if (!str_contains($source, '$previousRequestedEpoch - $requestedEpoch !== 3600')) {
+    throw new RuntimeException('The requested rolling cloud timeline must enforce exact one-hour intervals.');
 }
 if (str_contains($source, "gmdate('i:s', \\$timestamp) === '00:00'")) {
     throw new RuntimeException('Observed-frame selection must not require UTC hour-boundary timestamps.');
