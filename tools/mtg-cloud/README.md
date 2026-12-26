@@ -22,10 +22,20 @@ Decoder command:
 decode_fci_cloud product.nc tile-list.txt output-directory
 ```
 
-The tile list contains one `z x y` triple per line. Output files are written as `output-directory/z/x/y.bin`. The decoder requires NetCDF-C and PROJ; the cPanel-compatible runtime must vendor both libraries and the PROJ database.
+The tile list contains one `z x y` triple per line. Output files are written as `output-directory/z/x/y.bin`. The decoder requires NetCDF-C and PROJ; the cPanel runtime bundles both libraries and the PROJ database under `tools/mtg-cloud/native/linux-x86_64`.
 
-## Integration status
+## Acquisition and map integration
 
-The native decoder and synthetic/real-product validation are being built and tested in CI. The production EUMDAC cloud acquisition worker, cPanel runtime packaging, PHP mask-to-PNG adapter, prefetch integration, published cloud catalogue and independent cloud health reporting are not complete yet. Do not schedule or deploy this decoder until those pieces and the real-product tile tests pass.
+- `cron/refresh-cloud-native-local.sh` authenticates directly to EUMETSAT collection `EO:EUM:DAT:0678` using the existing private `EUMDAC_USER`/`EUMDAC_PW` credentials.
+- It selects four exact hourly products where available, otherwise four 30-minute products; reuses cached validated products and downloads only missing/corrupt products.
+- Each newly acquired product is decoded against a South Africa sentinel tile before the cloud catalogue is atomically published. Old products are pruned only after successful publication.
+- `tools/mtg-cloud/publish_cloud_catalogue.php` publishes `storage/weather-map-cache/eumetsat/cloud/latest.json`.
+- `cron/prefetch-eumetsat-observations.php` runs cloud and lightning workers independently. The frames API uses the FCI catalogue as the cloud frame clock, matches Natural Colour RGB within ten minutes, and matches optional WMS rainfall within one hour.
+- The native decoder emits byte masks; `app/EumetsatCloudTileRenderer.php` converts them into the source PNG consumed by the existing cloud/RGB recolouring pipeline.
+- The admin health endpoint reports cloud and lightning worker states separately.
 
-The cloud worker must run independently of rainfall and lightning, publish atomically, and preserve the last-good cloud product and tiles on failure. GitHub Actions is permitted for CI/build/release only; live EUMDAC acquisition and decoding must run on GaugeIQ's own infrastructure.
+## Build and verification status
+
+The native decoder has passed a synthetic full-disk tile test and an authenticated real-product test against a downloaded 5568×5568 FCI CLM NetCDF product. The cPanel runtime build/vendor workflow is `.github/workflows/mtg-cloud-native-cpanel-build.yml`; it targets the AlmaLinux 8 / glibc 2.28 baseline and vendors the native binary, dependent libraries and PROJ database into the repository branch. The full map pipeline still requires final CI, cPanel deployment and Spectral-IQ visual verification before it can be considered production-ready.
+
+GitHub Actions is permitted for CI/build/release only; live EUMDAC acquisition and decoding run on GaugeIQ's own infrastructure.
