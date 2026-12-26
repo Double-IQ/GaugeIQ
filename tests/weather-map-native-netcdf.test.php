@@ -12,37 +12,45 @@ $prefetch = file_get_contents(__DIR__ . '/../cron/prefetch-eumetsat-observations
 $frames = file_get_contents(__DIR__ . '/../public/api/weather-map-frames.php');
 $tiles = file_get_contents(__DIR__ . '/../public/api/weather-map-observation-tile.php');
 $archive = file_get_contents(__DIR__ . '/../app/H60BNativeGridArchive.php');
-$h60bWorker = file_get_contents(__DIR__ . '/../cron/refresh-h60b-native-local.sh');
-$h60bRelayWorkflow = file_get_contents(__DIR__ . '/../.github/workflows/h60b-source-relay.yml');
+$wmap = file_get_contents(__DIR__ . '/../public/js/weather-map.js');
+$homeSync = file_get_contents(__DIR__ . '/../tools/h60b-home-server/sync-h60b-to-cpanel.sh');
+$ingest = file_get_contents(__DIR__ . '/../public/api/rain-server-ingest.php');
+$timeline = file_get_contents(__DIR__ . '/../public/api/rain-server-timeline.php');
 
-assertNativeSatellite(is_string($prefetch) && str_contains($prefetch, 'H60BNativeGridArchive::pathForObservation'), 'Satellite prefetch must attempt an exact native NetCDF observation for each frame.');
-assertNativeSatellite(!str_contains($archive, 'GitHubH60BDataDownloader') && !str_contains($archive, 'raw.githubusercontent.com'), 'H60B archive lookup must never depend on GitHub.');
-assertNativeSatellite(!str_contains($prefetch, 'github_actions') && !str_contains($prefetch, 'GitHubH60BDataDownloader'), 'Satellite prefetch must not use GitHub credentials or a remote H60B archive.');
+assertNativeSatellite(is_string($prefetch) && str_contains($prefetch, 'H60BNativeGridArchive::pathForObservation'), 'Satellite prefetch must validate exact native NetCDF observations.');
+assertNativeSatellite(str_contains($prefetch, 'ObservedFrameTimeline::select($rainServerTimelineTimes, $exactRainTimes'), 'The prefetcher must select the rolling timeline from exact uploaded H60B matches.');
+assertNativeSatellite(str_contains($prefetch, 'rain-server-timeline.json') && str_contains($prefetch, 'selected_times'), 'The existing cPanel prefetch job must consume the home-server timeline manifest.');
+assertNativeSatellite(str_contains($prefetch, 'if (!$rainServerTimelineValid)'), 'The legacy H60B worker must be bypassed when the authenticated home-server timeline is valid.');
+assertNativeSatellite(str_contains($prefetch, 'refresh-lightning-native-local.sh'), 'The independent lightning refresh must remain wired.');
 assertNativeSatellite(str_contains($prefetch, 'H60BNativeGrid::renderTiles'), 'Satellite precipitation tiles must be rendered from the native H60B grid.');
 assertNativeSatellite(str_contains($prefetch, "['precipitation' => null, 'cloud_cover' => 'msg_fes:clm']"), 'The WMS H60B rainfall image must not be used as a satellite precipitation source.');
 assertNativeSatellite(!str_contains($prefetch, '$recolourPrecipitation('), 'WMS colour-based rainfall recolouring must not be used.');
-assertNativeSatellite(str_contains($prefetch, 'continue;') && str_contains($prefetch, 'precipitationAvailable'), 'A missing exact native grid must leave the cloud frame publishable while rainfall remains explicitly unavailable.');
-assertNativeSatellite(str_contains($prefetch, '$expectedTilePixels = $variable === \'cloud_cover\' ? 1024 : 512;') && str_contains($prefetch, 'H60BNativeGrid::renderTiles'), 'Native H60B precipitation tiles must be rendered at the preferred 512px resolution.');
-assertNativeSatellite(str_contains($frames, "foreach (['msg_fes:clm', 'msg_fes:rgb_naturalenhncd'] as \$layerName)") && !str_contains($frames, "foreach (['msg_fes:h60b', 'msg_fes:clm', 'msg_fes:rgb_naturalenhncd'] as \$layerName)"), 'Only cloud mask and Natural Colour RGB may be mandatory catalogue layers; H60B must not gate cloud discovery.');
-assertNativeSatellite(str_contains($frames, '$commonTimes = array_intersect_key($layerTimes[0], $layerTimes[1])') && str_contains($frames, '$layerTimes[0]') && str_contains($frames, '$layerTimes[1]') && !str_contains($frames, '$rainTimestampSet'), 'Cloud animation selection must use genuine timestamps shared by cloud mask and Natural Colour RGB, independently of H60B availability.');
-assertNativeSatellite(str_contains($prefetch, '$h60bCandidateTimes') && str_contains($prefetch, 'for ($offset = -3600; $offset <= 3600; $offset += 900)'), 'H60B must search quarter-hour candidates across the +/-60-minute window around every cloud frame.');
-assertNativeSatellite(str_contains($prefetch, '$nativeGridObservationTimesByFrame') && str_contains($prefetch, '$age === $best[\'age\'] && $candidate[\'epoch\'] < $best[\'epoch\']'), 'Each cloud frame must use its nearest available H60B observation, with deterministic earlier-time tie-breaking.');
-assertNativeSatellite(str_contains($prefetch, "'precipitationObservationTime'") && str_contains($frames, "'precipitationObservationTime'"), 'Published frame metadata must expose the actual H60B observation timestamp separately from cloud time.');
-assertNativeSatellite(is_string($h60bWorker) && str_contains($h60bWorker, 'GAUGEIQ_H60B_CANDIDATE_TIMES') && str_contains($h60bWorker, '(00|15|30|45)'), 'The H60B worker must retrieve exact quarter-hour candidate observations.');
-assertNativeSatellite(is_string($h60bRelayWorkflow) && str_contains($h60bRelayWorkflow, 'cron: "24,54 * * * *"'), 'The H60B source relay must start fifteen minutes before the cPanel :09/:39 refreshes.');
-assertNativeSatellite(is_string($h60bWorker) && str_contains($h60bWorker, 'source manifest is stale') && str_contains($h60bWorker, 'sleep 60') && str_contains($h60bWorker, 'manifest.retry.json'), 'The cPanel H60B worker must retry a stale relay manifest once after a short wait.');
-assertNativeSatellite(str_contains($prefetch, "\$nativeGridPathsByTime[\$cloudTime] = \$best['path'] ?? null") && str_contains($prefetch, "if (\$variable === 'precipitation' && !is_string(\$nativeGridPathsByTime[\$time] ?? null))") && str_contains($prefetch, "if (\$verifyVariable === 'precipitation' && !is_string(\$nativeGridPathsByTime[\$time] ?? null))"), 'Missing H60B matches must skip only precipitation download and verification while cloud frames continue.');
-assertNativeSatellite(str_contains($prefetch, "'precipitationAvailable' => \$nativeFingerprint !== ''") && str_contains($prefetch, "'precipitationSource' => \$nativeFingerprint !== '' ? 'H60B native NetCDF' : null"), 'Cloud-only frames must be published with explicit unavailable precipitation metadata, never as dry rainfall.');
+assertNativeSatellite(str_contains($prefetch, '$expectedTilePixels = $variable === \'cloud_cover\' ? 1024 : 512;') && str_contains($prefetch, 'H60BNativeGrid::renderTiles'), 'Native H60B precipitation tiles must retain the existing preferred resolution.');
+assertNativeSatellite(str_contains($prefetch, '$nativeGridObservationTimesByFrame[$cloudTime] = $validFingerprint ? $cloudTime : null;'), 'Rain metadata must use the cloud timestamp itself, never a different observation timestamp.');
+assertNativeSatellite(!str_contains($prefetch, '$nativeCandidatesByEpoch') && !str_contains($prefetch, 'foreach ([3600, 1800] as $rainCadenceSeconds)'), 'Nearest-time and cadence-substitution H60B matching must be removed.');
+assertNativeSatellite(!str_contains($prefetch, 'abs($candidate') && !str_contains($prefetch, '> 3600'), 'No time-tolerance matching may remain in the rain-frame selector.');
+assertNativeSatellite(str_contains($prefetch, "'precipitationAvailable' => \$nativeFingerprint !== ''") && str_contains($prefetch, "'precipitationSource' => \$nativeFingerprint !== '' ? 'H60B native NetCDF' : null"), 'Cloud-only frames must be published with explicit unavailable precipitation metadata.');
 assertNativeSatellite(str_contains($prefetch, 'never reuse') && str_contains($prefetch, 'older precipitation tile'), 'A frame without its exact native H60B grid must never reuse stale precipitation.');
-assertNativeSatellite(!str_contains($wmap = file_get_contents(__DIR__ . '/../public/js/weather-map.js'), 'RAIN DATA UNAVAILABLE'), 'The obsolete rain-unavailable frame-time label must remain absent.');
-assertNativeSatellite(str_contains($wmap, 'variablesForFrame(frame)'), 'The map must keep cloud imagery while omitting unavailable rainfall layers.');
 
-assertNativeSatellite(is_string($frames) && str_contains($frames, "'rainfallSource'"), 'The public frames API must require native NetCDF provenance.');
-assertNativeSatellite(str_contains($frames, 'Cloud-frame publication is authoritative') && str_contains($frames, '$rainfallValid') && str_contains($frames, 'if ($rainfallValid)'), 'Invalid or missing optional H60B metadata must suppress rainfall only and must never reject a valid cloud frame set.');
-assertNativeSatellite(!str_contains($frames, '!$nativeRainMarkerValid') && !str_contains($frames, '(!$nativeNetcdfSet && !$legacyCloudOnlySet)'), 'Cloud-frame availability must not depend on native rainfall provenance.');
-assertNativeSatellite(str_contains($frames, "'rainfallThresholdMmPerHour'"), 'The public frames API must enforce the 0.2 mm/h threshold metadata.');
+assertNativeSatellite(is_string($frames) && str_contains($frames, "'sourceMode' => 'cloud-catalogue'") && str_contains($frames, "'cloudTimes' => \$catalogueTimes"), 'The public cloud catalogue must expose genuine cloud timestamps for selective H60B retrieval.');
+assertNativeSatellite(str_contains($frames, '$candidateRainAge === 0 && $candidateRainTime === $time'), 'The public frames API must reject every non-exact precipitation timestamp.');
+assertNativeSatellite(str_contains($frames, '$expectedCount < 1 || $expectedCount > 4') && str_contains($frames, '$expectedPublishedCount < 1 || $expectedPublishedCount > 4'), 'The public API must accept partial published frame sets.');
 assertNativeSatellite(is_string($tiles) && str_contains($tiles, 'Native NetCDF rainfall tile is not prepared'), 'The tile API must reject legacy WMS rainfall tiles.');
+assertNativeSatellite(str_contains($tiles, "($marker['precipitationObservationTime'] ?? null) === $time") && str_contains($tiles, "(int)($marker['precipitationAgeMinutes'] ?? -1) === 0"), 'The tile API must serve precipitation only for exact timestamp matches.');
+assertNativeSatellite(is_string($wmap) && str_contains($wmap, 'schedule.frames.length < 1 || schedule.frames.length > 4') && str_contains($wmap, 'frames.length < 1 || frames.length > 4'), 'The map must accept one to four genuine frames.');
+
+assertNativeSatellite(is_string($homeSync) && str_contains($homeSync, '--ftp-pasv --netrc-file'), 'The home server must use passive H-SAF FTP with a private netrc file.');
+assertNativeSatellite(str_contains($homeSync, 'required=$((anchor - slot * 3600))') && str_contains($homeSync, 'RAIN_FILE_BY_EPOCH[$required]'), 'The home server must select exact H60B/cloud timestamp intersections at one-hour intervals.');
+assertNativeSatellite(!str_contains($homeSync, 'github.com') && !str_contains($homeSync, 'python'), 'The production home rain-server path must not depend on GitHub or Python.');
+assertNativeSatellite(str_contains($homeSync, 'acquisition_failed=true') && str_contains($homeSync, 'if (( paired_count > 0 )); then'), 'Failed acquisition must preserve the last published timeline and local last-good archives.');
+
+assertNativeSatellite(is_string($ingest) && str_contains($ingest, 'HTTP_X_GAUGEIQ_RAIN_TOKEN') && str_contains($ingest, 'hash_equals'), 'Native archive ingestion must require shared-token authentication.');
+assertNativeSatellite(str_contains($ingest, 'H60BNativeGridArchive::validateArchive($temporaryPath, $time)') && str_contains($ingest, 'rename($temporaryPath, $targetPath)'), 'Only validated exact-time archives may be atomically published.');
+assertNativeSatellite(is_string($timeline) && str_contains($timeline, 'HTTP_X_GAUGEIQ_RAIN_TOKEN') && str_contains($timeline, 'hash_equals'), 'Timeline publication must require shared-token authentication.');
+assertNativeSatellite(str_contains($timeline, '!== 3600') && str_contains($timeline, 'H60BNativeGridArchive::validateArchive($archivePath, $time)'), 'The timeline endpoint must enforce exact hourly spacing and validate every paired rain archive.');
+
 assertNativeSatellite(is_string($archive) && str_contains($archive, 'H60B archive lookup requires an exact UTC observation timestamp'), 'The native archive must reject non-exact observation timestamps.');
+assertNativeSatellite(str_contains($archive, 'public static function validateArchive'), 'The ingest endpoint must be able to validate a staged native archive.');
 assertNativeSatellite(str_contains($archive, 'public static function pruneCache'), 'The local native NetCDF archive cache must support bounded retention.');
 assertNativeSatellite(str_contains($prefetch, 'H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 4)'), 'The prefetcher must retain only the four newest local NetCDF grids after completing all regions.');
 
@@ -68,5 +76,4 @@ try {
     @rmdir($cacheRoot);
 }
 
-
-echo "Native NetCDF satellite integration tests passed.\n";
+echo "Native NetCDF rolling timeline integration tests passed.\n";
