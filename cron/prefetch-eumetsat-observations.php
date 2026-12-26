@@ -15,6 +15,7 @@ require_once __DIR__ . '/../app/Database.php';
 require_once __DIR__ . '/../app/WeatherMapRegionSettings.php';
 require_once __DIR__ . '/../app/H60BNativeGrid.php';
 require_once __DIR__ . '/../app/H60BNativeGridArchive.php';
+require_once __DIR__ . '/../app/ObservedFrameTimeline.php';
 
 $pdo = (new Database($config))->pdo();
 $locations = ['1'];
@@ -40,9 +41,56 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
     return;
 }
 
-// Resolve the four authoritative cloud-observation timestamps before optional
-// native feeds run. Both workers receive this exact schedule; neither can choose
-// a nearby timestamp or influence cloud-frame publication.
+// The home rain server publishes a small, authenticated timeline manifest
+// after uploading only exact-match H60B archives. Validate its shape before it
+// can influence the cloud animation; an absent/invalid manifest leaves the
+// previous published animation available and retains the legacy acquisition
+// fallback during migration.
+$rainServerTimelinePath = $prefetchCacheRoot . '/prepared/rain-server-timeline.json';
+$rainServerTimelineTimes = [];
+$rainServerTimelineValid = false;
+$rainServerTimelineContents = is_file($rainServerTimelinePath)
+    ? file_get_contents($rainServerTimelinePath)
+    : false;
+$rainServerTimeline = is_string($rainServerTimelineContents)
+    ? json_decode($rainServerTimelineContents, true)
+    : null;
+$rainServerFrames = is_array($rainServerTimeline['frames'] ?? null)
+    ? $rainServerTimeline['frames']
+    : [];
+if ((int)($rainServerTimeline['intervalSeconds'] ?? 0) === 3600 &&
+    count($rainServerFrames) >= 1 && count($rainServerFrames) <= 4) {
+    $previousRainServerEpoch = null;
+    $validRainServerFrames = true;
+    foreach ($rainServerFrames as $rainServerFrame) {
+        $rainServerTime = is_array($rainServerFrame) ? (string)($rainServerFrame['time'] ?? '') : '';
+        $rainServerDate = DateTimeImmutable::createFromFormat(
+            '!Y-m-d\\TH:i:s\\Z',
+            $rainServerTime,
+            new DateTimeZone('UTC')
+        );
+        if (!$rainServerDate ||
+            $rainServerDate->format('Y-m-d\\TH:i:s\\Z') !== $rainServerTime) {
+            $validRainServerFrames = false;
+            break;
+        }
+        $rainServerEpoch = $rainServerDate->getTimestamp();
+        if ($previousRainServerEpoch !== null && $previousRainServerEpoch - $rainServerEpoch !== 3600) {
+            $validRainServerFrames = false;
+            break;
+        }
+        $rainServerTimelineTimes[] = $rainServerTime;
+        $previousRainServerEpoch = $rainServerEpoch;
+    }
+    $rainServerTimelineValid = $validRainServerFrames &&
+        count($rainServerTimelineTimes) === count($rainServerFrames);
+}
+if (!$rainServerTimelineValid && is_file($rainServerTimelinePath)) {
+    error_log('GaugeIQ rain-server timeline ignored: manifest is invalid; retaining the existing acquisition path.');
+}
+
+// Resolve the cloud-only frame schedule for lightning. Lightning remains on its
+// existing independent schedule and is not moved by the rain-server timeline.
 $workerSchedule = (static function (): array {
     $previousGet = $_GET ?? [];
     $_GET = ['location_id' => 1];
@@ -81,22 +129,23 @@ $workerScheduleCadence = $workerSchedule['cadence'];
 require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';
 $h60bCandidateTimes = [];
 if (count($workerScheduleTimes) === 4) {
-    foreach ($workerScheduleTimes as $cloudTime) {
-        $cloudEpoch = (new DateTimeImmutable($cloudTime, new DateTimeZone('UTC')))->getTimestamp();
-        for ($offset = -3600; $offset <= 3600; $offset += 900) {
-            $h60bCandidateTimes[$cloudEpoch + $offset] = gmdate('Y-m-d\\TH:i:s\\Z', $cloudEpoch + $offset);
+    if (!$rainServerTimelineValid) {
+        foreach ($workerScheduleTimes as $cloudTime) {
+            $cloudEpoch = (new DateTimeImmutable($cloudTime, new DateTimeZone('UTC')))->getTimestamp();
+            for ($offset = -3600; $offset <= 3600; $offset += 900) {
+                $h60bCandidateTimes[$cloudEpoch + $offset] = gmdate('Y-m-d\\TH:i:s\\Z', $cloudEpoch + $offset);
+            }
         }
+        ksort($h60bCandidateTimes, SORT_NUMERIC);
+        putenv('GAUGEIQ_H60B_CANDIDATE_TIMES=' . implode(',', array_values($h60bCandidateTimes)));
+        ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-h60b-native-local.sh', 'H-SAF H60B');
+        putenv('GAUGEIQ_H60B_CANDIDATE_TIMES');
     }
-    ksort($h60bCandidateTimes, SORT_NUMERIC);
-    putenv('GAUGEIQ_H60B_CANDIDATE_TIMES=' . implode(',', array_values($h60bCandidateTimes)));
+    // Lightning keeps its existing independent cloud-only frame schedule.
     putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES=' . implode(',', $workerScheduleTimes));
-    // H60B searches quarter-hour candidates independently. Lightning retains
-    // the cloud-frame schedule because it is rendered as a frame-specific feed.
-    ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-h60b-native-local.sh', 'H-SAF H60B');
-    putenv('GAUGEIQ_H60B_CANDIDATE_TIMES');
     ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh', 'MTG-LI lightning');
     putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES');
-} else {
+} elseif (!$rainServerTimelineValid) {
     error_log('GaugeIQ observed-feed workers skipped: four consistent cloud frame timestamps at the selected cadence were not available.');
 }
 
