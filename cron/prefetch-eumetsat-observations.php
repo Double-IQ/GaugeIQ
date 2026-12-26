@@ -49,7 +49,6 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
 $rainServerTimelinePath = $prefetchCacheRoot . '/prepared/rain-server-timeline.json';
 $rainServerTimelineTimes = [];
 $rainServerAvailableTimes = [];
-$rainServerClipBounds = $rainServerTimeline['clipBounds'] ?? null;
 $rainServerTimelineValid = false;
 $rainServerTimelineContents = is_file($rainServerTimelinePath)
     ? file_get_contents($rainServerTimelinePath)
@@ -57,6 +56,7 @@ $rainServerTimelineContents = is_file($rainServerTimelinePath)
 $rainServerTimeline = is_string($rainServerTimelineContents)
     ? json_decode($rainServerTimelineContents, true)
     : null;
+$rainServerClipBounds = $rainServerTimeline['clipBounds'] ?? null;
 $rainServerFrames = is_array($rainServerTimeline['frames'] ?? null)
     ? $rainServerTimeline['frames']
     : [];
