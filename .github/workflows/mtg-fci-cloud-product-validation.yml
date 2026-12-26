@@ -1,0 +1,74 @@
+name: MTG-FCI CLM NetCDF product validation
+
+on:
+  pull_request:
+    paths:
+      - "tools/mtg-cloud/**"
+      - ".github/workflows/mtg-fci-cloud-product-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      EUMDAC_USER: ${{ secrets.EUMDAC_USER }}
+      EUMDAC_PW: ${{ secrets.EUMDAC_PW }}
+    steps:
+      - name: Check out GaugeIQ
+        uses: actions/checkout@v4
+
+      - name: Install native NetCDF tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends gcc libnetcdf-dev netcdf-bin unzip
+
+      - name: Compile native FCI CLM product inspector
+        run: |
+          gcc -O2 -std=c11 -Wall -Wextra -Werror \
+            tools/mtg-cloud/inspect_fci_clm.c \
+            -o /tmp/gaugeiq-inspect-fci-clm \
+            $(pkg-config --cflags --libs netcdf)
+
+      - name: Validate inspector against a synthetic NetCDF4 fixture
+        run: |
+          ncgen -4 -o /tmp/fci-clm-minimal.nc tools/mtg-cloud/tests/fci-clm-minimal.cdl
+          /tmp/gaugeiq-inspect-fci-clm /tmp/fci-clm-minimal.nc | tee /tmp/fci-clm-inspection.txt
+          grep -F "DATA cloud_state elements=6 classes=0:1,1:1,2:1,3:1,4:1,9:1" /tmp/fci-clm-inspection.txt
+          grep -F "AXIS x length=3 first=-1000 last=1000 min=-1000 max=1000 direction=ascending" /tmp/fci-clm-inspection.txt
+          grep -F "AXIS y length=2 first=1000 last=-1000 min=-1000 max=1000 direction=descending" /tmp/fci-clm-inspection.txt
+          grep -F "ATTR spatial_ref.crs_wkt" /tmp/fci-clm-inspection.txt
+
+      - name: Acquire and inspect one real MTG-FCI CLM product when EUMDAC credentials are configured
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${EUMDAC_USER:-}" || -z "${EUMDAC_PW:-}" ]]; then
+            echo "Real-product inspection skipped: EUMDAC_USER/EUMDAC_PW repository secrets are not configured."
+            exit 0
+          fi
+          python -m pip install --disable-pip-version-check eumdac==4.0.0
+          eumdac auth
+          NOW="$(date -u '+%Y-%m-%dT%H:%M:%S')"
+          START="$(date -u -d '90 minutes ago' '+%Y-%m-%dT%H:%M:%S')"
+          mkdir -p /tmp/fci-clm-download /tmp/fci-clm-netcdf
+          eumdac search -c EO:EUM:DAT:0678 --start "$START" --end "$NOW" --sort sensing --desc --limit 3 > /tmp/fci-clm-products.txt
+          mapfile -t PRODUCTS < <(sed '/^[[:space:]]*$/d' /tmp/fci-clm-products.txt | awk '!seen[$0]++')
+          if [[ "${#PRODUCTS[@]}" -eq 0 ]]; then
+            echo "No MTG-FCI CLM product was returned in the 90-minute search window."
+            exit 1
+          fi
+          eumdac download -y --no-progress-bars -c EO:EUM:DAT:0678 -p "${PRODUCTS[0]}" -o /tmp/fci-clm-download --onedir
+          find /tmp/fci-clm-download -type f -iname '*.zip' -print0 | while IFS= read -r -d '' archive; do
+            unzip -o -q "$archive" -d /tmp/fci-clm-netcdf
+          done
+          mapfile -t NETCDF_FILES < <(find /tmp/fci-clm-download /tmp/fci-clm-netcdf -type f \( -iname '*.nc' -o -iname '*.nc4' \) | sort -u)
+          if [[ "${#NETCDF_FILES[@]}" -eq 0 ]]; then
+            echo "Downloaded MTG-FCI CLM product contained no NetCDF file."
+            find /tmp/fci-clm-download -maxdepth 3 -type f -print
+            exit 1
+          fi
+          /tmp/gaugeiq-inspect-fci-clm "${NETCDF_FILES[0]}"
