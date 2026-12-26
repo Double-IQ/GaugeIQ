@@ -86,6 +86,11 @@ curl --silent --show-error --fail --location --connect-timeout 15 --max-time 60 
   echo "GaugeIQ did not return a valid cloud-catalogue response." >&2
   exit 1
 }
+[[ "$(jq -r '.intervalTargetSeconds // 0' "$CATALOGUE")" == "3600" &&
+   "$(jq -r '.frameLimit // 0' "$CATALOGUE")" == "4" ]] || {
+  echo "GaugeIQ cloud catalogue does not advertise the expected hourly four-frame timeline contract." >&2
+  exit 1
+}
 mapfile -t CLOUD_TIMES < <(jq -r '.cloudTimes[]?' "$CATALOGUE")
 (("${#CLOUD_TIMES[@]}" > 0)) || {
   echo "No eligible cloud observations were returned; leaving the last published timeline unchanged."
