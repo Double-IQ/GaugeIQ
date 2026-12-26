@@ -16,6 +16,7 @@ $wmap = file_get_contents(__DIR__ . '/../public/js/weather-map.js');
 $homeSync = file_get_contents(__DIR__ . '/../tools/h60b-home-server/sync-h60b-to-cpanel.sh');
 $ingest = file_get_contents(__DIR__ . '/../public/api/rain-server-ingest.php');
 $timeline = file_get_contents(__DIR__ . '/../public/api/rain-server-timeline.php');
+$relayWorkflow = file_get_contents(__DIR__ . '/../.github/workflows/h60b-source-relay.yml');
 
 assertNativeSatellite(is_string($prefetch) && str_contains($prefetch, 'H60BNativeGridArchive::pathForObservation'), 'Satellite prefetch must validate exact native NetCDF observations.');
 assertNativeSatellite(str_contains($prefetch, 'ObservedFrameTimeline::select($rainServerTimelineTimes, $exactRainTimes'), 'The prefetcher must select the rolling timeline from exact uploaded H60B matches.');
@@ -43,6 +44,7 @@ assertNativeSatellite(is_string($homeSync) && str_contains($homeSync, '--ftp-pas
 assertNativeSatellite(str_contains($homeSync, 'required=$((anchor - slot * 3600))') && str_contains($homeSync, 'RAIN_FILE_BY_EPOCH[$required]'), 'The home server must select exact H60B/cloud timestamp intersections at one-hour intervals.');
 assertNativeSatellite(!str_contains($homeSync, 'github.com') && !str_contains($homeSync, 'python'), 'The production home rain-server path must not depend on GitHub or Python.');
 assertNativeSatellite(str_contains($homeSync, 'acquisition_failed=true') && str_contains($homeSync, 'if (( paired_count > 0 )); then'), 'Failed acquisition must preserve the last published timeline and local last-good archives.');
+assertNativeSatellite(is_string($relayWorkflow) && !str_contains($relayWorkflow, 'schedule:') && !str_contains($relayWorkflow, 'push:'), 'GitHub H60B relay must not run automatically; the home server is the sole acquisition path.');
 
 assertNativeSatellite(is_string($ingest) && str_contains($ingest, 'HTTP_X_GAUGEIQ_RAIN_TOKEN') && str_contains($ingest, 'hash_equals'), 'Native archive ingestion must require shared-token authentication.');
 assertNativeSatellite(str_contains($ingest, 'H60BNativeGridArchive::validateArchive($temporaryPath, $time)') && str_contains($ingest, 'rename($temporaryPath, $targetPath)'), 'Only validated exact-time archives may be atomically published.');
