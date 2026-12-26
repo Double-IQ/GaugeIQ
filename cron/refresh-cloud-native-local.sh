@@ -6,7 +6,7 @@ LOG_DIR="$ROOT/storage/logs"
 LOG_FILE="$LOG_DIR/mtg-fci-cloud.log"
 mkdir -p "$LOG_DIR"
 exec > >(tee -a "$LOG_FILE") 2>&1
-printf "\\n[%s] MTG-FCI CLM native refresh started.\\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+printf "\n[%s] MTG-FCI CLM native refresh started.\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 
 ENV_FILE="$ROOT/config/observed-feeds.env"
 LOCK_FILE="$ROOT/storage/locks/cloud-refresh.lock"
