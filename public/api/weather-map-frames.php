@@ -327,6 +327,47 @@ try {
         $layerTimes[] = $available;
     }
 
+    // Rainfall is an independent optional WMS image-tile feed. Record its
+    // newest completed observation for health reporting, but never let a
+    // missing/late rainfall layer block the cloud animation schedule.
+    try {
+        $rainLayerName = 'msg_fes:h60b';
+        $rainNameNodes = $xpath->query('//*[local-name()="Layer"]/*[local-name()="Name" and normalize-space(text())="' . $rainLayerName . '"]');
+        if ($rainNameNodes && $rainNameNodes->length === 1) {
+            $rainLayer = $rainNameNodes->item(0)->parentNode;
+            $rainTimeNode = null;
+            for ($node = $rainLayer; $node instanceof DOMElement && $rainTimeNode === null; $node = $node->parentNode) {
+                foreach ($node->childNodes as $child) {
+                    if ($child instanceof DOMElement &&
+                        in_array($child->localName, ['Dimension', 'Extent'], true) &&
+                        strtolower((string)$child->getAttribute('name')) === 'time') {
+                        $rainTimeNode = $child;
+                        break;
+                    }
+                }
+            }
+            if ($rainTimeNode instanceof DOMElement) {
+                $rainAvailable = [];
+                foreach (preg_split('/\\s*,\\s*/', trim((string)$rainTimeNode->textContent), -1, PREG_SPLIT_NO_EMPTY) as $entry) {
+                    if (preg_match('/^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z)\\/(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z)\\/PT(10|15)M$/', $entry, $parts)) {
+                        $lastRainTime = new DateTimeImmutable($parts[2], new DateTimeZone('UTC'));
+                        $rainAvailable[] = $lastRainTime->getTimestamp();
+                    } elseif (preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/', $entry)) {
+                        $rainAvailable[] = (new DateTimeImmutable($entry, new DateTimeZone('UTC')))->getTimestamp();
+                    }
+                }
+                $rainCompleted = array_values(array_filter($rainAvailable, static fn(int $timestamp): bool => $timestamp <= $nowTimestamp));
+                if ($rainCompleted !== []) {
+                    $layerLatestTimestamps[$rainLayerName] = gmdate('Y-m-d\\TH:i:s\\Z', max($rainCompleted));
+                }
+            }
+        }
+    } catch (Throwable $rainCatalogueError) {
+        // Rainfall health is reported as unavailable when its optional catalogue
+        // entry cannot be read; cloud scheduling remains independent.
+        error_log('GaugeIQ optional rainfall catalogue check failed: ' . $rainCatalogueError->getMessage());
+    }
+
     // Satellite imagery freshness is governed by the cloud mask and Natural Colour RGB.
     // H60B rainfall is an optional overlay with its own slower publication cadence;
     // it must never hold the entire observed satellite animation several hours back.
