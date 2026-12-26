@@ -116,6 +116,8 @@ else
   exit "$status"
 fi
 
+write_status "running" "Acquiring and validating MTG-FCI CLM NetCDF products."
+
 WORK="$(mktemp -d "$ROOT/storage/.cloud-refresh.XXXXXX")"
 TILE_LIST="$WORK/validate-tile-list.txt"
 printf '2 2 2\\n' > "$TILE_LIST"
