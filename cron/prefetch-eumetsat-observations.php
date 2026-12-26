@@ -43,9 +43,8 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
 
 // The home rain server publishes a small, authenticated timeline manifest
 // after uploading only exact-match H60B archives. Validate its shape before it
-// can influence the cloud animation; an absent/invalid manifest leaves the
-// previous published animation available and retains the legacy acquisition
-// fallback during migration.
+// can influence the cloud animation; an absent/invalid manifest causes this
+// prefetch run to leave the previous published animation unchanged.
 $rainServerTimelinePath = $prefetchCacheRoot . '/prepared/rain-server-timeline.json';
 $rainServerTimelineTimes = [];
 $rainServerTimelineValid = false;
@@ -100,7 +99,7 @@ if ($rainServerTimelineValid) {
     $rainServerTimelineValid = $rainServerTimelineTimes !== [];
 }
 if (!$rainServerTimelineValid && is_file($rainServerTimelinePath)) {
-    error_log('GaugeIQ rain-server timeline ignored: manifest is invalid; retaining the existing acquisition path.');
+    error_log('GaugeIQ rain-server timeline ignored: manifest is invalid; retaining the last published animation.');
 }
 
 // Resolve the cloud-only frame schedule for lightning. Lightning remains on its
