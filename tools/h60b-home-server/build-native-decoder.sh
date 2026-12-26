@@ -18,8 +18,9 @@ cc -O2 -Wall -Wextra -Wno-unused-parameter \
   "$SOURCE" -o "$OUTPUT" \
   $(pkg-config --libs netcdf proj) -lz -lm
 chmod 0750 "$OUTPUT"
-"$OUTPUT" 2>&1 | grep -q 'Usage:' || {
-  status=$?
-  [[ "$status" -eq 1 ]] || fail "compiled decoder did not start correctly."
-}
+set +e
+usage_output="$("$OUTPUT" 2>&1)"
+usage_status=$?
+set -e
+[[ "$usage_status" -eq 2 && "$usage_output" == *"Usage:"* ]] || fail "compiled decoder did not start correctly."
 printf 'Native H60B decoder built and ready: %s\n' "$OUTPUT"
