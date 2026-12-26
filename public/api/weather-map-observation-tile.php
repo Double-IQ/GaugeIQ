@@ -79,7 +79,7 @@ try {
             ($marker['rainfallSource'] ?? '') !== 'EUMETSAT WMS satellite imagery' ||
             ($marker['precipitationSource'] ?? null) !== 'EUMETSAT WMS satellite imagery' ||
             !(bool)($marker['precipitationAvailable'] ?? false) ||
-            !$candidateRainDate instanceof DateTimeImmutable ||
+            !($candidateRainDate instanceof DateTimeImmutable) ||
             $candidateRainDate->format('Y-m-d\\TH:i:s\\Z') !== $candidateRainTime ||
             $rainOffsetSeconds > 3600 ||
             (int)($marker['precipitationAgeMinutes'] ?? -1) !== $rainAgeMinutes) {
