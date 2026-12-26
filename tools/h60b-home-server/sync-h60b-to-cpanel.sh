@@ -91,6 +91,14 @@ curl --silent --show-error --fail --location --connect-timeout 15 --max-time 60 
   echo "GaugeIQ cloud catalogue does not advertise the expected hourly four-frame timeline contract." >&2
   exit 1
 }
+jq -e '(.regions | type == "array") and (.regions | length > 0) and all(.regions[]; (.bounds | type == "array" and length == 4 and all(.[]; type == "number")))' "$CATALOGUE" >/dev/null || {
+  echo "GaugeIQ did not return valid configured map-region bounds for rain clipping." >&2
+  exit 1
+}
+REGION_MIN_LON="$(jq -r '[.regions[].bounds[0]] | min' "$CATALOGUE")"
+REGION_MIN_LAT="$(jq -r '[.regions[].bounds[1]] | min' "$CATALOGUE")"
+REGION_MAX_LON="$(jq -r '[.regions[].bounds[2]] | max' "$CATALOGUE")"
+REGION_MAX_LAT="$(jq -r '[.regions[].bounds[3]] | max' "$CATALOGUE")"
 mapfile -t CLOUD_TIMES < <(jq -r '.cloudTimes[]?' "$CATALOGUE")
 (("${#CLOUD_TIMES[@]}" > 0)) || {
   echo "No eligible cloud observations were returned; leaving the last published timeline unchanged."
@@ -177,7 +185,9 @@ for epoch in "${best_epochs[@]}"; do
     if curl --silent --show-error --fail --ftp-pasv --netrc-file "$NETRC" \
         --connect-timeout 20 --max-time 240 --retry 2 --retry-delay 5 \
         "$FTP_BASE$product" -o "$source_file" && [[ -s "$source_file" ]] &&
-        "$DECODER" "$source_file" "$NATIVE_DIR" 0.2 && valid_native_archive "$archive" "$observation_time"; then
+        "$DECODER" "$source_file" "$NATIVE_DIR" 0.2 \
+        "$REGION_MIN_LON" "$REGION_MIN_LAT" "$REGION_MAX_LON" "$REGION_MAX_LAT" &&
+        valid_native_archive "$archive" "$observation_time"; then
       rm -f "$source_file"
     else
       echo "H60B download/decode failed for $observation_time; preserving the last published timeline." >&2
