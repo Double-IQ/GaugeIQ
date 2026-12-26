@@ -11,6 +11,8 @@ on:
       - "cron/refresh-lightning-native-local.sh"
       - "cron/refresh-cloud-native-local.sh"
       - "tools/mtg-cloud/publish_cloud_catalogue.php"
+      - "tools/mtg-cloud/select_cloud_sequence.sh"
+      - "tools/mtg-cloud/tests/test_select_cloud_sequence.sh"
       - "tests/mtg-fci-cloud-catalogue.test.php"
       - "cron/check-pressure.php"
       - "cron/prefetch-eumetsat-observations.php"
@@ -62,6 +64,9 @@ jobs:
           python -m py_compile tools/mtg-lightning/refresh_lightning_local.py
           bash -n cron/refresh-lightning-native-local.sh
           bash -n cron/refresh-cloud-native-local.sh
+          bash -n tools/mtg-cloud/select_cloud_sequence.sh
+          bash -n tools/mtg-cloud/tests/test_select_cloud_sequence.sh
+          bash tools/mtg-cloud/tests/test_select_cloud_sequence.sh
           bash -n tools/observed-feeds/test-lightning-native-cron.sh
           bash tools/observed-feeds/test-lightning-native-cron.sh
           bash -n tools/observed-feeds/check-cpanel-runtime.sh
