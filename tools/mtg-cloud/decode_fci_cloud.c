@@ -14,7 +14,6 @@
 #define TILE_SIZE 1024
 #define MAX_GRID 10000
 #define WEB_MERCATOR_HALF_WORLD 20037508.342789244
-#define WEB_MERCATOR_RADIUS 6378137.0
 
 static void fail(const char *message) {
     fprintf(stderr, "GaugeIQ FCI cloud decoder: %s\n", message);
