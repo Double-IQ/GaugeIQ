@@ -99,6 +99,12 @@ REGION_MIN_LON="$(jq -r '[.regions[].bounds[0]] | min' "$CATALOGUE")"
 REGION_MIN_LAT="$(jq -r '[.regions[].bounds[1]] | min' "$CATALOGUE")"
 REGION_MAX_LON="$(jq -r '[.regions[].bounds[2]] | max' "$CATALOGUE")"
 REGION_MAX_LAT="$(jq -r '[.regions[].bounds[3]] | max' "$CATALOGUE")"
+REGION_BOUNDS_JSON="$(jq -cn --argjson west "$REGION_MIN_LON" --argjson south "$REGION_MIN_LAT" --argjson east "$REGION_MAX_LON" --argjson north "$REGION_MAX_LAT" '[$west,$south,$east,$north]')"
+BOUNDS_STATE="$STATE_DIR/region-bounds.json"
+BOUNDS_CHANGED=true
+if [[ -s "$BOUNDS_STATE" ]] && jq -e --argjson current "$REGION_BOUNDS_JSON" '. == $current' "$BOUNDS_STATE" >/dev/null; then
+  BOUNDS_CHANGED=false
+fi
 mapfile -t CLOUD_TIMES < <(jq -r '.cloudTimes[]?' "$CATALOGUE")
 (("${#CLOUD_TIMES[@]}" > 0)) || {
   echo "No eligible cloud observations were returned; leaving the last published timeline unchanged."
@@ -112,6 +118,8 @@ curl --silent --show-error --fail --ftp-pasv --netrc-file "$NETRC" \
 
 declare -A CLOUD_BY_EPOCH=()
 declare -A RAIN_FILE_BY_EPOCH=()
+declare -A LOCAL_SOURCE_BY_EPOCH=()
+declare -A LOCAL_ARCHIVE_BY_EPOCH=()
 for cloud_time in "${CLOUD_TIMES[@]}"; do
   [[ "$cloud_time" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] || continue
   epoch="$(date -u -d "$cloud_time" +%s)"
@@ -129,7 +137,36 @@ while IFS= read -r entry; do
   fi
 done < "$FTP_LIST"
 
-(("${#RAIN_FILE_BY_EPOCH[@]}" > 0)) || {
+# Previously selected source NetCDF files are retained locally so a new region
+# clip can be rebuilt without downloading the same H60B product again.
+shopt -s nullglob
+for source_file in "$DOWNLOAD_DIR"/h60_*.nc.gz; do
+  filename="${source_file##*/}"
+  if [[ "$filename" =~ ^h60_([0-9]{8})_([0-9]{4})_fdk\\.nc\\.gz$ ]] && gzip -t "$source_file" >/dev/null 2>&1; then
+    ymd="${BASH_REMATCH[1]}"
+    hm="${BASH_REMATCH[2]}"
+    iso="${ymd:0:4}-${ymd:4:2}-${ymd:6:2}T${hm:0:2}:${hm:2:2}:00Z"
+    epoch="$(date -u -d "$iso" +%s)"
+    LOCAL_SOURCE_BY_EPOCH["$epoch"]="$source_file"
+  fi
+done
+if [[ "$BOUNDS_CHANGED" == false ]]; then
+  for archive in "$NATIVE_DIR"/*.h60b.gz; do
+    stamp="${archive##*/}"
+    stamp="${stamp%.h60b.gz}"
+    if [[ "$stamp" =~ ^([0-9]{8})T([0-9]{4})Z$ ]]; then
+      ymd="${BASH_REMATCH[1]}"
+      hm="${BASH_REMATCH[2]}"
+      iso="${ymd:0:4}-${ymd:4:2}-${ymd:6:2}T${hm:0:2}:${hm:2:2}:00Z"
+      epoch="$(date -u -d "$iso" +%s)"
+      if valid_native_archive "$archive" "$iso"; then
+        LOCAL_ARCHIVE_BY_EPOCH["$epoch"]="$archive"
+      fi
+    fi
+  done
+fi
+
+(("${#RAIN_FILE_BY_EPOCH[@]}" > 0 || "${#LOCAL_SOURCE_BY_EPOCH[@]}" > 0 || "${#LOCAL_ARCHIVE_BY_EPOCH[@]}" > 0)) || {
   echo "The H-SAF listing contained no usable H60B products; retaining the last published timeline." >&2
   exit 1
 }
@@ -149,7 +186,11 @@ for anchor in "${ANCHORS[@]}"; do
     required=$((anchor - slot * 3600))
     [[ -n "${CLOUD_BY_EPOCH[$required]:-}" ]] || break
     candidate_epochs+=("$required")
-    [[ -n "${RAIN_FILE_BY_EPOCH[$required]:-}" ]] && pair_count=$((pair_count + 1))
+    if [[ -n "${RAIN_FILE_BY_EPOCH[$required]:-}" ||
+          -n "${LOCAL_SOURCE_BY_EPOCH[$required]:-}" ||
+          -n "${LOCAL_ARCHIVE_BY_EPOCH[$required]:-}" ]]; then
+      pair_count=$((pair_count + 1))
+    fi
   done
   candidate_count="${#candidate_epochs[@]}"
   if (( pair_count > best_pairs ||
