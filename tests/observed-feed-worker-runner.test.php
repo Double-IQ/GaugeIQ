@@ -24,9 +24,30 @@ try {
     if (ObservedFeedWorkerRunner::run($root, '/etc/passwd', 'path escape')) {
         throw new RuntimeException('Worker outside project root must be rejected.');
     }
-    echo "PASS: existing cPanel cron can invoke native workers, report failures without aborting, and reject paths outside GaugeIQ.\n";
+    $firstMarker = $root . '/first-started';
+    $secondMarker = $root . '/second-started';
+    $first = $root . '/first.sh';
+    $second = $root . '/second.sh';
+    file_put_contents($first, "#!/usr/bin/env bash\nprintf first > " . escapeshellarg($firstMarker) . "\nsleep 1\nexit 0\n");
+    file_put_contents($second, "#!/usr/bin/env bash\nprintf second > " . escapeshellarg($secondMarker) . "\nsleep 1\nexit 9\n");
+    chmod($first, 0750);
+    chmod($second, 0750);
+    $parallelResults = ObservedFeedWorkerRunner::runMany($root, [
+        ['script' => $first, 'label' => 'parallel success'],
+        ['script' => $second, 'label' => 'parallel failure'],
+    ]);
+    if (($parallelResults['parallel success'] ?? null) !== true ||
+        ($parallelResults['parallel failure'] ?? null) !== false ||
+        !is_file($firstMarker) || !is_file($secondMarker)) {
+        throw new RuntimeException('Both independent feed workers must start even when one exits unsuccessfully.');
+    }
+    echo "PASS: native workers run concurrently, failures remain isolated, and paths outside GaugeIQ are rejected.\n";
 } finally {
     @unlink($root . '/success.sh');
     @unlink($root . '/failure.sh');
+    @unlink($root . '/first.sh');
+    @unlink($root . '/second.sh');
+    @unlink($root . '/first-started');
+    @unlink($root . '/second-started');
     @rmdir($root);
 }
