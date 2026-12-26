@@ -17,4 +17,4 @@ if (str_contains($api, 'raw.githubusercontent.com') ||
 if (!str_contains($config, "'lightning' => ['local_only' => true]")) {
     throw new RuntimeException('Example configuration must default lightning to local-only.');
 }
-echo "PASS: lightning runtime has no GitHub data fallback.\\n";
+echo "PASS: lightning runtime has no GitHub data fallback.\n";
