@@ -13,7 +13,7 @@ $apiRequired = [
     '$selectedCadenceSeconds = 3600;',
     'foreach ([3600, 1800] as $cadenceCandidate)',
     '$selectedCadenceSeconds = $cadenceCandidate;',
-    "\$selectedCadenceLabel = $cadenceCandidate === 3600 ? 'approximately-hourly' : 'approximately-30-minute';",
+    "\$selectedCadenceLabel = \$cadenceCandidate === 3600 ? 'approximately-hourly' : 'approximately-30-minute';",
     'ObservedRainfallMatcher::match($candidateSequence, $rgbCandidateEpochs, 600)',
 ];
 foreach ($apiRequired as $fragment) {
