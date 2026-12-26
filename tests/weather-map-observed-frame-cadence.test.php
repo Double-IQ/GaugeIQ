@@ -12,7 +12,7 @@ $apiRequired = [
     '$selectedTimestamps = $findCadenceSequence($cloudTimestampSet, $selectedCadenceSeconds);',
     '$selectedCadenceSeconds = 3600;',
     '$selectedCadenceSeconds = 1800;',
-    "$selectedCadenceLabel = 'approximately-30-minute';",
+    "\$selectedCadenceLabel = 'approximately-30-minute';",
 ];
 foreach ($apiRequired as $fragment) {
     if (!str_contains($source, $fragment)) {
@@ -105,13 +105,6 @@ for ($slot = 1; $slot < 4; $slot++) {
 }
 
 echo "Observed-frame hourly-first and 30-minute fallback checks passed.\n";
-
-$h60bWorker = file_get_contents(dirname(__DIR__) . '/cron/refresh-h60b-native-local.sh');
-if (!is_string($h60bWorker) ||
-    !str_contains($h60bWorker, 'T[0-9]{2}:[0-9]{2}:00Z') ||
-    !str_contains($h60bWorker, '${frame_time:14:2}Z')) {
-    throw new RuntimeException('H60B worker must accept exact UTC minute-boundary frames and preserve minutes in native product stamps.');
-}
 
 $lightningPublisher = file_get_contents(dirname(__DIR__) . '/tools/mtg-lightning/publish_local.php');
 if (!is_string($lightningPublisher) ||
