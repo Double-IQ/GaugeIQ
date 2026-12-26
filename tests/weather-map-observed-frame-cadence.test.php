@@ -26,7 +26,7 @@ if (!is_string($cronSource) ||
     throw new RuntimeException('Prefetch workers must accept and preserve the selected 30- or 60-minute cadence.');
 }
 $rainRequired = [
-    "ObservedRainfallMatcher::match($selectedTimestamps, $rainCandidateEpochs, 3600)",
+    "ObservedRainfallMatcher::match(\$selectedTimestamps, \$rainCandidateEpochs, 3600)",
     "\$rainLayerName = 'msg_fes:h60b';",
     "'precipitationObservationTime' => isset(\$rainMatches[\$selected])",
 ];
@@ -36,7 +36,7 @@ foreach ($rainRequired as $fragment) {
     }
 }
 if (!is_string($cronSource) ||
-    str_contains($cronSource, "\\$_GET['selected_times'] =") ||
+    str_contains($cronSource, "\$_GET['selected_times'] =") ||
     preg_match('/if\\s*\\(!\\$rainServerTimelineValid\\)\\s*\\{[^}]*\\breturn\\b/s', $cronSource) === 1) {
     throw new RuntimeException('Rain-server timeline must not select or gate cloud frame publication.');
 }
