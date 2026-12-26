@@ -6,11 +6,26 @@ $frames = file_get_contents($root . '/public/api/weather-map-frames.php');
 $health = file_get_contents($root . '/public/js/admin-eumetsat-health.js');
 $admin = file_get_contents($root . '/public/admin.php');
 $prefetch = file_get_contents($root . '/cron/prefetch-eumetsat-observations.php');
+$cloudWorker = file_get_contents($root . '/cron/refresh-cloud-native-local.sh');
 $tileApi = file_get_contents($root . '/public/api/weather-map-observation-tile.php');
 $adminApi = file_get_contents($root . '/public/api/admin-eumetsat-prefetch.php');
 
-if (!is_string($frames) || !is_string($health) || !is_string($admin) || !is_string($prefetch) || !is_string($tileApi) || !is_string($adminApi)) {
+if (!is_string($frames) || !is_string($health) || !is_string($admin) || !is_string($prefetch) || !is_string($cloudWorker) || !is_string($tileApi) || !is_string($adminApi)) {
     throw new RuntimeException('Could not read independent satellite feed health sources.');
+}
+
+if (!str_contains($cloudWorker, 'EO:EUM:DAT:0678') ||
+    !str_contains($cloudWorker, 'EUMDAC_USER') ||
+    !str_contains($cloudWorker, 'EUMDAC_PW') ||
+    !str_contains($cloudWorker, 'decode_fci_cloud') ||
+    !str_contains($cloudWorker, 'publish_cloud_catalogue.php') ||
+    !str_contains($cloudWorker, 'extract_product_archives.php') ||
+    !str_contains($cloudWorker, 'if [[ ! -s "$final_path" ]]') ||
+    str_contains($cloudWorker, 'github.com') ||
+    str_contains($cloudWorker, 'ftp://') ||
+    str_contains($cloudWorker, 'H60B') ||
+    str_contains($cloudWorker, 'Cloudflare')) {
+    throw new RuntimeException('MTG-FCI cloud acquisition must use direct authenticated EUMDAC, reuse validated local products, and have no FTP/GitHub/Cloudflare runtime relay.');
 }
 
 if (str_contains($prefetch, "\$_GET['selected_times'] =") ||
