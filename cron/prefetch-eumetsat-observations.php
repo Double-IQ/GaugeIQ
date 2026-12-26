@@ -148,6 +148,29 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, int $z
     imagefill($target, 0, 0, $transparent);
     // Preserve the Natural Colour RGB values exactly as supplied. No solar-position
     // calculation or nighttime brightness lift is applied to cloud pixels.
+    $world = 20037508.342789244;
+    $tileCount = 1 << $z;
+    $tileSpan = (2.0 * $world) / $tileCount;
+    $tileWest = -$world + $tileX * $tileSpan;
+    for ($py = 0; $py < $height; $py++) {
+        for ($px = 0; $px < $width; $px++) {
+            $mask = imagecolorsforindex($source, imagecolorat($source, $px, $py));
+            if ($mask['alpha'] >= 127) continue;
+            $r = $mask['red']; $g = $mask['green']; $b = $mask['blue'];
+            // EUMETSAT clear-land and clear-water classes are green and blue.
+            // Leave both transparent so the basemap remains visible underneath.
+            $isLegacyRecolouredLand = abs($r - 76) <= 3 && abs($g - 145) <= 3 && abs($b - 91) <= 3;
+            $isLegacyRecolouredWater = abs($r - 7) <= 3 && abs($g - 24) <= 3 && abs($b - 52) <= 3;
+            $isClearLand = ($g > 150 && $g > ($r * 2) && $g > ($b * 2)) || $isLegacyRecolouredLand;
+            $isClearWater = ($b > 150 && $b > ($r * 2) && $b > ($g * 2)) || $isLegacyRecolouredWater;
+            if ($isClearLand || $isClearWater) continue;
+
+            // The classification mask remains authoritative for cloud presence.
+            // Keep the source RGB unchanged, including naturally dark night pixels.
+            $sat = imagecolorsforindex($satellite, imagecolorat($satellite, $px, $py));
+            $red = (float)$sat['red'];
+            $green = (float)$sat['green'];
+            $blue = (float)$sat['blue'];
             $color = imagecolorallocatealpha(
                 $target,
                 (int)round(max(0.0, min(255.0, $red))),
