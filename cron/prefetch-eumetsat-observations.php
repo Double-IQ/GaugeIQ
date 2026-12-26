@@ -16,6 +16,7 @@ require_once __DIR__ . '/../app/WeatherMapRegionSettings.php';
 require_once __DIR__ . '/../app/H60BNativeGrid.php';
 require_once __DIR__ . '/../app/H60BNativeGridArchive.php';
 require_once __DIR__ . '/../app/ObservedFrameTimeline.php';
+require_once __DIR__ . '/../app/RainServerLogger.php';
 
 $pdo = (new Database($config))->pdo();
 $locations = ['1'];
@@ -47,6 +48,8 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
 // prefetch run to leave the previous published animation unchanged.
 $rainServerTimelinePath = $prefetchCacheRoot . '/prepared/rain-server-timeline.json';
 $rainServerTimelineTimes = [];
+$rainServerAvailableTimes = [];
+$rainServerClipBounds = $rainServerTimeline['clipBounds'] ?? null;
 $rainServerTimelineValid = false;
 $rainServerTimelineContents = is_file($rainServerTimelinePath)
     ? file_get_contents($rainServerTimelinePath)
@@ -57,8 +60,22 @@ $rainServerTimeline = is_string($rainServerTimelineContents)
 $rainServerFrames = is_array($rainServerTimeline['frames'] ?? null)
     ? $rainServerTimeline['frames']
     : [];
+$validRainServerClipBounds = is_array($rainServerClipBounds) &&
+    count($rainServerClipBounds) === 4 &&
+    array_is_list($rainServerClipBounds) &&
+    array_filter($rainServerClipBounds, static fn(mixed $value): bool => !is_numeric($value) || !is_finite((float)$value)) === [];
+if ($validRainServerClipBounds) {
+    $rainServerClipBounds = array_map('floatval', $rainServerClipBounds);
+    $validRainServerClipBounds = $rainServerClipBounds[0] >= -180 &&
+        $rainServerClipBounds[2] <= 180 &&
+        $rainServerClipBounds[1] >= -90 &&
+        $rainServerClipBounds[3] <= 90 &&
+        $rainServerClipBounds[0] < $rainServerClipBounds[2] &&
+        $rainServerClipBounds[1] < $rainServerClipBounds[3];
+}
 if ((int)($rainServerTimeline['intervalSeconds'] ?? 0) === 3600 &&
-    count($rainServerFrames) >= 1 && count($rainServerFrames) <= 4) {
+    count($rainServerFrames) >= 1 && count($rainServerFrames) <= 4 &&
+    $validRainServerClipBounds) {
     $previousRainServerEpoch = null;
     $validRainServerFrames = true;
     foreach ($rainServerFrames as $rainServerFrame) {
@@ -79,15 +96,33 @@ if ((int)($rainServerTimeline['intervalSeconds'] ?? 0) === 3600 &&
             break;
         }
         $rainServerTimelineTimes[] = $rainServerTime;
+        if (($rainServerFrame['precipitationAvailable'] ?? false) === true) {
+            $rainServerAvailableTimes[$rainServerTime] = true;
+        }
         $previousRainServerEpoch = $rainServerEpoch;
     }
     $rainServerTimelineValid = $validRainServerFrames &&
         count($rainServerTimelineTimes) === count($rainServerFrames);
 }
 if ($rainServerTimelineValid) {
+    // The home server's explicit per-frame flag is authoritative. A stale
+    // cPanel archive must not turn a cloud-only frame back into a rain match.
+    foreach ($locations as $locationId) {
+        $currentRegionBounds = WeatherMapRegionSettings::get($pdo, (int)$locationId, $config);
+        if ($rainServerClipBounds[0] > (float)$currentRegionBounds[0] ||
+            $rainServerClipBounds[1] > (float)$currentRegionBounds[1] ||
+            $rainServerClipBounds[2] < (float)$currentRegionBounds[2] ||
+            $rainServerClipBounds[3] < (float)$currentRegionBounds[3]) {
+            $rainServerTimelineValid = false;
+            break;
+        }
+    }
+}
+if ($rainServerTimelineValid) {
     $exactRainTimes = [];
     foreach ($rainServerTimelineTimes as $rainServerTime) {
-        if (H60BNativeGridArchive::pathForObservation($rainServerTime, $prefetchCacheRoot) !== null) {
+        if (isset($rainServerAvailableTimes[$rainServerTime]) &&
+            H60BNativeGridArchive::pathForObservation($rainServerTime, $prefetchCacheRoot) !== null) {
             $exactRainTimes[] = $rainServerTime;
         }
     }
@@ -97,9 +132,19 @@ if ($rainServerTimelineValid) {
         $selectedRainTimeline
     ));
     $rainServerTimelineValid = $rainServerTimelineTimes !== [];
+    if ($rainServerTimelineValid) {
+        RainServerLogger::log('timeline-consumed', [
+            'times' => $rainServerTimelineTimes,
+            'pairedTimes' => $exactRainTimes,
+            'clipBounds' => $rainServerClipBounds,
+        ]);
+    }
 }
-if (!$rainServerTimelineValid && is_file($rainServerTimelinePath)) {
-    error_log('GaugeIQ rain-server timeline ignored: manifest is invalid; retaining the last published animation.');
+if (!$rainServerTimelineValid) {
+    RainServerLogger::log('timeline-unavailable', ['lastGoodAnimationRetained' => true]);
+    if (is_file($rainServerTimelinePath)) {
+        error_log('GaugeIQ rain-server timeline ignored: manifest is invalid or does not cover current map regions; retaining the last published animation.');
+    }
 }
 
 // Resolve the cloud-only frame schedule for lightning. Lightning remains on its
