@@ -9,6 +9,9 @@ on:
   pull_request:
     paths:
       - "cron/refresh-lightning-native-local.sh"
+      - "cron/refresh-cloud-native-local.sh"
+      - "tools/mtg-cloud/publish_cloud_catalogue.php"
+      - "tests/mtg-fci-cloud-catalogue.test.php"
       - "cron/check-pressure.php"
       - "cron/prefetch-eumetsat-observations.php"
       - "app/ObservedFeedWorkerRunner.php"
@@ -58,6 +61,7 @@ jobs:
         run: |
           python -m py_compile tools/mtg-lightning/refresh_lightning_local.py
           bash -n cron/refresh-lightning-native-local.sh
+          bash -n cron/refresh-cloud-native-local.sh
           bash -n tools/observed-feeds/test-lightning-native-cron.sh
           bash tools/observed-feeds/test-lightning-native-cron.sh
           bash -n tools/observed-feeds/check-cpanel-runtime.sh
@@ -85,6 +89,9 @@ jobs:
           php -l app/EumetsatCloudTileRenderer.php
           php -l tests/eumetsat-cloud-tile-renderer.test.php
           php tests/eumetsat-cloud-tile-renderer.test.php
+          php -l tools/mtg-cloud/publish_cloud_catalogue.php
+          php -l tests/mtg-fci-cloud-catalogue.test.php
+          php tests/mtg-fci-cloud-catalogue.test.php
           php -l tools/mtg-lightning/extract_product_archives.php
           php -l tools/mtg-lightning/publish_local.php
           php -l tests/mtg-li-native-worker.test.php
