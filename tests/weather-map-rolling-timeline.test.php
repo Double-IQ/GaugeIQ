@@ -50,4 +50,4 @@ $two = ObservedFrameTimeline::select($twoCloud, $twoCloud);
 $assert(count($two) === 2, 'A partial timeline must return the available real cloud frames.');
 $assert(count(array_filter($two, static fn(array $frame): bool => $frame['precipitationAvailable'])) === 2, 'Both exact available matches must retain precipitation.');
 
-echo "Rolling exact-match cloud/rain timeline tests passed.\\n";
+echo "Rolling exact-match cloud/rain timeline tests passed.\n";
