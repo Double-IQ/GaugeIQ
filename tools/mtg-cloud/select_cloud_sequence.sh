@@ -8,7 +8,7 @@ input="${1:?Usage: select_cloud_sequence.sh products.tsv}"
 
 declare -A product_by_epoch=()
 epochs=()
-while IFS=$'\t' read -r epoch product_id; do
+while read -r epoch product_id; do
   [[ "$epoch" =~ ^[0-9]+$ && -n "$product_id" ]] || continue
   if [[ -z "${product_by_epoch[$epoch]:-}" ]]; then
     product_by_epoch[$epoch]="$product_id"
