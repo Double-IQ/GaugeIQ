@@ -41,34 +41,29 @@ final class ObservedFrameTimeline
         $anchors = array_keys($cloudEpochs);
         rsort($anchors, SORT_NUMERIC);
         $best = [];
-        $bestPairs = -1;
         $bestAnchor = PHP_INT_MIN;
 
         foreach ($anchors as $anchor) {
             $candidate = [];
-            $pairedCount = 0;
             for ($slot = 0; $slot < $frameLimit; $slot++) {
                 $epoch = $anchor - ($slot * $intervalSeconds);
                 if (!isset($cloudEpochs[$epoch])) {
                     break;
                 }
                 $paired = isset($rainEpochs[$epoch]);
-                if ($paired) {
-                    $pairedCount++;
-                }
                 $candidate[] = [
                     'time' => $cloudEpochs[$epoch],
                     'precipitationAvailable' => $paired,
                 ];
             }
 
-            // Exact paired frames take priority. If tied, prefer the sequence
-            // that fills more hourly slots, then the most recent anchor.
-            if ($pairedCount > $bestPairs ||
-                ($pairedCount === $bestPairs && count($candidate) > count($best)) ||
-                ($pairedCount === $bestPairs && count($candidate) === count($best) && $anchor > $bestAnchor)) {
+            // Keep the cloud animation rolling forward: prefer the newest
+            // sequence that fills the most real hourly cloud slots. Rainfall
+            // availability annotates those frames but must not pin the cloud
+            // timeline to an older sequence with more rain matches.
+            if (count($candidate) > count($best) ||
+                (count($candidate) === count($best) && $anchor > $bestAnchor)) {
                 $best = $candidate;
-                $bestPairs = $pairedCount;
                 $bestAnchor = $anchor;
             }
         }
