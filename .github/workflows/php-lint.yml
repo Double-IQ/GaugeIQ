@@ -50,6 +50,7 @@ jobs:
           php -l app/ObservedFrameTimeline.php
           php -l public/api/rain-server-ingest.php
           php -l public/api/rain-server-timeline.php
+          php -l public/api/rain-server-status.php
           php -l tests/weather-map-rolling-timeline.test.php
           php tests/weather-map-rolling-timeline.test.php
           php -l tests/weather-map-observed-frame-cadence.test.php
