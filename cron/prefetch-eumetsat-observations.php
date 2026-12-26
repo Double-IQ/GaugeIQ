@@ -807,7 +807,8 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
                         $path = $directory . '/' . $y . '.png';
-                        $cloudColourMarker = $path . '.cloud-colour-v14';
+                        $cloudColourMarker = $path . '.cloud-colour-v15';
+                        $cloudColourMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':rgb:' . $naturalColourObservationTime;
                         $precipitationColourMarker = $path . '.precip-colour-v2';
                         $rainObservationTime = (string)($rainObservationTimeByFrame[$time] ?? '');
                         $expectedTilePixels = 1024;
@@ -818,7 +819,10 @@ foreach ($locations as $locationId) {
                             is_array($cachedImageSize) &&
                             (int)$cachedImageSize[0] === $expectedTilePixels &&
                             (int)$cachedImageSize[1] === $expectedTilePixels &&
-                            ($variable !== 'cloud_cover' || is_file($cloudColourMarker)) &&
+                            ($variable !== 'cloud_cover' || (
+                                is_file($cloudColourMarker) &&
+                                trim((string)@file_get_contents($cloudColourMarker)) === $cloudColourMarkerValue
+                            )) &&
                             ($variable !== 'precipitation' || (
                                 is_file($precipitationColourMarker) &&
                                 trim((string)@file_get_contents($precipitationColourMarker)) === 'wms-v2:' . $rainObservationTime
@@ -837,6 +841,21 @@ foreach ($locations as $locationId) {
                             };
 
                             if (!$rawValid($rawPath, $expectedTilePixels)) {
+                                if ($variable === 'cloud_cover') {
+                                    $tileKey = $z . '/' . $x . '/' . $y;
+                                    $nativeMaskPath = $nativeCloudMaskPathsByFrame[$time][$tileKey] ?? null;
+                                    $rawPng = is_string($nativeMaskPath) && is_file($nativeMaskPath)
+                                        ? file_get_contents($nativeMaskPath)
+                                        : false;
+                                    if (!is_string($rawPng) || !$rawValid($nativeMaskPath, $expectedTilePixels)) {
+                                        throw new RuntimeException('Native MTG-FCI cloud mask PNG is missing or invalid for ' . $time . ' ' . $tileKey . '.');
+                                    }
+                                    $rawTmp = $rawPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+                                    if (file_put_contents($rawTmp, $rawPng, LOCK_EX) !== strlen($rawPng) || !rename($rawTmp, $rawPath)) {
+                                        @unlink($rawTmp);
+                                        throw new RuntimeException('Could not stage native MTG-FCI cloud mask PNG.');
+                                    }
+                                } else {
                                 $world = 20037508.342789244;
                                 $span = (2.0 * $world) / $count;
                                 $minX = -$world + $x * $span;
@@ -893,10 +912,15 @@ foreach ($locations as $locationId) {
                                     }
                                     throw new RuntimeException('Could not save raw EUMETSAT source tile.');
                                 }
+                                }
                             }
 
-                            if ($variable === 'cloud_cover' && !$rawValid($satelliteRawPath, $expectedTilePixels)) {
-                                $satellitePng = $fetchCloudSatellitePng($time, $z, $x, $y);
+                            $satelliteRawMarker = $satelliteRawPath . '.time';
+                            $satelliteRawReady = $rawValid($satelliteRawPath, $expectedTilePixels) &&
+                                is_file($satelliteRawMarker) &&
+                                trim((string)@file_get_contents($satelliteRawMarker)) === 'rgb-v1:' . $naturalColourObservationTime;
+                            if ($variable === 'cloud_cover' && !$satelliteRawReady) {
+                                $satellitePng = $fetchCloudSatellitePng($naturalColourObservationTime, $z, $x, $y);
                                 if ($satellitePng === null) {
                                     $frameWork[$time]['cloud_satellite_complete'] = false;
                                     throw new RuntimeException('Natural Colour Enhanced RGB unavailable for cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
@@ -906,13 +930,23 @@ foreach ($locations as $locationId) {
                                     @unlink($satelliteTmp);
                                     throw new RuntimeException('Could not save raw Natural Colour Enhanced RGB tile.');
                                 }
+                                $satelliteMarkerTmp = $satelliteRawMarker . '.' . bin2hex(random_bytes(5)) . '.tmp';
+                                $satelliteMarkerValue = 'rgb-v1:' . $naturalColourObservationTime;
+                                if (file_put_contents($satelliteMarkerTmp, $satelliteMarkerValue, LOCK_EX) !== strlen($satelliteMarkerValue) ||
+                                    !rename($satelliteMarkerTmp, $satelliteRawMarker)) {
+                                    @unlink($satelliteMarkerTmp);
+                                    throw new RuntimeException('Could not publish Natural Colour RGB source timestamp marker.');
+                                }
                             }
 
                             $recolourWork[] = [
                                 'time' => $time, 'variable' => $variable, 'path' => $path,
                                 'raw_path' => $rawPath, 'satellite_raw_path' => $satelliteRawPath,
+                                'satellite_raw_marker' => $satelliteRawMarker,
+                                'cloud_colour_marker' => $cloudColourMarker,
+                                'cloud_colour_marker_value' => $cloudColourMarkerValue,
                                 'rain_observation_time' => $rainObservationTime,
-                                'time_string' => $time, 'z' => $z, 'x' => $x, 'y' => $y,
+                                'time_string' => $cloudObservationTime, 'z' => $z, 'x' => $x, 'y' => $y,
                             ];
                             $frameWork[$time]['content_changed'] = true;
                         }
