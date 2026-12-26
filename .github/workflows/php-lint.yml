@@ -45,6 +45,8 @@ jobs:
         run: php -l tests/eumetsat-rainfall-tile-renderer.test.php && php tests/eumetsat-rainfall-tile-renderer.test.php
       - name: Run independent cloud and rainfall timestamp matching tests
         run: php -l tests/observed-rainfall-matcher.test.php && php tests/observed-rainfall-matcher.test.php
+      - name: Run independent satellite feed health tests
+        run: php -l tests/weather-map-independent-feed-health.test.php && php tests/weather-map-independent-feed-health.test.php
       - name: Run retired Rain Radar removal regression tests
         run: php -l tests/retired-rain-radar.test.php && php tests/retired-rain-radar.test.php
       - name: Run native H60B grid reader tests
