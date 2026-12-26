@@ -4,9 +4,11 @@ declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
+require_once __DIR__ . '/../../app/RainServerLogger.php';
 
 function rainServerIngestFail(int $status, string $message): never
 {
+    RainServerLogger::log('archive-ingest-failed', ['httpStatus' => $status, 'message' => $message]);
     http_response_code($status);
     echo json_encode(['ok' => false, 'error' => $message], JSON_UNESCAPED_SLASHES);
     exit;
@@ -123,6 +125,7 @@ try {
         $existingHash = hash_file('sha256', $targetPath);
         if (is_string($existingHash) && hash_equals($existingHash, $newHash)) {
             @unlink($temporaryPath);
+            RainServerLogger::log('archive-already-present', ['time' => $time, 'sha256' => $newHash]);
             echo json_encode([
                 'ok' => true,
                 'status' => 'already-present',
@@ -138,6 +141,7 @@ try {
         rainServerIngestFail(500, 'Could not atomically publish the validated native H60B archive.');
     }
     @chmod($targetPath, 0640);
+    RainServerLogger::log('archive-ingested', ['time' => $time, 'bytes' => $written, 'sha256' => $newHash]);
 
     echo json_encode([
         'ok' => true,
