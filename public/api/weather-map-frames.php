@@ -361,15 +361,29 @@ try {
             static fn(int $timestamp): string => gmdate('Y-m-d\\TH:i:s\\Z', $timestamp),
             $eligibleTimes
         );
+        // Location 1 is the active map region. Include location 2 only when
+        // it has explicit coordinates; an unconfigured location resolves to a
+        // broad default footprint and must not inflate the home-server clip.
         $catalogueRegions = [];
-        foreach ([1, 2] as $catalogueLocationId) {
-            $catalogueRegionBounds = WeatherMapRegionSettings::get($pdo, $catalogueLocationId, $config);
-            if (!is_array($catalogueRegionBounds) || count($catalogueRegionBounds) !== 4) {
-                throw new RuntimeException('A configured GaugeIQ map region has invalid bounds.');
-            }
+        $primaryRegionBounds = WeatherMapRegionSettings::get($pdo, 1, $config);
+        $catalogueRegions[] = [
+            'locationId' => 1,
+            'bounds' => array_map('floatval', array_values($primaryRegionBounds)),
+        ];
+        $secondLocationStatement = $pdo->prepare(
+            "SELECT `key`, `value` FROM gaugeiq_settings WHERE `key` IN (?, ?)"
+        );
+        $secondLocationStatement->execute(['second_location_latitude', 'second_location_longitude']);
+        $secondLocationSettings = [];
+        foreach ($secondLocationStatement->fetchAll(PDO::FETCH_ASSOC) as $setting) {
+            $secondLocationSettings[(string)$setting['key']] = $setting['value'];
+        }
+        if (is_numeric($secondLocationSettings['second_location_latitude'] ?? null) &&
+            is_numeric($secondLocationSettings['second_location_longitude'] ?? null)) {
+            $secondRegionBounds = WeatherMapRegionSettings::get($pdo, 2, $config);
             $catalogueRegions[] = [
-                'locationId' => $catalogueLocationId,
-                'bounds' => array_map('floatval', array_values($catalogueRegionBounds)),
+                'locationId' => 2,
+                'bounds' => array_map('floatval', array_values($secondRegionBounds)),
             ];
         }
         echo json_encode([
