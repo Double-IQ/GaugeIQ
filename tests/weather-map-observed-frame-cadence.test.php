@@ -36,7 +36,7 @@ foreach ($rainRequired as $fragment) {
     }
 }
 if (str_contains($cronSource, 'foreach ([3600, 1800] as $rainCadenceSeconds)') ||
-    str_contains($cronSource, "abs($candidate['epoch'] - $cloudFrameEpochs[$slot]) > 3600")) {
+    str_contains($cronSource, '$nativeCandidatesByEpoch')) {
     throw new RuntimeException('H60B observations must never be paired using cadence substitution or a time tolerance.');
 }
 if (!str_contains($source, '$previousRequestedEpoch - $requestedEpoch !== 3600')) {
