@@ -48,9 +48,9 @@ fi
 WORK="$(mktemp -d "$STATE_DIR/.sync.XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 NETRC="$WORK/hsaf.netrc"
-netrc_user="${HSAF_FTP_USER//\\/\\\\}"
+netrc_user="${HSAF_FTP_USER//\\\\/\\\\\\\\}"
 netrc_user="${netrc_user//\"/\\\"}"
-netrc_password="${HSAF_FTP_PASSWORD//\\/\\\\}"
+netrc_password="${HSAF_FTP_PASSWORD//\\\\/\\\\\\\\}"
 netrc_password="${netrc_password//\"/\\\"}"
 printf 'machine %s login "%s" password "%s"\n' "$HSAF_FTP_HOST" "$netrc_user" "$netrc_password" > "$NETRC"
 chmod 0600 "$NETRC"
