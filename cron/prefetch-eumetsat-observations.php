@@ -110,7 +110,7 @@ register_shutdown_function(static function () use ($statusPath, $prefetchStarted
 // Build a cloud-only overlay from the EUMETSAT classification mask and
 // Natural Colour Enhanced RGB. Clear land and sea are both fully transparent;
 // cloud pixels retain their real satellite RGB and share one opacity control.
-$recolourCloudMask = static function (string $png, ?string $satellitePng, string $time, int $z, int $tileX, int $tileY): ?string {
+$recolourCloudMask = static function (string $png, ?string $satellitePng, int $z, int $tileX, int $tileY): ?string {
     if (!function_exists('imagecreatefromstring') || !function_exists('imagepng') || !function_exists('imagecopyresampled') || !is_string($satellitePng)) return null;
     $source = @imagecreatefromstring($png);
     $satellite = @imagecreatefromstring($satellitePng);
@@ -146,83 +146,8 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, string
     imagesavealpha($target, true);
     $transparent = imagecolorallocatealpha($target, 0, 0, 0, 127);
     imagefill($target, 0, 0, $transparent);
-    // Calculate the solar position for each cloud pixel. The gradual twilight
-    // transition avoids a hard day/night seam across the satellite image.
-    try {
-        // EUMETSAT observation timestamps are UTC. Parse and normalise explicitly
-        // so PHP's server default timezone (often Africa/Johannesburg, UTC+2)
-        // can never shift the solar terminator or twilight treatment.
-        $utc = (new DateTimeImmutable($time, new DateTimeZone('UTC')))
-            ->setTimezone(new DateTimeZone('UTC'));
-    } catch (Throwable $e) {
-        imagedestroy($source); imagedestroy($satellite); imagedestroy($target);
-        return null;
-    }
-    $dayOfYear = (int)$utc->format('z') + 1;
-    $utcHour = (int)$utc->format('G')
-        + ((int)$utc->format('i') / 60.0)
-        + ((int)$utc->format('s') / 3600.0);
-    $gamma = (2.0 * M_PI / 365.0) * ($dayOfYear - 1 + (($utcHour - 12.0) / 24.0));
-    $eqTime = 229.18 * (0.000075 + 0.001868 * cos($gamma) - 0.032077 * sin($gamma)
-        - 0.014615 * cos(2.0 * $gamma) - 0.040849 * sin(2.0 * $gamma));
-    $declination = 0.006918 - 0.399912 * cos($gamma) + 0.070257 * sin($gamma)
-        - 0.006758 * cos(2.0 * $gamma) + 0.000907 * sin(2.0 * $gamma)
-        - 0.002697 * cos(3.0 * $gamma) + 0.00148 * sin(3.0 * $gamma);
-    $world = 20037508.342789244;
-    $tileCount = 1 << $z;
-    $tileSpan = (2.0 * $world) / $tileCount;
-    $tileWest = -$world + $tileX * $tileSpan;
-    $tileNorth = $world - $tileY * $tileSpan;
-    for ($py = 0; $py < $height; $py++) {
-        $mercatorY = $tileNorth - (($py + 0.5) / $height) * $tileSpan;
-        $latitude = rad2deg(atan(sinh($mercatorY / 6378137.0)));
-        $latRad = deg2rad($latitude);
-        for ($px = 0; $px < $width; $px++) {
-            $mask = imagecolorsforindex($source, imagecolorat($source, $px, $py));
-            if ($mask['alpha'] >= 127) continue;
-            $r = $mask['red']; $g = $mask['green']; $b = $mask['blue'];
-            // EUMETSAT clear-land and clear-water classes are green and blue.
-            // Leave both transparent so the basemap has identical visibility
-            // beneath the cloud layer regardless of whether it is land or sea.
-            $isLegacyRecolouredLand = abs($r - 76) <= 3 && abs($g - 145) <= 3 && abs($b - 91) <= 3;
-            $isLegacyRecolouredWater = abs($r - 7) <= 3 && abs($g - 24) <= 3 && abs($b - 52) <= 3;
-            $isClearLand = ($g > 150 && $g > ($r * 2) && $g > ($b * 2)) || $isLegacyRecolouredLand;
-            $isClearWater = ($b > 150 && $b > ($r * 2) && $b > ($g * 2)) || $isLegacyRecolouredWater;
-            // Preserve the original satellite basemap in clear land and water
-            // areas; only actual cloud pixels are written into the overlay.
-            if ($isClearLand || $isClearWater) continue;
-
-            // All remaining valid mask pixels are cloud. Keep the satellite RGB
-            // even on the night side; brightness is image detail, not validity.
-            $sat = imagecolorsforindex($satellite, imagecolorat($satellite, $px, $py));
-            // Keep the mask-classified cloud even when the RGB product marks its
-            // night-side sample transparent. Its RGB channels still carry useful
-            // dark detail on some frames; the night lift below makes it visible.
-            // The cloud mask remains authoritative for whether this is a cloud.
-
-            $longitude = rad2deg(($tileWest + (($px + 0.5) / $width) * $tileSpan) / 6378137.0);
-            $solarMinutes = fmod($utcHour * 60.0 + $eqTime + (4.0 * $longitude), 1440.0);
-            if ($solarMinutes < 0.0) $solarMinutes += 1440.0;
-            $hourAngle = deg2rad(($solarMinutes / 4.0) - 180.0);
-            $cosZenith = sin($latRad) * sin($declination)
-                + cos($latRad) * cos($declination) * cos($hourAngle);
-            $solarElevation = 90.0 - rad2deg(acos(max(-1.0, min(1.0, $cosZenith))));
-
-            // Full neutral-grey treatment below civil twilight, fading smoothly
-            // back to the untouched natural-colour RGB by +8 degrees elevation.
-            $nightBlend = max(0.0, min(1.0, (8.0 - $solarElevation) / 14.0));
-            $red = (float)$sat['red'];
-            $green = (float)$sat['green'];
-            $blue = (float)$sat['blue'];
-            if ($nightBlend > 0.0) {
-                $luma = 0.2126 * $red + 0.7152 * $green + 0.0722 * $blue;
-                // Lift very dark cloud pixels to a visible grey while retaining
-                // luminance differences that preserve cloud texture.
-                $nightGrey = max(78.0, min(210.0, ($luma * 0.82) + 28.0));
-                $red = ($red * (1.0 - $nightBlend)) + ($nightGrey * $nightBlend);
-                $green = ($green * (1.0 - $nightBlend)) + ($nightGrey * $nightBlend);
-                $blue = ($blue * (1.0 - $nightBlend)) + ($nightGrey * $nightBlend);
-            }
+    // Preserve the Natural Colour RGB values exactly as supplied. No solar-position
+    // calculation or nighttime brightness lift is applied to cloud pixels.
             $color = imagecolorallocatealpha(
                 $target,
                 (int)round(max(0.0, min(255.0, $red))),
@@ -812,7 +737,7 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
                         $path = $directory . '/' . $y . '.png';
-                        $cloudColourMarker = $path . '.cloud-colour-v15';
+                        $cloudColourMarker = $path . '.cloud-colour-v16';
                         $cloudColourMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':product:' .
                             substr(hash('sha256', (string)($frame['cloudProductId'] ?? '')), 0, 12) .
                             ':rgb:' . $naturalColourObservationTime;
@@ -1029,7 +954,7 @@ foreach ($locations as $locationId) {
             if (!is_string($satellitePng) || substr($satellitePng, 0, 8) !== "\x89PNG\r\n\x1a\n") {
                 throw new RuntimeException('Staged Natural Colour RGB PNG is missing or invalid for cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
             }
-            $recoloured = $recolourCloudMask($rawPng, $satellitePng, $time, $z, $x, $y);
+            $recoloured = $recolourCloudMask($rawPng, $satellitePng, $z, $x, $y);
             if ($recoloured === null) {
                 throw new RuntimeException('Cloud tile recolouring failed for ' . $time . ' tile ' . $z . '/' . $x . '/' . $y . '; refusing to publish an unprocessed cloud mask.');
             }
@@ -1141,7 +1066,7 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        $cloudStyleVersion = $cloudSatelliteComplete ? 15 : 0;
+        $cloudStyleVersion = $cloudSatelliteComplete ? 16 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
         $rainObservationTime = $rainObservationTimeByFrame[$time] ?? null;
         $rainAgeMinutes = $rainAgeMinutesByFrame[$time] ?? null;
