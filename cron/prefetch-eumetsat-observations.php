@@ -39,10 +39,26 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
     return;
 }
 
+require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';
+
+// Cloud and lightning acquisition run independently of the map frame schedule.
+// A failure in one worker must not prevent the other feed or the prepared map.
+try {
+    ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh', 'MTG-LI lightning');
+} catch (Throwable $lightningWorkerError) {
+    error_log('GaugeIQ independent MTG-LI worker failed; cloud refresh continues: ' . $lightningWorkerError->getMessage());
+}
+putenv('GAUGEIQ_WEATHER_MAP_CACHE=' . $cacheBase);
+try {
+    ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-cloud-native-local.sh', 'MTG-FCI cloud');
+} catch (Throwable $cloudWorkerError) {
+    error_log('GaugeIQ independent MTG-FCI cloud worker failed; last published cloud catalogue retained: ' . $cloudWorkerError->getMessage());
+}
+putenv('GAUGEIQ_WEATHER_MAP_CACHE');
+
 // Cloud and rainfall schedules are independent; rainfall matches are supplied per frame by the frames API.
 
-// Resolve the cloud-only frame schedule for lightning. Lightning remains on its
-// existing independent schedule and is not moved by rainfall availability.
+// Resolve the current cloud animation schedule after the independent cloud worker has published its catalogue.
 $workerSchedule = (static function (): array {
     $previousGet = $_GET ?? [];
     $_GET = ['location_id' => 1];
@@ -76,18 +92,6 @@ $workerSchedule = (static function (): array {
         'cadence' => $intervalSeconds === 1800 ? 'approximately-30-minute' : 'approximately-hourly',
     ];
 })();
-$workerScheduleTimes = $workerSchedule['times'];
-$workerScheduleCadence = $workerSchedule['cadence'];
-require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';
-if (count($workerScheduleTimes) === 4) {
-    // Lightning retains its existing independent cloud-only frame schedule.
-    putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES=' . implode(',', $workerScheduleTimes));
-    ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh', 'MTG-LI lightning');
-    putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES');
-} else {
-    error_log('GaugeIQ lightning refresh skipped: four consistent cloud frame timestamps were not available.');
-}
-
 // Cloud-frame publication is independent of the optional legacy rain timeline.
 $statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
 $statusDir = dirname($statusPath);
