@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// This focused scan covers PHP files that write rain-server diagnostics.
+// This focused scan covers PHP and shell sources that write rain-server diagnostics.
 // Binary signatures, C escape sequences and regex fixtures are intentionally
 // outside this log/output check and should be reviewed in their own context.
 $paths = [
@@ -10,6 +10,7 @@ $paths = [
     'public/api/rain-server-ingest.php',
     'public/api/rain-server-timeline.php',
     'public/api/rain-server-status.php',
+    'tools/h60b-home-server/sync-h60b-to-cpanel.sh',
 ];
 
 foreach ($paths as $relativePath) {
