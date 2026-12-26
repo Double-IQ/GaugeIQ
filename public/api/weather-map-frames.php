@@ -35,7 +35,9 @@ try {
     // frame set. They must not depend on a live WMS catalogue request: the
     // prefetch worker owns catalogue discovery and only publishes after every
     // PNG tile has been downloaded, processed and verified.
-    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
+    $catalogueRequest = (string)($_GET['catalogue'] ?? '') === '1';
+
+    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH') && !$catalogueRequest) {
         $preparedDirectory = $directory . '/prepared';
         $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
         $publishedSetPath = $preparedDirectory . '/published-set-' . $regionHash . '.json';
@@ -338,11 +340,31 @@ try {
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
 
+    // The home rain server needs the full eligible cloud catalogue so it can
+    // compare exact H60B timestamps before downloading any NetCDF files. This
+    // read-only mode exposes genuine cloud-mask/Natural Colour intersections;
+    // it does not expose unprepared tile URLs or alter the browser animation.
+    if ($catalogueRequest && !defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
+        $catalogueTimes = array_map(
+            static fn(int $timestamp): string => gmdate('Y-m-d\\TH:i:s\\Z', $timestamp),
+            $eligibleTimes
+        );
+        echo json_encode([
+            'source' => 'EUMETSAT',
+            'sourceMode' => 'cloud-catalogue',
+            'intervalTargetSeconds' => 3600,
+            'cloudTimes' => $catalogueTimes,
+            'latestCloudTime' => $catalogueTimes !== [] ? $catalogueTimes[count($catalogueTimes) - 1] : null,
+            'catalogueCheckedAt' => gmdate('Y-m-d\\TH:i:s\\Z'),
+        ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        exit;
+    }
+
     // The scheduled prefetch job selects source observations before their
     // tiles exist. Public clients consume only the last atomically published
     // complete set, so a partially prepared replacement never leaks to phones.
     $preparedFrameMarkers = [];
-    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
+    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH') && !$catalogueRequest) {
         $preparedDirectory = $directory . '/prepared';
         $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
         $publishedSetPath = $preparedDirectory . '/published-set-' . $regionHash . '.json';
