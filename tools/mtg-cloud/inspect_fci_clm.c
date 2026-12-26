@@ -7,8 +7,9 @@
 
 static int is_interesting_attribute(const char *name) {
     static const char *wanted[] = {
-        "_FillValue", "missing_value", "flag_values", "flag_meanings",
-        "grid_mapping", "units", "standard_name", "long_name",
+        "_FillValue", "missing_value", "flag_values", "flag_meanings", "flag_masks",
+        "valid_range", "valid_min", "valid_max", "grid_mapping", "coordinates",
+        "units", "axis", "standard_name", "long_name", "_Unsigned",
         "scale_factor", "add_offset", "crs_wkt", "spatial_ref",
         "GeoTransform", "grid_mapping_name", "longitude_of_projection_origin",
         "perspective_point_height", "semi_major_axis", "semi_minor_axis",
@@ -76,7 +77,48 @@ static void inspect_numeric_axis(int gid, int varid, const char *name, int ndims
     free(values);
 }
 
-static void inspect_categorical_variable(int gid, int varid, const char *path, int ndims, const int *dimids) {
+static void inspect_enum_type(int gid, nc_type type, const char *path) {
+    char type_name[NC_MAX_NAME + 1] = {0};
+    size_t type_size = 0, member_count = 0;
+    nc_type base_type = NC_NAT;
+    int class_id = 0;
+    if (type < NC_FIRSTUSERTYPEID ||
+        nc_inq_user_type(gid, type, type_name, &type_size, &base_type, &member_count, &class_id) != NC_NOERR)
+        return;
+    printf("  USER_TYPE %s name=%s size=%zu base_type=%d class=%d members=%zu\\n",
+           path, type_name, type_size, (int)base_type, class_id, member_count);
+    if (class_id != NC_ENUM) return;
+    for (size_t i = 0; i < member_count; i++) {
+        char member_name[NC_MAX_NAME + 1] = {0};
+        unsigned char raw[8] = {0};
+        if (nc_inq_enum(gid, type, (int)i, member_name, raw) != NC_NOERR) continue;
+        long long value = 0;
+        if (base_type == NC_BYTE) value = (long long)*(int8_t *)raw;
+        else if (base_type == NC_UBYTE) value = (long long)*raw;
+        else if (base_type == NC_SHORT) value = (long long)*(int16_t *)raw;
+        else if (base_type == NC_USHORT) value = (long long)*(uint16_t *)raw;
+        else if (base_type == NC_INT) value = (long long)*(int32_t *)raw;
+        else if (base_type == NC_UINT) value = (long long)*(uint32_t *)raw;
+        else if (base_type == NC_INT64) value = *(long long *)raw;
+        else if (base_type == NC_UINT64) value = (long long)*(uint64_t *)raw;
+        printf("  ENUM %s.%s=%lld\\n", path, member_name, value);
+    }
+}
+
+static void inspect_global_attributes(int gid) {
+    int natts = 0;
+    if (nc_inq_natts(gid, &natts) != NC_NOERR) return;
+    for (int i = 0; i < natts; i++) {
+        char name[NC_MAX_NAME + 1] = {0};
+        if (nc_inq_attname(gid, NC_GLOBAL, i, name) == NC_NOERR &&
+            (is_interesting_attribute(name) || strcmp(name, "time_coverage_start") == 0 ||
+             strcmp(name, "time_coverage_end") == 0 || strcmp(name, "product_id") == 0 ||
+             strcmp(name, "platform") == 0 || strcmp(name, "instrument") == 0))
+            print_attribute(gid, NC_GLOBAL, "GLOBAL", name);
+    }
+}
+
+static void inspect_categorical_variable(int gid, int varid, nc_type type, const char *path, int ndims, const int *dimids) {
     size_t total = 1;
     for (int i = 0; i < ndims; i++) {
         size_t length = 0;
@@ -87,19 +129,41 @@ static void inspect_categorical_variable(int gid, int varid, const char *path, i
         }
         total *= length;
     }
-    unsigned char *values = (unsigned char *)malloc(total);
+    size_t element_size = 1;
+    nc_type base_type = type;
+    if (type >= NC_FIRSTUSERTYPEID) {
+        char type_name[NC_MAX_NAME + 1] = {0};
+        size_t member_count = 0;
+        int class_id = 0;
+        if (nc_inq_user_type(gid, type, type_name, &element_size, &base_type, &member_count, &class_id) != NC_NOERR ||
+            class_id != NC_ENUM || element_size == 0 || element_size > 8) {
+            printf("  DATA %s skipped: unsupported user-defined type\\n", path);
+            return;
+        }
+    }
+    unsigned char *values = (unsigned char *)malloc(total * element_size);
     if (!values) {
         printf("  DATA %s skipped: allocation failed\n", path);
         return;
     }
-    int status = nc_get_var_uchar(gid, varid, values);
+    int status = nc_get_var(gid, varid, values);
     if (status != NC_NOERR) {
         printf("  DATA %s read_error=%s\n", path, nc_strerror(status));
         free(values);
         return;
     }
     uint64_t counts[256] = {0};
-    for (size_t i = 0; i < total; i++) counts[values[i]]++;
+    if (element_size == 1 && (base_type == NC_BYTE || base_type == NC_UBYTE)) {
+        for (size_t i = 0; i < total; i++) {
+            unsigned int value = base_type == NC_BYTE ? (unsigned int)(uint8_t)values[i] : (unsigned int)values[i];
+            counts[value]++;
+        }
+    } else {
+        printf("  DATA %s elements=%zu base_type=%d element_size=%zu (frequency summary unavailable)\\n",
+               path, total, (int)base_type, element_size);
+        free(values);
+        return;
+    }
     printf("  DATA %s elements=%zu classes=", path, total);
     int first = 1;
     for (int i = 0; i < 256; i++) {
@@ -112,6 +176,7 @@ static void inspect_categorical_variable(int gid, int varid, const char *path, i
 }
 
 static void inspect_group(int gid, const char *prefix, int depth) {
+    if (depth == 0) inspect_global_attributes(gid);
     int nvars = 0;
     if (nc_inq_nvars(gid, &nvars) != NC_NOERR) return;
     for (int varid = 0; varid < nvars; varid++) {
@@ -129,6 +194,7 @@ static void inspect_group(int gid, const char *prefix, int depth) {
             printf(" %s=%zu", dimname, length);
         }
         printf("\n");
+        inspect_enum_type(gid, type, path);
         for (int att = 0; att < natts; att++) {
             char attname[NC_MAX_NAME + 1] = {0};
             if (nc_inq_attname(gid, varid, att, attname) == NC_NOERR &&
@@ -139,7 +205,7 @@ static void inspect_group(int gid, const char *prefix, int depth) {
             inspect_numeric_axis(gid, varid, name, ndims, dimids);
         if (strcmp(name, "cloud_state") == 0 ||
             strcmp(name, "quality_overall_processing") == 0)
-            inspect_categorical_variable(gid, varid, path, ndims, dimids);
+            inspect_categorical_variable(gid, varid, type, path, ndims, dimids);
     }
 
     int ngroups = 0;
