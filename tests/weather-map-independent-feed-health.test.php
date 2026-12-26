@@ -18,7 +18,10 @@ if (str_contains($prefetch, "\$_GET['selected_times'] =") ||
     str_contains($prefetch, 'H60BNativeGridArchive') ||
     !str_contains($prefetch, 'EumetsatRainfallTileRenderer::recolourPng') ||
     !str_contains($prefetch, "'layers' => \$layer") ||
-    !str_contains($prefetch, "'time' => \$variable === 'precipitation' ? \$rainObservationTime : \$time")) {
+    !str_contains($prefetch, "'time' => \$variable === 'precipitation' ? \$rainObservationTime : \$time") ||
+    !str_contains($prefetch, '$rainFailedByTime[$time] = true;') ||
+    !str_contains($prefetch, 'cloud publication continues') ||
+    !str_contains($prefetch, "'/precipitation/' . $rainDateForPath->format('YmdHi')")) {
     throw new RuntimeException('The prefetcher must publish cloud frames independently and restore rainfall WMS tiles without the H60B NetCDF/home-server path.');
 }
 
@@ -37,6 +40,7 @@ if (!str_contains($frames, 'missing/late rainfall layer') ||
 }
 if (!str_contains($tileApi, "EUMETSAT WMS satellite imagery") ||
     !str_contains($tileApi, "'wms-v2:' . \$rainObservationTime") ||
+    !str_contains($tileApi, "'/precipitation/' . $rainDateForPath->format('YmdHi')") ||
     !str_contains($tileApi, "(int)\$rainTileSize[0] !== 1024") ||
     str_contains($tileApi, 'H60B native NetCDF')) {
     throw new RuntimeException('Rain tile API must validate the restored satellite-image source, timestamp and tile dimensions.');
