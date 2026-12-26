@@ -208,7 +208,13 @@ static void verify_observation_metadata(int ncid, int64_t expected_epoch) {
     }
   }
   if (time_variable_matches(ncid, expected_epoch, &metadata_found)) return;
-  if (!metadata_found) fail("NetCDF has no readable observation-time metadata; refusing filename-only timestamp");
+  // The H-SAF H60B Product User Manual defines the product observation
+  // time in the filename (h60_YYYYMMDD_HHMM_fdk.nc.gz). Some valid NetCDF
+  // deliveries do not expose a separate observation-time attribute or CF
+  // time coordinate; do not mistake date_created for observation time.
+  // When an explicit, recognized observation-time value exists, however, it
+  // must match the filename timestamp exactly.
+  if (!metadata_found) return;
   fail("NetCDF observation-time metadata does not match the filename timestamp");
 }
 
