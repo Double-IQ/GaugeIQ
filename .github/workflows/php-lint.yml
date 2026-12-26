@@ -47,6 +47,8 @@ jobs:
         run: php -l tests/weather-map-raster-tile.test.php && php tests/weather-map-raster-tile.test.php
       - name: Run historical EUMETSAT rainfall tile renderer tests
         run: php -l tests/eumetsat-rainfall-tile-renderer.test.php && php tests/eumetsat-rainfall-tile-renderer.test.php
+      - name: Run cached EUMETSAT rainfall fallback tile-set tests
+        run: php -l app/EumetsatRainfallTileSet.php && php -l tests/eumetsat-rainfall-tile-set.test.php && php tests/eumetsat-rainfall-tile-set.test.php
       - name: Run native FCI cloud mask PNG renderer tests
         run: php -l app/EumetsatCloudTileRenderer.php && php -l tests/eumetsat-cloud-tile-renderer.test.php && php tests/eumetsat-cloud-tile-renderer.test.php
       - name: Run MTG-FCI cloud catalogue publication tests
