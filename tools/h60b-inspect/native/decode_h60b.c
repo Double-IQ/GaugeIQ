@@ -87,10 +87,10 @@ int main(int argc,char **argv) {
   if(!isfinite(threshold)||threshold<0) fail("invalid rainfall threshold");
   if(has_bounds) {
     char *end=NULL;
-    min_lon=strtod(argv[4],&end); if(end==argv[4]||*end!='\\0'||!isfinite(min_lon)) fail("invalid minimum longitude");
-    min_lat=strtod(argv[5],&end); if(end==argv[5]||*end!='\\0'||!isfinite(min_lat)) fail("invalid minimum latitude");
-    max_lon=strtod(argv[6],&end); if(end==argv[6]||*end!='\\0'||!isfinite(max_lon)) fail("invalid maximum longitude");
-    max_lat=strtod(argv[7],&end); if(end==argv[7]||*end!='\\0'||!isfinite(max_lat)) fail("invalid maximum latitude");
+    min_lon=strtod(argv[4],&end); if(end==argv[4]||*end!='\0'||!isfinite(min_lon)) fail("invalid minimum longitude");
+    min_lat=strtod(argv[5],&end); if(end==argv[5]||*end!='\0'||!isfinite(min_lat)) fail("invalid minimum latitude");
+    max_lon=strtod(argv[6],&end); if(end==argv[6]||*end!='\0'||!isfinite(max_lon)) fail("invalid maximum longitude");
+    max_lat=strtod(argv[7],&end); if(end==argv[7]||*end!='\0'||!isfinite(max_lat)) fail("invalid maximum latitude");
     if(min_lon < -180 || max_lon > 180 || min_lat < -90 || max_lat > 90 ||
        min_lon >= max_lon || min_lat >= max_lat) fail("invalid geographic clipping bounds");
   }
