@@ -80,6 +80,7 @@ $timelineSource = file_get_contents(__DIR__ . '/../public/api/rain-server-timeli
 $assert(is_string($timelineSource), 'The rain-server timeline endpoint must be readable.');
 $assert(str_contains($timelineSource, 'HTTP_X_GAUGEIQ_RAIN_TOKEN') && str_contains($timelineSource, 'hash_equals'), 'Timeline publication must require shared-token authentication.');
 $assert(str_contains($timelineSource, '!== 3600'), 'Timeline publication must enforce one-hour spacing.');
+$assert(str_contains($timelineSource, 'clipBounds') && str_contains($timelineSource, 'RainServerLogger::log'), 'The manifest must retain clipping bounds and write visible diagnostics.');
 $assert(str_contains($timelineSource, 'H60BNativeGridArchive::validateArchive($archivePath, $time)'), 'Only exact validated H60B archives may be marked as precipitation frames.');
 $assert(str_contains($timelineSource, 'rain-server-timeline.json'), 'The rolling timeline must be atomically persisted for the prefetch worker.');
 
@@ -89,6 +90,8 @@ $assert(str_contains($homeSyncSource, '--ftp-pasv --netrc-file'), 'H-SAF retriev
 $assert(str_contains($homeSyncSource, 'required=$((anchor - slot * 3600))'), 'The home server must select exact one-hour cloud slots.');
 $assert(str_contains($homeSyncSource, 'RAIN_FILE_BY_EPOCH[$required]'), 'Only exact H60B/cloud timestamp intersections may be downloaded.');
 $assert(str_contains($homeSyncSource, 'REGION_MIN_LON') && str_contains($homeSyncSource, '"$REGION_MIN_LON" "$REGION_MIN_LAT" "$REGION_MAX_LON" "$REGION_MAX_LAT"'), 'The home server must pass the union of configured map regions to the native decoder.');
+$assert(str_contains($homeSyncSource, 'BOUNDS_CHANGED=true') && str_contains($homeSyncSource, 'LOCAL_SOURCE_BY_EPOCH') && str_contains($homeSyncSource, 'LOCAL_ARCHIVE_BY_EPOCH'), 'The home server must reuse retained sources and re-decode when configured map bounds change.');
+$assert(str_contains($homeSyncSource, 'keep_sources') && str_contains($homeSyncSource, 'region-bounds.json'), 'Only selected source frames and the last successfully published region bounds may be retained.');
 $assert(str_contains($homeSyncSource, 'H60B source: $product'), 'The home server must download only the selected matching source files.');
 $assert(!str_contains($homeSyncSource, 'github.com'), 'The home-server rain path must not depend on GitHub at runtime.');
 $assert(!str_contains($homeSyncSource, 'python'), 'The production home-server path must use the native decoder, not Python.');
