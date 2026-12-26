@@ -21,7 +21,7 @@ if (str_contains($prefetch, "\$_GET['selected_times'] =") ||
     !str_contains($prefetch, "'time' => \$variable === 'precipitation' ? \$rainObservationTime : \$time") ||
     !str_contains($prefetch, '$rainFailedByTime[$time] = true;') ||
     !str_contains($prefetch, 'cloud publication continues') ||
-    !str_contains($prefetch, "'/precipitation/' . $rainDateForPath->format('YmdHi')")) {
+    !str_contains($prefetch, "'/precipitation/' . \$rainDateForPath->format('YmdHi')")) {
     throw new RuntimeException('The prefetcher must publish cloud frames independently and restore rainfall WMS tiles without the H60B NetCDF/home-server path.');
 }
 
