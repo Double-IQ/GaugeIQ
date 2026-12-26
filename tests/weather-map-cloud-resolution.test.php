@@ -30,7 +30,7 @@ $assert(
 $assert(
     str_contains($source, 'EumetsatRainfallTileRenderer::recolourPng($rawPng)') &&
     str_contains($source, "'layers' => \$layer") &&
-    str_contains($source, "'time' => $variable === 'precipitation' ? $rainObservationTime : $time") &&
+    str_contains($source, '\'time\' => $variable === \'precipitation\' ? $rainObservationTime : $time') &&
     !str_contains($source, 'H60BNativeGrid'),
     'Rainfall must use independently matched EUMETSAT WMS imagery, not the retired H60B NetCDF decoder.'
 );
