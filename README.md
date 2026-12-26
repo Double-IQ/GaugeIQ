@@ -164,19 +164,18 @@ The WVI is rounded to one decimal place and limited to the 0–10 range. Missing
 
 The contributing-signal list is visible directly in the card. It omits signals at or below their configured trigger and displays only the positive excess, without exposing the raw cumulative movement or trigger values.
 
-## Observed satellite precipitation and lightning feeds
+## Observed satellite cloud, precipitation and lightning feeds
 
-GaugeIQ keeps Satellite View cloud imagery separate from its observed precipitation and lightning feeds.
+GaugeIQ acquires cloud and lightning NetCDF products directly from EUMETSAT using the authenticated standalone EUMDAC client. Rainfall remains on the historical satellite-image-tile method. The three feeds are independently acquired, validated, published and monitored; a failure in one must not block the others or remove last-good map data.
 
-- **Satellite View:** EUMETSAT cloud imagery continues on the existing cPanel prefetch schedule. The cPanel-native observed-feed workers do not replace or reschedule this imagery pipeline.
-- **H60B precipitation:** `cron/refresh-h60b-native-local.sh` uses the host's curl client for authenticated H-SAF FTP acquisition, then runs the bundled native NetCDF/PROJ decoder to publish exact-time `GIQH60B1` archives. The AlmaLinux 8 / glibc 2.28 runtime includes its non-glibc shared libraries and `proj-data/proj.db`, so geolocation does not rely on a host PROJ installation. The worker retains 20 observations and defaults to isolated staging.
-- **MTG-LI lightning:** `cron/refresh-lightning-native-local.sh` uses the official EUMDAC 4 standalone Linux client (no host Python), safely extracts BODY NetCDF archives through PHP ZipArchive, runs the already-packaged native lightning decoder and atomically publishes validated JSON. The standalone EUMDAC runtime is packaged separately from the decoder.
-- H60B's native build and vendor workflow is `.github/workflows/h60b-native-cpanel-build.yml`. The native cron wrapper has an isolated mock-FTP test. The existing MTG-LI decoder remains a separate, already-built native executable.
-- Each worker has an independent kernel-managed `flock` lock, automatically released after process termination. Publication uses temporary files and atomic replacement so a failed refresh does not replace the last known-good payload.
-- Both PHP consumers have explicit local-only switches: `observed_feeds.h60b.local_only` and `observed_feeds.lightning.local_only`. They default to `false`; GitHub-backed fallback remains active until real cPanel parity, freshness and stability checks are complete. Do not enable either switch early.
-- The native lightning worker is invoked by the existing `cron/check-pressure.php` monitor job, and the native H60B worker is invoked by the existing `cron/prefetch-eumetsat-observations.php` job; no additional cPanel cron entries are required. Both publish validated output into the live PHP cache by default; set `GAUGEIQ_OBSERVED_FEEDS_TARGET=staging` for an isolated run. The GitHub-backed fallback remains enabled until cPanel acquisition, parity and freshness are confirmed. Do not disable the existing GitHub publishers until both pipelines pass the migration guide's validation sequence.
+- **MTG-FCI cloud mask:** `cron/refresh-cloud-native-local.sh` searches EUMETSAT collection `EO:EUM:DAT:0678`, selects four hourly products where available (30-minute fallback), reuses validated local products and downloads only missing products. The native geostationary decoder converts the 5568×5568 enum/quality grid into 1024px Web Mercator mask tiles. The PHP adapter converts the byte mask to PNG for the existing cloud/Natural Colour recolouring pipeline. Natural Colour RGB background tiles are matched within ten minutes.
+- **Rainfall imagery:** the existing cPanel prefetcher retrieves EUMETSAT WMS rainfall image tiles from `msg_fes:h60b`, applies the historical PNG recolouring, and matches rainfall observations independently within one hour of cloud frames. This is the WMS satellite-image layer only; GaugeIQ does not use H60B NetCDF, H-SAF FTP, a home rain server or a GitHub data relay.
+- **MTG-LI lightning:** `cron/refresh-lightning-native-local.sh` searches collection `EO:EUM:DAT:0691` using the official EUMDAC 4 standalone Linux client, safely extracts product archives through PHP ZipArchive, runs the packaged native lightning decoder and atomically publishes validated JSON.
+- The existing `cron/prefetch-eumetsat-observations.php` invokes cloud and lightning workers independently. Each worker has its own lock and status file; atomic publication preserves the last known-good product catalogue/payload on failure. No additional cPanel cron entries are required.
+- The cPanel-compatible cloud decoder is built against the AlmaLinux 8 / glibc 2.28 baseline by `.github/workflows/mtg-cloud-native-cpanel-build.yml`. The package includes its NetCDF-C/PROJ shared libraries and `proj-data/proj.db`. GitHub Actions is used only for CI, native runtime builds and release packaging—not live weather acquisition or data relays.
+- The admin health panel reports cloud, rainfall and lightning freshness separately and shows cloud/lightning worker status independently.
 
-See [the cPanel-native observed-feed migration guide](docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md) for private credential setup, dependencies, worker commands, validation and cutover requirements.
+Private EUMDAC credentials are stored in `config/observed-feeds.env` as `EUMDAC_USER` and `EUMDAC_PW`. See [the cPanel-native observed-feed migration guide](docs/CPANEL-NATIVE-OBSERVED-FEED-MIGRATION.md) for architecture, runtime requirements, validation and cutover gates.
 
 ## Project status
 
