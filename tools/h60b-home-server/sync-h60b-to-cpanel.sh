@@ -26,7 +26,7 @@ STATE_DIR="$DATA_ROOT/state"
 DECODER="${GAUGEIQ_H60B_DECODER:-$ROOT/tools/h60b-home-server/bin/decode_h60b}"
 mkdir -p "$DOWNLOAD_DIR" "$NATIVE_DIR" "$STATE_DIR"
 
-for command_name in curl jq date sha256sum gzip flock; do
+for command_name in curl jq date gzip flock; do
   command -v "$command_name" >/dev/null 2>&1 || {
     echo "Required command missing: $command_name" >&2
     exit 1
@@ -94,6 +94,11 @@ while IFS= read -r entry; do
   fi
 done < "$FTP_LIST"
 
+(("${#RAIN_FILE_BY_EPOCH[@]}" > 0)) || {
+  echo "The H-SAF listing contained no usable H60B products; retaining the last published timeline." >&2
+  exit 1
+}
+
 # Pick the best real cloud sequence at exactly one-hour intervals. Exact
 # H60B timestamp matches score first; then prefer more cloud slots; then the
 # newest anchor. The anchor can move to any minute offered by both catalogues.
@@ -128,6 +133,7 @@ done
 }
 
 frames_json='[]'
+keep_archives=()
 for epoch in "${best_epochs[@]}"; do
   observation_time="${CLOUD_BY_EPOCH[$epoch]}"
   precipitation_available=false
@@ -150,6 +156,7 @@ for epoch in "${best_epochs[@]}"; do
     fi
 
     if [[ -s "$archive" ]] && gzip -t "$archive" >/dev/null 2>&1; then
+      keep_archives+=("$archive")
       upload_url="${GAUGEIQ_RAIN_INGEST_URL}?time=$observation_time"
       if curl --silent --show-error --fail --location --connect-timeout 20 --max-time 180 \
           -H "X-GaugeIQ-Rain-Token: $GAUGEIQ_RAIN_SERVER_TOKEN" \
@@ -182,3 +189,14 @@ curl --silent --show-error --fail --location --connect-timeout 20 --max-time 60 
 
 echo "Rain/cloud timeline published successfully."
 jq -r '"Published frames: " + (.frameCount|tostring) + " · exact rain matches: " + (.pairedFrameCount|tostring)' "$WORK/timeline-response.json"
+
+# Retain only native archives referenced by the newly published timeline.
+# Pruning happens after cPanel confirms publication, never before.
+shopt -s nullglob
+for old_archive in "$NATIVE_DIR"/*.h60b.gz; do
+  keep=false
+  for keep_archive in "${keep_archives[@]}"; do
+    if [[ "$old_archive" == "$keep_archive" ]]; then keep=true; break; fi
+  done
+  [[ "$keep" == true ]] || rm -f -- "$old_archive"
+done
