@@ -68,6 +68,13 @@ if (!str_contains($frames, "\$rainLayerName = 'msg_fes:h60b';") ||
     !str_contains($frames, "\$layerLatestTimestamps[\$rainLayerName] = gmdate")) {
     throw new RuntimeException('The optional rainfall WMS observation must be reported independently.');
 }
+if (str_contains($tileApi, 'msg_fes:clm') ||
+    !str_contains($tileApi, "MTG-FCI CLM NetCDF") ||
+    !str_contains($tileApi, ".cloud-colour-v15") ||
+    !str_contains($tileApi, "cloudStyleVersion")) {
+    throw new RuntimeException('Cloud tile API must serve only prepared native MTG-FCI tiles with current product/RGB provenance.');
+}
+
 if (!str_contains($tileApi, "EUMETSAT WMS satellite imagery") ||
     !str_contains($tileApi, "'wms-v2:' . \$rainObservationTime") ||
     !str_contains($tileApi, "'/precipitation/' . \$rainDateForPath->format('YmdHi')") ||
