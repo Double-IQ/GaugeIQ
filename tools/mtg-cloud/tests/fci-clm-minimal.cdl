@@ -1,0 +1,39 @@
+netcdf fci_clm_minimal {
+dimensions:
+    y = 2 ;
+    x = 3 ;
+
+variables:
+    byte cloud_state(y, x) ;
+        cloud_state:_FillValue = 0b ;
+        cloud_state:grid_mapping = "spatial_ref" ;
+        cloud_state:flag_values = 1b, 2b, 3b, 4b, 5b, 6b, 7b, 8b, 9b ;
+        cloud_state:flag_meanings = "cloud_free cloud_contaminated cloud_opaque dust ash snow_ice undefined invalid reserved" ;
+    byte quality_overall_processing(y, x) ;
+        quality_overall_processing:_FillValue = 0b ;
+    double x(x) ;
+        x:standard_name = "projection_x_coordinate" ;
+        x:units = "m" ;
+    double y(y) ;
+        y:standard_name = "projection_y_coordinate" ;
+        y:units = "m" ;
+    int spatial_ref ;
+        spatial_ref:grid_mapping_name = "geostationary" ;
+        spatial_ref:longitude_of_projection_origin = 0.0 ;
+        spatial_ref:perspective_point_height = 35786400.0 ;
+        spatial_ref:semi_major_axis = 6378137.0 ;
+        spatial_ref:semi_minor_axis = 6356752.31414 ;
+        spatial_ref:sweep_angle_axis = "y" ;
+        spatial_ref:crs_wkt = "PROJCRS[\"MTG FCI geostationary\"]" ;
+
+// global attributes:
+    :title = "Synthetic MTG-FCI CLM inspector fixture" ;
+    :Conventions = "CF-1.8" ;
+
+data:
+    cloud_state = 1, 2, 3, 0, 4, 9 ;
+    quality_overall_processing = 1, 1, 1, 0, 1, 1 ;
+    x = -1000.0, 0.0, 1000.0 ;
+    y = 1000.0, -1000.0 ;
+    spatial_ref = 0 ;
+}
