@@ -210,37 +210,56 @@ done
 
 frames_json='[]'
 keep_archives=()
+keep_sources=()
 acquisition_failed=false
 for epoch in "${best_epochs[@]}"; do
   observation_time="${CLOUD_BY_EPOCH[$epoch]}"
   precipitation_available=false
   product="${RAIN_FILE_BY_EPOCH[$epoch]:-}"
+  source_file="${LOCAL_SOURCE_BY_EPOCH[$epoch]:-}"
   stamp="$(date -u -d "@$epoch" +%Y%m%dT%H%MZ)"
   archive="$NATIVE_DIR/$stamp.h60b.gz"
-  if [[ -s "$archive" ]] && ! valid_native_archive "$archive" "$observation_time"; then
-    rm -f "$archive"
+
+  if [[ -n "$source_file" ]] && ! gzip -t "$source_file" >/dev/null 2>&1; then
+    rm -f "$source_file"
+    source_file=""
   fi
-  if [[ -n "$product" && ! -s "$archive" ]]; then
+  if [[ -z "$source_file" && -n "$product" ]]; then
     source_file="$DOWNLOAD_DIR/$product"
-    echo "Downloading exact-match H60B source: $product"
-    if curl --silent --show-error --fail --ftp-pasv --netrc-file "$NETRC" \
-        --connect-timeout 20 --max-time 240 --retry 2 --retry-delay 5 \
-        "$FTP_BASE$product" -o "$source_file" && [[ -s "$source_file" ]] &&
-        "$DECODER" "$source_file" "$NATIVE_DIR" 0.2 \
-        "$REGION_MIN_LON" "$REGION_MIN_LAT" "$REGION_MAX_LON" "$REGION_MAX_LAT" &&
-        valid_native_archive "$archive" "$observation_time"; then
-      rm -f "$source_file"
-    else
-      echo "H60B download/decode failed for $observation_time; preserving the last published timeline." >&2
-      acquisition_failed=true
-      rm -f "$source_file"
+    if [[ ! -s "$source_file" ]] || ! gzip -t "$source_file" >/dev/null 2>&1; then
+      echo "Downloading exact-match H60B source: $product"
+      if ! curl --silent --show-error --fail --ftp-pasv --netrc-file "$NETRC" \
+          --connect-timeout 20 --max-time 240 --retry 2 --retry-delay 5 \
+          "$FTP_BASE$product" -o "$source_file" || ! gzip -t "$source_file" >/dev/null 2>&1; then
+        echo "H60B download failed for $observation_time; preserving the last published timeline." >&2
+        acquisition_failed=true
+        rm -f "$source_file"
+        source_file=""
+      fi
     fi
   fi
 
-  # Reuse an already decoded exact-time archive even if the source listing has
-  # since rolled forward. Upload it if needed; never substitute another time.
-  if valid_native_archive "$archive" "$observation_time"; then
+  if [[ -n "$source_file" && -s "$source_file" ]]; then
+    echo "Decoding exact-match H60B source for $observation_time with current GaugeIQ region bounds."
+    if "$DECODER" "$source_file" "$NATIVE_DIR" 0.2 \
+        "$REGION_MIN_LON" "$REGION_MIN_LAT" "$REGION_MAX_LON" "$REGION_MAX_LAT" &&
+        valid_native_archive "$archive" "$observation_time"; then
+      keep_sources+=("$source_file")
+      keep_archives+=("$archive")
+    else
+      echo "H60B decode failed for $observation_time; preserving the last published timeline." >&2
+      acquisition_failed=true
+      rm -f "$archive"
+    fi
+  elif [[ -n "${LOCAL_ARCHIVE_BY_EPOCH[$epoch]:-}" && "$BOUNDS_CHANGED" == false ]]; then
+    archive="${LOCAL_ARCHIVE_BY_EPOCH[$epoch]}"
     keep_archives+=("$archive")
+  elif [[ -n "$product" || -n "${LOCAL_SOURCE_BY_EPOCH[$epoch]:-}" ]]; then
+    echo "No valid local H60B source or archive is available for $observation_time." >&2
+    acquisition_failed=true
+  fi
+
+  if valid_native_archive "$archive" "$observation_time"; then
     upload_url="${GAUGEIQ_RAIN_INGEST_URL}?time=$observation_time"
     if curl --silent --show-error --fail --location --connect-timeout 20 --max-time 180 \
         -H "X-GaugeIQ-Rain-Token: $GAUGEIQ_RAIN_SERVER_TOKEN" \
