@@ -220,42 +220,47 @@ for epoch in "${best_epochs[@]}"; do
   stamp="$(date -u -d "@$epoch" +%Y%m%dT%H%MZ)"
   archive="$NATIVE_DIR/$stamp.h60b.gz"
 
-  if [[ -n "$source_file" ]] && ! gzip -t "$source_file" >/dev/null 2>&1; then
-    rm -f "$source_file"
-    source_file=""
-  fi
-  if [[ -z "$source_file" && -n "$product" ]]; then
-    source_file="$DOWNLOAD_DIR/$product"
-    if [[ ! -s "$source_file" ]] || ! gzip -t "$source_file" >/dev/null 2>&1; then
-      echo "Downloading exact-match H60B source: $product"
-      if ! curl --silent --show-error --fail --ftp-pasv --netrc-file "$NETRC" \
-          --connect-timeout 20 --max-time 240 --retry 2 --retry-delay 5 \
-          "$FTP_BASE$product" -o "$source_file" || ! gzip -t "$source_file" >/dev/null 2>&1; then
-        echo "H60B download failed for $observation_time; preserving the last published timeline." >&2
-        acquisition_failed=true
-        rm -f "$source_file"
-        source_file=""
-      fi
-    fi
-  fi
-
-  if [[ -n "$source_file" && -s "$source_file" ]]; then
-    echo "Decoding exact-match H60B source for $observation_time with current GaugeIQ region bounds."
-    if "$DECODER" "$source_file" "$NATIVE_DIR" 0.2 \
-        "$REGION_MIN_LON" "$REGION_MIN_LAT" "$REGION_MAX_LON" "$REGION_MAX_LAT" &&
-        valid_native_archive "$archive" "$observation_time"; then
-      keep_sources+=("$source_file")
-      keep_archives+=("$archive")
-    else
-      echo "H60B decode failed for $observation_time; preserving the last published timeline." >&2
-      acquisition_failed=true
-    fi
-  elif [[ -n "${LOCAL_ARCHIVE_BY_EPOCH[$epoch]:-}" && "$BOUNDS_CHANGED" == false ]]; then
+  # If clipping bounds are unchanged, reuse the already validated native
+  # archive and avoid re-decoding the same NetCDF on every sync.
+  if [[ "$BOUNDS_CHANGED" == false && -n "${LOCAL_ARCHIVE_BY_EPOCH[$epoch]:-}" ]]; then
     archive="${LOCAL_ARCHIVE_BY_EPOCH[$epoch]}"
     keep_archives+=("$archive")
-  elif [[ -n "$product" || -n "${LOCAL_SOURCE_BY_EPOCH[$epoch]:-}" ]]; then
-    echo "No valid local H60B source or archive is available for $observation_time." >&2
-    acquisition_failed=true
+    [[ -n "$source_file" ]] && keep_sources+=("$source_file")
+  else
+    if [[ -n "$source_file" ]] && ! gzip -t "$source_file" >/dev/null 2>&1; then
+      rm -f "$source_file"
+      source_file=""
+    fi
+    if [[ -z "$source_file" && -n "$product" ]]; then
+      source_file="$DOWNLOAD_DIR/$product"
+      if [[ ! -s "$source_file" ]] || ! gzip -t "$source_file" >/dev/null 2>&1; then
+        echo "Downloading exact-match H60B source: $product"
+        if ! curl --silent --show-error --fail --ftp-pasv --netrc-file "$NETRC" \
+            --connect-timeout 20 --max-time 240 --retry 2 --retry-delay 5 \
+            "$FTP_BASE$product" -o "$source_file" || ! gzip -t "$source_file" >/dev/null 2>&1; then
+          echo "H60B download failed for $observation_time; preserving the last published timeline." >&2
+          acquisition_failed=true
+          rm -f "$source_file"
+          source_file=""
+        fi
+      fi
+    fi
+
+    if [[ -n "$source_file" && -s "$source_file" ]]; then
+      echo "Decoding exact-match H60B source for $observation_time with current GaugeIQ region bounds."
+      if "$DECODER" "$source_file" "$NATIVE_DIR" 0.2 \
+          "$REGION_MIN_LON" "$REGION_MIN_LAT" "$REGION_MAX_LON" "$REGION_MAX_LAT" &&
+          valid_native_archive "$archive" "$observation_time"; then
+        keep_sources+=("$source_file")
+        keep_archives+=("$archive")
+      else
+        echo "H60B decode failed for $observation_time; preserving the last published timeline." >&2
+        acquisition_failed=true
+      fi
+    elif [[ -n "$product" || -n "${LOCAL_SOURCE_BY_EPOCH[$epoch]:-}" ]]; then
+      echo "No valid local H60B source or archive is available for $observation_time." >&2
+      acquisition_failed=true
+    fi
   fi
 
   if valid_native_archive "$archive" "$observation_time"; then
