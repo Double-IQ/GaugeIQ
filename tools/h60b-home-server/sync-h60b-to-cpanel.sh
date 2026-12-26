@@ -134,6 +134,7 @@ done
 
 frames_json='[]'
 keep_archives=()
+acquisition_failed=false
 for epoch in "${best_epochs[@]}"; do
   observation_time="${CLOUD_BY_EPOCH[$epoch]}"
   precipitation_available=false
@@ -141,6 +142,9 @@ for epoch in "${best_epochs[@]}"; do
   if [[ -n "$product" ]]; then
     stamp="$(date -u -d "@$epoch" +%Y%m%dT%H%MZ)"
     archive="$NATIVE_DIR/$stamp.h60b.gz"
+    if [[ -s "$archive" ]] && ! gzip -t "$archive" >/dev/null 2>&1; then
+      rm -f "$archive"
+    fi
     if [[ ! -s "$archive" ]]; then
       source_file="$DOWNLOAD_DIR/$product"
       echo "Downloading exact-match H60B source: $product"
@@ -150,7 +154,8 @@ for epoch in "${best_epochs[@]}"; do
           "$DECODER" "$source_file" "$NATIVE_DIR" 0.2 && [[ -s "$archive" ]]; then
         rm -f "$source_file"
       else
-        echo "H60B download/decode failed for $observation_time; this frame will remain cloud-only." >&2
+        echo "H60B download/decode failed for $observation_time; preserving the last published timeline." >&2
+        acquisition_failed=true
         rm -f "$source_file"
       fi
     fi
@@ -165,7 +170,8 @@ for epoch in "${best_epochs[@]}"; do
           [[ "$(jq -r '.ok // false' "$WORK/upload-response.json")" == "true" ]]; then
         precipitation_available=true
       else
-        echo "H60B upload failed for $observation_time; this frame will remain cloud-only until the next run." >&2
+        echo "H60B upload failed for $observation_time; preserving the last published timeline." >&2
+        acquisition_failed=true
       fi
     fi
   fi
@@ -173,6 +179,11 @@ for epoch in "${best_epochs[@]}"; do
   frames_json="$(jq -c --arg time "$observation_time" --argjson rain "$precipitation_available" \
     '. + [{time: $time, precipitationAvailable: $rain}]' <<< "$frames_json")"
 done
+
+if [[ "$acquisition_failed" == true ]]; then
+  echo "At least one selected exact H60B match failed retrieval, decoding or upload; no new timeline will be published."
+  exit 1
+fi
 
 TIMELINE_PAYLOAD="$(jq -cn --argjson frames "$frames_json" \
   '{intervalSeconds: 3600, frames: $frames}')"
@@ -190,13 +201,19 @@ curl --silent --show-error --fail --location --connect-timeout 20 --max-time 60 
 echo "Rain/cloud timeline published successfully."
 jq -r '"Published frames: " + (.frameCount|tostring) + " · exact rain matches: " + (.pairedFrameCount|tostring)' "$WORK/timeline-response.json"
 
-# Retain only native archives referenced by the newly published timeline.
-# Pruning happens after cPanel confirms publication, never before.
-shopt -s nullglob
-for old_archive in "$NATIVE_DIR"/*.h60b.gz; do
-  keep=false
-  for keep_archive in "${keep_archives[@]}"; do
-    if [[ "$old_archive" == "$keep_archive" ]]; then keep=true; break; fi
+# Prune only after cPanel confirms publication and the new timeline has
+# at least one exact rain match. A cloud-only publication must not erase the
+# previous local last-good rain archive set.
+paired_count="$(jq -r '.pairedFrameCount // 0' "$WORK/timeline-response.json")"
+if (( paired_count > 0 )); then
+  shopt -s nullglob
+  for old_archive in "$NATIVE_DIR"/*.h60b.gz; do
+    keep=false
+    for keep_archive in "${keep_archives[@]}"; do
+      if [[ "$old_archive" == "$keep_archive" ]]; then keep=true; break; fi
+    done
+    [[ "$keep" == true ]] || rm -f -- "$old_archive"
   done
-  [[ "$keep" == true ]] || rm -f -- "$old_archive"
-done
+else
+  echo "No exact precipitation matches in the new timeline; retaining the previous local rain archives."
+fi
