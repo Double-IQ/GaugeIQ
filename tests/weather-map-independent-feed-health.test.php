@@ -7,11 +7,21 @@ $health = file_get_contents($root . '/public/js/admin-eumetsat-health.js');
 $admin = file_get_contents($root . '/public/admin.php');
 $prefetch = file_get_contents($root . '/cron/prefetch-eumetsat-observations.php');
 $cloudWorker = file_get_contents($root . '/cron/refresh-cloud-native-local.sh');
+$lightningWorker = file_get_contents($root . '/cron/refresh-lightning-native-local.sh');
 $tileApi = file_get_contents($root . '/public/api/weather-map-observation-tile.php');
 $adminApi = file_get_contents($root . '/public/api/admin-eumetsat-prefetch.php');
 
-if (!is_string($frames) || !is_string($health) || !is_string($admin) || !is_string($prefetch) || !is_string($cloudWorker) || !is_string($tileApi) || !is_string($adminApi)) {
+if (!is_string($frames) || !is_string($health) || !is_string($admin) || !is_string($prefetch) || !is_string($cloudWorker) || !is_string($lightningWorker) || !is_string($tileApi) || !is_string($adminApi)) {
     throw new RuntimeException('Could not read independent satellite feed health sources.');
+}
+
+if (!str_contains($cloudWorker, '"last_success_at"') ||
+    !str_contains($lightningWorker, '"last_success_at"') ||
+    !str_contains($lightningWorker, '"source_coverage_end"') ||
+    !str_contains($lightningWorker, '"detection_count"') ||
+    !str_contains($health, 'worker?.last_success_at') ||
+    !str_contains($health, 'worker?.source_coverage_end')) {
+    throw new RuntimeException('Admin worker health must retain last-success times and MTG-LI source coverage freshness independently of the latest attempt.');
 }
 
 if (!str_contains($cloudWorker, 'EO:EUM:DAT:0678') ||
