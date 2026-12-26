@@ -72,18 +72,16 @@ The first restoration components are now in the draft branch:
 - `public/api/weather-map-observation-tile.php` now accepts only the WMS rainfall source marker and 1024×1024 locally prepared tiles; old H60B NetCDF provenance is no longer accepted.
 - The prefetch cron no longer returns early or passes a home rain-server timeline as its cloud selected-times schedule.
 
-The prefetcher still needs to download, recolour and atomically publish the WMS rainfall tiles. The public frames API will keep the rainfall overlay unavailable until those tiles and their WMS markers are published.
+The WMS rainfall source-tile download, historical PNG recolouring, independent timestamp selection and prepared-marker publication are now implemented in the draft branch. The public tile API only serves locally prepared WMS rainfall tiles with matching source provenance.
 
-Required work:
-- Restore the historical WMS source-tile download and local PNG recolouring path for `msg_fes:h60b`.
-- Preserve the historical source palette classification, output colours, transparency and 1024-pixel source tile handling.
-- Store rain imagery independently from the cloud NetCDF payload. Keep source observation time in frame metadata.
-- Match rain observations to cloud frames using the established adaptive timestamp rules, without making rain availability a prerequisite for cloud publication.
-- Update the read-only tile API to serve only validated, locally prepared satellite-image rain tiles.
-- Keep atomic writes, per-frame validation and last-good frame retention.
+Remaining work:
+- Run the full regression suite against the WMS rainfall prefetch path and fix any failures.
+- Verify the actual EUMETSAT WMS tile response dimensions, source palette and output transparency against a real observation.
+- Confirm that rainfall WMS errors do not prevent cloud tile publication and that the last-good rainfall tiles survive failed refreshes.
+- Verify the animation and overlay using Spectral-IQ before merge/deployment.
 - Do not restore H60B NetCDF decoders, native-grid archives, H-SAF FTP, home-server ingestion or GitHub relay paths.
 
-The historical code must be recovered selectively. Do not roll back entire files or undo unrelated improvements.
+The historical code was recovered selectively. Do not roll back entire files or undo unrelated improvements.
 
 ## Existing lightning runtime components
 
