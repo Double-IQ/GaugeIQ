@@ -286,8 +286,8 @@ if [[ "$acquisition_failed" == true ]]; then
   exit 1
 fi
 
-TIMELINE_PAYLOAD="$(jq -cn --argjson frames "$frames_json" \
-  '{intervalSeconds: 3600, frames: $frames}')"
+TIMELINE_PAYLOAD="$(jq -cn --argjson frames "$frames_json" --argjson clipBounds "$REGION_BOUNDS_JSON" \
+  '{intervalSeconds: 3600, clipBounds: $clipBounds, frames: $frames}')"
 echo "Publishing rolling timeline with $best_count cloud frames and $(jq '[.frames[] | select(.precipitationAvailable)] | length' <<< "$TIMELINE_PAYLOAD") exact rain matches."
 curl --silent --show-error --fail --location --connect-timeout 20 --max-time 60 \
   -H "X-GaugeIQ-Rain-Token: $GAUGEIQ_RAIN_SERVER_TOKEN" \
@@ -307,6 +307,8 @@ jq -r '"Published frames: " + (.frameCount|tostring) + " · exact rain matches: 
 # previous local last-good rain archive set.
 paired_count="$(jq -r '.pairedFrameCount // 0' "$WORK/timeline-response.json")"
 if (( paired_count > 0 )); then
+  printf '%s\\n' "$REGION_BOUNDS_JSON" > "$WORK/region-bounds.json"
+  mv "$WORK/region-bounds.json" "$BOUNDS_STATE"
   shopt -s nullglob
   for old_archive in "$NATIVE_DIR"/*.h60b.gz; do
     keep=false
@@ -314,6 +316,13 @@ if (( paired_count > 0 )); then
       if [[ "$old_archive" == "$keep_archive" ]]; then keep=true; break; fi
     done
     [[ "$keep" == true ]] || rm -f -- "$old_archive"
+  done
+  for old_source in "$DOWNLOAD_DIR"/h60_*.nc.gz; do
+    keep=false
+    for keep_source in "${keep_sources[@]}"; do
+      if [[ "$old_source" == "$keep_source" ]]; then keep=true; break; fi
+    done
+    [[ "$keep" == true ]] || rm -f -- "$old_source"
   done
 else
   echo "No exact precipitation matches in the new timeline; retaining the previous local rain archives."
