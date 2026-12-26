@@ -449,16 +449,44 @@ try {
 
     $selectedCadenceSeconds = 3600;
     $selectedCadenceLabel = 'approximately-hourly';
-    $selectedTimestamps = $findCadenceSequence($cloudTimestampSet, $selectedCadenceSeconds);
-    if ($selectedTimestamps === null) {
-        $selectedCadenceSeconds = 1800;
-        $selectedCadenceLabel = 'approximately-30-minute';
+    $requestedTimeline = trim((string)($_GET['selected_times'] ?? ''));
+    if ($requestedTimeline !== '') {
+        $requestedTimes = explode(',', $requestedTimeline);
+        if (count($requestedTimes) < 1 || count($requestedTimes) > 4) {
+            throw new RuntimeException('The requested rolling timeline must contain between one and four cloud timestamps.');
+        }
+        $selectedTimestamps = [];
+        $previousRequestedEpoch = null;
+        foreach ($requestedTimes as $requestedTime) {
+            $requestedDate = DateTimeImmutable::createFromFormat(
+                '!Y-m-d\\TH:i:s\\Z',
+                $requestedTime,
+                new DateTimeZone('UTC')
+            );
+            if (!$requestedDate ||
+                $requestedDate->format('Y-m-d\\TH:i:s\\Z') !== $requestedTime) {
+                throw new RuntimeException('The requested rolling timeline contains an invalid UTC timestamp.');
+            }
+            $requestedEpoch = $requestedDate->getTimestamp();
+            if (!isset($cloudTimestampSet[$requestedEpoch]) ||
+                ($previousRequestedEpoch !== null && $previousRequestedEpoch - $requestedEpoch !== 3600)) {
+                throw new RuntimeException('The requested rolling timeline must use available exact cloud observations one hour apart.');
+            }
+            $selectedTimestamps[] = $requestedEpoch;
+            $previousRequestedEpoch = $requestedEpoch;
+        }
+    } else {
         $selectedTimestamps = $findCadenceSequence($cloudTimestampSet, $selectedCadenceSeconds);
-    }
-    if ($selectedTimestamps === null) {
-        throw new RuntimeException(
-            'Four genuine common cloud observations are not available at either 60-minute or 30-minute intervals.'
-        );
+        if ($selectedTimestamps === null) {
+            $selectedCadenceSeconds = 1800;
+            $selectedCadenceLabel = 'approximately-30-minute';
+            $selectedTimestamps = $findCadenceSequence($cloudTimestampSet, $selectedCadenceSeconds);
+        }
+        if ($selectedTimestamps === null) {
+            throw new RuntimeException(
+                'Four genuine common cloud observations are not available at either 60-minute or 30-minute intervals.'
+            );
+        }
     }
     $frames = [];
     foreach ($selectedTimestamps as $slot => $selected) {
