@@ -142,7 +142,7 @@ done < "$FTP_LIST"
 shopt -s nullglob
 for source_file in "$DOWNLOAD_DIR"/h60_*.nc.gz; do
   filename="${source_file##*/}"
-  if [[ "$filename" =~ ^h60_([0-9]{8})_([0-9]{4})_fdk\\.nc\\.gz$ ]] && gzip -t "$source_file" >/dev/null 2>&1; then
+  if [[ "$filename" =~ ^h60_([0-9]{8})_([0-9]{4})_fdk\.nc\.gz$ ]] && gzip -t "$source_file" >/dev/null 2>&1; then
     ymd="${BASH_REMATCH[1]}"
     hm="${BASH_REMATCH[2]}"
     iso="${ymd:0:4}-${ymd:4:2}-${ymd:6:2}T${hm:0:2}:${hm:2:2}:00Z"
