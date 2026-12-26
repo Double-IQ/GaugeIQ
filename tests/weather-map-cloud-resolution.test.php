@@ -35,7 +35,7 @@ $assert(
     'Rainfall must use independently matched EUMETSAT WMS imagery, not the retired H60B NetCDF decoder.'
 );
 $assert(
-    str_contains($source, ".cloud-colour-v15"),
+    str_contains($source, ".cloud-colour-v16"),
     'The cloud processing marker must invalidate previously cached 1024px cloud output tiles.'
 );
 $assert(
@@ -43,11 +43,11 @@ $assert(
     'Publication verification must validate both cloud and rainfall imagery at 1024px.'
 );
 $assert(
-    str_contains($source, "\$cloudColourMarker = \$path . '.cloud-colour-v15';") &&
+    str_contains($source, "\$cloudColourMarker = \$path . '.cloud-colour-v16';") &&
     str_contains($source, "\$cloudColourMarkerValue = 'fci-netcdf-v1:'") &&
-    str_contains($source, '$cloudStyleVersion = $cloudSatelliteComplete ? 15 : 0;') &&
+    str_contains($source, '$cloudStyleVersion = $cloudSatelliteComplete ? 16 : 0;') &&
     str_contains($source, "'cloudStyleVersion' => \$cloudStyleVersion"),
-    'The native FCI cloud marker must invalidate stale tiles and publish style version 15.'
+    'The native FCI cloud marker must invalidate stale tiles and publish style version 16.'
 );
 $assert(
     str_contains($source, '$retryableResponse = in_array($status, $retryableStatuses, true) || ($status === 200 && !$valid);'),

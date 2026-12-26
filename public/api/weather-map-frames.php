@@ -105,9 +105,9 @@ try {
                 $cloudSource = 'MTG-FCI CLM NetCDF';
                 $cloudSourceValid =
                     ($marker['cloudSource'] ?? '') === 'MTG-FCI CLM NetCDF' &&
-                    (int)($marker['cloudStyleVersion'] ?? 0) === 15 &&
+                    (int)($marker['cloudStyleVersion'] ?? 0) === 16 &&
                     ($publishedFrame['cloudSource'] ?? '') === 'MTG-FCI CLM NetCDF' &&
-                    (int)($publishedFrame['cloudStyleVersion'] ?? 0) === 15 &&
+                    (int)($publishedFrame['cloudStyleVersion'] ?? 0) === 16 &&
                     $cloudObservationDate instanceof DateTimeImmutable &&
                     $cloudObservationDate->format('Y-m-d\\TH:i:s\\Z') === $cloudObservationTime &&
                     $naturalColourObservationDate instanceof DateTimeImmutable &&
