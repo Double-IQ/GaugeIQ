@@ -16,6 +16,8 @@ on:
       - "tests/observed-feed-cron-wiring.test.php"
       - "tests/no-double-escaped-newline-logs.test.php"
       - "tests/weather-map-independent-feed-health.test.php"
+      - "app/EumetsatCloudTileRenderer.php"
+      - "tests/eumetsat-cloud-tile-renderer.test.php"
       - "public/api/weather-map-frames.php"
       - "public/js/admin-eumetsat-health.js"
       - "public/admin.php"
@@ -63,7 +65,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: "8.3"
-          extensions: zip
+          extensions: zip, gd
       - name: Lint and test native MTG-LI PHP helpers
         run: |
           php -l app/ObservedFeedWorkerRunner.php
@@ -79,6 +81,9 @@ jobs:
           php tests/no-double-escaped-newline-logs.test.php
           php -l tests/weather-map-independent-feed-health.test.php
           php tests/weather-map-independent-feed-health.test.php
+          php -l app/EumetsatCloudTileRenderer.php
+          php -l tests/eumetsat-cloud-tile-renderer.test.php
+          php tests/eumetsat-cloud-tile-renderer.test.php
           php -l tools/mtg-lightning/extract_product_archives.php
           php -l tools/mtg-lightning/publish_local.php
           php -l tests/mtg-li-native-worker.test.php
