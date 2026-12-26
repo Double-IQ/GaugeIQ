@@ -34,6 +34,8 @@ assertNativeSatellite(str_contains($prefetch, "'precipitationAvailable' => \$nat
 assertNativeSatellite(str_contains($prefetch, 'never reuse') && str_contains($prefetch, 'older precipitation tile'), 'A frame without its exact native H60B grid must never reuse stale precipitation.');
 
 assertNativeSatellite(is_string($frames) && str_contains($frames, "'sourceMode' => 'cloud-catalogue'") && str_contains($frames, "'cloudTimes' => \$catalogueTimes"), 'The public cloud catalogue must expose genuine cloud timestamps for selective H60B retrieval.');
+assertNativeSatellite(str_contains($frames, 'HTTP_X_GAUGEIQ_RAIN_TOKEN') && str_contains($frames, 'hash_equals'), 'The home-server cloud catalogue must be protected by the shared token.');
+assertNativeSatellite(str_contains($homeSync, 'X-GaugeIQ-Rain-Token: $GAUGEIQ_RAIN_SERVER_TOKEN'), 'The home server must authenticate cloud catalogue retrieval.');
 assertNativeSatellite(str_contains($frames, '$candidateRainAge === 0 && $candidateRainTime === $time'), 'The public frames API must reject every non-exact precipitation timestamp.');
 assertNativeSatellite(str_contains($frames, '$expectedCount < 1 || $expectedCount > 4') && str_contains($frames, '$expectedPublishedCount < 1 || $expectedPublishedCount > 4'), 'The public API must accept partial published frame sets.');
 assertNativeSatellite(is_string($tiles) && str_contains($tiles, 'Native NetCDF rainfall tile is not prepared'), 'The tile API must reject legacy WMS rainfall tiles.');
