@@ -50,4 +50,13 @@ $two = ObservedFrameTimeline::select($twoCloud, $twoCloud);
 $assert(count($two) === 2, 'A partial timeline must return the available real cloud frames.');
 $assert(count(array_filter($two, static fn(array $frame): bool => $frame['precipitationAvailable'])) === 2, 'Both exact available matches must retain precipitation.');
 
+
+$apiSource = file_get_contents(__DIR__ . '/../public/api/weather-map-frames.php');
+$assert(is_string($apiSource), 'The weather-map frame API must be readable.');
+$assert(str_contains($apiSource, "\$catalogueRequest = (string)"), 'The API must expose an explicit cloud-catalogue mode.');
+$assert(substr_count($apiSource, "&& !\$catalogueRequest") === 2, 'Catalogue requests must bypass only the prepared-frame selection gates.');
+$assert(str_contains($apiSource, "'sourceMode' => 'cloud-catalogue'"), 'The catalogue response must identify its source mode.');
+$assert(str_contains($apiSource, "'cloudTimes' => \$catalogueTimes"), 'The catalogue response must expose eligible cloud timestamps.');
+$assert(str_contains($apiSource, "'intervalTargetSeconds' => 3600"), 'The catalogue must advertise the one-hour target interval.');
+
 echo "Rolling exact-match cloud/rain timeline tests passed.\n";
