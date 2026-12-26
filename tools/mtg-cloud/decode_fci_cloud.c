@@ -145,10 +145,10 @@ int main(int argc, char **argv) {
 
     require_enum_byte(ncid, cloud_var, "cloud_state");
     require_enum_byte(ncid, quality_var, "quality_overall_processing");
-    if (!has_enum_member(ncid, cloud_var, "Cloud free", 1) ||
-        !has_enum_member(ncid, cloud_var, "Cloud contaminated", 2) ||
-        !has_enum_member(ncid, cloud_var, "Cloud filled", 3) ||
-        !has_enum_member(ncid, quality_var, "Good quality", 1)) {
+    if (!has_enum_member(ncid, cloud_var, "free", 1) ||
+        !has_enum_member(ncid, cloud_var, "contaminated", 2) ||
+        !has_enum_member(ncid, cloud_var, "filled", 3) ||
+        !has_enum_member(ncid, quality_var, "good", 1)) {
         fail("FCI CLM enum class values do not match the validated product contract");
     }
 
