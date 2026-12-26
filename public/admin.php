@@ -196,7 +196,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
                     </div>
                 </div>
                 <div class="eumetsat-health-links">
-                    <span>Cloud and precipitation freshness are measured independently from EUMETSAT’s live catalogue.</span>
+                    <span>Cloud and precipitation freshness are measured independently from their source catalogues.</span>
                     <a href="https://vmasif.eumetsat.int/ossi/" target="_blank" rel="noopener noreferrer">Official service status</a>
                     <a href="https://masif.eumetsat.int/uns/" target="_blank" rel="noopener noreferrer">Service alerts</a>
                 </div>
