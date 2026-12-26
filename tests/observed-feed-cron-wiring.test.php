@@ -42,7 +42,7 @@ if (str_contains($pressure, 'refresh-lightning-native-local.sh')) {
     throw new RuntimeException('Lightning worker is still coupled to the pressure-monitor cron.');
 }
 if (str_contains($prefetch, "\$_GET['selected_times'] =") ||
-    !str_contains($prefetch, 'Cloud-frame publication is independent of the optional legacy rain timeline.')) {
+    preg_match('/if\\s*\\(!\\$rainServerTimelineValid\\)\\s*\\{[^}]*\\breturn\\b/s', $prefetch) === 1) {
     throw new RuntimeException('Cloud-frame scheduling must not depend on a home rain-server selected-times manifest.');
 }
 if (!str_contains($frames, 'ObservedRainfallMatcher::match($selectedTimestamps, $rainCandidateEpochs, 3600)')) {
