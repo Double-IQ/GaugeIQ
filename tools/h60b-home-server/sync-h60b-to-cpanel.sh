@@ -140,40 +140,40 @@ for epoch in "${best_epochs[@]}"; do
   observation_time="${CLOUD_BY_EPOCH[$epoch]}"
   precipitation_available=false
   product="${RAIN_FILE_BY_EPOCH[$epoch]:-}"
-  if [[ -n "$product" ]]; then
-    stamp="$(date -u -d "@$epoch" +%Y%m%dT%H%MZ)"
-    archive="$NATIVE_DIR/$stamp.h60b.gz"
-    if [[ -s "$archive" ]] && ! gzip -t "$archive" >/dev/null 2>&1; then
-      rm -f "$archive"
+  stamp="$(date -u -d "@$epoch" +%Y%m%dT%H%MZ)"
+  archive="$NATIVE_DIR/$stamp.h60b.gz"
+  if [[ -s "$archive" ]] && ! gzip -t "$archive" >/dev/null 2>&1; then
+    rm -f "$archive"
+  fi
+  if [[ -n "$product" && ! -s "$archive" ]]; then
+    source_file="$DOWNLOAD_DIR/$product"
+    echo "Downloading exact-match H60B source: $product"
+    if curl --silent --show-error --fail --ftp-pasv --netrc-file "$NETRC" \
+        --connect-timeout 20 --max-time 240 --retry 2 --retry-delay 5 \
+        "$FTP_BASE$product" -o "$source_file" && [[ -s "$source_file" ]] &&
+        "$DECODER" "$source_file" "$NATIVE_DIR" 0.2 && [[ -s "$archive" ]]; then
+      rm -f "$source_file"
+    else
+      echo "H60B download/decode failed for $observation_time; preserving the last published timeline." >&2
+      acquisition_failed=true
+      rm -f "$source_file"
     fi
-    if [[ ! -s "$archive" ]]; then
-      source_file="$DOWNLOAD_DIR/$product"
-      echo "Downloading exact-match H60B source: $product"
-      if curl --silent --show-error --fail --ftp-pasv --netrc-file "$NETRC" \
-          --connect-timeout 20 --max-time 240 --retry 2 --retry-delay 5 \
-          "$FTP_BASE$product" -o "$source_file" && [[ -s "$source_file" ]] &&
-          "$DECODER" "$source_file" "$NATIVE_DIR" 0.2 && [[ -s "$archive" ]]; then
-        rm -f "$source_file"
-      else
-        echo "H60B download/decode failed for $observation_time; preserving the last published timeline." >&2
-        acquisition_failed=true
-        rm -f "$source_file"
-      fi
-    fi
+  fi
 
-    if [[ -s "$archive" ]] && gzip -t "$archive" >/dev/null 2>&1; then
-      keep_archives+=("$archive")
-      upload_url="${GAUGEIQ_RAIN_INGEST_URL}?time=$observation_time"
-      if curl --silent --show-error --fail --location --connect-timeout 20 --max-time 180 \
-          -H "X-GaugeIQ-Rain-Token: $GAUGEIQ_RAIN_SERVER_TOKEN" \
-          -H 'Content-Type: application/gzip' --data-binary "@$archive" "$upload_url" \
-          -o "$WORK/upload-response.json" &&
-          [[ "$(jq -r '.ok // false' "$WORK/upload-response.json")" == "true" ]]; then
-        precipitation_available=true
-      else
-        echo "H60B upload failed for $observation_time; preserving the last published timeline." >&2
-        acquisition_failed=true
-      fi
+  # Reuse an already decoded exact-time archive even if the source listing has
+  # since rolled forward. Upload it if needed; never substitute another time.
+  if [[ -s "$archive" ]] && gzip -t "$archive" >/dev/null 2>&1; then
+    keep_archives+=("$archive")
+    upload_url="${GAUGEIQ_RAIN_INGEST_URL}?time=$observation_time"
+    if curl --silent --show-error --fail --location --connect-timeout 20 --max-time 180 \
+        -H "X-GaugeIQ-Rain-Token: $GAUGEIQ_RAIN_SERVER_TOKEN" \
+        -H 'Content-Type: application/gzip' --data-binary "@$archive" "$upload_url" \
+        -o "$WORK/upload-response.json" &&
+        [[ "$(jq -r '.ok // false' "$WORK/upload-response.json")" == "true" ]]; then
+      precipitation_available=true
+    else
+      echo "H60B upload failed for $observation_time; preserving the last published timeline." >&2
+      acquisition_failed=true
     fi
   fi
 
