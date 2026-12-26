@@ -15,6 +15,7 @@ set +a
 : "${GAUGEIQ_CLOUD_CATALOGUE_URL:?GAUGEIQ_CLOUD_CATALOGUE_URL is required}"
 : "${GAUGEIQ_RAIN_INGEST_URL:?GAUGEIQ_RAIN_INGEST_URL is required}"
 : "${GAUGEIQ_RAIN_TIMELINE_URL:?GAUGEIQ_RAIN_TIMELINE_URL is required}"
+: "${GAUGEIQ_RAIN_STATUS_URL:?GAUGEIQ_RAIN_STATUS_URL is required}"
 : "${GAUGEIQ_RAIN_SERVER_TOKEN:?GAUGEIQ_RAIN_SERVER_TOKEN is required}"
 
 HSAF_FTP_HOST="${HSAF_FTP_HOST:-ftphsaf.meteoam.it}"
@@ -26,6 +27,10 @@ STATE_DIR="$DATA_ROOT/state"
 DECODER="${GAUGEIQ_H60B_DECODER:-$ROOT/tools/h60b-home-server/bin/decode_h60b}"
 mkdir -p "$DOWNLOAD_DIR" "$NATIVE_DIR" "$STATE_DIR"
 
+SYNC_PHASE="initializing"
+SYNC_LAST_ERROR="Home rain-server sync exited before publication completed."
+WORK=""
+
 for command_name in curl jq date gzip flock head wc od tr; do
   command -v "$command_name" >/dev/null 2>&1 || {
     echo "Required command missing: $command_name" >&2
@@ -33,10 +38,30 @@ for command_name in curl jq date gzip flock head wc od tr; do
   }
 done
 [[ -x "$DECODER" ]] || {
-  echo "Native decoder is missing or not executable: $DECODER" >&2
+  SYNC_LAST_ERROR="Native H60B decoder is missing or not executable: $DECODER"
+  echo "$SYNC_LAST_ERROR" >&2
   echo "Build it with: bash tools/h60b-home-server/build-native-decoder.sh" >&2
   exit 1
 }
+
+report_sync_exit() {
+  local result=$?
+  trap - EXIT
+  if (( result != 0 )); then
+    local report
+    report="$(jq -cn --arg phase "$SYNC_PHASE" --arg message "$SYNC_LAST_ERROR" --argjson exitCode "$result" \
+      '{status:"failed",phase:$phase,message:$message,exitCode:$exitCode}' 2>/dev/null || true)"
+    if [[ -n "$report" ]]; then
+      curl --silent --show-error --fail --location --connect-timeout 10 --max-time 20 \
+        -H "X-GaugeIQ-Rain-Token: $GAUGEIQ_RAIN_SERVER_TOKEN" \
+        -H 'Content-Type: application/json' --data-binary "$report" \
+        "$GAUGEIQ_RAIN_STATUS_URL" -o /dev/null 2>/dev/null || true
+    fi
+  fi
+  if [[ -n "$WORK" ]]; then rm -rf -- "$WORK"; fi
+  exit "$result"
+}
+trap report_sync_exit EXIT
 
 LOCK_FILE="$STATE_DIR/sync.lock"
 exec 9>"$LOCK_FILE"
@@ -46,7 +71,6 @@ if ! flock -n 9; then
 fi
 
 WORK="$(mktemp -d "$STATE_DIR/.sync.XXXXXX")"
-trap 'rm -rf "$WORK"' EXIT
 NETRC="$WORK/hsaf.netrc"
 netrc_user="${HSAF_FTP_USER//\\\\/\\\\\\\\}"
 netrc_user="${netrc_user//\"/\\\"}"
@@ -78,6 +102,7 @@ valid_native_archive() {
 
 CATALOGUE="$WORK/cloud-catalogue.json"
 FTP_LIST="$WORK/h60b-listing.txt"
+SYNC_PHASE="cloud-catalogue"
 echo "Fetching GaugeIQ's current cloud timestamp catalogue."
 curl --silent --show-error --fail --location --connect-timeout 15 --max-time 60 \
   -H "X-GaugeIQ-Rain-Token: $GAUGEIQ_RAIN_SERVER_TOKEN" \
@@ -111,6 +136,7 @@ mapfile -t CLOUD_TIMES < <(jq -r '.cloudTimes[]?' "$CATALOGUE")
   exit 0
 }
 
+SYNC_PHASE="hsaf-listing"
 echo "Listing H-SAF H60B filenames before downloading any data."
 FTP_BASE="ftp://$HSAF_FTP_HOST$HSAF_FTP_REMOTE_DIR/"
 curl --silent --show-error --fail --ftp-pasv --netrc-file "$NETRC" \
@@ -264,6 +290,7 @@ for epoch in "${best_epochs[@]}"; do
   fi
 
   if valid_native_archive "$archive" "$observation_time"; then
+    SYNC_PHASE="h60b-upload:$observation_time"
     upload_url="${GAUGEIQ_RAIN_INGEST_URL}?time=$observation_time"
     if curl --silent --show-error --fail --location --connect-timeout 20 --max-time 180 \
         -H "X-GaugeIQ-Rain-Token: $GAUGEIQ_RAIN_SERVER_TOKEN" \
@@ -272,7 +299,8 @@ for epoch in "${best_epochs[@]}"; do
         [[ "$(jq -r '.ok // false' "$WORK/upload-response.json")" == "true" ]]; then
       precipitation_available=true
     else
-      echo "H60B upload failed for $observation_time; preserving the last published timeline." >&2
+      SYNC_LAST_ERROR="H60B upload failed for $observation_time."
+      echo "$SYNC_LAST_ERROR Preserving the last published timeline." >&2
       acquisition_failed=true
     fi
   fi
@@ -286,10 +314,12 @@ done
 rm -f "$NATIVE_DIR/latest.h60b.gz" "$NATIVE_DIR/latest.json"
 
 if [[ "$acquisition_failed" == true ]]; then
-  echo "At least one selected exact H60B match failed retrieval, decoding or upload; no new timeline will be published."
+  SYNC_LAST_ERROR="At least one selected exact H60B match failed retrieval, decoding or upload."
+  echo "$SYNC_LAST_ERROR No new timeline will be published."
   exit 1
 fi
 
+SYNC_PHASE="timeline-publish"
 TIMELINE_PAYLOAD="$(jq -cn --argjson frames "$frames_json" --argjson clipBounds "$REGION_BOUNDS_JSON" \
   '{intervalSeconds: 3600, clipBounds: $clipBounds, frames: $frames}')"
 echo "Publishing rolling timeline with $best_count cloud frames and $(jq '[.frames[] | select(.precipitationAvailable)] | length' <<< "$TIMELINE_PAYLOAD") exact rain matches."
@@ -298,7 +328,8 @@ curl --silent --show-error --fail --location --connect-timeout 20 --max-time 60 
   -H 'Content-Type: application/json' --data-binary "$TIMELINE_PAYLOAD" \
   "$GAUGEIQ_RAIN_TIMELINE_URL" -o "$WORK/timeline-response.json"
 [[ "$(jq -r '.ok // false' "$WORK/timeline-response.json")" == "true" ]] || {
-  echo "GaugeIQ rejected the rolling timeline; the previous published timeline remains active." >&2
+  SYNC_LAST_ERROR="GaugeIQ rejected the rolling timeline publication."
+  echo "$SYNC_LAST_ERROR The previous published timeline remains active." >&2
   cat "$WORK/timeline-response.json" >&2
   exit 1
 }
