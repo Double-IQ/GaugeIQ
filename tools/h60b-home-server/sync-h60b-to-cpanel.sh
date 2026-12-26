@@ -25,29 +25,14 @@ DOWNLOAD_DIR="$DATA_ROOT/downloads"
 NATIVE_DIR="$DATA_ROOT/native"
 STATE_DIR="$DATA_ROOT/state"
 DECODER="${GAUGEIQ_H60B_DECODER:-$ROOT/tools/h60b-home-server/bin/decode_h60b}"
-mkdir -p "$DOWNLOAD_DIR" "$NATIVE_DIR" "$STATE_DIR"
-
 SYNC_PHASE="initializing"
 SYNC_LAST_ERROR="Home rain-server sync exited before publication completed."
 WORK=""
 
-for command_name in curl jq date gzip flock head wc od tr; do
-  command -v "$command_name" >/dev/null 2>&1 || {
-    echo "Required command missing: $command_name" >&2
-    exit 1
-  }
-done
-[[ -x "$DECODER" ]] || {
-  SYNC_LAST_ERROR="Native H60B decoder is missing or not executable: $DECODER"
-  echo "$SYNC_LAST_ERROR" >&2
-  echo "Build it with: bash tools/h60b-home-server/build-native-decoder.sh" >&2
-  exit 1
-}
-
 report_sync_exit() {
   local result=$?
   trap - EXIT
-  if (( result != 0 )); then
+  if (( result != 0 )) && command -v jq >/dev/null 2>&1 && command -v curl >/dev/null 2>&1; then
     local report
     report="$(jq -cn --arg phase "$SYNC_PHASE" --arg message "$SYNC_LAST_ERROR" --argjson exitCode "$result" \
       '{status:"failed",phase:$phase,message:$message,exitCode:$exitCode}' 2>/dev/null || true)"
@@ -62,6 +47,22 @@ report_sync_exit() {
   exit "$result"
 }
 trap report_sync_exit EXIT
+
+mkdir -p "$DOWNLOAD_DIR" "$NATIVE_DIR" "$STATE_DIR"
+
+for command_name in curl jq date gzip flock head wc od tr; do
+  command -v "$command_name" >/dev/null 2>&1 || {
+    SYNC_LAST_ERROR="Required command missing: $command_name"
+    echo "$SYNC_LAST_ERROR" >&2
+    exit 1
+  }
+done
+[[ -x "$DECODER" ]] || {
+  SYNC_LAST_ERROR="Native H60B decoder is missing or not executable: $DECODER"
+  echo "$SYNC_LAST_ERROR" >&2
+  echo "Build it with: bash tools/h60b-home-server/build-native-decoder.sh" >&2
+  exit 1
+}
 
 LOCK_FILE="$STATE_DIR/sync.lock"
 exec 9>"$LOCK_FILE"
