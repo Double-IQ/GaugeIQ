@@ -307,7 +307,7 @@ jq -r '"Published frames: " + (.frameCount|tostring) + " · exact rain matches: 
 # previous local last-good rain archive set.
 paired_count="$(jq -r '.pairedFrameCount // 0' "$WORK/timeline-response.json")"
 if (( paired_count > 0 )); then
-  printf '%s\\n' "$REGION_BOUNDS_JSON" > "$WORK/region-bounds.json"
+  printf '%s\n' "$REGION_BOUNDS_JSON" > "$WORK/region-bounds.json"
   mv "$WORK/region-bounds.json" "$BOUNDS_STATE"
   shopt -s nullglob
   for old_archive in "$NATIVE_DIR"/*.h60b.gz; do
