@@ -89,7 +89,7 @@
                 : state === 'stale' && worstAge < 360
                     ? 'One or more EUMETSAT feeds are 4 to under 6 hours old and significantly delayed. GaugeIQ keeps the last good data for each layer independently.'
                     : state === 'stale'
-                        ? 'One or more EUMETSAT feeds are at least 6 hours old. GaugeIQ keeps the last complete frames rather than mixing timestamps.'
+                        ? 'One or more EUMETSAT feeds are at least 6 hours old. GaugeIQ keeps the last good data for each layer independently.'
                         : 'GaugeIQ could not confirm the current feed status. Previously prepared map frames are left unchanged.';
     };
 
