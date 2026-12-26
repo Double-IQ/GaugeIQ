@@ -9,7 +9,7 @@ if (!is_string($source)) {
 
 $apiRequired = [
     '$findCadenceSequence = static function (array $timestampSet, int $cadenceSeconds): ?array {',
-    '$selectedTimestamps = $findCadenceSequence($cloudTimestampSet, $selectedCadenceSeconds);',
+    '$candidateSequence = $findCadenceSequence($cloudTimestampSet, $cadenceCandidate);',
     '$selectedCadenceSeconds = 3600;',
     '$selectedCadenceSeconds = 1800;',
     "\$selectedCadenceLabel = 'approximately-30-minute';",
