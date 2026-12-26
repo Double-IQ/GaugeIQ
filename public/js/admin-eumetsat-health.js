@@ -12,11 +12,14 @@
     const overall = el('eumetsatHealthOverall');
     const summary = el('eumetsatHealthSummary');
     const checked = el('eumetsatHealthChecked');
-    const sharedAge = el('eumetsatSharedAge');
     const cloudState = el('eumetsatCloudState');
     const rainState = el('eumetsatRainState');
     const cloudTime = el('eumetsatCloudTime');
     const rainTime = el('eumetsatRainTime');
+    const cloudWorkerState = el('eumetsatCloudWorkerState');
+    const cloudWorkerMessage = el('eumetsatCloudWorkerMessage');
+    const lightningWorkerState = el('eumetsatLightningWorkerState');
+    const lightningWorkerMessage = el('eumetsatLightningWorkerMessage');
 
     const formatAge = minutes => {
         if (!Number.isFinite(minutes) || minutes < 0) return 'Age unavailable';
@@ -54,15 +57,47 @@
         return state;
     };
 
-    const render = schedule => {
+    const renderWorker = (worker, stateElement, messageElement) => {
+        if (!stateElement || !messageElement) return;
+        const status = String(worker?.status || 'idle');
+        const states = {
+            online: ['Operational', 'healthy'],
+            running: ['Refreshing', 'checking'],
+            skipped: ['Already running', 'checking'],
+            failed: ['Refresh failed', 'unavailable'],
+            idle: ['Not run', 'unavailable']
+        };
+        const [label, className] = states[status] || ['Status unknown', 'unavailable'];
+        stateElement.textContent = label;
+        stateElement.className = 'eumetsat-health-feed-state is-' + className;
+        const details = [];
+        const lastSuccess = Date.parse(String(worker?.last_success_at || ''));
+        if (Number.isFinite(lastSuccess)) {
+            details.push('Last successful refresh · ' + new Date(lastSuccess).toLocaleString('en-ZA', {
+                timeZone: 'Africa/Johannesburg', day: '2-digit', month: 'short',
+                hour: '2-digit', minute: '2-digit', hour12: false
+            }) + ' SAST');
+        }
+        const coverageEnd = Date.parse(String(worker?.source_coverage_end || ''));
+        if (Number.isFinite(coverageEnd)) {
+            details.push('Coverage through · ' + new Date(coverageEnd).toLocaleString('en-ZA', {
+                timeZone: 'Africa/Johannesburg', day: '2-digit', month: 'short',
+                hour: '2-digit', minute: '2-digit', hour12: false
+            }) + ' SAST · ' + formatAge(Math.max(0, (Date.now() - coverageEnd) / 60000)));
+        }
+        details.push(String(worker?.message || 'No worker status has been recorded.'));
+        messageElement.textContent = details.join(' · ').slice(0, 320);
+    };
+
+    const render = (schedule, workerStatus) => {
+        const workers = workerStatus?.observed_feeds || {};
+        renderWorker(workers.cloud, cloudWorkerState, cloudWorkerMessage);
+        renderWorker(workers.lightning, lightningWorkerState, lightningWorkerMessage);
         const diagnostics = schedule?.diagnostics || {};
         const latest = diagnostics.latestByLayer || {};
         const now = Date.now();
-        const cloud = renderFeed(latest['msg_fes:clm'], cloudState, cloudTime, now);
+        const cloud = renderFeed(latest['mtg_fci:clm'], cloudState, cloudTime, now);
         const rain = renderFeed(latest['msg_fes:h60b'], rainState, rainTime, now);
-        const commonAge = Number(diagnostics.latestCommonAgeMinutes);
-        sharedAge.textContent = Number.isFinite(commonAge) ? formatAge(commonAge) : 'Unavailable';
-
         const checkedAt = Date.parse(String(diagnostics.catalogueCheckedAt || ''));
         checked.textContent = Number.isFinite(checkedAt)
             ? 'Catalogue checked · ' + new Date(checkedAt).toLocaleTimeString('en-ZA', {
@@ -72,7 +107,7 @@
 
         const states = [cloud, rain];
         const ageMinutes = [
-            Date.parse(String(latest['msg_fes:clm'] || '')),
+            Date.parse(String(latest['mtg_fci:clm'] || '')),
             Date.parse(String(latest['msg_fes:h60b'] || ''))
         ].filter(Number.isFinite).map(timestamp => Math.max(0, (now - timestamp) / 60000));
         const worstAge = ageMinutes.length ? Math.max(...ageMinutes) : NaN;
@@ -89,11 +124,11 @@
         summary.textContent = state === 'healthy'
             ? 'Cloud and precipitation observations less than two hours old are considered operational.'
             : state === 'delayed'
-                ? 'One or more EUMETSAT feeds are 2 to under 4 hours old. GaugeIQ keeps displaying the last complete, timestamp-matched frames.'
+                ? 'One or more EUMETSAT feeds are 2 to under 4 hours old. GaugeIQ keeps the last good data for each layer independently.'
                 : state === 'stale' && worstAge < 360
-                    ? 'One or more EUMETSAT feeds are 4 to under 6 hours old and significantly delayed. GaugeIQ keeps the last complete frames rather than mixing timestamps.'
+                    ? 'One or more EUMETSAT feeds are 4 to under 6 hours old and significantly delayed. GaugeIQ keeps the last good data for each layer independently.'
                     : state === 'stale'
-                        ? 'One or more EUMETSAT feeds are at least 6 hours old. GaugeIQ keeps the last complete frames rather than mixing timestamps.'
+                        ? 'One or more EUMETSAT feeds are at least 6 hours old. GaugeIQ keeps the last good data for each layer independently.'
                         : 'GaugeIQ could not confirm the current feed status. Previously prepared map frames are left unchanged.';
     };
 
@@ -107,18 +142,27 @@
         rainState.textContent = 'Unavailable';
         rainState.className = 'eumetsat-health-feed-state is-unavailable';
         rainTime.textContent = 'Latest observation unavailable';
-        sharedAge.textContent = 'Unavailable';
         checked.textContent = 'Catalogue check failed';
+        renderWorker({status: 'failed', message: 'Admin worker status request failed.'}, cloudWorkerState, cloudWorkerMessage);
+        renderWorker({status: 'failed', message: 'Admin worker status request failed.'}, lightningWorkerState, lightningWorkerMessage);
     };
 
     const refresh = async () => {
         try {
-            const response = await fetch('api/weather-map-frames.php?location_id=' + locationId, {
-                cache: 'no-store',
-                credentials: 'same-origin'
-            });
+            const [response, workerResponse] = await Promise.all([
+                fetch('api/weather-map-frames.php?location_id=' + locationId, {
+                    cache: 'no-store',
+                    credentials: 'same-origin'
+                }),
+                fetch('api/admin-eumetsat-prefetch.php', {
+                    cache: 'no-store',
+                    credentials: 'same-origin'
+                })
+            ]);
             if (!response.ok) throw new Error('Catalogue request failed (' + response.status + ').');
-            render(await response.json());
+            const schedule = await response.json();
+            const workerStatus = workerResponse.ok ? await workerResponse.json() : {};
+            render(schedule, workerStatus);
         } catch (error) {
             console.warn('GaugeIQ EUMETSAT service health check failed:', error);
             fail();

@@ -1,16 +1,16 @@
 <?php
 declare(strict_types=1);
 
-// This focused scan covers PHP and shell sources that write rain-server diagnostics.
+// Scan the observed-feed PHP and shell entry points that write diagnostics or API errors.
 // Binary signatures, C escape sequences and regex fixtures are intentionally
-// outside this log/output check and should be reviewed in their own context.
+// outside this focused log/output check and should be reviewed in their own context.
 $paths = [
-    'app/RainServerLogger.php',
+    'app/ObservedFeedWorkerRunner.php',
     'cron/prefetch-eumetsat-observations.php',
-    'public/api/rain-server-ingest.php',
-    'public/api/rain-server-timeline.php',
-    'public/api/rain-server-status.php',
-    'tools/h60b-home-server/sync-h60b-to-cpanel.sh',
+    'cron/refresh-lightning-native-local.sh',
+    'public/api/weather-map-lightning.php',
+    'tools/mtg-lightning/extract_product_archives.php',
+    'tools/mtg-lightning/publish_local.php',
 ];
 
 foreach ($paths as $relativePath) {
@@ -30,4 +30,4 @@ foreach ($paths as $relativePath) {
     }
 }
 
-echo 'Rain-server logging newline-escape checks passed.' . PHP_EOL;
+echo 'Observed-feed logging newline-escape checks passed.' . PHP_EOL;

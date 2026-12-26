@@ -32,12 +32,19 @@ assertRetiredRadar(!is_file($root . '/.github/workflows/production-weather-map-r
 assertRetiredRadar(is_file($root . '/.github/workflows/production-satellite-view-smoke.yml'), 'The satellite-only production verification workflow must remain.');
 assertRetiredRadar(!str_contains($productionWorkflow, 'h60b-rain-intelligence') && !str_contains($productionWorkflow, 'ECMWF IFS Rain Radar'), 'Production verification must no longer depend on the retired Rain Radar backend.');
 assertRetiredRadar(!str_contains($admin, 'H60BRainIntelligence') && !str_contains($admin, 'h60b_rain_intelligence') && !str_contains($admin, 'h60bRefreshTitle') && !str_contains($admin, 'check-h60b.php'), 'Admin must not expose the deleted H60B Rain Radar refresh panel.');
-assertRetiredRadar(str_contains($admin, 'Precipitation (H60B)'), 'Admin must retain the independent Satellite View precipitation feed-health indicator.');
+assertRetiredRadar(str_contains($admin, 'Precipitation (satellite imagery)'), 'Admin must retain the independent satellite-image precipitation feed-health indicator.');
+assertRetiredRadar(str_contains($admin, 'Cloud and precipitation freshness are measured independently') && !str_contains($admin, 'eumetsatSharedAge'), 'Admin must report cloud and rainfall freshness independently without a shared timestamp indicator.');
 assertRetiredRadar(!str_contains($monitor, 'H60BRainAnalysisService') && !str_contains($monitor, 'h60bRefreshLock'), 'The general monitor must not refresh retired H60B radar snapshots.');
-assertRetiredRadar(!str_contains(file_get_contents($root . '/app/H60BNativeGrid.php'), 'nearestWetPixels') && !str_contains(file_get_contents($root . '/app/H60BNativeGrid.php'), 'radar_pixels'), 'The native H60B grid reader must retain only Satellite View tile rendering.');
+$prefetch = file_get_contents($root . '/cron/prefetch-eumetsat-observations.php');
+assertRetiredRadar(is_string($prefetch) &&
+    str_contains($prefetch, 'EumetsatRainfallTileRenderer::recolourPng($rawPng)') &&
+    str_contains($prefetch, '\'layers\' => $layer') &&
+    str_contains($prefetch, '\'time\' => $variable === \'precipitation\' ? $rainObservationTime : $time') &&
+    !str_contains($prefetch, 'H60BNativeGrid'),
+    'Satellite precipitation must use the restored independent WMS image-tile path, not the removed H60B NetCDF reader.');
 
 assertRetiredRadar(str_contains($dashboard, 'weatherMapPrecipitationToggle'), 'Satellite precipitation must retain its independent map control.');
 assertRetiredRadar(str_contains($dashboard, 'weatherMapLightningToggle'), 'Lightning must retain its independent map control.');
 assertRetiredRadar(str_contains($weatherMapJs, 'ensureLightningTopmost();'), 'Lightning must remain independently layered above raster overlays.');
 
-echo "Retired Rain Radar removal and Satellite View preservation checks passed.\\n";
+echo "Retired Rain Radar removal and Satellite View preservation checks passed." . PHP_EOL;

@@ -41,69 +41,30 @@ jobs:
         run: php -l tests/weather-map-om-reader.test.php && php tests/weather-map-om-reader.test.php
       - name: Run weather-map raster interpolation tests
         run: php -l tests/weather-map-raster-tile.test.php && php tests/weather-map-raster-tile.test.php
-      - name: Run retired Rain Radar removal regression tests
-        run: php -l tests/retired-rain-radar.test.php && php tests/retired-rain-radar.test.php
-      - name: Run native H60B grid reader tests
-        run: php -l tests/h60b-native-grid.test.php && php tests/h60b-native-grid.test.php
-      - name: Run rolling exact-match rain/cloud timeline tests
+      - name: Run historical EUMETSAT rainfall tile renderer tests
+        run: php -l tests/eumetsat-rainfall-tile-renderer.test.php && php tests/eumetsat-rainfall-tile-renderer.test.php
+      - name: Run native FCI cloud mask PNG renderer tests
+        run: php -l app/EumetsatCloudTileRenderer.php && php -l tests/eumetsat-cloud-tile-renderer.test.php && php tests/eumetsat-cloud-tile-renderer.test.php
+      - name: Run MTG-FCI cloud catalogue publication tests
+        run: php -l tools/mtg-cloud/publish_cloud_catalogue.php && php -l tests/mtg-fci-cloud-catalogue.test.php && php tests/mtg-fci-cloud-catalogue.test.php
+      - name: Run independent cloud and rainfall timestamp matching tests
+        run: php -l tests/observed-rainfall-matcher.test.php && php tests/observed-rainfall-matcher.test.php
+      - name: Run independent satellite feed health tests
+        run: php -l tests/weather-map-independent-feed-health.test.php && php tests/weather-map-independent-feed-health.test.php
+      - name: Run independent cadence and log newline regression tests
         run: |
-          php -l app/ObservedFrameTimeline.php
-          php -l public/api/rain-server-ingest.php
-          php -l public/api/rain-server-timeline.php
-          php -l public/api/rain-server-status.php
-          php -l tests/weather-map-rolling-timeline.test.php
-          php tests/weather-map-rolling-timeline.test.php
           php -l tests/weather-map-observed-frame-cadence.test.php
           php tests/weather-map-observed-frame-cadence.test.php
           php -l tests/no-double-escaped-newline-logs.test.php
           php tests/no-double-escaped-newline-logs.test.php
-          bash -n tools/h60b-home-server/build-native-decoder.sh
-          bash -n tools/h60b-home-server/sync-h60b-to-cpanel.sh
-          sudo apt-get update
-          sudo apt-get install -y build-essential pkg-config libnetcdf-dev libproj-dev proj-data zlib1g-dev
-          bash tools/h60b-home-server/build-native-decoder.sh
-      - name: Run H60B local-only archive tests
-        run: php -l tests/h60b-local-only-archive.test.php && php tests/h60b-local-only-archive.test.php
+      - name: Run retired Rain Radar removal regression tests
+        run: php -l tests/retired-rain-radar.test.php && php tests/retired-rain-radar.test.php
       - name: Run cloud observation resolution regression test
         run: php -l tests/weather-map-cloud-resolution.test.php && php tests/weather-map-cloud-resolution.test.php
       - name: Run observed lightning feed cache regression test
         run: php -l tests/weather-map-lightning-feed-cache.test.php && php tests/weather-map-lightning-feed-cache.test.php
-      - name: Run native NetCDF satellite integration tests
-        run: php -l tests/weather-map-native-netcdf.test.php && php tests/weather-map-native-netcdf.test.php
       - name: Run EUMETSAT prefetch dependency regression test
         run: php -l tests/weather-map-prefetch-dependencies.test.php && php tests/weather-map-prefetch-dependencies.test.php
-      - name: Check H60B source relay syntax
-        run: python3 -m py_compile tools/h60b-relay/publish_h60b_source.py && php -l tools/h60b-relay/select_source_files.php && bash -n cron/refresh-h60b-native-local.sh tools/observed-feeds/test-h60b-native-cron.sh
-      - name: Check H60B reference decoder Python syntax
-        run: python3 -m py_compile tools/h60b-inspect/fetch_h60b_sample.py tools/h60b-inspect/export_h60b_native_grid.py
-      - name: Validate local H60B exact-time archive lookup
-        run: |
-          php <<'PHP'
-          require 'app/H60BNativeGrid.php';
-          require 'app/H60BNativeGridArchive.php';
-          $root = sys_get_temp_dir() . '/gaugeiq-h60b-local-' . getmypid();
-          $directory = $root . '/native/observations';
-          if (!mkdir($directory, 0750, true) && !is_dir($directory)) {
-              throw new RuntimeException('Could not create the local H60B verification cache.');
-          }
-          $timestamp = strtotime('2026-12-23T03:30:00Z');
-          $observationTime = gmdate('Y-m-d\\TH:i:s\\Z', $timestamp);
-          $path = $directory . '/' . gmdate('Ymd\\THi\\Z', $timestamp) . '.h60b.gz';
-          $stream = gzopen($path, 'wb9');
-          if ($stream === false) throw new RuntimeException('Could not create local H60B fixture.');
-          gzwrite($stream, 'GIQH60B1' . pack('P', $timestamp) . pack('V', 0));
-          gzclose($stream);
-          $resolved = H60BNativeGridArchive::pathForObservation($observationTime, $root);
-          if ($resolved !== $path) throw new RuntimeException('Local H60B exact-time lookup failed.');
-          if (is_file('app/GitHubH60BDataDownloader.php')) {
-              throw new RuntimeException('Retired GitHub H60B runtime downloader is still present.');
-          }
-          echo "PASS: exact H60B observations resolve from the cPanel-local cache only.\\n";
-          @unlink($path);
-          @rmdir($directory);
-          @rmdir($root . '/native');
-          @rmdir($root);
-          PHP
       - name: Run verified release updater safety and rollback tests
         run: php -l tests/gaugeiq-release-updater.test.php && php tests/gaugeiq-release-updater.test.php
       - name: Run dew point alert regression tests

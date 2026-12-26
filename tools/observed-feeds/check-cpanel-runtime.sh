@@ -41,7 +41,7 @@ check_binary() {
   fi
 }
 
-printf 'GaugeIQ native observed-feed cPanel runtime check\n'
+printf 'GaugeIQ direct EUMDAC observed-feed cPanel runtime check\n'
 printf 'Repository: %s\n' "$ROOT"
 printf 'UTC: %s\n' "$(date -u +'%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || echo unavailable)"
 MACHINE="$(uname -m 2>/dev/null || echo unavailable)"
@@ -72,21 +72,21 @@ else
   fail "getconf is unavailable; native runtime glibc compatibility cannot be established."
 fi
 
-printf '\n[Native executables]\n'
-H60B_BIN="$ROOT/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
-H60B_LIB="$ROOT/tools/h60b-inspect/native/linux-x86_64/lib"
+printf '\n[Direct EUMDAC native runtime]\n'
 LIGHTNING_BIN="$ROOT/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
 LIGHTNING_LIB="$ROOT/tools/mtg-lightning/native/linux-x86_64/lib"
-EUMDAC_ROOT="$ROOT/tools/mtg-lightning/native/linux-x86_64/eumdac"
-EUMDAC_BIN="$EUMDAC_ROOT/eumdac"
-
-check_binary "Native H60B NetCDF/PROJ decoder" "$H60B_BIN" "$H60B_LIB"
-if [ -s "$ROOT/tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db" ]; then
-  ok "Bundled PROJ datum database is present for offline geolocation."
+CLOUD_BIN="$ROOT/tools/mtg-cloud/native/linux-x86_64/bin/decode_fci_cloud"
+CLOUD_ROOT="$ROOT/tools/mtg-cloud/native/linux-x86_64"
+CLOUD_LIB="$CLOUD_ROOT/lib"
+PROJ_DATABASE="$CLOUD_ROOT/proj-data/proj.db"
+EUMDAC_BIN="$ROOT/tools/mtg-lightning/native/linux-x86_64/eumdac/eumdac"
+check_binary "Native MTG-LI lightning NetCDF decoder" "$LIGHTNING_BIN" "$LIGHTNING_LIB"
+check_binary "Native MTG-FCI cloud NetCDF decoder" "$CLOUD_BIN" "$CLOUD_LIB"
+if [ -s "$PROJ_DATABASE" ]; then
+  ok "Bundled PROJ database exists for native MTG-FCI geostationary mapping."
 else
-  fail "Bundled PROJ datum database is missing."
+  fail "Bundled PROJ database is missing: $PROJ_DATABASE"
 fi
-check_binary "Native MTG-LI lightning decoder" "$LIGHTNING_BIN" "$LIGHTNING_LIB"
 if [ ! -f "$EUMDAC_BIN" ]; then
   fail "Official EUMDAC 4 standalone Linux client is absent: $EUMDAC_BIN"
 elif [ ! -x "$EUMDAC_BIN" ]; then
@@ -100,33 +100,6 @@ else
   fi
 fi
 
-printf '\n[Host acquisition tools]\n'
-if command -v curl >/dev/null 2>&1; then
-  ok "curl is available for authenticated H-SAF FTP acquisition."
-  if curl --version 2>/dev/null | grep -Eqi 'Protocols:.*(^|[[:space:]])ftp([[:space:]]|$)'; then
-    ok "curl includes FTP protocol support."
-  else
-    fail "curl was built without FTP protocol support."
-  fi
-  if curl --help all 2>/dev/null | grep -q -- '--netrc-file'; then
-    ok "curl supports private netrc authentication files."
-  else
-    fail "curl does not support --netrc-file, required to avoid exposing FTP passwords in process arguments."
-  fi
-else
-  fail "curl is unavailable; H60B FTP acquisition cannot run."
-fi
-if command -v flock >/dev/null 2>&1; then
-  ok "flock is available for crash-safe worker locking."
-else
-  fail "flock is unavailable; native workers refuse to run without crash-safe locking."
-fi
-if date -u -d '40 minutes ago' '+%Y-%m-%dT%H:%M:%S' >/dev/null 2>&1; then
-  ok "GNU date supports UTC lookback calculations."
-else
-  fail "GNU date lookback support is unavailable."
-fi
-
 printf '\n[PHP CLI runtime]\n'
 PHP_BIN="${GAUGEIQ_PHP_BIN:-}"
 if [ -z "$PHP_BIN" ]; then
@@ -138,21 +111,26 @@ if [ -n "$PHP_BIN" ] && [ -x "$PHP_BIN" ]; then
   ok "PHP CLI found: $PHP_BIN"
   "$PHP_BIN" -r '
     echo "PHP version: ", PHP_VERSION, PHP_EOL;
-    foreach (["zip", "json", "zlib"] as $ext) {
+    foreach (["curl", "gd", "zip", "json"] as $ext) {
       echo (extension_loaded($ext) ? "PASS  " : "MISS  "), "PHP extension: ", $ext, PHP_EOL;
     }
     if (class_exists("ZipArchive")) { echo "PASS  PHP ZipArchive class is available.", PHP_EOL; }
     else { echo "MISS  PHP ZipArchive class is unavailable.", PHP_EOL; }
   ' 2>&1
   if "$PHP_BIN" -r 'exit(class_exists("ZipArchive") ? 0 : 1);'; then
-    ok "PHP ZipArchive is ready for safe MTG-LI product extraction."
+    ok "PHP ZipArchive is ready for safe EUMETSAT MTG-LI and MTG-FCI product extraction."
   else
-    fail "PHP ZipArchive is required for safe MTG-LI product extraction."
+    fail "PHP ZipArchive is required for safe EUMETSAT MTG-LI and MTG-FCI product extraction."
   fi
-  if "$PHP_BIN" -r 'exit(extension_loaded("zlib") ? 0 : 1);'; then
-    ok "PHP zlib is ready for H60B archive verification."
+  if "$PHP_BIN" -r 'exit(extension_loaded("curl") ? 0 : 1);'; then
+    ok "PHP cURL is ready for EUMETSAT WMS tile retrieval."
   else
-    fail "PHP zlib is required for H60B archive verification."
+    fail "PHP cURL is required for EUMETSAT WMS tile retrieval."
+  fi
+  if "$PHP_BIN" -r 'exit(extension_loaded("gd") ? 0 : 1);'; then
+    ok "PHP GD is ready for native cloud-mask PNG conversion and local satellite tile recolouring."
+  else
+    fail "PHP GD is required for native cloud-mask PNG conversion and local satellite tile recolouring."
   fi
   if "$PHP_BIN" -r 'exit(function_exists("proc_open") ? 0 : 1);'; then
     ok "PHP proc_open is available for invoking native workers from existing cPanel cron jobs."
@@ -194,7 +172,7 @@ if [ -r "$ENV_FILE" ]; then
 else
   warn "Private config/observed-feeds.env is missing or unreadable."
 fi
-for name in HSAF_FTP_USER HSAF_FTP_PASSWORD EUMDAC_USER EUMDAC_PW; do
+for name in EUMDAC_USER EUMDAC_PW; do
   if printenv "$name" >/dev/null 2>&1 || {
     [ -r "$ENV_FILE" ] && grep -Eq "^[[:space:]]*(export[[:space:]]+)?${name}=" "$ENV_FILE"
   }; then

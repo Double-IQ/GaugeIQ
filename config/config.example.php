@@ -44,12 +44,6 @@ return [
         'specific_directions' => [],
     ],
 
-    // MTG-LI remains independently configurable. H60B is always acquired
-    // directly by the cPanel worker and never uses a remote archive fallback.
-    'observed_feeds' => [
-        'lightning' => ['local_only' => false],
-    ],
-
     'push' => [
         'subject' => 'mailto:admin@example.com',
         'public_key' => '',

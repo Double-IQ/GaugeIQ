@@ -9,10 +9,12 @@ if (!is_string($source)) {
 
 $apiRequired = [
     '$findCadenceSequence = static function (array $timestampSet, int $cadenceSeconds): ?array {',
-    '$selectedTimestamps = $findCadenceSequence($cloudTimestampSet, $selectedCadenceSeconds);',
+    '$candidateSequence = $findCadenceSequence($cloudTimestampSet, $cadenceCandidate);',
     '$selectedCadenceSeconds = 3600;',
-    '$selectedCadenceSeconds = 1800;',
-    "\$selectedCadenceLabel = 'approximately-30-minute';",
+    'foreach ([3600, 1800] as $cadenceCandidate)',
+    '$selectedCadenceSeconds = $cadenceCandidate;',
+    "\$selectedCadenceLabel = \$cadenceCandidate === 3600 ? 'approximately-hourly' : 'approximately-30-minute';",
+    'ObservedRainfallMatcher::match($candidateSequence, $rgbCandidateEpochs, 600)',
 ];
 foreach ($apiRequired as $fragment) {
     if (!str_contains($source, $fragment)) {
@@ -21,35 +23,36 @@ foreach ($apiRequired as $fragment) {
 }
 $cronSource = file_get_contents(dirname(__DIR__) . '/cron/prefetch-eumetsat-observations.php');
 if (!is_string($cronSource) ||
-    !str_contains($cronSource, '$workerScheduleCadence') ||
-    !str_contains($cronSource, 'in_array($intervalSeconds, [1800, 3600], true)')) {
-    throw new RuntimeException('Prefetch workers must accept and preserve the selected 30- or 60-minute cadence.');
+    !str_contains($cronSource, "refresh-cloud-native-local.sh") ||
+    !str_contains($cronSource, "refresh-lightning-native-local.sh") ||
+    str_contains($cronSource, '$workerScheduleCadence') ||
+    str_contains($cronSource, '$workerScheduleTimes')) {
+    throw new RuntimeException('Cloud and lightning workers must run independently of each other and of the selected map cadence.');
 }
 $rainRequired = [
-    'ObservedFrameTimeline::select($rainServerTimelineTimes, $exactRainTimes)',
-    'H60BNativeGridArchive::pathForObservation($cloudTime, $prefetchCacheRoot)',
-    '$nativeGridObservationTimesByFrame[$cloudTime] = $validFingerprint ? $cloudTime : null;',
+    "ObservedRainfallMatcher::match(\$selectedTimestamps, \$rainCandidateEpochs, 3600)",
+    "\$rainLayerName = 'msg_fes:h60b';",
+    "'precipitationObservationTime' => isset(\$rainMatches[\$selected])",
 ];
 foreach ($rainRequired as $fragment) {
-    if (!str_contains($cronSource, $fragment)) {
-        throw new RuntimeException('Exact-match rolling H60B timeline selection is missing: ' . $fragment);
+    if (!str_contains($source, $fragment)) {
+        throw new RuntimeException('Independent rainfall WMS matching is missing: ' . $fragment);
     }
 }
+if (!is_string($cronSource) ||
+    str_contains($cronSource, "\$_GET['selected_times'] =") ||
+    preg_match('/if\\s*\\(!\\$rainServerTimelineValid\\)\\s*\\{[^}]*\\breturn\\b/s', $cronSource) === 1) {
+    throw new RuntimeException('Rain-server timeline must not select or gate cloud frame publication.');
+}
+
 if (str_contains($cronSource, 'foreach ([3600, 1800] as $rainCadenceSeconds)') ||
     str_contains($cronSource, '$nativeCandidatesByEpoch')) {
-    throw new RuntimeException('H60B observations must never be paired using cadence substitution or a time tolerance.');
+    throw new RuntimeException('Rainfall observations must not be paired by cadence substitution.');
 }
-if (!str_contains($source, '$previousRequestedEpoch - $requestedEpoch !== 3600')) {
-    throw new RuntimeException('The requested rolling cloud timeline must enforce exact one-hour intervals.');
-}
-if (!str_contains($source, "'cloudTimes' => \$catalogueTimes") ||
-    !str_contains($source, "'sourceMode' => 'cloud-catalogue'")) {
-    throw new RuntimeException('The public catalogue mode must expose genuine cloud timestamps to the home rain server.');
-}
-if (!str_contains($cronSource, "rain-server-timeline.json") ||
-    !str_contains($cronSource, "if (\$rainServerTimelineValid)") ||
-    !str_contains($cronSource, "'selected_times'")) {
-    throw new RuntimeException('The cPanel prefetch worker must consume the authenticated rolling timeline manifest.');
+if (str_contains($source, "selected_times") ||
+    str_contains($source, '$previousRequestedEpoch') ||
+    str_contains($source, 'rain-server-timeline')) {
+    throw new RuntimeException('Cloud frame selection must be automatic and independent of the retired rain-server timeline.');
 }
 if (!str_contains($cronSource, "refresh-lightning-native-local.sh")) {
     throw new RuntimeException('The existing independent lightning refresh must remain wired.');

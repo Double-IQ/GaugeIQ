@@ -17,31 +17,37 @@ $cloudRgbSource = $cloudRgbStart !== false && $cloudRgbEnd !== false
 $assert(
     $cloudRgbSource !== '' &&
     str_contains($cloudRgbSource, '$requestSize = 1024;') &&
-    str_contains($cloudRgbSource, "'width' => (string)$requestSize") &&
-    str_contains($cloudRgbSource, "'height' => (string)$requestSize"),
+    str_contains($cloudRgbSource, '\'width\' => (string)$requestSize') &&
+    str_contains($cloudRgbSource, '\'height\' => (string)$requestSize'),
     'Natural Colour Enhanced RGB must be requested at native 1024px resolution, not upscaled from 512px.'
 );
 $assert(
     str_contains($source, '$requestSize = 1024;') &&
-    str_contains($source, '$expectedTilePixels = $variable === \'cloud_cover\' ? 1024 : 512;'),
-    'Cloud imagery must be acquired and published at native 1024px resolution.'
+    str_contains($source, '$expectedTilePixels = 1024;') &&
+    str_contains($source, '$expectedVerifyPixels = 1024;'),
+    'Cloud and restored satellite-image rainfall tiles must retain their 1024px source resolution.'
 );
 $assert(
-    str_contains($source, '$expectedTilePixels = $variable === \'cloud_cover\' ? 1024 : 512;'),
-    'Cloud mask tiles must use 1024px while native H60B precipitation remains at 512px.'
+    str_contains($source, 'EumetsatRainfallTileRenderer::recolourPng($rawPng)') &&
+    str_contains($source, "'layers' => \$layer") &&
+    str_contains($source, '\'time\' => $variable === \'precipitation\' ? $rainObservationTime : $time') &&
+    !str_contains($source, 'H60BNativeGrid'),
+    'Rainfall must use independently matched EUMETSAT WMS imagery, not the retired H60B NetCDF decoder.'
 );
 $assert(
-    str_contains($source, ".cloud-colour-v14"),
+    str_contains($source, ".cloud-colour-v15"),
     'The cloud processing marker must invalidate previously cached 1024px cloud output tiles.'
 );
 $assert(
-    str_contains($source, '$expectedVerifyPixels = $verifyVariable === \'cloud_cover\' ? 1024 : 512;'),
-    'Publication verification must validate cloud tiles at 1024px and H60B precipitation tiles at 512px.'
+    str_contains($source, '$expectedVerifyPixels = 1024;'),
+    'Publication verification must validate both cloud and rainfall imagery at 1024px.'
 );
 $assert(
-    str_contains($source, ".cloud-colour-v14', 'v14'") &&
-    str_contains($source, '$cloudStyleVersion = $cloudSatelliteComplete ? 14 : 0;'),
-    'The stored cloud marker and published cloud style version must both be v14.'
+    str_contains($source, "\$cloudColourMarker = \$path . '.cloud-colour-v15';") &&
+    str_contains($source, "\$cloudColourMarkerValue = 'fci-netcdf-v1:'") &&
+    str_contains($source, '$cloudStyleVersion = $cloudSatelliteComplete ? 15 : 0;') &&
+    str_contains($source, "'cloudStyleVersion' => \$cloudStyleVersion"),
+    'The native FCI cloud marker must invalidate stale tiles and publish style version 15.'
 );
 $assert(
     str_contains($source, '$retryableResponse = in_array($status, $retryableStatuses, true) || ($status === 200 && !$valid);'),

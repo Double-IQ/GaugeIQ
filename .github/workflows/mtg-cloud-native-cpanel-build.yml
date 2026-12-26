@@ -1,0 +1,111 @@
+name: Build and vendor cPanel MTG-FCI cloud decoder
+
+on:
+  pull_request:
+    paths:
+      - "tools/mtg-cloud/decode_fci_cloud.c"
+      - "tools/mtg-cloud/tests/**"
+      - ".github/workflows/mtg-cloud-native-cpanel-build.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: almalinux:8
+    timeout-minutes: 25
+    steps:
+      - name: Install Git and native build dependencies
+        run: |
+          dnf install -y git epel-release dnf-plugins-core
+          dnf config-manager --set-enabled powertools
+          dnf install -y gcc python3 netcdf-devel proj-devel zlib-devel pkgconf-pkg-config patchelf file binutils
+
+      - name: Check out GaugeIQ
+        uses: actions/checkout@v4
+
+      - name: Compile against cPanel glibc 2.28 baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist/bin dist/lib dist/proj-data
+          gcc -O2 -std=c11 -Wall -Wextra -Werror \
+            tools/mtg-cloud/decode_fci_cloud.c \
+            -o dist/bin/decode_fci_cloud \
+            $(pkg-config --cflags --libs netcdf proj) -lm
+          chmod 755 dist/bin/decode_fci_cloud
+          file dist/bin/decode_fci_cloud
+          ldd dist/bin/decode_fci_cloud | tee /tmp/fci-cloud-ldd.txt
+          ! grep -q 'not found' /tmp/fci-cloud-ldd.txt
+
+      - name: Bundle non-glibc runtime libraries and PROJ database
+        shell: bash
+        run: |
+          set -euo pipefail
+          ldd dist/bin/decode_fci_cloud | awk '$2 == "=>" && $3 ~ /^\// {print $3} $1 ~ /^\// {print $1}' | sort -u > /tmp/fci-cloud-libs
+          while IFS= read -r library; do
+            name="$(basename "$library")"
+            case "$name" in
+              libc.so.*|libm.so.*|libdl.so.*|libpthread.so.*|librt.so.*|libresolv.so.*|libutil.so.*|libanl.so.*|ld-linux*.so.*|libnss_*.so.*) continue ;;
+            esac
+            cp -L "$library" "dist/lib/$name"
+          done < /tmp/fci-cloud-libs
+          for library in dist/lib/*; do patchelf --set-rpath '$ORIGIN' "$library"; done
+          patchelf --set-rpath '$ORIGIN/../lib' dist/bin/decode_fci_cloud
+          test -s /usr/share/proj/proj.db
+          cp /usr/share/proj/proj.db dist/proj-data/proj.db
+          ldd dist/bin/decode_fci_cloud | tee /tmp/fci-cloud-bundled-ldd.txt
+          ! grep -q 'not found' /tmp/fci-cloud-bundled-ldd.txt
+          cat > dist/README-runtime.txt <<'EOF'
+          GaugeIQ native MTG-FCI CLM cloud tile decoder
+          Platform: Linux x86_64, glibc 2.28 baseline (AlmaLinux 8)
+          Usage: bin/decode_fci_cloud product.nc tile-list.txt output-directory
+          Tile list: one "z x y" triplet per line.
+          Output: 1024x1024 one-byte mask tiles at output-directory/z/x/y.bin.
+          Values: 0 invalid, 1 good-quality cloud-free, 2 good-quality cloud.
+          NetCDF-C and PROJ shared libraries are bundled in lib/.
+          Set PROJ_LIB to the adjacent proj-data directory.
+          EOF
+          chmod 644 dist/README-runtime.txt dist/proj-data/proj.db
+          chmod 644 dist/lib/*
+
+      - name: Test bundled cPanel binary against a full-disk synthetic FCI grid
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcc -O2 -std=c11 -Wall -Wextra -Werror \
+            tools/mtg-cloud/tests/create_fci_cloud_grid_fixture.c \
+            -o /tmp/create-fci-cloud-grid \
+            $(pkg-config --cflags --libs netcdf)
+          /tmp/create-fci-cloud-grid /tmp/fci-cloud-full-disk.nc
+          printf '2 2 2\n' > /tmp/fci-cloud-tiles.txt
+          PROJ_LIB="$PWD/dist/proj-data" \
+            dist/bin/decode_fci_cloud /tmp/fci-cloud-full-disk.nc \
+            /tmp/fci-cloud-tiles.txt /tmp/fci-cloud-rendered
+          python3 -c 'from collections import Counter; p="/tmp/fci-cloud-rendered/2/2/2.bin"; b=open(p,"rb").read(); c=Counter(b); assert len(b)==1024*1024 and c[1]>0 and c[2]>0 and c[0]>0, c; print("Bundled cPanel decoder classes:", dict(c))'
+
+      - name: Commit native runtime into the PR branch
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          set -euo pipefail
+          PACKAGE="$RUNNER_TEMP/gaugeiq-fci-cloud-native"
+          mkdir -p "$PACKAGE"
+          cp -a dist/. "$PACKAGE/"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git fetch origin "$BRANCH"
+          git checkout -B "$BRANCH" "origin/$BRANCH"
+          mkdir -p tools/mtg-cloud/native/linux-x86_64
+          cp -a "$PACKAGE/." tools/mtg-cloud/native/linux-x86_64/
+          git add tools/mtg-cloud/native/linux-x86_64
+          if git diff --cached --quiet; then
+            echo "Native cloud runtime already matches this build."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Vendor cPanel-native MTG-FCI cloud decoder [skip ci]"
+          git push origin "HEAD:$BRANCH"

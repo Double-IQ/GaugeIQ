@@ -172,29 +172,35 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
                 </span>
             </summary>
             <div class="eumetsat-health-content">
-                <p class="eumetsat-health-summary" id="eumetsatHealthSummary">Checking the latest cloud and precipitation observations.</p>
+                <p class="eumetsat-health-summary" id="eumetsatHealthSummary">Checking the latest independent cloud and precipitation observations.</p>
                 <div class="eumetsat-health-feeds">
                     <div class="eumetsat-health-feed">
-                        <span class="eumetsat-health-feed-name">Cloud imagery</span>
+                        <span class="eumetsat-health-feed-name">MTG-FCI cloud mask (NetCDF)</span>
                         <strong class="eumetsat-health-feed-state is-checking" id="eumetsatCloudState">Checking…</strong>
                         <small id="eumetsatCloudTime">Latest observation —</small>
                     </div>
                     <div class="eumetsat-health-feed">
-                        <span class="eumetsat-health-feed-name">Precipitation (H60B)</span>
+                        <span class="eumetsat-health-feed-name">Precipitation (satellite imagery)</span>
                         <strong class="eumetsat-health-feed-state is-checking" id="eumetsatRainState">Checking…</strong>
                         <small id="eumetsatRainTime">Latest observation —</small>
                     </div>
-                    <div class="eumetsat-health-feed eumetsat-health-shared">
-                        <span class="eumetsat-health-feed-name">Latest shared observation</span>
-                        <strong id="eumetsatSharedAge">—</strong>
-                        <small id="eumetsatHealthChecked">Last checked —</small>
+                    <div class="eumetsat-health-feed">
+                        <span class="eumetsat-health-feed-name">MTG-FCI acquisition worker</span>
+                        <strong class="eumetsat-health-feed-state is-checking" id="eumetsatCloudWorkerState">Checking…</strong>
+                        <small id="eumetsatCloudWorkerMessage">Worker status unavailable</small>
+                    </div>
+                    <div class="eumetsat-health-feed">
+                        <span class="eumetsat-health-feed-name">MTG-LI lightning worker</span>
+                        <strong class="eumetsat-health-feed-state is-checking" id="eumetsatLightningWorkerState">Checking…</strong>
+                        <small id="eumetsatLightningWorkerMessage">Worker status unavailable</small>
                     </div>
                 </div>
                 <div class="eumetsat-health-links">
-                    <span>Feed timing is measured from EUMETSAT’s live catalogue.</span>
+                    <span>Cloud and precipitation freshness are measured independently from their source catalogues.</span>
                     <a href="https://vmasif.eumetsat.int/ossi/" target="_blank" rel="noopener noreferrer">Official service status</a>
                     <a href="https://masif.eumetsat.int/uns/" target="_blank" rel="noopener noreferrer">Service alerts</a>
                 </div>
+                <small id="eumetsatHealthChecked">Last checked —</small>
             </div>
         </details>
     </section>
@@ -236,7 +242,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 <script src="js/admin-interactions.js?v=20261120-admin-action-shine" defer></script>
 <script src="js/admin.js?v=20261224-no-updater" defer></script>
 
-<script src="js/admin-eumetsat-health.js?v=20261204-live-health" defer></script>
+<script src="js/admin-eumetsat-health.js?v=20261226-independent-feeds" defer></script>
 <script src="js/alerts.js?v=20261016-wvi-alerts" defer></script>
 </main>
 </body>

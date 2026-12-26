@@ -13,6 +13,7 @@ try {
     $config = require $configPath;
     require_once __DIR__ . '/../../app/Database.php';
     require_once __DIR__ . '/../../app/WeatherMapRegionSettings.php';
+    require_once __DIR__ . '/../../app/ObservedRainfallMatcher.php';
     $pdo = (new Database($config))->pdo();
     // filter_input() reads the SAPI request data and does not reliably see
     // manually populated $_GET values when this API is included by the CLI
@@ -31,23 +32,7 @@ try {
     $directory = rtrim($cacheRoot, '/') . '/eumetsat';
     if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) throw new RuntimeException('EUMETSAT cache directory is unavailable.');
 
-    // Public browsers consume only the atomically published, fully prepared
-    // frame set. They must not depend on a live WMS catalogue request: the
-    // prefetch worker owns catalogue discovery and only publishes after every
-    // PNG tile has been downloaded, processed and verified.
-    $catalogueRequest = (string)($_GET['catalogue'] ?? '') === '1';
-    if ($catalogueRequest) {
-        $tokenValue = $config['rain_server_ingest_token'] ?? getenv('GAUGEIQ_RAIN_SERVER_TOKEN');
-        $expectedToken = is_string($tokenValue) ? trim($tokenValue) : '';
-        $providedToken = trim((string)($_SERVER['HTTP_X_GAUGEIQ_RAIN_TOKEN'] ?? ''));
-        if ($expectedToken === '' || $providedToken === '' || !hash_equals($expectedToken, $providedToken)) {
-            http_response_code(401);
-            echo json_encode(['ok' => false, 'error' => 'Rain-server authentication failed.'], JSON_UNESCAPED_SLASHES);
-            exit;
-        }
-    }
-
-    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH') && !$catalogueRequest) {
+    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
         $preparedDirectory = $directory . '/prepared';
         $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
         $publishedSetPath = $preparedDirectory . '/published-set-' . $regionHash . '.json';
@@ -58,13 +43,19 @@ try {
         $expectedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly', 'approximately-hourly-fallback'], true)
             ? min(4, max(1, (int)($publishedSet['expectedFrameCount'] ?? count($publishedFrames))))
             : 0;
-        // Cloud-frame publication is authoritative. H60B provenance is optional
-        // metadata: a missing or inconsistent rainfall marker must suppress only
-        // precipitation, never make the prepared cloud animation disappear.
-        $nativeNetcdfSet = is_array($publishedSet) &&
-            ($publishedSet['rainfallSource'] ?? '') === 'H60B native NetCDF' &&
+        // Cloud-frame publication is authoritative. Satellite-image rainfall
+        // provenance is optional metadata and can never suppress cloud frames.
+        $nativeCloudSet = is_array($publishedSet) &&
+            ($publishedSet['cloudSource'] ?? '') === 'MTG-FCI CLM NetCDF';
+        // Until the first complete native FCI set is published, keep the
+        // previously published cloud tiles visible as a cloud-only transition
+        // fallback. They are never refreshed from the old WMS cloud source.
+        $legacyCloudSet = is_array($publishedSet) && !array_key_exists('cloudSource', $publishedSet);
+        $wmsRainSet = is_array($publishedSet) &&
+            ($publishedSet['rainfallSource'] ?? '') === 'EUMETSAT WMS satellite imagery' &&
             (float)($publishedSet['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2;
         if (!is_array($publishedSet) ||
+            (!$nativeCloudSet && !$legacyCloudSet) ||
             ($publishedSet['bounds'] ?? null) !== $regionBounds ||
             (int)($publishedSet['minZoom'] ?? 0) !== 2 ||
             (int)($publishedSet['maxZoom'] ?? 0) !== 2 ||
@@ -95,13 +86,54 @@ try {
                 throw new RuntimeException('A published EUMETSAT cloud frame is incomplete or its marker is invalid.');
             }
 
-            // Validate H60B separately. Any provenance mismatch is treated as
-            // rainfall unavailable; the already verified cloud frame stays live.
+            $cloudObservationTime = $time;
+            $naturalColourObservationTime = null;
+            $naturalColourAgeMinutes = null;
+            $cloudSource = 'Legacy prepared cloud tiles';
+            if ($nativeCloudSet) {
+                $cloudObservationTime = (string)($marker['cloudObservationTime'] ?? '');
+                $naturalColourObservationTime = (string)($marker['naturalColourObservationTime'] ?? '');
+                $cloudObservationDate = $cloudObservationTime !== ''
+                    ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudObservationTime, new DateTimeZone('UTC'))
+                    : false;
+                $naturalColourObservationDate = $naturalColourObservationTime !== ''
+                    ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $naturalColourObservationTime, new DateTimeZone('UTC'))
+                    : false;
+                $naturalColourAgeMinutes = $naturalColourObservationDate instanceof DateTimeImmutable
+                    ? (int)floor(abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) / 60)
+                    : -1;
+                $cloudSource = 'MTG-FCI CLM NetCDF';
+                $cloudSourceValid =
+                    ($marker['cloudSource'] ?? '') === 'MTG-FCI CLM NetCDF' &&
+                    (int)($marker['cloudStyleVersion'] ?? 0) === 15 &&
+                    ($publishedFrame['cloudSource'] ?? '') === 'MTG-FCI CLM NetCDF' &&
+                    (int)($publishedFrame['cloudStyleVersion'] ?? 0) === 15 &&
+                    $cloudObservationDate instanceof DateTimeImmutable &&
+                    $cloudObservationDate->format('Y-m-d\\TH:i:s\\Z') === $cloudObservationTime &&
+                    $naturalColourObservationDate instanceof DateTimeImmutable &&
+                    $naturalColourObservationDate->format('Y-m-d\\TH:i:s\\Z') === $naturalColourObservationTime &&
+                    abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) <= 600 &&
+                    (int)($marker['naturalColourAgeMinutes'] ?? -1) === $naturalColourAgeMinutes &&
+                    (string)($publishedFrame['cloudObservationTime'] ?? '') === $cloudObservationTime &&
+                    (string)($publishedFrame['cloudProductId'] ?? '') === (string)($marker['cloudProductId'] ?? '') &&
+                    (string)($publishedFrame['naturalColourObservationTime'] ?? '') === $naturalColourObservationTime &&
+                    (int)($publishedFrame['naturalColourAgeMinutes'] ?? -1) === $naturalColourAgeMinutes;
+                if (!$cloudSourceValid) {
+                    throw new RuntimeException('A published MTG-FCI cloud frame has invalid native provenance or RGB matching.');
+                }
+            } else {
+                if ((int)($marker['cloudStyleVersion'] ?? 0) !== 14) {
+                    throw new RuntimeException('The legacy prepared cloud fallback is not a supported last-good tile set.');
+                }
+            }
+
+            // Validate satellite-image rainfall independently. A missing,
+            // delayed or mismatched rain tile suppresses only the overlay.
             $precipitationAvailable = false;
             $precipitationSource = null;
             $rainObservationTime = '';
             $rainAgeMinutes = 0;
-            if ($nativeNetcdfSet && (bool)($marker['precipitationAvailable'] ?? false)) {
+            if ($nativeCloudSet && $wmsRainSet && (bool)($marker['precipitationAvailable'] ?? false)) {
                 $candidateRainTime = (string)($marker['precipitationObservationTime'] ?? '');
                 $candidateRainDate = $candidateRainTime !== ''
                     ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $candidateRainTime, new DateTimeZone('UTC'))
@@ -109,27 +141,23 @@ try {
                 $candidateRainAge = $candidateRainDate instanceof DateTimeImmutable
                     ? (int)floor(abs($date->getTimestamp() - $candidateRainDate->getTimestamp()) / 60)
                     : -1;
-                $markerGridHash = (string)($marker['nativeGridSha256'] ?? '');
-                $frameGridHash = (string)($publishedFrame['nativeGridSha256'] ?? '');
                 $rainfallValid =
-                    ($marker['rainfallSource'] ?? '') === 'H60B native NetCDF' &&
-                    ($publishedFrame['rainfallSource'] ?? '') === 'H60B native NetCDF' &&
+                    ($marker['rainfallSource'] ?? '') === 'EUMETSAT WMS satellite imagery' &&
+                    ($publishedFrame['rainfallSource'] ?? '') === 'EUMETSAT WMS satellite imagery' &&
                     (float)($marker['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2 &&
                     (float)($publishedFrame['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2 &&
-                    ($marker['precipitationSource'] ?? null) === 'H60B native NetCDF' &&
-                    ($publishedFrame['precipitationSource'] ?? null) === 'H60B native NetCDF' &&
+                    ($marker['precipitationSource'] ?? null) === 'EUMETSAT WMS satellite imagery' &&
+                    ($publishedFrame['precipitationSource'] ?? null) === 'EUMETSAT WMS satellite imagery' &&
                     $candidateRainDate instanceof DateTimeImmutable &&
                     $candidateRainDate->format('Y-m-d\\TH:i:s\\Z') === $candidateRainTime &&
-                    $candidateRainAge === 0 && $candidateRainTime === $time &&
+                    abs($date->getTimestamp() - $candidateRainDate->getTimestamp()) <= 3600 &&
                     (int)($marker['precipitationAgeMinutes'] ?? -1) === $candidateRainAge &&
                     ($publishedFrame['precipitationObservationTime'] ?? null) === $candidateRainTime &&
                     (int)($publishedFrame['precipitationAgeMinutes'] ?? -1) === $candidateRainAge &&
-                    preg_match('/^[a-f0-9]{64}$/', $markerGridHash) === 1 &&
-                    $frameGridHash === $markerGridHash &&
                     (bool)($publishedFrame['precipitationAvailable'] ?? false);
                 if ($rainfallValid) {
                     $precipitationAvailable = true;
-                    $precipitationSource = 'H60B native NetCDF';
+                    $precipitationSource = 'EUMETSAT WMS satellite imagery';
                     $rainObservationTime = $candidateRainTime;
                     $rainAgeMinutes = $candidateRainAge;
                 }
@@ -140,7 +168,11 @@ try {
                 'slot' => (int)$slot,
                 'type' => 'past',
                 'time' => $time,
-                'source' => 'EUMETSAT MSG satellite observation',
+                'source' => $cloudSource,
+                'cloudSource' => $cloudSource,
+                'cloudObservationTime' => $cloudObservationTime,
+                'naturalColourObservationTime' => $naturalColourObservationTime,
+                'naturalColourAgeMinutes' => $naturalColourAgeMinutes,
                 'serverProxy' => true,
                 'regionBounds' => $regionBounds,
                 'preparedAt' => (string)$marker['preparedAt'],
@@ -158,7 +190,7 @@ try {
 
         // Feed freshness comes from the scheduled catalogue check, not the
         // prepared animation's shared frame time. Read its atomic diagnostic
-        // snapshot so cloud and H60B retain independent timestamps without
+        // snapshot so cloud and rainfall retain independent timestamps without
         // making an upstream WMS request from this public endpoint.
         $statusPath = dirname(__DIR__, 2) . '/storage/eumetsat-prefetch-status.json';
         $statusContents = is_file($statusPath) ? file_get_contents($statusPath) : false;
@@ -238,7 +270,63 @@ try {
     // timestamps; the admin interface converts these to Johannesburg time.
     $nowTimestamp = time();
     $catalogueForceRefreshed = false;
-    foreach (['msg_fes:clm', 'msg_fes:rgb_naturalenhncd'] as $layerName) {
+
+    // The cloud mask now comes from the independently acquired MTG-FCI CLM
+    // NetCDF catalogue. Never use the legacy MSG cloud-mask WMS as cloud data.
+    $cloudManifestPath = $directory . '/cloud/latest.json';
+    $cloudManifestContents = is_file($cloudManifestPath) ? file_get_contents($cloudManifestPath) : false;
+    $cloudManifest = is_string($cloudManifestContents) ? json_decode($cloudManifestContents, true) : null;
+    $cloudManifestFrames = is_array($cloudManifest['frames'] ?? null) ? $cloudManifest['frames'] : [];
+    $cloudProductsByTime = [];
+    $cloudTimestampSet = [];
+    $cloudProductsDirectory = realpath($directory . '/cloud/products');
+    $cloudCadence = (int)($cloudManifest['cadenceSeconds'] ?? 0);
+    if (!is_array($cloudManifest) ||
+        (int)($cloudManifest['schemaVersion'] ?? 0) !== 1 ||
+        ($cloudManifest['source'] ?? '') !== 'MTG-FCI CLM NetCDF' ||
+        ($cloudManifest['collection'] ?? '') !== 'EO:EUM:DAT:0678' ||
+        !in_array($cloudCadence, [1800, 3600], true) ||
+        count($cloudManifestFrames) !== 4 ||
+        $cloudProductsDirectory === false) {
+        throw new RuntimeException('A complete validated MTG-FCI cloud product catalogue is unavailable.');
+    }
+    $previousCloudEpoch = null;
+    foreach ($cloudManifestFrames as $cloudProductFrame) {
+        if (!is_array($cloudProductFrame)) throw new RuntimeException('MTG-FCI cloud catalogue frame is invalid.');
+        $cloudTime = (string)($cloudProductFrame['time'] ?? '');
+        $cloudDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudTime, new DateTimeZone('UTC'));
+        $cloudProductPath = realpath((string)($cloudProductFrame['productPath'] ?? ''));
+        $cloudProductId = trim((string)($cloudProductFrame['productId'] ?? ''));
+        $cloudObservationTime = (string)($cloudProductFrame['cloudObservationTime'] ?? '');
+        $cloudObservationDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudObservationTime, new DateTimeZone('UTC'));
+        if (!$cloudDate instanceof DateTimeImmutable || $cloudDate->format('Y-m-d\\TH:i:s\\Z') !== $cloudTime ||
+            !$cloudObservationDate instanceof DateTimeImmutable ||
+            $cloudObservationDate->format('Y-m-d\\TH:i:s\\Z') !== $cloudObservationTime ||
+            $cloudProductPath === false ||
+            !str_starts_with($cloudProductPath, $cloudProductsDirectory . DIRECTORY_SEPARATOR) ||
+            !is_file($cloudProductPath) || filesize($cloudProductPath) < 1 ||
+            $cloudProductId === '' || ($cloudProductFrame['cloudSource'] ?? '') !== 'MTG-FCI CLM NetCDF') {
+            throw new RuntimeException('MTG-FCI cloud catalogue contains an invalid product reference.');
+        }
+        $cloudEpoch = $cloudDate->getTimestamp();
+        if ($previousCloudEpoch !== null && $cloudEpoch - $previousCloudEpoch !== $cloudCadence) {
+            throw new RuntimeException('MTG-FCI cloud product timestamps do not match the published cadence.');
+        }
+        $previousCloudEpoch = $cloudEpoch;
+        $cloudTimestampSet[$cloudEpoch] = true;
+        $cloudProductsByTime[$cloudEpoch] = [
+            'productId' => $cloudProductId,
+            'productPath' => $cloudProductPath,
+            'cloudObservationTime' => $cloudObservationTime,
+            'productStart' => (string)($cloudProductFrame['productStart'] ?? ''),
+            'productEnd' => (string)($cloudProductFrame['productEnd'] ?? ''),
+        ];
+    }
+    if ($cloudTimestampSet === []) throw new RuntimeException('MTG-FCI cloud catalogue contains no usable timestamps.');
+    $layerTimes[] = $cloudTimestampSet;
+    $layerLatestTimestamps['mtg_fci:clm'] = gmdate('Y-m-d\\TH:i:s\\Z', max(array_map('intval', array_keys($cloudTimestampSet))));
+
+    foreach (['msg_fes:rgb_naturalenhncd'] as $layerName) {
         $nameNodes = $xpath->query('//*[local-name()="Layer"]/*[local-name()="Name" and normalize-space(text())="' . $layerName . '"]');
         // EUMETView can briefly serve a partial/stale capabilities document.
         // If a required layer is absent, bypass the hourly local cache once
@@ -327,83 +415,90 @@ try {
         $layerTimes[] = $available;
     }
 
-    // Satellite imagery freshness is governed by the cloud mask and Natural Colour RGB.
-    // H60B rainfall is an optional overlay with its own slower publication cadence;
-    // it must never hold the entire observed satellite animation several hours back.
-    $commonTimes = array_intersect_key($layerTimes[0], $layerTimes[1]);
-    if ($commonTimes === []) throw new RuntimeException('EUMETSAT cloud-mask and Natural Colour RGB observations have no common timestamps.');
-    $availableTimes = array_map('intval', array_keys($commonTimes));
+    $rainObservationTimestamps = [];
+    // Rainfall is an independent optional WMS image-tile feed. Record its
+    // newest completed observation for health reporting, but never let a
+    // missing/late rainfall layer block the cloud animation schedule.
+    try {
+        $rainLayerName = 'msg_fes:h60b';
+        $rainNameNodes = $xpath->query('//*[local-name()="Layer"]/*[local-name()="Name" and normalize-space(text())="' . $rainLayerName . '"]');
+        if ($rainNameNodes && $rainNameNodes->length === 1) {
+            $rainLayer = $rainNameNodes->item(0)->parentNode;
+            $rainTimeNode = null;
+            for ($node = $rainLayer; $node instanceof DOMElement && $rainTimeNode === null; $node = $node->parentNode) {
+                foreach ($node->childNodes as $child) {
+                    if ($child instanceof DOMElement &&
+                        in_array($child->localName, ['Dimension', 'Extent'], true) &&
+                        strtolower((string)$child->getAttribute('name')) === 'time') {
+                        $rainTimeNode = $child;
+                        break;
+                    }
+                }
+            }
+            if ($rainTimeNode instanceof DOMElement) {
+                foreach (preg_split('/\\s*,\\s*/', trim((string)$rainTimeNode->textContent), -1, PREG_SPLIT_NO_EMPTY) as $entry) {
+                    if (preg_match('/^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z)\\/(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z)\\/PT(10|15)M$/', $entry, $parts)) {
+                        $rangeStart = (new DateTimeImmutable($parts[1], new DateTimeZone('UTC')))->getTimestamp();
+                        $rangeEnd = (new DateTimeImmutable($parts[2], new DateTimeZone('UTC')))->getTimestamp();
+                        $stepSeconds = (int)$parts[3] * 60;
+                        $completedEnd = min($rangeEnd, $nowTimestamp);
+                        if ($completedEnd >= $rangeStart) {
+                            $windowStart = max($rangeStart, $completedEnd - 48 * 3600);
+                            $firstStep = (int)ceil(($windowStart - $rangeStart) / $stepSeconds);
+                            for ($epoch = $rangeStart + ($firstStep * $stepSeconds); $epoch <= $completedEnd; $epoch += $stepSeconds) {
+                                $rainObservationTimestamps[$epoch] = true;
+                            }
+                        }
+                    } elseif (preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/', $entry)) {
+                        $epoch = (new DateTimeImmutable($entry, new DateTimeZone('UTC')))->getTimestamp();
+                        if ($epoch <= $nowTimestamp) $rainObservationTimestamps[$epoch] = true;
+                    }
+                }
+                if ($rainObservationTimestamps !== []) {
+                    $layerLatestTimestamps[$rainLayerName] = gmdate('Y-m-d\\TH:i:s\\Z', max(array_map('intval', array_keys($rainObservationTimestamps))));
+                }
+            }
+        }
+    } catch (Throwable $rainCatalogueError) {
+        // Rainfall health is reported as unavailable when its optional catalogue
+        // entry cannot be read; cloud scheduling remains independent.
+        error_log('GaugeIQ optional rainfall catalogue check failed: ' . $rainCatalogueError->getMessage());
+    }
+
+    // MTG-FCI cloud observations determine the frame clock. Match Natural
+    // Colour RGB independently within ten minutes; the WMS cloud mask is not
+    // requested or used as a source layer.
+    $rgbCandidateEpochs = array_map('intval', array_keys($layerTimes[1] ?? []));
+    $allRgbMatches = ObservedRainfallMatcher::match(
+        array_map('intval', array_keys($cloudTimestampSet)),
+        $rgbCandidateEpochs,
+        600
+    );
+    $availableTimes = array_map('intval', array_keys($allRgbMatches));
     sort($availableTimes, SORT_NUMERIC);
+    $cloudTimestampSet = array_fill_keys($availableTimes, true);
+    if ($availableTimes === []) {
+        throw new RuntimeException('No Natural Colour RGB observations match the MTG-FCI cloud products within ten minutes.');
+    }
 
-    // H60B native NetCDF is deliberately not part of satellite frame selection.
-    // Its exact-time availability controls only the precipitation overlay.
-    // This keeps cloud imagery current while the separate rainfall archive catches up.
-
-    // Diagnostics report the newest common catalogue observation, but public
-    // clients must only be given frames that are already fully prepared.
-    // Public clients only receive complete, prepared observed frames.
+    // Rainfall WMS imagery is optional and has its own observation timestamps.
+    // It is reported for feed health and matched to cloud frames separately;
+    // it never controls cloud frame selection or cloud animation freshness.
     $eligibleTimes = array_values(array_filter(
         $availableTimes,
         static fn(int $timestamp): bool => $timestamp <= $nowTimestamp
     ));
     if ($eligibleTimes === []) {
-        throw new RuntimeException('EUMETSAT has no completed common observation available for cloud-mask and Natural Colour RGB layers.');
+        throw new RuntimeException('MTG-FCI cloud products have no completed Natural Colour RGB match.');
     }
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
-
-    // The home rain server needs the full eligible cloud catalogue so it can
-    // compare exact H60B timestamps before downloading any NetCDF files. This
-    // read-only mode exposes genuine cloud-mask/Natural Colour intersections;
-    // it does not expose unprepared tile URLs or alter the browser animation.
-    if ($catalogueRequest && !defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
-        $catalogueTimes = array_map(
-            static fn(int $timestamp): string => gmdate('Y-m-d\\TH:i:s\\Z', $timestamp),
-            $eligibleTimes
-        );
-        // Location 1 is the active map region. Include location 2 only when
-        // it has explicit coordinates; an unconfigured location resolves to a
-        // broad default footprint and must not inflate the home-server clip.
-        $catalogueRegions = [];
-        $primaryRegionBounds = WeatherMapRegionSettings::get($pdo, 1, $config);
-        $catalogueRegions[] = [
-            'locationId' => 1,
-            'bounds' => array_map('floatval', array_values($primaryRegionBounds)),
-        ];
-        $secondLocationStatement = $pdo->prepare(
-            "SELECT `key`, `value` FROM gaugeiq_settings WHERE `key` IN (?, ?)"
-        );
-        $secondLocationStatement->execute(['second_location_latitude', 'second_location_longitude']);
-        $secondLocationSettings = [];
-        foreach ($secondLocationStatement->fetchAll(PDO::FETCH_ASSOC) as $setting) {
-            $secondLocationSettings[(string)$setting['key']] = $setting['value'];
-        }
-        if (is_numeric($secondLocationSettings['second_location_latitude'] ?? null) &&
-            is_numeric($secondLocationSettings['second_location_longitude'] ?? null)) {
-            $secondRegionBounds = WeatherMapRegionSettings::get($pdo, 2, $config);
-            $catalogueRegions[] = [
-                'locationId' => 2,
-                'bounds' => array_map('floatval', array_values($secondRegionBounds)),
-            ];
-        }
-        echo json_encode([
-            'source' => 'EUMETSAT',
-            'sourceMode' => 'cloud-catalogue',
-            'intervalTargetSeconds' => 3600,
-            'frameLimit' => 4,
-            'cloudTimes' => $catalogueTimes,
-            'regions' => $catalogueRegions,
-            'latestCloudTime' => $catalogueTimes !== [] ? $catalogueTimes[count($catalogueTimes) - 1] : null,
-            'catalogueCheckedAt' => gmdate('Y-m-d\\TH:i:s\\Z'),
-        ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        exit;
-    }
 
     // The scheduled prefetch job selects source observations before their
     // tiles exist. Public clients consume only the last atomically published
     // complete set, so a partially prepared replacement never leaks to phones.
     $preparedFrameMarkers = [];
-    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH') && !$catalogueRequest) {
+    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
         $preparedDirectory = $directory . '/prepared';
         $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
         $publishedSetPath = $preparedDirectory . '/published-set-' . $regionHash . '.json';
@@ -486,55 +581,54 @@ try {
 
     $selectedCadenceSeconds = 3600;
     $selectedCadenceLabel = 'approximately-hourly';
-    $requestedTimeline = trim((string)($_GET['selected_times'] ?? ''));
-    if ($requestedTimeline !== '') {
-        $requestedTimes = explode(',', $requestedTimeline);
-        if (count($requestedTimes) < 1 || count($requestedTimes) > 4) {
-            throw new RuntimeException('The requested rolling timeline must contain between one and four cloud timestamps.');
-        }
-        $selectedTimestamps = [];
-        $previousRequestedEpoch = null;
-        foreach ($requestedTimes as $requestedTime) {
-            $requestedDate = DateTimeImmutable::createFromFormat(
-                '!Y-m-d\\TH:i:s\\Z',
-                $requestedTime,
-                new DateTimeZone('UTC')
-            );
-            if (!$requestedDate ||
-                $requestedDate->format('Y-m-d\\TH:i:s\\Z') !== $requestedTime) {
-                throw new RuntimeException('The requested rolling timeline contains an invalid UTC timestamp.');
-            }
-            $requestedEpoch = $requestedDate->getTimestamp();
-            if (!isset($cloudTimestampSet[$requestedEpoch]) ||
-                ($previousRequestedEpoch !== null && $previousRequestedEpoch - $requestedEpoch !== 3600)) {
-                throw new RuntimeException('The requested rolling timeline must use available exact cloud observations one hour apart.');
-            }
-            $selectedTimestamps[] = $requestedEpoch;
-            $previousRequestedEpoch = $requestedEpoch;
-        }
-    } else {
-        $selectedTimestamps = $findCadenceSequence($cloudTimestampSet, $selectedCadenceSeconds);
-        if ($selectedTimestamps === null) {
-            $selectedCadenceSeconds = 1800;
-            $selectedCadenceLabel = 'approximately-30-minute';
-            $selectedTimestamps = $findCadenceSequence($cloudTimestampSet, $selectedCadenceSeconds);
-        }
-        if ($selectedTimestamps === null) {
-            throw new RuntimeException(
-                'Four genuine common cloud observations are not available at either 60-minute or 30-minute intervals.'
-            );
-        }
+    $selectedTimestamps = null;
+    $rgbMatches = [];
+    foreach ([3600, 1800] as $cadenceCandidate) {
+        $candidateSequence = $findCadenceSequence($cloudTimestampSet, $cadenceCandidate);
+        if ($candidateSequence === null) continue;
+        $candidateRgbMatches = ObservedRainfallMatcher::match($candidateSequence, $rgbCandidateEpochs, 600);
+        if (count($candidateRgbMatches) !== 4) continue;
+        $selectedCadenceSeconds = $cadenceCandidate;
+        $selectedCadenceLabel = $cadenceCandidate === 3600 ? 'approximately-hourly' : 'approximately-30-minute';
+        $selectedTimestamps = $candidateSequence;
+        $rgbMatches = $candidateRgbMatches;
+        break;
     }
+    if ($selectedTimestamps === null) {
+        throw new RuntimeException('Four MTG-FCI cloud products with Natural Colour RGB matches are not available at either 60-minute or 30-minute intervals.');
+    }
+    $rainCandidateEpochs = array_map('intval', array_keys($rainObservationTimestamps));
+    $rainMatches = ObservedRainfallMatcher::match($selectedTimestamps, $rainCandidateEpochs, 3600);
+
     $frames = [];
     foreach ($selectedTimestamps as $slot => $selected) {
         $time = gmdate('Y-m-d\\TH:i:s\\Z', $selected);
+        $cloudProduct = $cloudProductsByTime[$selected] ?? null;
+        $rgbMatch = $rgbMatches[$selected] ?? null;
+        if (!is_array($cloudProduct) || !is_array($rgbMatch)) {
+            throw new RuntimeException('Selected MTG-FCI cloud frame is missing its NetCDF product or RGB match.');
+        }
         $frame = [
             'slot' => $slot,
             'type' => 'past',
             'time' => $time,
-            'source' => 'EUMETSAT MSG satellite observation',
+            'source' => 'MTG-FCI CLM NetCDF',
+            'cloudSource' => 'MTG-FCI CLM NetCDF',
+            'cloudProductId' => $cloudProduct['productId'],
+            'cloudProductPath' => $cloudProduct['productPath'],
+            'cloudObservationTime' => $cloudProduct['cloudObservationTime'],
+            'naturalColourObservationTime' => gmdate('Y-m-d\\TH:i:s\\Z', $rgbMatch['timestamp']),
+            'naturalColourAgeMinutes' => (int)floor($rgbMatch['ageSeconds'] / 60),
             'serverProxy' => true,
             'regionBounds' => $regionBounds,
+            'precipitationAvailable' => isset($rainMatches[$selected]),
+            'precipitationSource' => isset($rainMatches[$selected]) ? 'EUMETSAT WMS satellite imagery' : null,
+            'precipitationObservationTime' => isset($rainMatches[$selected])
+                ? gmdate('Y-m-d\\TH:i:s\\Z', $rainMatches[$selected]['timestamp'])
+                : null,
+            'precipitationAgeMinutes' => isset($rainMatches[$selected])
+                ? (int)floor($rainMatches[$selected]['ageSeconds'] / 60)
+                : null,
         ];
         if (isset($preparedFrameMarkers[$selected])) {
             // The generation changes only when the frame content is rebuilt.
@@ -575,6 +669,11 @@ try {
             'latestByLayer' => $layerLatestTimestamps,
             'latestCommon' => $commonLatestTimestamp,
             'latestCommonAgeMinutes' => max(0, (int)floor(($nowTimestamp - $latestObservation) / 60)),
+            'rainMatches' => array_map(static fn(int $cloudEpoch, array $match): array => [
+                'cloudTime' => gmdate('Y-m-d\\TH:i:s\\Z', $cloudEpoch),
+                'rainTime' => gmdate('Y-m-d\\TH:i:s\\Z', $match['timestamp']),
+                'ageMinutes' => (int)floor($match['ageSeconds'] / 60),
+            ], array_keys($rainMatches), array_values($rainMatches)),
         ],
         'serverProxy' => true,
     ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);

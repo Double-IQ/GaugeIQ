@@ -23,15 +23,28 @@ LAST_ERROR=""
 write_status() {
   [[ -n "$PHP_BIN" && -x "$PHP_BIN" ]] || return 0
   mkdir -p "$(dirname "$STATUS_FILE")" || return 0
-  GAUGEIQ_STATUS_PATH="$STATUS_FILE" GAUGEIQ_STATUS="$1" GAUGEIQ_STAGE="$STEP" GAUGEIQ_MESSAGE="$2" \
+  GAUGEIQ_STATUS_PATH="$STATUS_FILE" GAUGEIQ_STATUS="$1" GAUGEIQ_STAGE="$STEP" GAUGEIQ_MESSAGE="$2" GAUGEIQ_STATUS_PAYLOAD="${STAGED_JSON:-}" \
     "$PHP_BIN" -r '
       $path = getenv("GAUGEIQ_STATUS_PATH");
-      $data = [
-        "status" => getenv("GAUGEIQ_STATUS"),
-        "stage" => getenv("GAUGEIQ_STAGE"),
-        "updated_at" => gmdate("c"),
-        "message" => getenv("GAUGEIQ_MESSAGE"),
-      ];
+      $existing = is_file($path) ? json_decode((string)@file_get_contents($path), true) : null;
+      $data = is_array($existing) ? $existing : [];
+      $status = getenv("GAUGEIQ_STATUS");
+      $data["status"] = $status;
+      $data["stage"] = getenv("GAUGEIQ_STAGE");
+      $data["updated_at"] = gmdate("c");
+      $data["message"] = getenv("GAUGEIQ_MESSAGE");
+      if ($status === "online") {
+        $data["last_success_at"] = $data["updated_at"];
+        $payloadPath = getenv("GAUGEIQ_STATUS_PAYLOAD");
+        $payload = $payloadPath !== "" && is_file($payloadPath)
+          ? json_decode((string)@file_get_contents($payloadPath), true)
+          : null;
+        if (is_array($payload)) {
+          $data["source_coverage_end"] = (string)($payload["source_coverage_end"] ?? "");
+          $data["generated_at"] = (string)($payload["generated_at"] ?? "");
+          $data["detection_count"] = (int)($payload["count"] ?? 0);
+        }
+      }
       $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
       $tmp = $path . ".tmp." . getmypid();
       if (file_put_contents($tmp, $json, LOCK_EX) !== strlen($json) || !rename($tmp, $path)) {
@@ -103,8 +116,8 @@ case "$TARGET" in
   *) fail "GAUGEIQ_OBSERVED_FEEDS_TARGET must be staging or live." ;;
 esac
 
-mkdir -p "$ROOT/storage/locks" "$ROOT/storage/observed-feed-state/eumdac" "$OUT"
-chmod 700 "$ROOT/storage/observed-feed-state" "$ROOT/storage/observed-feed-state/eumdac"
+mkdir -p "$ROOT/storage/locks" "$ROOT/storage/observed-feed-state/eumdac-lightning" "$OUT"
+chmod 700 "$ROOT/storage/observed-feed-state" "$ROOT/storage/observed-feed-state/eumdac-lightning"
 exec 9>"$LOCK_FILE"
 STEP="locking"
 if flock -n -E 200 9; then
@@ -119,6 +132,8 @@ else
   exit "$status"
 fi
 
+write_status "running" "Acquiring and validating MTG-LI lightning products."
+
 WORK="$(mktemp -d "$ROOT/storage/.lightning-refresh.XXXXXX")"
 # PyInstaller's one-file EUMDAC client extracts libpython into a temporary
 # directory. Shared /tmp may be mounted noexec on cPanel, preventing the
@@ -128,7 +143,7 @@ PYINSTALLER_TMP="$WORK/pyinstaller-tmp"
 mkdir -m 700 "$PYINSTALLER_TMP"
 export TMPDIR="$PYINSTALLER_TMP" TEMP="$PYINSTALLER_TMP" TMP="$PYINSTALLER_TMP"
 # The EXIT handler below records the result and removes this private work directory.
-export EUMDAC_HOME="$ROOT/storage/observed-feed-state/eumdac"
+export EUMDAC_HOME="$ROOT/storage/observed-feed-state/eumdac-lightning"
 export LD_LIBRARY_PATH="$(dirname "$EUMDAC_BIN"):$NATIVE/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 NOW="$(date -u '+%Y-%m-%dT%H:%M:%S')"

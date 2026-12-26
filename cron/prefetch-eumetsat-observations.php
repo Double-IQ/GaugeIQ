@@ -13,10 +13,7 @@ if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) define('GAUGEIQ_EUMETSAT_PREFETCH', t
 $config = require __DIR__ . '/../config/local.php';
 require_once __DIR__ . '/../app/Database.php';
 require_once __DIR__ . '/../app/WeatherMapRegionSettings.php';
-require_once __DIR__ . '/../app/H60BNativeGrid.php';
-require_once __DIR__ . '/../app/H60BNativeGridArchive.php';
-require_once __DIR__ . '/../app/ObservedFrameTimeline.php';
-require_once __DIR__ . '/../app/RainServerLogger.php';
+require_once __DIR__ . '/../app/EumetsatRainfallTileRenderer.php';
 
 $pdo = (new Database($config))->pdo();
 $locations = ['1'];
@@ -42,170 +39,20 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
     return;
 }
 
-// The home rain server publishes a small, authenticated timeline manifest
-// after uploading only exact-match H60B archives. Validate its shape before it
-// can influence the cloud animation; an absent/invalid manifest causes this
-// prefetch run to leave the previous published animation unchanged.
-$rainServerTimelinePath = $prefetchCacheRoot . '/prepared/rain-server-timeline.json';
-$rainServerTimelineTimes = [];
-$rainServerAvailableTimes = [];
-$rainServerTimelineValid = false;
-$rainServerTimelineContents = is_file($rainServerTimelinePath)
-    ? file_get_contents($rainServerTimelinePath)
-    : false;
-$rainServerTimeline = is_string($rainServerTimelineContents)
-    ? json_decode($rainServerTimelineContents, true)
-    : null;
-$rainServerClipBounds = $rainServerTimeline['clipBounds'] ?? null;
-$rainServerFrames = is_array($rainServerTimeline['frames'] ?? null)
-    ? $rainServerTimeline['frames']
-    : [];
-$validRainServerClipBounds = is_array($rainServerClipBounds) &&
-    count($rainServerClipBounds) === 4 &&
-    array_is_list($rainServerClipBounds) &&
-    array_filter($rainServerClipBounds, static fn(mixed $value): bool => !is_numeric($value) || !is_finite((float)$value)) === [];
-if ($validRainServerClipBounds) {
-    $rainServerClipBounds = array_map('floatval', $rainServerClipBounds);
-    $validRainServerClipBounds = $rainServerClipBounds[0] >= -180 &&
-        $rainServerClipBounds[2] <= 180 &&
-        $rainServerClipBounds[1] >= -90 &&
-        $rainServerClipBounds[3] <= 90 &&
-        $rainServerClipBounds[0] < $rainServerClipBounds[2] &&
-        $rainServerClipBounds[1] < $rainServerClipBounds[3];
-}
-if ((int)($rainServerTimeline['intervalSeconds'] ?? 0) === 3600 &&
-    count($rainServerFrames) >= 1 && count($rainServerFrames) <= 4 &&
-    $validRainServerClipBounds) {
-    $previousRainServerEpoch = null;
-    $validRainServerFrames = true;
-    foreach ($rainServerFrames as $rainServerFrame) {
-        $rainServerTime = is_array($rainServerFrame) ? (string)($rainServerFrame['time'] ?? '') : '';
-        $rainServerDate = DateTimeImmutable::createFromFormat(
-            '!Y-m-d\\TH:i:s\\Z',
-            $rainServerTime,
-            new DateTimeZone('UTC')
-        );
-        if (!$rainServerDate ||
-            $rainServerDate->format('Y-m-d\\TH:i:s\\Z') !== $rainServerTime) {
-            $validRainServerFrames = false;
-            break;
-        }
-        $rainServerEpoch = $rainServerDate->getTimestamp();
-        if ($previousRainServerEpoch !== null && $previousRainServerEpoch - $rainServerEpoch !== 3600) {
-            $validRainServerFrames = false;
-            break;
-        }
-        $rainServerTimelineTimes[] = $rainServerTime;
-        if (($rainServerFrame['precipitationAvailable'] ?? false) === true) {
-            $rainServerAvailableTimes[$rainServerTime] = true;
-        }
-        $previousRainServerEpoch = $rainServerEpoch;
-    }
-    $rainServerTimelineValid = $validRainServerFrames &&
-        count($rainServerTimelineTimes) === count($rainServerFrames);
-}
-if ($rainServerTimelineValid) {
-    // The home server's explicit per-frame flag is authoritative. A stale
-    // cPanel archive must not turn a cloud-only frame back into a rain match.
-    foreach ($locations as $locationId) {
-        $currentRegionBounds = WeatherMapRegionSettings::get($pdo, (int)$locationId, $config);
-        if ($rainServerClipBounds[0] > (float)$currentRegionBounds[0] ||
-            $rainServerClipBounds[1] > (float)$currentRegionBounds[1] ||
-            $rainServerClipBounds[2] < (float)$currentRegionBounds[2] ||
-            $rainServerClipBounds[3] < (float)$currentRegionBounds[3]) {
-            $rainServerTimelineValid = false;
-            break;
-        }
-    }
-}
-if ($rainServerTimelineValid) {
-    $exactRainTimes = [];
-    foreach ($rainServerTimelineTimes as $rainServerTime) {
-        if (isset($rainServerAvailableTimes[$rainServerTime]) &&
-            H60BNativeGridArchive::pathForObservation($rainServerTime, $prefetchCacheRoot) !== null) {
-            $exactRainTimes[] = $rainServerTime;
-        }
-    }
-    $selectedRainTimeline = ObservedFrameTimeline::select($rainServerTimelineTimes, $exactRainTimes);
-    $rainServerTimelineTimes = array_values(array_map(
-        static fn(array $frame): string => (string)$frame['time'],
-        $selectedRainTimeline
-    ));
-    $selectedRainServerTimes = array_fill_keys($rainServerTimelineTimes, true);
-    $exactRainTimes = array_values(array_filter(
-        $exactRainTimes,
-        static fn(string $time): bool => isset($selectedRainServerTimes[$time])
-    ));
-    $rainServerTimelineValid = $rainServerTimelineTimes !== [];
-    if ($rainServerTimelineValid) {
-        RainServerLogger::log('timeline-consumed', [
-            'times' => $rainServerTimelineTimes,
-            'pairedTimes' => $exactRainTimes,
-            'clipBounds' => $rainServerClipBounds,
-        ]);
-    }
-}
-if (!$rainServerTimelineValid) {
-    RainServerLogger::log('timeline-unavailable', ['lastGoodAnimationRetained' => true]);
-    if (is_file($rainServerTimelinePath)) {
-        error_log('GaugeIQ rain-server timeline ignored: manifest is invalid or does not cover current map regions; retaining the last published animation.');
-    }
-}
-
-// Resolve the cloud-only frame schedule for lightning. Lightning remains on its
-// existing independent schedule and is not moved by the rain-server timeline.
-$workerSchedule = (static function (): array {
-    $previousGet = $_GET ?? [];
-    $_GET = ['location_id' => 1];
-    ob_start();
-    try {
-        require __DIR__ . '/../public/api/weather-map-frames.php';
-        $response = (string)ob_get_contents();
-    } finally {
-        ob_end_clean();
-        $_GET = $previousGet;
-    }
-    $schedule = json_decode($response, true);
-    $frames = is_array($schedule['frames'] ?? null) ? $schedule['frames'] : [];
-    $times = [];
-    foreach ($frames as $frame) {
-        $time = is_array($frame) ? (string)($frame['time'] ?? '') : '';
-        if (preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}Z$/D', $time) === 1) $times[] = $time;
-    }
-    $times = array_values(array_unique($times));
-    if (count($times) !== 4) return ['times' => [], 'cadence' => ''];
-    $epochs = array_map(static fn(string $time): int => (new DateTimeImmutable($time))->getTimestamp(), $times);
-    $intervalSeconds = abs($epochs[0] - $epochs[1]);
-    if (!in_array($intervalSeconds, [1800, 3600], true)) return ['times' => [], 'cadence' => ''];
-    for ($i = 1; $i < 4; $i++) {
-        if (abs($epochs[$i - 1] - $epochs[$i]) !== $intervalSeconds) {
-            return ['times' => [], 'cadence' => ''];
-        }
-    }
-    return [
-        'times' => $times,
-        'cadence' => $intervalSeconds === 1800 ? 'approximately-30-minute' : 'approximately-hourly',
-    ];
-})();
-$workerScheduleTimes = $workerSchedule['times'];
-$workerScheduleCadence = $workerSchedule['cadence'];
 require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';
-// The H60B source is acquired only by the home rain server. The cPanel
-// prefetcher never falls back to the GitHub relay or performs its own FTP fetch.
-$h60bCandidateTimes = $rainServerTimelineTimes;
-if (count($workerScheduleTimes) === 4) {
-    // Lightning retains its existing independent cloud-only frame schedule.
-    putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES=' . implode(',', $workerScheduleTimes));
-    ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh', 'MTG-LI lightning');
-    putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES');
-} elseif (!$rainServerTimelineValid) {
-    error_log('GaugeIQ lightning refresh skipped: four consistent cloud frame timestamps were not available.');
-}
+require_once __DIR__ . '/../app/EumetsatCloudTileRenderer.php';
 
-if (!$rainServerTimelineValid) {
-    error_log('GaugeIQ EUMETSAT prefetch skipped: no valid home rain-server timeline is available; the last published cloud/rain animation is retained.');
-    return;
-}
+// Start cloud and lightning acquisition concurrently. Each worker selects,
+// validates and publishes its own feed; one worker's failure cannot prevent
+// the other from starting or completing.
+putenv('GAUGEIQ_WEATHER_MAP_CACHE=' . $cacheBase);
+ObservedFeedWorkerRunner::runMany(dirname(__DIR__), [
+    ['script' => __DIR__ . '/refresh-lightning-native-local.sh', 'label' => 'MTG-LI lightning'],
+    ['script' => __DIR__ . '/refresh-cloud-native-local.sh', 'label' => 'MTG-FCI cloud'],
+]);
+putenv('GAUGEIQ_WEATHER_MAP_CACHE');
+
+// Cloud-frame publication is independent of the optional rainfall overlay.
 
 $statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
 $statusDir = dirname($statusPath);
@@ -505,9 +352,6 @@ foreach ($locations as $locationId) {
     // the public API. Buffer its JSON response instead of making an HTTP loopback.
     $oldGet = $_GET;
     $_GET = ['location_id' => $locationId];
-    if ($rainServerTimelineValid) {
-        $_GET['selected_times'] = implode(',', $rainServerTimelineTimes);
-    }
     ob_start();
     try {
         require __DIR__ . '/../public/api/weather-map-frames.php';
@@ -526,24 +370,60 @@ foreach ($locations as $locationId) {
         $reason = is_array($schedule) ? trim((string)($schedule['error'] ?? '')) : '';
         throw new RuntimeException('The EUMETSAT API did not return the expected complete observed frame set for Location ' . $locationId . '.' . ($reason !== '' ? ' ' . $reason : ''));
     }
-    // Precipitation is available only for an H60B archive at the identical
-    // cloud-frame UTC timestamp. Never search nearby quarter-hour observations,
-    // apply a tolerance, or attach a different observation to a cloud frame.
-    $nativeGridPathsByTime = [];
-    $nativeGridFingerprintsByTime = [];
-    $nativeGridObservationTimesByFrame = [];
-    $cloudFrameTimes = array_values(array_map(
-        static fn(array $frame): string => (string)($frame['time'] ?? ''),
-        $schedule['frames']
-    ));
-    foreach ($cloudFrameTimes as $cloudTime) {
-        $exactPath = H60BNativeGridArchive::pathForObservation($cloudTime, $prefetchCacheRoot);
-        $fingerprint = is_string($exactPath) ? hash_file('sha256', $exactPath) : false;
-        $validFingerprint = is_string($fingerprint) &&
-            preg_match('/^[a-f0-9]{64}$/', $fingerprint) === 1;
-        $nativeGridPathsByTime[$cloudTime] = $validFingerprint ? $exactPath : null;
-        $nativeGridFingerprintsByTime[$cloudTime] = $validFingerprint ? $fingerprint : '';
-        $nativeGridObservationTimesByFrame[$cloudTime] = $validFingerprint ? $cloudTime : null;
+    // Rainfall is an independent WMS image feed. Match metadata is supplied by
+    // the frames API using the closest unused observation within one hour.
+    $rainCandidateTimeByFrame = [];
+    $rainObservationTimeByFrame = [];
+    $rainAgeMinutesByFrame = [];
+    $rainFallbackTimeByFrame = [];
+    $rainFallbackAgeMinutesByFrame = [];
+    foreach ($schedule['frames'] as $scheduledFrame) {
+        $cloudTime = (string)($scheduledFrame['time'] ?? '');
+        $rainTime = (string)($scheduledFrame['precipitationObservationTime'] ?? '');
+        $rainDate = $rainTime !== ''
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $rainTime, new DateTimeZone('UTC'))
+            : false;
+        $cloudDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudTime, new DateTimeZone('UTC'));
+        $candidateValid = (bool)($scheduledFrame['precipitationAvailable'] ?? false) &&
+            $rainDate instanceof DateTimeImmutable && $cloudDate instanceof DateTimeImmutable &&
+            $rainDate->format('Y-m-d\\TH:i:s\\Z') === $rainTime &&
+            abs($rainDate->getTimestamp() - $cloudDate->getTimestamp()) <= 3600;
+        $candidateTime = $candidateValid ? $rainTime : null;
+        $candidateAge = $candidateValid ? (int)floor(abs($rainDate->getTimestamp() - $cloudDate->getTimestamp()) / 60) : null;
+
+        // Keep the previous prepared rainfall observation if it is still within
+        // the one-hour matching window. A failed refresh must not blank a good
+        // rainfall overlay while cloud frames continue to publish.
+        $previousMarkerPath = $prefetchCacheRoot . '/prepared/' . hash('sha256', $cloudTime . '|' . $regionHash) . '.json';
+        $previousMarkerJson = is_file($previousMarkerPath) ? file_get_contents($previousMarkerPath) : false;
+        $previousMarker = is_string($previousMarkerJson) ? json_decode($previousMarkerJson, true) : null;
+        $previousRainTime = is_array($previousMarker) &&
+            ($previousMarker['rainfallSource'] ?? '') === 'EUMETSAT WMS satellite imagery' &&
+            ($previousMarker['precipitationSource'] ?? null) === 'EUMETSAT WMS satellite imagery' &&
+            (bool)($previousMarker['precipitationAvailable'] ?? false)
+            ? (string)($previousMarker['precipitationObservationTime'] ?? '')
+            : '';
+        $previousRainDate = $previousRainTime !== ''
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $previousRainTime, new DateTimeZone('UTC'))
+            : false;
+        $fallbackValid = $previousRainDate instanceof DateTimeImmutable &&
+            $cloudDate instanceof DateTimeImmutable &&
+            $previousRainDate->format('Y-m-d\\TH:i:s\\Z') === $previousRainTime &&
+            abs($previousRainDate->getTimestamp() - $cloudDate->getTimestamp()) <= 3600;
+        $fallbackTime = $fallbackValid ? $previousRainTime : null;
+        $fallbackAge = $fallbackValid ? (int)floor(abs($previousRainDate->getTimestamp() - $cloudDate->getTimestamp()) / 60) : null;
+        // If the previous marker points at the same candidate, it cannot be
+        // treated as an independent fallback when that candidate itself fails.
+        if ($candidateTime !== null && $fallbackTime === $candidateTime) {
+            $fallbackTime = null;
+            $fallbackAge = null;
+        }
+
+        $rainCandidateTimeByFrame[$cloudTime] = $candidateTime;
+        $rainFallbackTimeByFrame[$cloudTime] = $fallbackTime;
+        $rainFallbackAgeMinutesByFrame[$cloudTime] = $fallbackAge;
+        $rainObservationTimeByFrame[$cloudTime] = $candidateTime ?? $fallbackTime;
+        $rainAgeMinutesByFrame[$cloudTime] = $candidateAge ?? $fallbackAge;
     }
     $diagnostics = is_array($schedule['diagnostics'] ?? null) ? $schedule['diagnostics'] : [];
     $latestByLayer = is_array($diagnostics['latestByLayer'] ?? null) ? $diagnostics['latestByLayer'] : [];
@@ -554,8 +434,6 @@ foreach ($locations as $locationId) {
         'latestCommon' => $diagnostics['latestCommon'] ?? null,
         'latestCommonAgeMinutes' => $diagnostics['latestCommonAgeMinutes'] ?? null,
         'selectedFrames' => array_values(array_map(static fn(array $f): string => (string)($f['time'] ?? ''), $schedule['frames'])),
-        'h60bCandidateTimes' => array_values($h60bCandidateTimes),
-        'rainMatches' => $nativeGridObservationTimesByFrame,
     ];
     // Measure when each catalogue observation is first detected by GaugeIQ.
     // This is an upper-bound publication-delay sample (the true publication
@@ -627,9 +505,9 @@ foreach ($locations as $locationId) {
         'diagnostics' => $prefetchDiagnostics,
     ]);
     printf(
-        "EUMETSAT catalogue Location %s: cloud latest %s; precipitation latest %s; latest common %s (%s min old).\n",
+        "EUMETSAT catalogue Location %s: MTG-FCI cloud latest %s; precipitation latest %s; latest common %s (%s min old).\n",
         $locationId,
-        (string)($latestByLayer['msg_fes:clm'] ?? 'unknown'),
+        (string)($latestByLayer['mtg_fci:clm'] ?? 'unknown'),
         (string)($latestByLayer['msg_fes:h60b'] ?? 'unknown'),
         (string)($diagnostics['latestCommon'] ?? 'unknown'),
         (string)($diagnostics['latestCommonAgeMinutes'] ?? 'unknown')
@@ -673,6 +551,106 @@ foreach ($locations as $locationId) {
         'interpolatedFrames' => 0,
         'maximumTilesForSelectedObservedFrames' => $tilesPerFramePerLayer * 2 * count($schedule['frames']),
     ];
+
+    // Decode the native MTG-FCI CLM NetCDF product once per frame and region.
+    // The generated mask PNGs are temporary sources for the existing cloud/RGB
+    // recolouring pipeline; no WMS cloud-mask request is made.
+    $cloudNativeRoot = dirname(__DIR__) . '/tools/mtg-cloud/native/linux-x86_64';
+    $cloudDecoder = $cloudNativeRoot . '/bin/decode_fci_cloud';
+    if (!is_file($cloudDecoder)) throw new RuntimeException('Packaged native MTG-FCI cloud decoder is missing.');
+    if (!is_executable($cloudDecoder) && !@chmod($cloudDecoder, 0755)) {
+        throw new RuntimeException('Native MTG-FCI cloud decoder is not executable.');
+    }
+    if (!is_file($cloudNativeRoot . '/proj-data/proj.db')) {
+        throw new RuntimeException('Native MTG-FCI cloud PROJ database is missing.');
+    }
+    $previousLdLibraryPath = (string)(getenv('LD_LIBRARY_PATH') ?: '');
+    $cloudLdLibraryPath = $cloudNativeRoot . '/lib' . ($previousLdLibraryPath !== '' ? ':' . $previousLdLibraryPath : '');
+    putenv('LD_LIBRARY_PATH=' . $cloudLdLibraryPath);
+    putenv('PROJ_LIB=' . $cloudNativeRoot . '/proj-data');
+    putenv('PROJ_DATA=' . $cloudNativeRoot . '/proj-data');
+
+    $nativeCloudTempRoot = rtrim(sys_get_temp_dir(), '/') . '/gaugeiq-fci-cloud-' . bin2hex(random_bytes(6));
+    if (!mkdir($nativeCloudTempRoot, 0700, true) && !is_dir($nativeCloudTempRoot)) {
+        throw new RuntimeException('Could not create temporary MTG-FCI cloud decode directory.');
+    }
+    $nativeCloudCleanupRoot = $nativeCloudTempRoot;
+    register_shutdown_function(static function () use ($nativeCloudCleanupRoot): void {
+        if (!is_dir($nativeCloudCleanupRoot)) return;
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($nativeCloudCleanupRoot, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($iterator as $entry) {
+            if ($entry->isDir()) @rmdir($entry->getPathname());
+            else @unlink($entry->getPathname());
+        }
+        @rmdir($nativeCloudCleanupRoot);
+    });
+
+    $nativeCloudMaskPathsByFrame = [];
+    foreach ($schedule['frames'] as $nativeFrame) {
+        $nativeTime = (string)($nativeFrame['time'] ?? '');
+        $nativeProductPath = (string)($nativeFrame['cloudProductPath'] ?? '');
+        if ($nativeTime === '' || $nativeProductPath === '' || !is_file($nativeProductPath) || filesize($nativeProductPath) < 1) {
+            throw new RuntimeException('Selected MTG-FCI frame is missing its validated NetCDF product.');
+        }
+        $frameTempRoot = $nativeCloudTempRoot . '/' . preg_replace('/[^0-9]/', '', $nativeTime);
+        $tileListPath = $frameTempRoot . '/tiles.txt';
+        $nativeOutputRoot = $frameTempRoot . '/mask';
+        if (!mkdir($frameTempRoot, 0700, true) && !is_dir($frameTempRoot)) {
+            throw new RuntimeException('Could not create per-frame native cloud staging directory.');
+        }
+        $tileList = fopen($tileListPath, 'wb');
+        if ($tileList === false) throw new RuntimeException('Could not create native cloud tile list.');
+        foreach ($tileCoverage as $coverage) {
+            $zoom = (int)$coverage['zoom'];
+            for ($tileX = (int)$coverage['xMin']; $tileX <= (int)$coverage['xMax']; $tileX++) {
+                for ($tileY = (int)$coverage['yMin']; $tileY <= (int)$coverage['yMax']; $tileY++) {
+                    fwrite($tileList, $zoom . ' ' . $tileX . ' ' . $tileY . PHP_EOL);
+                }
+            }
+        }
+        fclose($tileList);
+
+        $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        $process = proc_open([$cloudDecoder, $nativeProductPath, $tileListPath, $nativeOutputRoot], $descriptors, $pipes, dirname(__DIR__));
+        if (!is_resource($process)) throw new RuntimeException('Could not start native MTG-FCI cloud decoder.');
+        fclose($pipes[0]);
+        $decoderOutput = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        $decoderError = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+        $decoderExitCode = proc_close($process);
+        if ($decoderExitCode !== 0) {
+            throw new RuntimeException('Native MTG-FCI cloud decoder failed for ' . $nativeTime . ': ' . trim((string)$decoderError));
+        }
+
+        $nativeCloudMaskPathsByFrame[$nativeTime] = [];
+        foreach ($tileCoverage as $coverage) {
+            $zoom = (int)$coverage['zoom'];
+            for ($tileX = (int)$coverage['xMin']; $tileX <= (int)$coverage['xMax']; $tileX++) {
+                for ($tileY = (int)$coverage['yMin']; $tileY <= (int)$coverage['yMax']; $tileY++) {
+                    $tileKey = $zoom . '/' . $tileX . '/' . $tileY;
+                    $maskPath = $nativeOutputRoot . '/' . $zoom . '/' . $tileX . '/' . $tileY . '.bin';
+                    $maskBytes = is_file($maskPath) ? file_get_contents($maskPath) : false;
+                    if (!is_string($maskBytes)) throw new RuntimeException('Native MTG-FCI cloud mask tile is missing: ' . $tileKey);
+                    $maskPng = EumetsatCloudTileRenderer::maskToPng($maskBytes);
+                    if (!is_string($maskPng)) throw new RuntimeException('Native MTG-FCI cloud mask PNG conversion failed: ' . $tileKey);
+                    $pngDirectory = $frameTempRoot . '/png/' . $zoom . '/' . $tileX;
+                    if (!is_dir($pngDirectory) && !mkdir($pngDirectory, 0700, true) && !is_dir($pngDirectory)) {
+                        throw new RuntimeException('Could not create native cloud PNG staging directory.');
+                    }
+                    $pngPath = $pngDirectory . '/' . $tileY . '.png';
+                    if (file_put_contents($pngPath, $maskPng, LOCK_EX) !== strlen($maskPng)) {
+                        throw new RuntimeException('Could not save native MTG-FCI cloud mask PNG.');
+                    }
+                    $nativeCloudMaskPathsByFrame[$nativeTime][$tileKey] = $pngPath;
+                }
+            }
+        }
+        printf("Native MTG-FCI cloud mask decoded for %s: %s", $nativeTime, trim((string)$decoderOutput) . PHP_EOL);
+    }
     $writePrefetchStatus([
         'status' => 'running', 'started_at' => $prefetchStartedAt,
         'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
@@ -712,8 +690,7 @@ foreach ($locations as $locationId) {
     $totalDownloadRequests = 0;
     foreach ($schedule['frames'] as $progressFrame) {
         $progressTime = (string)($progressFrame['time'] ?? '');
-        $totalDownloadRequests += $tilesPerFramePerLayer *
-            (is_string($nativeGridPathsByTime[$progressTime] ?? null) ? 2 : 1);
+        $totalDownloadRequests += $tilesPerFramePerLayer * (is_string($rainObservationTimeByFrame[$progressTime] ?? null) ? 2 : 1);
     }
     $locationProgress = [
         'location' => (string)$locationId, 'frame' => '', 'layer' => '', 'zoom' => null,
@@ -727,30 +704,45 @@ foreach ($locations as $locationId) {
     $verifiedEndpointFrames = [];
     $frameWork = [];
     $recolourWork = [];
+    $rainFailedByTime = [];
 
-    // PASS 1: download missing cloud-mask and Natural Colour RGB tiles sequentially.
-    // Rainfall comes from the timestamp-matched native NetCDF archive in PASS 2.
+    // PASS 1: download missing WMS rainfall and cloud-mask tiles sequentially.
+    // Natural Colour RGB remains an additional cloud-background request.
     foreach ($schedule['frames'] as $frame) {
         $time = (string)($frame['time'] ?? '');
         $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $time, new DateTimeZone('UTC'));
         if (!$date || $date->format('Y-m-d\TH:i:s\Z') !== $time) {
             throw new RuntimeException('Invalid observed frame timestamp.');
         }
+        $cloudObservationTime = (string)($frame['cloudObservationTime'] ?? $time);
+        $naturalColourObservationTime = (string)($frame['naturalColourObservationTime'] ?? '');
+        $cloudObservationDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudObservationTime, new DateTimeZone('UTC'));
+        $naturalColourObservationDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $naturalColourObservationTime, new DateTimeZone('UTC'));
+        if (!$cloudObservationDate instanceof DateTimeImmutable ||
+            !$naturalColourObservationDate instanceof DateTimeImmutable ||
+            $naturalColourObservationDate->format('Y-m-d\\TH:i:s\\Z') !== $naturalColourObservationTime ||
+            abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) > 600) {
+            throw new RuntimeException('Selected MTG-FCI cloud frame has invalid cloud/RGB observation metadata.');
+        }
         $frameWork[$time] = [
             'date' => $date,
             'content_changed' => false,
             'cloud_satellite_complete' => true,
+            'cloudSource' => 'MTG-FCI CLM NetCDF',
+            'cloudObservationTime' => $cloudObservationTime,
+            'cloudProductId' => (string)($frame['cloudProductId'] ?? ''),
+            'naturalColourObservationTime' => $naturalColourObservationTime,
+            'naturalColourAgeMinutes' => (int)floor(abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) / 60),
         ];
 
-        foreach (['precipitation' => null, 'cloud_cover' => 'msg_fes:clm'] as $variable => $layer) {
-            if ($variable === 'precipitation' && !is_string($nativeGridPathsByTime[$time] ?? null)) {
-                continue;
-            }
+        foreach (['precipitation' => 'msg_fes:h60b', 'cloud_cover' => null] as $variable => $layer) {
+            if ($variable === 'precipitation' && !is_string($rainObservationTimeByFrame[$time] ?? null)) continue;
             foreach ($tileCoverage as $coverage) {
                 $z = (int)$coverage['zoom'];
                 $count = 1 << $z;
                 for ($x = (int)$coverage['xMin']; $x <= (int)$coverage['xMax']; $x++) {
                     for ($y = (int)$coverage['yMin']; $y <= (int)$coverage['yMax']; $y++) {
+                        if ($variable === 'precipitation' && isset($rainFailedByTime[$time])) continue;
                         $locationProgress['frame'] = $time;
                         $locationProgress['layer'] = $variable;
                         $locationProgress['zoom'] = $z;
@@ -762,15 +754,26 @@ foreach ($locations as $locationId) {
                         if (!is_dir($regionCacheRoot) && !mkdir($regionCacheRoot, 0750, true) && !is_dir($regionCacheRoot)) {
                             throw new RuntimeException('Could not create region-specific EUMETSAT cache directory.');
                         }
-                        $directory = $regionCacheRoot . '/' . $date->format('YmdHi') . '/' . $variable . '/' . $z . '/' . $x;
+                        $frameCacheDirectory = $regionCacheRoot . '/' . $date->format('YmdHi');
+                        $rainObservationTime = (string)($rainObservationTimeByFrame[$time] ?? '');
+                        if ($variable === 'precipitation') {
+                            $rainDateForPath = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $rainObservationTime, new DateTimeZone('UTC'));
+                            if (!$rainDateForPath instanceof DateTimeImmutable) continue;
+                            $directory = $frameCacheDirectory . '/precipitation/' . $rainDateForPath->format('YmdHi') . '/' . $z . '/' . $x;
+                        } else {
+                            $directory = $frameCacheDirectory . '/cloud_cover/' . $z . '/' . $x;
+                        }
                         if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
                         $path = $directory . '/' . $y . '.png';
-                        $cloudColourMarker = $path . '.cloud-colour-v14';
-                        $precipitationColourMarker = $path . '.precip-netcdf-v1';
-                        $nativeFingerprint = isset($precipitationFailedByTime[$time]) ? '' : (string)($nativeGridFingerprintsByTime[$time] ?? '');
-                        $expectedTilePixels = $variable === 'cloud_cover' ? 1024 : 512;
+                        $cloudColourMarker = $path . '.cloud-colour-v15';
+                        $cloudColourMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':product:' .
+                            substr(hash('sha256', (string)($frame['cloudProductId'] ?? '')), 0, 12) .
+                            ':rgb:' . $naturalColourObservationTime;
+                        $precipitationColourMarker = $path . '.precip-colour-v2';
+                        $rainObservationTime = (string)($rainObservationTimeByFrame[$time] ?? '');
+                        $expectedTilePixels = 1024;
                         clearstatcache(true, $path);
                         $cachedImageSize = is_file($path) ? @getimagesize($path) : false;
                         $cachedTileReady = is_file($path) && filesize($path) > 8 &&
@@ -778,11 +781,13 @@ foreach ($locations as $locationId) {
                             is_array($cachedImageSize) &&
                             (int)$cachedImageSize[0] === $expectedTilePixels &&
                             (int)$cachedImageSize[1] === $expectedTilePixels &&
-                            ($variable !== 'cloud_cover' || is_file($cloudColourMarker)) &&
+                            ($variable !== 'cloud_cover' || (
+                                is_file($cloudColourMarker) &&
+                                trim((string)@file_get_contents($cloudColourMarker)) === $cloudColourMarkerValue
+                            )) &&
                             ($variable !== 'precipitation' || (
                                 is_file($precipitationColourMarker) &&
-                                trim((string)@file_get_contents($precipitationColourMarker)) ===
-                                    ($nativeFingerprint !== '' ? 'netcdf-v1:' . $nativeFingerprint : 'netcdf-unavailable-v1')
+                                trim((string)@file_get_contents($precipitationColourMarker)) === 'wms-v2:' . $rainObservationTime
                             ));
 
                         if (!$cachedTileReady) {
@@ -797,7 +802,23 @@ foreach ($locations as $locationId) {
                                 return is_array($size) && (int)$size[0] === $pixels && (int)$size[1] === $pixels;
                             };
 
-                            if ($variable === 'cloud_cover' && !$rawValid($rawPath, $expectedTilePixels)) {
+                            if (!$rawValid($rawPath, $expectedTilePixels)) {
+                                if ($variable === 'cloud_cover') {
+                                    $tileKey = $z . '/' . $x . '/' . $y;
+                                    $nativeMaskPath = $nativeCloudMaskPathsByFrame[$time][$tileKey] ?? null;
+                                    $rawPng = is_string($nativeMaskPath) && is_file($nativeMaskPath)
+                                        ? file_get_contents($nativeMaskPath)
+                                        : false;
+                                    if (!is_string($nativeMaskPath) || !is_file($nativeMaskPath) ||
+                                        !is_string($rawPng) || !$rawValid($nativeMaskPath, $expectedTilePixels)) {
+                                        throw new RuntimeException('Native MTG-FCI cloud mask PNG is missing or invalid for ' . $time . ' ' . $tileKey . '.');
+                                    }
+                                    $rawTmp = $rawPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+                                    if (file_put_contents($rawTmp, $rawPng, LOCK_EX) !== strlen($rawPng) || !rename($rawTmp, $rawPath)) {
+                                        @unlink($rawTmp);
+                                        throw new RuntimeException('Could not stage native MTG-FCI cloud mask PNG.');
+                                    }
+                                } else {
                                 $world = 20037508.342789244;
                                 $span = (2.0 * $world) / $count;
                                 $minX = -$world + $x * $span;
@@ -810,7 +831,7 @@ foreach ($locations as $locationId) {
                                     'transparent' => 'true', 'width' => (string)$expectedTilePixels, 'height' => (string)$expectedTilePixels,
                                     'crs' => 'EPSG:3857',
                                     'bbox' => implode(',', array_map(static fn(float $v): string => sprintf('%.3f', $v), [$minX, $minY, $maxX, $maxY])),
-                                    'time' => $time,
+                                    'time' => $variable === 'precipitation' ? $rainObservationTime : $time,
                                 ];
                                 $url = 'https://view.eumetsat.int/geoserver/ows?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
                                 $fetchResult = $fetchEumetsatPng($url);
@@ -820,23 +841,49 @@ foreach ($locations as $locationId) {
                                 $error = (string)($fetchResult['error'] ?? '');
                                 if (!is_string($rawPng)) {
                                     $signature = 'no-valid-png-after-' . (int)($fetchResult['attempts'] ?? 0) . '-attempts';
-                                    throw new RuntimeException(
-                                        'EUMETSAT prefetch rejected ' . $variable . ' tile ' . $z . '/' . $x . '/' . $y .
+                                    $message = 'EUMETSAT prefetch rejected ' . $variable . ' tile ' . $z . '/' . $x . '/' . $y .
                                         ' (HTTP ' . $status . ', content-type ' . ($type !== '' ? $type : 'unknown') .
                                         ', ' . $signature . ')' .
                                         ($error !== '' ? '; cURL: ' . $error : '') .
-                                        (!empty($fetchResult['sample']) ? '; response: ' . $fetchResult['sample'] : '')
-                                    );
+                                        (!empty($fetchResult['sample']) ? '; response: ' . $fetchResult['sample'] : '');
+                                    if ($variable === 'precipitation') {
+                                        $rainFailedByTime[$time] = true;
+                                        $rainObservationTimeByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                                            ? ($rainFallbackTimeByFrame[$time] ?? null)
+                                            : null;
+                                        $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                                            ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
+                                            : null;
+                                        error_log($message . ' Rainfall skipped for this frame; cloud publication continues.');
+                                        continue;
+                                    }
+                                    throw new RuntimeException($message);
                                 }
                                 $rawTmp = $rawPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
                                 if (file_put_contents($rawTmp, $rawPng, LOCK_EX) !== strlen($rawPng) || !rename($rawTmp, $rawPath)) {
                                     @unlink($rawTmp);
+                                    if ($variable === 'precipitation') {
+                                        $rainFailedByTime[$time] = true;
+                                        $rainObservationTimeByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                                            ? ($rainFallbackTimeByFrame[$time] ?? null)
+                                            : null;
+                                        $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                                            ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
+                                            : null;
+                                        error_log('Could not stage EUMETSAT rainfall tile; cloud publication continues for ' . $time . '.');
+                                        continue;
+                                    }
                                     throw new RuntimeException('Could not save raw EUMETSAT source tile.');
+                                }
                                 }
                             }
 
-                            if ($variable === 'cloud_cover' && !$rawValid($satelliteRawPath, $expectedTilePixels)) {
-                                $satellitePng = $fetchCloudSatellitePng($time, $z, $x, $y);
+                            $satelliteRawMarker = $satelliteRawPath . '.time';
+                            $satelliteRawReady = $rawValid($satelliteRawPath, $expectedTilePixels) &&
+                                is_file($satelliteRawMarker) &&
+                                trim((string)@file_get_contents($satelliteRawMarker)) === 'rgb-v1:' . $naturalColourObservationTime;
+                            if ($variable === 'cloud_cover' && !$satelliteRawReady) {
+                                $satellitePng = $fetchCloudSatellitePng($naturalColourObservationTime, $z, $x, $y);
                                 if ($satellitePng === null) {
                                     $frameWork[$time]['cloud_satellite_complete'] = false;
                                     throw new RuntimeException('Natural Colour Enhanced RGB unavailable for cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
@@ -846,14 +893,23 @@ foreach ($locations as $locationId) {
                                     @unlink($satelliteTmp);
                                     throw new RuntimeException('Could not save raw Natural Colour Enhanced RGB tile.');
                                 }
+                                $satelliteMarkerTmp = $satelliteRawMarker . '.' . bin2hex(random_bytes(5)) . '.tmp';
+                                $satelliteMarkerValue = 'rgb-v1:' . $naturalColourObservationTime;
+                                if (file_put_contents($satelliteMarkerTmp, $satelliteMarkerValue, LOCK_EX) !== strlen($satelliteMarkerValue) ||
+                                    !rename($satelliteMarkerTmp, $satelliteRawMarker)) {
+                                    @unlink($satelliteMarkerTmp);
+                                    throw new RuntimeException('Could not publish Natural Colour RGB source timestamp marker.');
+                                }
                             }
 
                             $recolourWork[] = [
                                 'time' => $time, 'variable' => $variable, 'path' => $path,
                                 'raw_path' => $rawPath, 'satellite_raw_path' => $satelliteRawPath,
-                                'native_grid_path' => $nativeGridPathsByTime[$time],
-                                'native_grid_fingerprint' => $nativeGridFingerprintsByTime[$time],
-                                'time_string' => $time, 'z' => $z, 'x' => $x, 'y' => $y,
+                                'satellite_raw_marker' => $satelliteRawMarker,
+                                'cloud_colour_marker' => $cloudColourMarker,
+                                'cloud_colour_marker_value' => $cloudColourMarkerValue,
+                                'rain_observation_time' => $rainObservationTime,
+                                'time_string' => $cloudObservationTime, 'z' => $z, 'x' => $x, 'y' => $y,
                             ];
                             $frameWork[$time]['content_changed'] = true;
                         }
@@ -879,54 +935,38 @@ foreach ($locations as $locationId) {
     $locationProgress['recoloured_tiles'] = 0;
     $publishTileProgress();
 
-    $nativeRenderedTilesByTime = [];
-    $precipitationFailedByTime = [];
     foreach ($recolourWork as $work) {
         $time = $work['time'];
         $variable = $work['variable'];
         $path = $work['path'];
         $z = (int)$work['z']; $x = (int)$work['x']; $y = (int)$work['y'];
+        if ($variable === 'precipitation' && isset($rainFailedByTime[$time])) {
+            @unlink($work['raw_path']);
+            continue;
+        }
         if ($variable === 'precipitation') {
-            if (isset($precipitationFailedByTime[$time])) continue;
-            $nativeTileKey = $z . '/' . $x . '/' . $y;
-            if (is_string($work['native_grid_path'] ?? null)) {
-                if (!isset($nativeRenderedTilesByTime[$time])) {
-                    $requestedNativeTiles = [];
-                    foreach ($tileCoverage as $coverage) {
-                        for ($tileX = (int)$coverage['xMin']; $tileX <= (int)$coverage['xMax']; $tileX++) {
-                            for ($tileY = (int)$coverage['yMin']; $tileY <= (int)$coverage['yMax']; $tileY++) {
-                                $requestedNativeTiles[] = [
-                                    'z' => (int)$coverage['zoom'],
-                                    'x' => $tileX,
-                                    'y' => $tileY,
-                                ];
-                            }
-                        }
-                    }
-                    try {
-                        $nativeRenderedTilesByTime[$time] = H60BNativeGrid::renderTiles(
-                            (string)$work['native_grid_path'],
-                            $requestedNativeTiles,
-                            2,
-                            512
-                    );
-                    } catch (Throwable $error) {
-                        $precipitationFailedByTime[$time] = true;
-                        printf("H60B precipitation unavailable for %s; cloud publication continues: %s\n", $time, $error->getMessage());
-                        continue;
-                    }
-                }
-                $recoloured = $nativeRenderedTilesByTime[$time][$nativeTileKey] ?? null;
-            } else {
-                // A missing exact-time H60B grid means rainfall is unavailable
-                // for this frame. Keep the cloud observation and never reuse
-                // an older precipitation tile as a substitute.
+            $rawPng = is_file($work['raw_path']) ? file_get_contents($work['raw_path']) : false;
+            if (!is_string($rawPng) || substr($rawPng, 0, 8) !== "\x89PNG\r\n\x1a\n") {
+                $rainFailedByTime[$time] = true;
+                $rainObservationTimeByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                    ? ($rainFallbackTimeByFrame[$time] ?? null)
+                    : null;
+                $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                    ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
+                    : null;
+                error_log('Staged raw rainfall WMS PNG is invalid for ' . $time . '; cloud publication continues.');
                 continue;
             }
-            if (!is_string($recoloured) || substr($recoloured, 0, 8) !== "\x89PNG\r\n\x1a\n") {
-                $precipitationFailedByTime[$time] = true;
-                unset($nativeRenderedTilesByTime[$time]);
-                printf("H60B precipitation renderer returned an invalid tile for %s; cloud publication continues.\n", $time);
+            $recoloured = EumetsatRainfallTileRenderer::recolourPng($rawPng);
+            if ($recoloured === null) {
+                $rainFailedByTime[$time] = true;
+                $rainObservationTimeByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                    ? ($rainFallbackTimeByFrame[$time] ?? null)
+                    : null;
+                $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                    ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
+                    : null;
+                error_log('EUMETSAT rainfall WMS recolouring failed for ' . $time . '; cloud publication continues.');
                 continue;
             }
         } else {
@@ -947,6 +987,17 @@ foreach ($locations as $locationId) {
         $tmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
         if (file_put_contents($tmp, $recoloured, LOCK_EX) !== strlen($recoloured) || !rename($tmp, $path)) {
             @unlink($tmp);
+            if ($variable === 'precipitation') {
+                $rainFailedByTime[$time] = true;
+                $rainObservationTimeByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                    ? ($rainFallbackTimeByFrame[$time] ?? null)
+                    : null;
+                $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                    ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
+                    : null;
+                error_log('Could not atomically store rainfall WMS tile for ' . $time . '; cloud publication continues.');
+                continue;
+            }
             throw new RuntimeException('Could not atomically store recoloured EUMETSAT observation tile.');
         }
         // The earlier cache-read pass may have cached a negative stat result for
@@ -954,15 +1005,21 @@ foreach ($locations as $locationId) {
         // the verification pass sees the newly published PNG, not that stale miss.
         clearstatcache(true, $path);
         if ($variable === 'precipitation') {
-            file_put_contents($path . '.precip-netcdf-v1', 'netcdf-v1:' . (string)$work['native_grid_fingerprint'], LOCK_EX);
-            @unlink($path . '.precip-colour-v2');
+            file_put_contents($path . '.precip-colour-v2', 'wms-v2:' . (string)$work['rain_observation_time'], LOCK_EX);
+            @unlink($path . '.precip-netcdf-v1');
         } else {
-            file_put_contents($path . '.cloud-colour-v14', 'v14', LOCK_EX);
+            $cloudMarkerPath = (string)$work['cloud_colour_marker'];
+            $cloudMarkerValue = (string)$work['cloud_colour_marker_value'];
+            $cloudMarkerTmp = $cloudMarkerPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
+            if (file_put_contents($cloudMarkerTmp, $cloudMarkerValue, LOCK_EX) !== strlen($cloudMarkerValue) ||
+                !rename($cloudMarkerTmp, $cloudMarkerPath)) {
+                @unlink($cloudMarkerTmp);
+                throw new RuntimeException('Could not atomically publish native FCI cloud tile provenance.');
+            }
         }
-        // Native NetCDF is the rainfall source for both map and radar; raw WMS
-        // precipitation images are never retained or consumed as rainfall data.
         @unlink($work['raw_path']);
         @unlink($work['satellite_raw_path']);
+        if (isset($work['satellite_raw_marker'])) @unlink($work['satellite_raw_marker']);
         $locationProgress['frame'] = $time;
         $locationProgress['layer'] = $variable;
         $locationProgress['tile'] = $z . '/' . $x . '/' . $y;
@@ -978,16 +1035,24 @@ foreach ($locations as $locationId) {
         $frameContentChanged = (bool)$frameWork[$time]['content_changed'];
         $cloudSatelliteComplete = (bool)$frameWork[$time]['cloud_satellite_complete'];
         foreach (['precipitation', 'cloud_cover'] as $verifyVariable) {
-            if ($verifyVariable === 'precipitation' && !is_string($nativeGridPathsByTime[$time] ?? null)) {
-                continue;
-            }
+            if ($verifyVariable === 'precipitation' && !is_string($rainObservationTimeByFrame[$time] ?? null)) continue;
             foreach ($tileCoverage as $coverage) {
                 $verifyZoom = (int)$coverage['zoom'];
                 for ($verifyX = (int)$coverage['xMin']; $verifyX <= (int)$coverage['xMax']; $verifyX++) {
                     for ($verifyY = (int)$coverage['yMin']; $verifyY <= (int)$coverage['yMax']; $verifyY++) {
-                        $verifyPath = $prefetchCacheRoot . '/' . $regionHash . '/' . $date->format('YmdHi') .
-                            '/' . $verifyVariable . '/' . $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.png';
-                        $expectedVerifyPixels = $verifyVariable === 'cloud_cover' ? 1024 : 512;
+                        $verifyFrameDirectory = $prefetchCacheRoot . '/' . $regionHash . '/' . $date->format('YmdHi');
+                        if ($verifyVariable === 'precipitation') {
+                            $verifyRainTime = (string)($rainObservationTimeByFrame[$time] ?? '');
+                            $verifyRainDate = $verifyRainTime !== ''
+                                ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $verifyRainTime, new DateTimeZone('UTC'))
+                                : false;
+                            if (!$verifyRainDate instanceof DateTimeImmutable) continue;
+                            $verifyPath = $verifyFrameDirectory . '/precipitation/' . $verifyRainDate->format('YmdHi') .
+                                '/' . $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.png';
+                        } else {
+                            $verifyPath = $verifyFrameDirectory . '/cloud_cover/' . $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.png';
+                        }
+                        $expectedVerifyPixels = 1024;
                         clearstatcache(true, $verifyPath);
                         $signature = is_file($verifyPath) && (int)(filesize($verifyPath) ?: 0) > 8
                             ? file_get_contents($verifyPath, false, null, 0, 8)
@@ -1019,19 +1084,32 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        $cloudStyleVersion = $cloudSatelliteComplete ? 14 : 0;
+        $cloudStyleVersion = $cloudSatelliteComplete ? 15 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
-        $nativeFingerprint = (string)($nativeGridFingerprintsByTime[$time] ?? '');
+        $rainObservationTime = $rainObservationTimeByFrame[$time] ?? null;
+        $rainAgeMinutes = $rainAgeMinutesByFrame[$time] ?? null;
+        $rainAvailable = is_string($rainObservationTime) && $rainObservationTime !== '';
+        $cloudSource = (string)$frameWork[$time]['cloudSource'];
+        $cloudObservationTime = (string)$frameWork[$time]['cloudObservationTime'];
+        $cloudProductId = (string)$frameWork[$time]['cloudProductId'];
+        $naturalColourObservationTime = (string)$frameWork[$time]['naturalColourObservationTime'];
+        $naturalColourAgeMinutes = (int)$frameWork[$time]['naturalColourAgeMinutes'];
         $previousMarkerMatches = is_array($previousMarker) &&
             ($previousMarker['time'] ?? '') === $time &&
             ($previousMarker['bounds'] ?? null) === $bounds &&
             (int)($previousMarker['minZoom'] ?? 0) === 2 &&
             (int)($previousMarker['maxZoom'] ?? 0) === 2 &&
             (int)($previousMarker['cloudStyleVersion'] ?? 0) === $cloudStyleVersion &&
-            ($previousMarker['rainfallSource'] ?? '') === 'H60B native NetCDF' &&
+            ($previousMarker['cloudSource'] ?? '') === $cloudSource &&
+            ($previousMarker['cloudObservationTime'] ?? '') === $cloudObservationTime &&
+            ($previousMarker['cloudProductId'] ?? '') === $cloudProductId &&
+            ($previousMarker['naturalColourObservationTime'] ?? '') === $naturalColourObservationTime &&
+            (int)($previousMarker['naturalColourAgeMinutes'] ?? -1) === $naturalColourAgeMinutes &&
+            ($previousMarker['rainfallSource'] ?? '') === 'EUMETSAT WMS satellite imagery' &&
             (float)($previousMarker['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2 &&
-            (bool)($previousMarker['precipitationAvailable'] ?? false) === ($nativeFingerprint !== '') &&
-            ($previousMarker['nativeGridSha256'] ?? '') === $nativeFingerprint &&
+            (bool)($previousMarker['precipitationAvailable'] ?? false) === $rainAvailable &&
+            ($previousMarker['precipitationObservationTime'] ?? null) === $rainObservationTime &&
+            (int)($previousMarker['precipitationAgeMinutes'] ?? -1) === ($rainAgeMinutes ?? -1) &&
             !empty($previousMarker['preparedAt']);
         $preparedAt = !$frameContentChanged && $previousMarkerMatches
             ? (string)$previousMarker['preparedAt']
@@ -1039,19 +1117,47 @@ foreach ($locations as $locationId) {
         $markerData = [
             'time' => $time, 'bounds' => $bounds, 'preparedAt' => $preparedAt,
             'minZoom' => 2, 'maxZoom' => 2, 'cloudStyleVersion' => $cloudStyleVersion,
-            'rainfallSource' => 'H60B native NetCDF',
+            'cloudSource' => $cloudSource,
+            'cloudObservationTime' => $cloudObservationTime,
+            'cloudProductId' => $cloudProductId,
+            'naturalColourObservationTime' => $naturalColourObservationTime,
+            'naturalColourAgeMinutes' => $naturalColourAgeMinutes,
+            'rainfallSource' => 'EUMETSAT WMS satellite imagery',
             'rainfallThresholdMmPerHour' => 0.2,
-            'precipitationAvailable' => $nativeFingerprint !== '',
-            'precipitationSource' => $nativeFingerprint !== '' ? 'H60B native NetCDF' : null,
-            'precipitationObservationTime' => $nativeFingerprint !== '' ? ($nativeGridObservationTimesByFrame[$time] ?? null) : null,
-            'precipitationAgeMinutes' => $nativeFingerprint !== '' ? (int)floor(abs((new DateTimeImmutable($time))->getTimestamp() - (new DateTimeImmutable((string)$nativeGridObservationTimesByFrame[$time]))->getTimestamp()) / 60) : null,
-            'nativeGridSha256' => $nativeFingerprint,
+            'precipitationAvailable' => $rainAvailable,
+            'precipitationSource' => $rainAvailable ? 'EUMETSAT WMS satellite imagery' : null,
+            'precipitationObservationTime' => $rainObservationTime,
+            'precipitationAgeMinutes' => $rainAgeMinutes,
         ];
         $tmp = $marker . '.' . bin2hex(random_bytes(5)) . '.tmp';
         $encoded = json_encode($markerData, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         if (file_put_contents($tmp, $encoded, LOCK_EX) !== strlen($encoded) || !rename($tmp, $marker)) {
             @unlink($tmp);
             throw new RuntimeException('Could not publish EUMETSAT prepared-frame marker.');
+        }
+
+        // Retain only the rainfall observation referenced by the newly
+        // published frame marker. This removes partial failed attempts and
+        // stale alternatives without touching the previous good set early.
+        $rainFrameRoot = $regionCacheRoot . '/' . $date->format('YmdHi') . '/precipitation';
+        $activeRainDate = is_string($rainObservationTime) && $rainObservationTime !== ''
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $rainObservationTime, new DateTimeZone('UTC'))
+            : false;
+        $activeRainDirectory = $activeRainDate instanceof DateTimeImmutable ? $activeRainDate->format('YmdHi') : '';
+        if (is_dir($rainFrameRoot)) {
+            foreach (new DirectoryIterator($rainFrameRoot) as $rainDirectoryEntry) {
+                if ($rainDirectoryEntry->isDot() || !$rainDirectoryEntry->isDir() ||
+                    $rainDirectoryEntry->getFilename() === $activeRainDirectory) continue;
+                $staleRainIterator = new RecursiveIteratorIterator(
+                    new RecursiveDirectoryIterator($rainDirectoryEntry->getPathname(), FilesystemIterator::SKIP_DOTS),
+                    RecursiveIteratorIterator::CHILD_FIRST
+                );
+                foreach ($staleRainIterator as $staleRainEntry) {
+                    if ($staleRainEntry->isDir()) @rmdir($staleRainEntry->getPathname());
+                    else @unlink($staleRainEntry->getPathname());
+                }
+                @rmdir($rainDirectoryEntry->getPathname());
+            }
         }
         printf("EUMETSAT frame prepared: Location %s, %s\n", $locationId, $time);
         $locationProgress['stage'] = 'frame ready';
@@ -1072,25 +1178,33 @@ foreach ($locations as $locationId) {
             ($verifiedData['bounds'] ?? null) !== $bounds ||
             (int)($verifiedData['minZoom'] ?? 0) !== 2 ||
             (int)($verifiedData['maxZoom'] ?? 0) !== 2 ||
-            ($verifiedData['rainfallSource'] ?? '') !== 'H60B native NetCDF' ||
+            ($verifiedData['cloudSource'] ?? '') !== 'MTG-FCI CLM NetCDF' ||
+            trim((string)($verifiedData['cloudObservationTime'] ?? '')) === '' ||
+            trim((string)($verifiedData['cloudProductId'] ?? '')) === '' ||
+            trim((string)($verifiedData['naturalColourObservationTime'] ?? '')) === '' ||
+            ($verifiedData['rainfallSource'] ?? '') !== 'EUMETSAT WMS satellite imagery' ||
             (float)($verifiedData['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
-            (bool)($verifiedData['precipitationAvailable'] ?? false) !== ((string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '') !== '') ||
-            ($verifiedData['nativeGridSha256'] ?? '') !== (string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '') ||
-            ($verifiedData['precipitationObservationTime'] ?? null) !== ($nativeGridObservationTimesByFrame[$verifiedTime] ?? null) ||
-            ($verifiedData['precipitationAvailable'] ?? false) !== ((string)($nativeGridFingerprintsByTime[$verifiedTime] ?? '') !== '')) {
+            (bool)($verifiedData['precipitationAvailable'] ?? false) !== is_string($rainObservationTimeByFrame[$verifiedTime] ?? null) ||
+            ($verifiedData['precipitationObservationTime'] ?? null) !== ($rainObservationTimeByFrame[$verifiedTime] ?? null) ||
+            (int)($verifiedData['precipitationAgeMinutes'] ?? -1) !== ($rainAgeMinutesByFrame[$verifiedTime] ?? -1)) {
             throw new RuntimeException('Location ' . $locationId . ' is missing a valid prepared marker for observed frame ' . $verifiedTime . '.');
         }
         $verifiedPreparedFrames[] = $verifiedTime;
         $verifiedEndpointFrames[] = [
             'time' => $verifiedTime,
             'preparedAt' => (string)($verifiedData['preparedAt'] ?? ''),
+            'cloudSource' => (string)$verifiedData['cloudSource'],
+            'cloudStyleVersion' => (int)$verifiedData['cloudStyleVersion'],
+            'cloudObservationTime' => (string)$verifiedData['cloudObservationTime'],
+            'cloudProductId' => (string)$verifiedData['cloudProductId'],
+            'naturalColourObservationTime' => (string)$verifiedData['naturalColourObservationTime'],
+            'naturalColourAgeMinutes' => (int)$verifiedData['naturalColourAgeMinutes'],
             'rainfallSource' => (string)$verifiedData['rainfallSource'],
             'rainfallThresholdMmPerHour' => 0.2,
             'precipitationAvailable' => (bool)$verifiedData['precipitationAvailable'],
             'precipitationSource' => $verifiedData['precipitationSource'] ?? null,
             'precipitationObservationTime' => $verifiedData['precipitationObservationTime'] ?? null,
             'precipitationAgeMinutes' => $verifiedData['precipitationAgeMinutes'] ?? null,
-            'nativeGridSha256' => (string)$verifiedData['nativeGridSha256'],
         ];
     }
     $prefetchDiagnostics[$locationId]['preparedFrameCount'] = count($verifiedPreparedFrames);
@@ -1109,7 +1223,8 @@ foreach ($locations as $locationId) {
         'maxZoom' => 2,
         'cadence' => $scheduleCadence,
         'expectedFrameCount' => $expectedFrameCount,
-        'rainfallSource' => 'H60B native NetCDF',
+        'cloudSource' => 'MTG-FCI CLM NetCDF',
+        'rainfallSource' => 'EUMETSAT WMS satellite imagery',
         'rainfallThresholdMmPerHour' => 0.2,
         'frames' => $verifiedEndpointFrames,
         'publishedAt' => gmdate('c'),
@@ -1177,8 +1292,6 @@ if (is_dir($preparedDir)) {
         if (!isset($activePreparedMarkers[$markerEntry->getFilename()])) @unlink($markerEntry->getPathname());
     }
 }
-
-H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 4, $exactRainTimes);
 
 $locationProgress['downloaded_tiles'] = $downloadedTileRequests;
 $locationProgress['downloaded_bytes'] = $downloadedBytes;
