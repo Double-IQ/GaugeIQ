@@ -350,8 +350,14 @@ try {
                 $rainAvailable = [];
                 foreach (preg_split('/\\s*,\\s*/', trim((string)$rainTimeNode->textContent), -1, PREG_SPLIT_NO_EMPTY) as $entry) {
                     if (preg_match('/^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z)\\/(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z)\\/PT(10|15)M$/', $entry, $parts)) {
-                        $lastRainTime = new DateTimeImmutable($parts[2], new DateTimeZone('UTC'));
-                        $rainAvailable[] = $lastRainTime->getTimestamp();
+                        $rangeStart = (new DateTimeImmutable($parts[1], new DateTimeZone('UTC')))->getTimestamp();
+                        $rangeEnd = (new DateTimeImmutable($parts[2], new DateTimeZone('UTC')))->getTimestamp();
+                        $stepSeconds = (int)$parts[3] * 60;
+                        $completedEnd = min($rangeEnd, $nowTimestamp);
+                        if ($completedEnd >= $rangeStart) {
+                            $steps = intdiv($completedEnd - $rangeStart, $stepSeconds);
+                            $rainAvailable[] = $rangeStart + ($steps * $stepSeconds);
+                        }
                     } elseif (preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/', $entry)) {
                         $rainAvailable[] = (new DateTimeImmutable($entry, new DateTimeZone('UTC')))->getTimestamp();
                     }
