@@ -29,12 +29,15 @@ bash tools/h60b-home-server/build-native-decoder.sh
 ```
 
 The decoder is compiled locally from `tools/h60b-inspect/native/decode_h60b.c`
-against the Ubuntu NetCDF and PROJ libraries. Before decoding, it verifies
-the filename timestamp against NetCDF observation-time metadata (CF `time`
-coordinate and/or recognized `time_coverage_*` attributes); files without an
-exact metadata match are rejected. It also clips decoded points to the union
-of configured GaugeIQ map regions, so unrelated global rain pixels are not
-transferred to cPanel. No Python packages are required.
+against the Ubuntu NetCDF and PROJ libraries. The H60B product filename
+(`h60_YYYYMMDD_HHMM_fdk.nc.gz`) is the authoritative observation timestamp.
+When a NetCDF file also contains a recognized observation-time attribute or
+CF `time` coordinate, the decoder requires an exact match to that filename.
+It does not substitute `date_created`, which records file creation rather than
+the observation time. This accommodates valid H60B deliveries that do not
+expose a separate observation-time field. The decoder also clips points to the
+union of configured GaugeIQ map regions so unrelated global rain pixels are
+not transferred to cPanel. No Python packages are required.
 
 Run the scripts from a clone of the GaugeIQ repository. To reuse the existing
 `~/GaugeIQ-Rain-Server` project directory for downloaded and decoded data, set
