@@ -202,6 +202,10 @@ for epoch in "${best_epochs[@]}"; do
     '. + [{time: $time, precipitationAvailable: $rain}]' <<< "$frames_json")"
 done
 
+# The decoder's latest aliases are convenience outputs, not retained animation
+# frames. Remove them after every run; timestamped native archives are authoritative.
+rm -f "$NATIVE_DIR/latest.h60b.gz" "$NATIVE_DIR/latest.json"
+
 if [[ "$acquisition_failed" == true ]]; then
   echo "At least one selected exact H60B match failed retrieval, decoding or upload; no new timeline will be published."
   exit 1
@@ -222,10 +226,6 @@ curl --silent --show-error --fail --location --connect-timeout 20 --max-time 60 
 
 echo "Rain/cloud timeline published successfully."
 jq -r '"Published frames: " + (.frameCount|tostring) + " · exact rain matches: " + (.pairedFrameCount|tostring)' "$WORK/timeline-response.json"
-
-# The decoder's latest aliases are convenience outputs, not retained animation
-# frames. Keep only timestamped native archives in the rolling local cache.
-rm -f "$NATIVE_DIR/latest.h60b.gz" "$NATIVE_DIR/latest.json"
 
 # Prune only after cPanel confirms publication and the new timeline has
 # at least one exact rain match. A cloud-only publication must not erase the
