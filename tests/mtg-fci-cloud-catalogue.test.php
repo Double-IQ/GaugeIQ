@@ -60,6 +60,23 @@ try {
         is_file($stalePath)) {
         throw new RuntimeException('Published cloud catalogue is incomplete or did not prune stale products after publication.');
     }
+    // The native selector emits newest-first. The publisher must accept
+    // that order while still enforcing one consistent cadence direction.
+    $descendingLines = array_reverse($lines);
+    file_put_contents($input, implode(PHP_EOL, $descendingLines) . PHP_EOL);
+    $descending = runCloudCataloguePublisher($publisher, $input, 3600);
+    if ($descending['exit'] !== 0) {
+        throw new RuntimeException('Valid newest-first cloud catalogue was rejected: ' . $descending['stderr']);
+    }
+    $descendingManifest = json_decode((string)file_get_contents($manifestPath), true);
+    $expectedDescendingTimes = [];
+    foreach (array_reverse(range(3, 0)) as $offset) {
+        $expectedDescendingTimes[] = gmdate('Y-m-d\\TH:i:s\\Z', $baseEpoch - ($offset * 3600));
+    }
+    $actualDescendingTimes = array_column($descendingManifest['frames'] ?? [], 'time');
+    if ($actualDescendingTimes !== $expectedDescendingTimes) {
+        throw new RuntimeException('Newest-first cloud frame order was not preserved in the published manifest.');
+    }
     $publishedContents = file_get_contents($manifestPath);
 
     $invalidLines = $lines;

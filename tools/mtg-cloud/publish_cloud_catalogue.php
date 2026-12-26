@@ -32,6 +32,7 @@ if (!is_array($contents) || count($contents) !== 4) {
 
 $frames = [];
 $previousEpoch = null;
+$cadenceDirection = null;
 $referencedPaths = [];
 foreach ($contents as $line) {
     $parts = explode("\t", $line);
@@ -53,9 +54,15 @@ foreach ($contents as $line) {
         exit(3);
     }
     $epoch = $date->getTimestamp();
-    if ($previousEpoch !== null && $epoch - $previousEpoch !== $cadence) {
-        fwrite(STDERR, "Cloud product timestamps do not form the selected cadence.\n");
-        exit(3);
+    if ($previousEpoch !== null) {
+        $delta = $epoch - $previousEpoch;
+        $direction = $delta <=> 0;
+        if (abs($delta) !== $cadence ||
+            ($cadenceDirection !== null && $direction !== $cadenceDirection)) {
+            fwrite(STDERR, "Cloud product timestamps do not form the selected cadence.\n");
+            exit(3);
+        }
+        $cadenceDirection = $direction;
     }
     $previousEpoch = $epoch;
     $referencedPaths[$realPath] = true;
