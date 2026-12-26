@@ -55,7 +55,7 @@ jobs:
           patchelf --set-rpath '$ORIGIN/../lib' dist/bin/decode_fci_cloud
           test -s /usr/share/proj/proj.db
           cp /usr/share/proj/proj.db dist/proj-data/proj.db
-          LD_LIBRARY_PATH="$PWD/dist/lib" ldd dist/bin/decode_fci_cloud | tee /tmp/fci-cloud-bundled-ldd.txt
+          ldd dist/bin/decode_fci_cloud | tee /tmp/fci-cloud-bundled-ldd.txt
           ! grep -q 'not found' /tmp/fci-cloud-bundled-ldd.txt
           cat > dist/README-runtime.txt <<'EOF'
           GaugeIQ native MTG-FCI CLM cloud tile decoder
@@ -80,7 +80,7 @@ jobs:
             $(pkg-config --cflags --libs netcdf)
           /tmp/create-fci-cloud-grid /tmp/fci-cloud-full-disk.nc
           printf '2 2 2\n' > /tmp/fci-cloud-tiles.txt
-          LD_LIBRARY_PATH="$PWD/dist/lib" PROJ_LIB="$PWD/dist/proj-data" \
+          PROJ_LIB="$PWD/dist/proj-data" \
             dist/bin/decode_fci_cloud /tmp/fci-cloud-full-disk.nc \
             /tmp/fci-cloud-tiles.txt /tmp/fci-cloud-rendered
           python3 -c 'from collections import Counter; p="/tmp/fci-cloud-rendered/2/2/2.bin"; b=open(p,"rb").read(); c=Counter(b); assert len(b)==1024*1024 and c[1]>0 and c[2]>0 and c[0]>0, c; print("Bundled cPanel decoder classes:", dict(c))'
