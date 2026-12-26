@@ -58,7 +58,7 @@ if (str_contains($prefetch, "\$_GET['selected_times'] =") ||
 
 if (!str_contains($frames, '$cloudDelta = $cloudEpoch - $previousCloudEpoch;') ||
     !str_contains($frames, 'abs($cloudDelta) !== $cloudCadence') ||
-    !str_contains($frames, '$cloudCadenceDirection !== $cloudDirection') ||
+    !str_contains($frames, '$cloudDirection !== $cloudCadenceDirection') ||
     !str_contains($frames, 'newest-first frames')) {
     throw new RuntimeException('Native cloud catalogue validation must accept consistent newest-first cadence while rejecting gaps and mixed ordering.');
 }
