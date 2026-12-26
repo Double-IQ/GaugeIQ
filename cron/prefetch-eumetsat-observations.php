@@ -754,13 +754,28 @@ foreach ($locations as $locationId) {
         if (!$date || $date->format('Y-m-d\TH:i:s\Z') !== $time) {
             throw new RuntimeException('Invalid observed frame timestamp.');
         }
+        $cloudObservationTime = (string)($frame['cloudObservationTime'] ?? $time);
+        $naturalColourObservationTime = (string)($frame['naturalColourObservationTime'] ?? '');
+        $cloudObservationDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudObservationTime, new DateTimeZone('UTC'));
+        $naturalColourObservationDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $naturalColourObservationTime, new DateTimeZone('UTC'));
+        if (!$cloudObservationDate instanceof DateTimeImmutable ||
+            !$naturalColourObservationDate instanceof DateTimeImmutable ||
+            $naturalColourObservationDate->format('Y-m-d\\TH:i:s\\Z') !== $naturalColourObservationTime ||
+            abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) > 600) {
+            throw new RuntimeException('Selected MTG-FCI cloud frame has invalid cloud/RGB observation metadata.');
+        }
         $frameWork[$time] = [
             'date' => $date,
             'content_changed' => false,
             'cloud_satellite_complete' => true,
+            'cloudSource' => 'MTG-FCI CLM NetCDF',
+            'cloudObservationTime' => $cloudObservationTime,
+            'cloudProductId' => (string)($frame['cloudProductId'] ?? ''),
+            'naturalColourObservationTime' => $naturalColourObservationTime,
+            'naturalColourAgeMinutes' => (int)floor(abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) / 60),
         ];
 
-        foreach (['precipitation' => 'msg_fes:h60b', 'cloud_cover' => 'msg_fes:clm'] as $variable => $layer) {
+        foreach (['precipitation' => 'msg_fes:h60b', 'cloud_cover' => null] as $variable => $layer) {
             if ($variable === 'precipitation' && !is_string($rainObservationTimeByFrame[$time] ?? null)) continue;
             foreach ($tileCoverage as $coverage) {
                 $z = (int)$coverage['zoom'];
