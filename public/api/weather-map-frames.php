@@ -376,9 +376,9 @@ try {
     $availableTimes = array_map('intval', array_keys($commonTimes));
     sort($availableTimes, SORT_NUMERIC);
 
-    // H60B native NetCDF is deliberately not part of satellite frame selection.
-    // Its exact-time availability controls only the precipitation overlay.
-    // This keeps cloud imagery current while the separate rainfall archive catches up.
+    // Rainfall WMS imagery is optional and has its own observation timestamps.
+    // It is reported for feed health and matched to cloud frames separately;
+    // it never controls cloud frame selection or cloud animation freshness.
 
     // Diagnostics report the newest common catalogue observation, but public
     // clients must only be given frames that are already fully prepared.
