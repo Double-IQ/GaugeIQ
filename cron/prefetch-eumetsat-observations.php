@@ -198,15 +198,11 @@ if (count($workerScheduleTimes) === 4) {
     putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES=' . implode(',', $workerScheduleTimes));
     ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh', 'MTG-LI lightning');
     putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES');
-} elseif (!$rainServerTimelineValid) {
+} else {
     error_log('GaugeIQ lightning refresh skipped: four consistent cloud frame timestamps were not available.');
 }
 
-if (!$rainServerTimelineValid) {
-    error_log('GaugeIQ EUMETSAT prefetch skipped: no valid home rain-server timeline is available; the last published cloud/rain animation is retained.');
-    return;
-}
-
+// Cloud-frame publication is independent of the optional legacy rain timeline.
 $statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
 $statusDir = dirname($statusPath);
 if (!is_dir($statusDir)) @mkdir($statusDir, 0750, true);
@@ -505,9 +501,6 @@ foreach ($locations as $locationId) {
     // the public API. Buffer its JSON response instead of making an HTTP loopback.
     $oldGet = $_GET;
     $_GET = ['location_id' => $locationId];
-    if ($rainServerTimelineValid) {
-        $_GET['selected_times'] = implode(',', $rainServerTimelineTimes);
-    }
     ob_start();
     try {
         require __DIR__ . '/../public/api/weather-map-frames.php';
