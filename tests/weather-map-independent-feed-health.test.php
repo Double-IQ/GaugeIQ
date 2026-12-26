@@ -77,6 +77,13 @@ if (str_contains($tileApi, 'msg_fes:clm') ||
     throw new RuntimeException('Cloud tile API must serve only prepared native MTG-FCI tiles with current product/RGB provenance.');
 }
 
+if (!str_contains($frames, '$legacyCloudSet') ||
+    !str_contains($frames, 'Legacy prepared cloud tiles') ||
+    !str_contains($tileApi, '.cloud-colour-v14') ||
+    !str_contains($tileApi, "Legacy cloud tile is no longer part of the published last-good set")) {
+    throw new RuntimeException('The previous complete cloud tile set must remain readable until the first complete native FCI set publishes.');
+}
+
 if (!str_contains($tileApi, "EUMETSAT WMS satellite imagery") ||
     !str_contains($tileApi, "'wms-v2:' . \$rainObservationTime") ||
     !str_contains($tileApi, "'/precipitation/' . \$rainDateForPath->format('YmdHi')") ||
