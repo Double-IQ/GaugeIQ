@@ -184,6 +184,7 @@ while read -r epoch product_id; do
 done < <(tail -n +2 "$SEQUENCE_OUTPUT")
 [[ "${#SELECTED_IDS[@]}" -eq 4 ]] || fail "Cloud sequence selector returned an incomplete frame set."
 
+SELECTED_FINAL_PATHS=()
 NEED_DOWNLOAD_IDS=()
 declare -A CACHED_VALID_BY_EPOCH=()
 for index in "${!SELECTED_IDS[@]}"; do
