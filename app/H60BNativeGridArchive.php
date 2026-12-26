@@ -34,6 +34,24 @@ final class H60BNativeGridArchive
     }
 
     /**
+     * Validate a staged native archive against its exact UTC observation time.
+     * This is used by the authenticated home-rain-server ingest endpoint before
+     * an uploaded file can replace a published local observation.
+     */
+    public static function validateArchive(string $path, string $time): bool
+    {
+        $date = DateTimeImmutable::createFromFormat(
+            '!Y-m-d\\TH:i:s\\Z',
+            $time,
+            new DateTimeZone('UTC')
+        );
+        if (!$date || $date->format('Y-m-d\\TH:i:s\\Z') !== $time) {
+            throw new InvalidArgumentException('H60B archive validation requires an exact UTC observation timestamp.');
+        }
+        return self::matchesObservation($path, $date->getTimestamp());
+    }
+
+    /**
      * Keep the local exact-time grid cache bounded. The cPanel worker
      * retains the newest observations; this mirrors that rolling retention
      * without deleting any grid needed during the current prefetch run.
