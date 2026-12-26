@@ -70,7 +70,7 @@
         const [label, className] = states[status] || ['Status unknown', 'unavailable'];
         stateElement.textContent = label;
         stateElement.className = 'eumetsat-health-feed-state is-' + className;
-        const details = [String(worker?.message || 'No worker status has been recorded.')];
+        const details = [];
         const lastSuccess = Date.parse(String(worker?.last_success_at || ''));
         if (Number.isFinite(lastSuccess)) {
             details.push('Last successful refresh · ' + new Date(lastSuccess).toLocaleString('en-ZA', {
@@ -85,7 +85,8 @@
                 hour: '2-digit', minute: '2-digit', hour12: false
             }) + ' SAST · ' + formatAge(Math.max(0, (Date.now() - coverageEnd) / 60000)));
         }
-        messageElement.textContent = details.join(' · ').slice(0, 220);
+        details.push(String(worker?.message || 'No worker status has been recorded.'));
+        messageElement.textContent = details.join(' · ').slice(0, 320);
     };
 
     const render = (schedule, workerStatus) => {
