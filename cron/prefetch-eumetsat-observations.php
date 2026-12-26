@@ -407,8 +407,11 @@ foreach ($locations as $locationId) {
     }
     // Rainfall is an independent WMS image feed. Match metadata is supplied by
     // the frames API using the closest unused observation within one hour.
+    $rainCandidateTimeByFrame = [];
     $rainObservationTimeByFrame = [];
     $rainAgeMinutesByFrame = [];
+    $rainFallbackTimeByFrame = [];
+    $rainFallbackAgeMinutesByFrame = [];
     foreach ($schedule['frames'] as $scheduledFrame) {
         $cloudTime = (string)($scheduledFrame['time'] ?? '');
         $rainTime = (string)($scheduledFrame['precipitationObservationTime'] ?? '');
@@ -416,16 +419,40 @@ foreach ($locations as $locationId) {
             ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $rainTime, new DateTimeZone('UTC'))
             : false;
         $cloudDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudTime, new DateTimeZone('UTC'));
-        if ((bool)($scheduledFrame['precipitationAvailable'] ?? false) &&
+        $candidateValid = (bool)($scheduledFrame['precipitationAvailable'] ?? false) &&
             $rainDate instanceof DateTimeImmutable && $cloudDate instanceof DateTimeImmutable &&
             $rainDate->format('Y-m-d\\TH:i:s\\Z') === $rainTime &&
-            abs($rainDate->getTimestamp() - $cloudDate->getTimestamp()) <= 3600) {
-            $rainObservationTimeByFrame[$cloudTime] = $rainTime;
-            $rainAgeMinutesByFrame[$cloudTime] = (int)($scheduledFrame['precipitationAgeMinutes'] ?? 0);
-        } else {
-            $rainObservationTimeByFrame[$cloudTime] = null;
-            $rainAgeMinutesByFrame[$cloudTime] = null;
-        }
+            abs($rainDate->getTimestamp() - $cloudDate->getTimestamp()) <= 3600;
+        $candidateTime = $candidateValid ? $rainTime : null;
+        $candidateAge = $candidateValid ? (int)floor(abs($rainDate->getTimestamp() - $cloudDate->getTimestamp()) / 60) : null;
+
+        // Keep the previous prepared rainfall observation if it is still within
+        // the one-hour matching window. A failed refresh must not blank a good
+        // rainfall overlay while cloud frames continue to publish.
+        $previousMarkerPath = $prefetchCacheRoot . '/prepared/' . hash('sha256', $cloudTime . '|' . $regionHash) . '.json';
+        $previousMarkerJson = is_file($previousMarkerPath) ? file_get_contents($previousMarkerPath) : false;
+        $previousMarker = is_string($previousMarkerJson) ? json_decode($previousMarkerJson, true) : null;
+        $previousRainTime = is_array($previousMarker) &&
+            ($previousMarker['rainfallSource'] ?? '') === 'EUMETSAT WMS satellite imagery' &&
+            ($previousMarker['precipitationSource'] ?? null) === 'EUMETSAT WMS satellite imagery' &&
+            (bool)($previousMarker['precipitationAvailable'] ?? false)
+            ? (string)($previousMarker['precipitationObservationTime'] ?? '')
+            : '';
+        $previousRainDate = $previousRainTime !== ''
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $previousRainTime, new DateTimeZone('UTC'))
+            : false;
+        $fallbackValid = $previousRainDate instanceof DateTimeImmutable &&
+            $cloudDate instanceof DateTimeImmutable &&
+            $previousRainDate->format('Y-m-d\\TH:i:s\\Z') === $previousRainTime &&
+            abs($previousRainDate->getTimestamp() - $cloudDate->getTimestamp()) <= 3600;
+        $fallbackTime = $fallbackValid ? $previousRainTime : null;
+        $fallbackAge = $fallbackValid ? (int)floor(abs($previousRainDate->getTimestamp() - $cloudDate->getTimestamp()) / 60) : null;
+
+        $rainCandidateTimeByFrame[$cloudTime] = $candidateTime;
+        $rainFallbackTimeByFrame[$cloudTime] = $fallbackTime;
+        $rainFallbackAgeMinutesByFrame[$cloudTime] = $fallbackAge;
+        $rainObservationTimeByFrame[$cloudTime] = $candidateTime ?? $fallbackTime;
+        $rainAgeMinutesByFrame[$cloudTime] = $candidateAge ?? $fallbackAge;
     }
     $diagnostics = is_array($schedule['diagnostics'] ?? null) ? $schedule['diagnostics'] : [];
     $latestByLayer = is_array($diagnostics['latestByLayer'] ?? null) ? $diagnostics['latestByLayer'] : [];
@@ -606,6 +633,7 @@ foreach ($locations as $locationId) {
     $verifiedEndpointFrames = [];
     $frameWork = [];
     $recolourWork = [];
+    $rainFailedByTime = [];
 
     // PASS 1: download missing WMS rainfall and cloud-mask tiles sequentially.
     // Natural Colour RGB remains an additional cloud-background request.
@@ -628,6 +656,7 @@ foreach ($locations as $locationId) {
                 $count = 1 << $z;
                 for ($x = (int)$coverage['xMin']; $x <= (int)$coverage['xMax']; $x++) {
                     for ($y = (int)$coverage['yMin']; $y <= (int)$coverage['yMax']; $y++) {
+                        if ($variable === 'precipitation' && isset($rainFailedByTime[$time])) continue;
                         $locationProgress['frame'] = $time;
                         $locationProgress['layer'] = $variable;
                         $locationProgress['zoom'] = $z;
@@ -639,7 +668,15 @@ foreach ($locations as $locationId) {
                         if (!is_dir($regionCacheRoot) && !mkdir($regionCacheRoot, 0750, true) && !is_dir($regionCacheRoot)) {
                             throw new RuntimeException('Could not create region-specific EUMETSAT cache directory.');
                         }
-                        $directory = $regionCacheRoot . '/' . $date->format('YmdHi') . '/' . $variable . '/' . $z . '/' . $x;
+                        $frameCacheDirectory = $regionCacheRoot . '/' . $date->format('YmdHi');
+                        $rainObservationTime = (string)($rainObservationTimeByFrame[$time] ?? '');
+                        if ($variable === 'precipitation') {
+                            $rainDateForPath = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $rainObservationTime, new DateTimeZone('UTC'));
+                            if (!$rainDateForPath instanceof DateTimeImmutable) continue;
+                            $directory = $frameCacheDirectory . '/precipitation/' . $rainDateForPath->format('YmdHi') . '/' . $z . '/' . $x;
+                        } else {
+                            $directory = $frameCacheDirectory . '/cloud_cover/' . $z . '/' . $x;
+                        }
                         if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
@@ -696,17 +733,30 @@ foreach ($locations as $locationId) {
                                 $error = (string)($fetchResult['error'] ?? '');
                                 if (!is_string($rawPng)) {
                                     $signature = 'no-valid-png-after-' . (int)($fetchResult['attempts'] ?? 0) . '-attempts';
-                                    throw new RuntimeException(
-                                        'EUMETSAT prefetch rejected ' . $variable . ' tile ' . $z . '/' . $x . '/' . $y .
+                                    $message = 'EUMETSAT prefetch rejected ' . $variable . ' tile ' . $z . '/' . $x . '/' . $y .
                                         ' (HTTP ' . $status . ', content-type ' . ($type !== '' ? $type : 'unknown') .
                                         ', ' . $signature . ')' .
                                         ($error !== '' ? '; cURL: ' . $error : '') .
-                                        (!empty($fetchResult['sample']) ? '; response: ' . $fetchResult['sample'] : '')
-                                    );
+                                        (!empty($fetchResult['sample']) ? '; response: ' . $fetchResult['sample'] : '');
+                                    if ($variable === 'precipitation') {
+                                        $rainFailedByTime[$time] = true;
+                                        $rainObservationTimeByFrame[$time] = $rainFallbackTimeByFrame[$time] ?? null;
+                                        $rainAgeMinutesByFrame[$time] = $rainFallbackAgeMinutesByFrame[$time] ?? null;
+                                        error_log($message . ' Rainfall skipped for this frame; cloud publication continues.');
+                                        continue;
+                                    }
+                                    throw new RuntimeException($message);
                                 }
                                 $rawTmp = $rawPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
                                 if (file_put_contents($rawTmp, $rawPng, LOCK_EX) !== strlen($rawPng) || !rename($rawTmp, $rawPath)) {
                                     @unlink($rawTmp);
+                                    if ($variable === 'precipitation') {
+                                        $rainFailedByTime[$time] = true;
+                                        $rainObservationTimeByFrame[$time] = $rainFallbackTimeByFrame[$time] ?? null;
+                                        $rainAgeMinutesByFrame[$time] = $rainFallbackAgeMinutesByFrame[$time] ?? null;
+                                        error_log('Could not stage EUMETSAT rainfall tile; cloud publication continues for ' . $time . '.');
+                                        continue;
+                                    }
                                     throw new RuntimeException('Could not save raw EUMETSAT source tile.');
                                 }
                             }
@@ -759,14 +809,26 @@ foreach ($locations as $locationId) {
         $variable = $work['variable'];
         $path = $work['path'];
         $z = (int)$work['z']; $x = (int)$work['x']; $y = (int)$work['y'];
+        if ($variable === 'precipitation' && isset($rainFailedByTime[$time])) {
+            @unlink($work['raw_path']);
+            continue;
+        }
         if ($variable === 'precipitation') {
             $rawPng = is_file($work['raw_path']) ? file_get_contents($work['raw_path']) : false;
             if (!is_string($rawPng) || substr($rawPng, 0, 8) !== "\x89PNG\r\n\x1a\n") {
-                throw new RuntimeException('Staged raw rainfall WMS PNG is missing or invalid for ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
+                $rainFailedByTime[$time] = true;
+                $rainObservationTimeByFrame[$time] = $rainFallbackTimeByFrame[$time] ?? null;
+                $rainAgeMinutesByFrame[$time] = $rainFallbackAgeMinutesByFrame[$time] ?? null;
+                error_log('Staged raw rainfall WMS PNG is invalid for ' . $time . '; cloud publication continues.');
+                continue;
             }
             $recoloured = EumetsatRainfallTileRenderer::recolourPng($rawPng);
             if ($recoloured === null) {
-                throw new RuntimeException('EUMETSAT rainfall WMS recolouring failed for ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
+                $rainFailedByTime[$time] = true;
+                $rainObservationTimeByFrame[$time] = $rainFallbackTimeByFrame[$time] ?? null;
+                $rainAgeMinutesByFrame[$time] = $rainFallbackAgeMinutesByFrame[$time] ?? null;
+                error_log('EUMETSAT rainfall WMS recolouring failed for ' . $time . '; cloud publication continues.');
+                continue;
             }
         } else {
             $rawPng = is_file($work['raw_path']) ? file_get_contents($work['raw_path']) : false;
@@ -786,6 +848,13 @@ foreach ($locations as $locationId) {
         $tmp = $path . '.' . bin2hex(random_bytes(5)) . '.tmp';
         if (file_put_contents($tmp, $recoloured, LOCK_EX) !== strlen($recoloured) || !rename($tmp, $path)) {
             @unlink($tmp);
+            if ($variable === 'precipitation') {
+                $rainFailedByTime[$time] = true;
+                $rainObservationTimeByFrame[$time] = $rainFallbackTimeByFrame[$time] ?? null;
+                $rainAgeMinutesByFrame[$time] = $rainFallbackAgeMinutesByFrame[$time] ?? null;
+                error_log('Could not atomically store rainfall WMS tile for ' . $time . '; cloud publication continues.');
+                continue;
+            }
             throw new RuntimeException('Could not atomically store recoloured EUMETSAT observation tile.');
         }
         // The earlier cache-read pass may have cached a negative stat result for
@@ -820,8 +889,18 @@ foreach ($locations as $locationId) {
                 $verifyZoom = (int)$coverage['zoom'];
                 for ($verifyX = (int)$coverage['xMin']; $verifyX <= (int)$coverage['xMax']; $verifyX++) {
                     for ($verifyY = (int)$coverage['yMin']; $verifyY <= (int)$coverage['yMax']; $verifyY++) {
-                        $verifyPath = $prefetchCacheRoot . '/' . $regionHash . '/' . $date->format('YmdHi') .
-                            '/' . $verifyVariable . '/' . $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.png';
+                        $verifyFrameDirectory = $prefetchCacheRoot . '/' . $regionHash . '/' . $date->format('YmdHi');
+                        if ($verifyVariable === 'precipitation') {
+                            $verifyRainTime = (string)($rainObservationTimeByFrame[$time] ?? '');
+                            $verifyRainDate = $verifyRainTime !== ''
+                                ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $verifyRainTime, new DateTimeZone('UTC'))
+                                : false;
+                            if (!$verifyRainDate instanceof DateTimeImmutable) continue;
+                            $verifyPath = $verifyFrameDirectory . '/precipitation/' . $verifyRainDate->format('YmdHi') .
+                                '/' . $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.png';
+                        } else {
+                            $verifyPath = $verifyFrameDirectory . '/cloud_cover/' . $verifyZoom . '/' . $verifyX . '/' . $verifyY . '.png';
+                        }
                         $expectedVerifyPixels = 1024;
                         clearstatcache(true, $verifyPath);
                         $signature = is_file($verifyPath) && (int)(filesize($verifyPath) ?: 0) > 8
