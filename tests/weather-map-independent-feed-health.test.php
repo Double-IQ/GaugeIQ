@@ -56,6 +56,13 @@ if (str_contains($prefetch, "\$_GET['selected_times'] =") ||
     throw new RuntimeException('The prefetcher must acquire cloud and lightning independently, use native FCI cloud masks, and restore optional rainfall WMS tiles.');
 }
 
+if (!str_contains($frames, '$cloudDelta = $cloudEpoch - $previousCloudEpoch;') ||
+    !str_contains($frames, 'abs($cloudDelta) !== $cloudCadence') ||
+    !str_contains($frames, '$cloudCadenceDirection !== $cloudDirection') ||
+    !str_contains($frames, 'newest-first frames')) {
+    throw new RuntimeException('Native cloud catalogue validation must accept consistent newest-first cadence while rejecting gaps and mixed ordering.');
+}
+
 if (!str_contains($frames, "EO:EUM:DAT:0678") ||
     !str_contains($frames, "\$directory . '/cloud/latest.json'") ||
     !str_contains($frames, "'MTG-FCI CLM NetCDF'") ||
