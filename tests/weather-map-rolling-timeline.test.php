@@ -67,4 +67,27 @@ $assert(str_contains($clientSource, 'frames.length < 1 || frames.length > 4'), '
 $assert(str_contains($apiSource, '$expectedCount < 1 || $expectedCount > 4'), 'The public API must accept a partial published set.');
 $assert(str_contains($apiSource, '$expectedPublishedCount < 1 || $expectedPublishedCount > 4'), 'The prepared-marker validator must accept a partial published set.');
 
+
+$ingestSource = file_get_contents(__DIR__ . '/../public/api/rain-server-ingest.php');
+$assert(is_string($ingestSource), 'The rain-server ingest endpoint must be readable.');
+$assert(str_contains($ingestSource, 'HTTP_X_GAUGEIQ_RAIN_TOKEN') && str_contains($ingestSource, 'hash_equals'), 'Native rain uploads must require constant-time shared-token authentication.');
+$assert(str_contains($ingestSource, 'H60BNativeGridArchive::validateArchive($temporaryPath, $time)'), 'Uploaded native archives must be validated before publication.');
+$assert(str_contains($ingestSource, 'rename($temporaryPath, $targetPath)'), 'Validated native archives must publish atomically.');
+
+$timelineSource = file_get_contents(__DIR__ . '/../public/api/rain-server-timeline.php');
+$assert(is_string($timelineSource), 'The rain-server timeline endpoint must be readable.');
+$assert(str_contains($timelineSource, 'HTTP_X_GAUGEIQ_RAIN_TOKEN') && str_contains($timelineSource, 'hash_equals'), 'Timeline publication must require shared-token authentication.');
+$assert(str_contains($timelineSource, '!== 3600'), 'Timeline publication must enforce one-hour spacing.');
+$assert(str_contains($timelineSource, 'H60BNativeGridArchive::validateArchive($archivePath, $time)'), 'Only exact validated H60B archives may be marked as precipitation frames.');
+$assert(str_contains($timelineSource, 'rain-server-timeline.json'), 'The rolling timeline must be atomically persisted for the prefetch worker.');
+
+$homeSyncSource = file_get_contents(__DIR__ . '/../tools/h60b-home-server/sync-h60b-to-cpanel.sh');
+$assert(is_string($homeSyncSource), 'The home-server synchronization script must be readable.');
+$assert(str_contains($homeSyncSource, '--ftp-pasv --netrc-file'), 'H-SAF retrieval must use passive FTP and a private netrc file.');
+$assert(str_contains($homeSyncSource, 'required=$((anchor - slot * 3600))'), 'The home server must select exact one-hour cloud slots.');
+$assert(str_contains($homeSyncSource, 'RAIN_FILE_BY_EPOCH[$required]'), 'Only exact H60B/cloud timestamp intersections may be downloaded.');
+$assert(str_contains($homeSyncSource, 'H60B source: $product'), 'The home server must download only the selected matching source files.');
+$assert(!str_contains($homeSyncSource, 'github.com'), 'The home-server rain path must not depend on GitHub at runtime.');
+$assert(!str_contains($homeSyncSource, 'python'), 'The production home-server path must use the native decoder, not Python.');
+
 echo "Rolling exact-match cloud/rain timeline tests passed.\n";
