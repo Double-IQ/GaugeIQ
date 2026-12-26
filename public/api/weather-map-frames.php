@@ -79,6 +79,32 @@ try {
                 throw new RuntimeException('A published EUMETSAT cloud frame is incomplete or its marker is invalid.');
             }
 
+            $cloudObservationTime = (string)($marker['cloudObservationTime'] ?? '');
+            $naturalColourObservationTime = (string)($marker['naturalColourObservationTime'] ?? '');
+            $cloudObservationDate = $cloudObservationTime !== ''
+                ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudObservationTime, new DateTimeZone('UTC'))
+                : false;
+            $naturalColourObservationDate = $naturalColourObservationTime !== ''
+                ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $naturalColourObservationTime, new DateTimeZone('UTC'))
+                : false;
+            $naturalColourAgeMinutes = $naturalColourObservationDate instanceof DateTimeImmutable
+                ? (int)floor(abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) / 60)
+                : -1;
+            $cloudSourceValid =
+                ($marker['cloudSource'] ?? '') === 'MTG-FCI CLM NetCDF' &&
+                ($publishedFrame['cloudSource'] ?? '') === 'MTG-FCI CLM NetCDF' &&
+                $cloudObservationDate instanceof DateTimeImmutable &&
+                $cloudObservationDate->format('Y-m-d\\TH:i:s\\Z') === $cloudObservationTime &&
+                $naturalColourObservationDate instanceof DateTimeImmutable &&
+                $naturalColourObservationDate->format('Y-m-d\\TH:i:s\\Z') === $naturalColourObservationTime &&
+                abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) <= 600 &&
+                (int)($marker['naturalColourAgeMinutes'] ?? -1) === $naturalColourAgeMinutes &&
+                (string)($publishedFrame['cloudObservationTime'] ?? '') === $cloudObservationTime &&
+                (string)($publishedFrame['naturalColourObservationTime'] ?? '') === $naturalColourObservationTime;
+            if (!$cloudSourceValid) {
+                throw new RuntimeException('A published MTG-FCI cloud frame has invalid native provenance or RGB matching.');
+            }
+
             // Validate satellite-image rainfall independently. A missing,
             // delayed or mismatched rain tile suppresses only the overlay.
             $precipitationAvailable = false;
@@ -120,7 +146,11 @@ try {
                 'slot' => (int)$slot,
                 'type' => 'past',
                 'time' => $time,
-                'source' => 'EUMETSAT MSG satellite observation',
+                'source' => 'MTG-FCI CLM NetCDF',
+                'cloudSource' => 'MTG-FCI CLM NetCDF',
+                'cloudObservationTime' => $cloudObservationTime,
+                'naturalColourObservationTime' => $naturalColourObservationTime,
+                'naturalColourAgeMinutes' => $naturalColourAgeMinutes,
                 'serverProxy' => true,
                 'regionBounds' => $regionBounds,
                 'preparedAt' => (string)$marker['preparedAt'],
