@@ -30,10 +30,11 @@ $prefetch = $stripComments($prefetchPath);
 $pressure = $stripComments($pressurePath);
 $frames = $stripComments($framesPath);
 
-$lightningCall = "ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh',";
-$cloudCall = "ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-cloud-native-local.sh',";
-if (!str_contains($prefetch, $lightningCall) || !str_contains($prefetch, $cloudCall)) {
-    throw new RuntimeException('The existing satellite prefetch cron must invoke independent cloud and lightning workers.');
+if (!str_contains($prefetch, 'ObservedFeedWorkerRunner::runMany') ||
+    !str_contains($prefetch, "refresh-lightning-native-local.sh") ||
+    !str_contains($prefetch, "refresh-cloud-native-local.sh") ||
+    str_contains($prefetch, 'ObservedFeedWorkerRunner::run(')) {
+    throw new RuntimeException('The existing satellite prefetch cron must start independent cloud and lightning workers concurrently.');
 }
 if (str_contains($prefetch, '$workerScheduleTimes') ||
     str_contains($prefetch, 'GAUGEIQ_OBSERVATION_FRAME_TIMES')) {
