@@ -60,6 +60,7 @@ $assert(str_contains($apiSource, 'HTTP_X_GAUGEIQ_RAIN_TOKEN') && str_contains($a
 $assert(str_contains($apiSource, "'cloudTimes' => \$catalogueTimes"), 'The catalogue response must expose eligible cloud timestamps.');
 $assert(str_contains($apiSource, "'regions' => \$catalogueRegions"), 'The catalogue must expose all configured GaugeIQ regions for clipping.');
 $assert(str_contains($apiSource, "'intervalTargetSeconds' => 3600"), 'The catalogue must advertise the one-hour target interval.');
+$assert(str_contains($apiSource, "'frameLimit' => 4"), 'The catalogue must advertise the four-frame rolling limit.');
 
 
 $clientSource = file_get_contents(__DIR__ . '/../public/js/weather-map.js');
