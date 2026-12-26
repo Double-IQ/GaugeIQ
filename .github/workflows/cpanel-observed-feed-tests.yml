@@ -16,6 +16,10 @@ on:
       - "tests/observed-feed-worker-runner.test.php"
       - "tests/observed-feed-cron-wiring.test.php"
       - "tests/no-double-escaped-newline-logs.test.php"
+      - "tests/weather-map-independent-feed-health.test.php"
+      - "public/api/weather-map-frames.php"
+      - "public/js/admin-eumetsat-health.js"
+      - "public/admin.php"
       - "tools/observed-feeds/test-lightning-native-cron.sh"
       - "tools/mtg-lightning/extract_product_archives.php"
       - "tools/mtg-lightning/publish_local.php"
@@ -105,6 +109,8 @@ jobs:
           php tests/lightning-local-runtime.test.php
           php -l tests/no-double-escaped-newline-logs.test.php
           php tests/no-double-escaped-newline-logs.test.php
+          php -l tests/weather-map-independent-feed-health.test.php
+          php tests/weather-map-independent-feed-health.test.php
           php -l tools/mtg-lightning/extract_product_archives.php
           php -l tools/mtg-lightning/publish_local.php
           php -l tests/mtg-li-native-worker.test.php
