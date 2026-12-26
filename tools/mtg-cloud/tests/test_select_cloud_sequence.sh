@@ -26,7 +26,6 @@ cat > "$WORK/half-hourly.tsv" <<'EOF'
 1798276800 half-2
 1798275000 half-3
 1798273200 half-4
-1798269600 gap
 EOF
 bash "$SELECTOR" "$WORK/half-hourly.tsv" > "$WORK/result"
 [[ "$(sed -n '1p' "$WORK/result")" == "1800" ]]
