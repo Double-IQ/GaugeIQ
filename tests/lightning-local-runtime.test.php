@@ -18,7 +18,7 @@ if (str_contains($api, 'raw.githubusercontent.com') ||
 if (str_contains($api, 'The local observed lightning feed is stale; waiting for a successful cPanel refresh.')) {
     throw new RuntimeException('A delayed refresh must not discard the last locally published lightning payload.');
 }
-if (!str_contains($config, "'lightning' => ['local_only' => true]")) {
-    throw new RuntimeException('Example configuration must default lightning to local-only.');
+if (str_contains($config, 'observed_feeds') || str_contains($config, 'local_only')) {
+    throw new RuntimeException('The obsolete lightning local-only switch must not remain in example configuration.');
 }
 echo "PASS: lightning runtime has no GitHub data fallback.\n";
