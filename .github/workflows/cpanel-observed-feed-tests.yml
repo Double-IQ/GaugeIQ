@@ -100,6 +100,8 @@ jobs:
           php tests/observed-feed-worker-runner.test.php
           php -l tests/observed-feed-cron-wiring.test.php
           php tests/observed-feed-cron-wiring.test.php
+          php -l tests/lightning-local-runtime.test.php
+          php tests/lightning-local-runtime.test.php
           php -l tools/mtg-lightning/extract_product_archives.php
           php -l tools/mtg-lightning/publish_local.php
           php -l tests/mtg-li-native-worker.test.php
