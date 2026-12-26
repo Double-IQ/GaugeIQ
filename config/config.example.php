@@ -44,10 +44,10 @@ return [
         'specific_directions' => [],
     ],
 
-    // MTG-LI remains independently configurable. H60B is always acquired
-    // directly by the cPanel worker and never uses a remote archive fallback.
+    // Observed weather feeds are acquired and published by GaugeIQ's own
+    // configured runtime workers. GitHub Actions is CI/build only.
     'observed_feeds' => [
-        'lightning' => ['local_only' => false],
+        'lightning' => ['local_only' => true],
     ],
 
     'push' => [
