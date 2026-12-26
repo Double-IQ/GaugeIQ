@@ -746,8 +746,12 @@ foreach ($locations as $locationId) {
                                         (!empty($fetchResult['sample']) ? '; response: ' . $fetchResult['sample'] : '');
                                     if ($variable === 'precipitation') {
                                         $rainFailedByTime[$time] = true;
-                                        $rainObservationTimeByFrame[$time] = $rainFallbackTimeByFrame[$time] ?? null;
-                                        $rainAgeMinutesByFrame[$time] = $rainFallbackAgeMinutesByFrame[$time] ?? null;
+                                        $rainObservationTimeByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                                            ? ($rainFallbackTimeByFrame[$time] ?? null)
+                                            : null;
+                                        $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                                            ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
+                                            : null;
                                         error_log($message . ' Rainfall skipped for this frame; cloud publication continues.');
                                         continue;
                                     }
@@ -758,8 +762,12 @@ foreach ($locations as $locationId) {
                                     @unlink($rawTmp);
                                     if ($variable === 'precipitation') {
                                         $rainFailedByTime[$time] = true;
-                                        $rainObservationTimeByFrame[$time] = $rainFallbackTimeByFrame[$time] ?? null;
-                                        $rainAgeMinutesByFrame[$time] = $rainFallbackAgeMinutesByFrame[$time] ?? null;
+                                        $rainObservationTimeByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                                            ? ($rainFallbackTimeByFrame[$time] ?? null)
+                                            : null;
+                                        $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                                            ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
+                                            : null;
                                         error_log('Could not stage EUMETSAT rainfall tile; cloud publication continues for ' . $time . '.');
                                         continue;
                                     }
@@ -823,16 +831,24 @@ foreach ($locations as $locationId) {
             $rawPng = is_file($work['raw_path']) ? file_get_contents($work['raw_path']) : false;
             if (!is_string($rawPng) || substr($rawPng, 0, 8) !== "\x89PNG\r\n\x1a\n") {
                 $rainFailedByTime[$time] = true;
-                $rainObservationTimeByFrame[$time] = $rainFallbackTimeByFrame[$time] ?? null;
-                $rainAgeMinutesByFrame[$time] = $rainFallbackAgeMinutesByFrame[$time] ?? null;
+                $rainObservationTimeByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                    ? ($rainFallbackTimeByFrame[$time] ?? null)
+                    : null;
+                $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                    ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
+                    : null;
                 error_log('Staged raw rainfall WMS PNG is invalid for ' . $time . '; cloud publication continues.');
                 continue;
             }
             $recoloured = EumetsatRainfallTileRenderer::recolourPng($rawPng);
             if ($recoloured === null) {
                 $rainFailedByTime[$time] = true;
-                $rainObservationTimeByFrame[$time] = $rainFallbackTimeByFrame[$time] ?? null;
-                $rainAgeMinutesByFrame[$time] = $rainFallbackAgeMinutesByFrame[$time] ?? null;
+                $rainObservationTimeByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                    ? ($rainFallbackTimeByFrame[$time] ?? null)
+                    : null;
+                $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                    ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
+                    : null;
                 error_log('EUMETSAT rainfall WMS recolouring failed for ' . $time . '; cloud publication continues.');
                 continue;
             }
@@ -856,8 +872,12 @@ foreach ($locations as $locationId) {
             @unlink($tmp);
             if ($variable === 'precipitation') {
                 $rainFailedByTime[$time] = true;
-                $rainObservationTimeByFrame[$time] = $rainFallbackTimeByFrame[$time] ?? null;
-                $rainAgeMinutesByFrame[$time] = $rainFallbackAgeMinutesByFrame[$time] ?? null;
+                $rainObservationTimeByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                    ? ($rainFallbackTimeByFrame[$time] ?? null)
+                    : null;
+                $rainAgeMinutesByFrame[$time] = ($rainCandidateTimeByFrame[$time] ?? null) !== null
+                    ? ($rainFallbackAgeMinutesByFrame[$time] ?? null)
+                    : null;
                 error_log('Could not atomically store rainfall WMS tile for ' . $time . '; cloud publication continues.');
                 continue;
             }
