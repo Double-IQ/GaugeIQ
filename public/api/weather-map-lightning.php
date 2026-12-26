@@ -120,9 +120,8 @@ try {
         ? $now->getTimestamp() - $coverageEnd->getTimestamp()
         : PHP_INT_MAX;
     $coverageIsFresh = WeatherMapLightningFilter::isFreshCoverageAge($coverageAge);
-    if ($localOnly && !$coverageIsFresh) {
-        throw new RuntimeException('The local observed lightning feed is stale; waiting for a successful cPanel refresh.');
-    }
+    // Keep serving the last locally published payload when a refresh is late.
+    // Freshness changes the indicator, not whether the previous good cache exists.
     $feedStatus = $coverageIsFresh ? 'online' : 'delayed';
 
     $detections = WeatherMapLightningFilter::filter($payload['detections'], $bounds, $now);
