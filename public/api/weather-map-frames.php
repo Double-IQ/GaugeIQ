@@ -361,11 +361,23 @@ try {
             static fn(int $timestamp): string => gmdate('Y-m-d\\TH:i:s\\Z', $timestamp),
             $eligibleTimes
         );
+        $catalogueRegions = [];
+        foreach ([1, 2] as $catalogueLocationId) {
+            $catalogueRegionBounds = WeatherMapRegionSettings::get($pdo, $catalogueLocationId, $config);
+            if (!is_array($catalogueRegionBounds) || count($catalogueRegionBounds) !== 4) {
+                throw new RuntimeException('A configured GaugeIQ map region has invalid bounds.');
+            }
+            $catalogueRegions[] = [
+                'locationId' => $catalogueLocationId,
+                'bounds' => array_map('floatval', array_values($catalogueRegionBounds)),
+            ];
+        }
         echo json_encode([
             'source' => 'EUMETSAT',
             'sourceMode' => 'cloud-catalogue',
             'intervalTargetSeconds' => 3600,
             'cloudTimes' => $catalogueTimes,
+            'regions' => $catalogueRegions,
             'latestCloudTime' => $catalogueTimes !== [] ? $catalogueTimes[count($catalogueTimes) - 1] : null,
             'catalogueCheckedAt' => gmdate('Y-m-d\\TH:i:s\\Z'),
         ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
