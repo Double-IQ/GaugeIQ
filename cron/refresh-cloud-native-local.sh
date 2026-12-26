@@ -164,28 +164,25 @@ done < <(sed '/^[[:space:]]*$/d' "$PRODUCT_LIST")
 age_seconds=$(( $(date -u +%s) - latest_epoch ))
 (( age_seconds <= 1800 )) || fail "Latest MTG-FCI CLM product is delayed by ${age_seconds}s; retaining the last published cloud catalogue."
 
+SEQUENCE_INPUT="$WORK/cloud-sequence-products.tsv"
+SEQUENCE_OUTPUT="$WORK/cloud-sequence-selection.tsv"
+: > "$SEQUENCE_INPUT"
+for epoch in "${!PRODUCT_BY_EPOCH[@]}"; do
+  printf '%s\t%s\n' "$epoch" "${PRODUCT_BY_EPOCH[$epoch]}" >> "$SEQUENCE_INPUT"
+done
+STEP="sequence_selection"
+if ! bash "$ROOT/tools/mtg-cloud/select_cloud_sequence.sh" "$SEQUENCE_INPUT" > "$SEQUENCE_OUTPUT"; then
+  fail "Four complete MTG-FCI cloud products are not available at hourly or 30-minute cadence."
+fi
+SELECTED_CADENCE="$(sed -n '1p' "$SEQUENCE_OUTPUT")"
 SELECTED_EPOCHS=()
 SELECTED_IDS=()
-SELECTED_CADENCE=0
-for cadence in 3600 1800; do
-  candidate_epochs=()
-  candidate_ids=()
-  valid=1
-  for offset in 3 2 1 0; do
-    target=$((latest_epoch - offset * cadence))
-    product_id="${PRODUCT_BY_EPOCH[$target]:-}"
-    if [[ -z "$product_id" ]]; then valid=0; break; fi
-    candidate_epochs+=("$target")
-    candidate_ids+=("$product_id")
-  done
-  if [[ "$valid" -eq 1 ]]; then
-    SELECTED_EPOCHS=("${candidate_epochs[@]}")
-    SELECTED_IDS=("${candidate_ids[@]}")
-    SELECTED_CADENCE="$cadence"
-    break
-  fi
-done
-[[ "${#SELECTED_IDS[@]}" -eq 4 ]] || fail "Four complete MTG-FCI cloud products are not available at hourly or 30-minute cadence."
+while read -r epoch product_id; do
+  [[ "$epoch" =~ ^[0-9]+$ && -n "$product_id" ]] || continue
+  SELECTED_EPOCHS+=("$epoch")
+  SELECTED_IDS+=("$product_id")
+done < <(tail -n +2 "$SEQUENCE_OUTPUT")
+[[ "${#SELECTED_IDS[@]}" -eq 4 ]] || fail "Cloud sequence selector returned an incomplete frame set."
 
 SELECTED_FINAL_PATHS=()
 NEED_DOWNLOAD_IDS=()
