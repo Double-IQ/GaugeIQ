@@ -201,6 +201,10 @@ curl --silent --show-error --fail --location --connect-timeout 20 --max-time 60 
 echo "Rain/cloud timeline published successfully."
 jq -r '"Published frames: " + (.frameCount|tostring) + " · exact rain matches: " + (.pairedFrameCount|tostring)' "$WORK/timeline-response.json"
 
+# The decoder's latest aliases are convenience outputs, not retained animation
+# frames. Keep only timestamped native archives in the rolling local cache.
+rm -f "$NATIVE_DIR/latest.h60b.gz" "$NATIVE_DIR/latest.json"
+
 # Prune only after cPanel confirms publication and the new timeline has
 # at least one exact rain match. A cloud-only publication must not erase the
 # previous local last-good rain archive set.
