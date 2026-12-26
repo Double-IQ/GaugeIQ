@@ -42,14 +42,14 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
     return;
 }
 
-// The home rain server publishes a small, authenticated timeline manifest
-// after uploading only exact-match H60B archives. Validate its shape before it
-// can influence the cloud animation; an absent/invalid manifest causes this
-// prefetch run to leave the previous published animation unchanged.
+// Transitional legacy timeline diagnostics only. This manifest no longer
+// selects cloud frames or gates cloud publication; the WMS rainfall tile path
+// is being restored independently and this legacy reader will then be removed.
 $rainServerTimelinePath = $prefetchCacheRoot . '/prepared/rain-server-timeline.json';
 $rainServerTimelineTimes = [];
 $rainServerAvailableTimes = [];
 $rainServerTimelineValid = false;
+$exactRainTimes = [];
 $rainServerTimelineContents = is_file($rainServerTimelinePath)
     ? file_get_contents($rainServerTimelinePath)
     : false;
@@ -146,9 +146,9 @@ if ($rainServerTimelineValid) {
     }
 }
 if (!$rainServerTimelineValid) {
-    RainServerLogger::log('timeline-unavailable', ['lastGoodAnimationRetained' => true]);
+    RainServerLogger::log('timeline-unavailable', ['cloudPublicationIndependent' => true]);
     if (is_file($rainServerTimelinePath)) {
-        error_log('GaugeIQ rain-server timeline ignored: manifest is invalid or does not cover current map regions; retaining the last published animation.');
+        error_log('GaugeIQ legacy rain-server timeline ignored: cloud frame publication continues independently.');
     }
 }
 
@@ -547,8 +547,6 @@ foreach ($locations as $locationId) {
         'latestCommon' => $diagnostics['latestCommon'] ?? null,
         'latestCommonAgeMinutes' => $diagnostics['latestCommonAgeMinutes'] ?? null,
         'selectedFrames' => array_values(array_map(static fn(array $f): string => (string)($f['time'] ?? ''), $schedule['frames'])),
-        'h60bCandidateTimes' => array_values($h60bCandidateTimes),
-        'rainMatches' => $nativeGridObservationTimesByFrame,
     ];
     // Measure when each catalogue observation is first detected by GaugeIQ.
     // This is an upper-bound publication-delay sample (the true publication
@@ -1171,7 +1169,7 @@ if (is_dir($preparedDir)) {
     }
 }
 
-H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 4, $exactRainTimes);
+if ($rainServerTimelineValid) H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 4, $exactRainTimes);
 
 $locationProgress['downloaded_tiles'] = $downloadedTileRequests;
 $locationProgress['downloaded_bytes'] = $downloadedBytes;
