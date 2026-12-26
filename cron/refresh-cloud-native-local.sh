@@ -28,12 +28,14 @@ write_status() {
   GAUGEIQ_STATUS_PATH="$STATUS_FILE" GAUGEIQ_STATUS="$1" GAUGEIQ_STAGE="$STEP" GAUGEIQ_MESSAGE="$2" \
     "$PHP_BIN" -r '
       $path = getenv("GAUGEIQ_STATUS_PATH");
-      $data = [
-        "status" => getenv("GAUGEIQ_STATUS"),
-        "stage" => getenv("GAUGEIQ_STAGE"),
-        "updated_at" => gmdate("c"),
-        "message" => getenv("GAUGEIQ_MESSAGE"),
-      ];
+      $existing = is_file($path) ? json_decode((string)@file_get_contents($path), true) : null;
+      $data = is_array($existing) ? $existing : [];
+      $status = getenv("GAUGEIQ_STATUS");
+      $data["status"] = $status;
+      $data["stage"] = getenv("GAUGEIQ_STAGE");
+      $data["updated_at"] = gmdate("c");
+      $data["message"] = getenv("GAUGEIQ_MESSAGE");
+      if ($status === "online") $data["last_success_at"] = $data["updated_at"];
       $json = json_encode($data, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
       $tmp = $path . ".tmp." . getmypid();
       if (file_put_contents($tmp, $json, LOCK_EX) !== strlen($json) || !rename($tmp, $path)) {
