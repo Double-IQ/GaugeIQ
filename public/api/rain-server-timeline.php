@@ -8,7 +8,9 @@ require_once __DIR__ . '/../../app/RainServerLogger.php';
 
 function rainServerTimelineFail(int $status, string $message): never
 {
-    RainServerLogger::log('timeline-publish-failed', ['httpStatus' => $status, 'message' => $message]);
+    if (!in_array($status, [401, 405], true)) {
+        RainServerLogger::log('timeline-publish-failed', ['httpStatus' => $status, 'message' => $message]);
+    }
     http_response_code($status);
     echo json_encode(['ok' => false, 'error' => $message], JSON_UNESCAPED_SLASHES);
     exit;
