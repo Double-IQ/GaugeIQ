@@ -59,11 +59,10 @@ try {
         $expectedCount = in_array($publishedCadence, ['approximately-30-minute', 'approximately-hourly', 'approximately-hourly-fallback'], true)
             ? min(4, max(1, (int)($publishedSet['expectedFrameCount'] ?? count($publishedFrames))))
             : 0;
-        // Cloud-frame publication is authoritative. H60B provenance is optional
-        // metadata: a missing or inconsistent rainfall marker must suppress only
-        // precipitation, never make the prepared cloud animation disappear.
-        $nativeNetcdfSet = is_array($publishedSet) &&
-            ($publishedSet['rainfallSource'] ?? '') === 'H60B native NetCDF' &&
+        // Cloud-frame publication is authoritative. Satellite-image rainfall
+        // provenance is optional metadata and can never suppress cloud frames.
+        $wmsRainSet = is_array($publishedSet) &&
+            ($publishedSet['rainfallSource'] ?? '') === 'EUMETSAT WMS satellite imagery' &&
             (float)($publishedSet['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2;
         if (!is_array($publishedSet) ||
             ($publishedSet['bounds'] ?? null) !== $regionBounds ||
@@ -96,13 +95,13 @@ try {
                 throw new RuntimeException('A published EUMETSAT cloud frame is incomplete or its marker is invalid.');
             }
 
-            // Validate H60B separately. Any provenance mismatch is treated as
-            // rainfall unavailable; the already verified cloud frame stays live.
+            // Validate satellite-image rainfall independently. A missing,
+            // delayed or mismatched rain tile suppresses only the overlay.
             $precipitationAvailable = false;
             $precipitationSource = null;
             $rainObservationTime = '';
             $rainAgeMinutes = 0;
-            if ($nativeNetcdfSet && (bool)($marker['precipitationAvailable'] ?? false)) {
+            if ($wmsRainSet && (bool)($marker['precipitationAvailable'] ?? false)) {
                 $candidateRainTime = (string)($marker['precipitationObservationTime'] ?? '');
                 $candidateRainDate = $candidateRainTime !== ''
                     ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $candidateRainTime, new DateTimeZone('UTC'))
@@ -110,27 +109,23 @@ try {
                 $candidateRainAge = $candidateRainDate instanceof DateTimeImmutable
                     ? (int)floor(abs($date->getTimestamp() - $candidateRainDate->getTimestamp()) / 60)
                     : -1;
-                $markerGridHash = (string)($marker['nativeGridSha256'] ?? '');
-                $frameGridHash = (string)($publishedFrame['nativeGridSha256'] ?? '');
                 $rainfallValid =
-                    ($marker['rainfallSource'] ?? '') === 'H60B native NetCDF' &&
-                    ($publishedFrame['rainfallSource'] ?? '') === 'H60B native NetCDF' &&
+                    ($marker['rainfallSource'] ?? '') === 'EUMETSAT WMS satellite imagery' &&
+                    ($publishedFrame['rainfallSource'] ?? '') === 'EUMETSAT WMS satellite imagery' &&
                     (float)($marker['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2 &&
                     (float)($publishedFrame['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2 &&
-                    ($marker['precipitationSource'] ?? null) === 'H60B native NetCDF' &&
-                    ($publishedFrame['precipitationSource'] ?? null) === 'H60B native NetCDF' &&
+                    ($marker['precipitationSource'] ?? null) === 'EUMETSAT WMS satellite imagery' &&
+                    ($publishedFrame['precipitationSource'] ?? null) === 'EUMETSAT WMS satellite imagery' &&
                     $candidateRainDate instanceof DateTimeImmutable &&
                     $candidateRainDate->format('Y-m-d\\TH:i:s\\Z') === $candidateRainTime &&
-                    $candidateRainAge === 0 && $candidateRainTime === $time &&
+                    abs($date->getTimestamp() - $candidateRainDate->getTimestamp()) <= 3600 &&
                     (int)($marker['precipitationAgeMinutes'] ?? -1) === $candidateRainAge &&
                     ($publishedFrame['precipitationObservationTime'] ?? null) === $candidateRainTime &&
                     (int)($publishedFrame['precipitationAgeMinutes'] ?? -1) === $candidateRainAge &&
-                    preg_match('/^[a-f0-9]{64}$/', $markerGridHash) === 1 &&
-                    $frameGridHash === $markerGridHash &&
                     (bool)($publishedFrame['precipitationAvailable'] ?? false);
                 if ($rainfallValid) {
                     $precipitationAvailable = true;
-                    $precipitationSource = 'H60B native NetCDF';
+                    $precipitationSource = 'EUMETSAT WMS satellite imagery';
                     $rainObservationTime = $candidateRainTime;
                     $rainAgeMinutes = $candidateRainAge;
                 }
