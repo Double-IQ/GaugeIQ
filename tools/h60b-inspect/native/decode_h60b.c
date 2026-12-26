@@ -167,6 +167,7 @@ int main(int argc,char **argv) {
          !isfinite(q[col])||invalid_value(q[col],&q_markers)||q[col]<0) continue;
       PJ_COORD in=proj_coord(nx[col]*height,ny[r]*height,0,0), o=proj_trans(tr,PJ_FWD,in);
       if(!isfinite(o.xy.x)||!isfinite(o.xy.y)||fabs(o.xy.x)>180||fabs(o.xy.y)>90) continue;
+      if(has_bounds && (o.xy.x<min_lon || o.xy.x>max_lon || o.xy.y<min_lat || o.xy.y>max_lat)) continue;
       record_t rec={(float)o.xy.y,(float)o.xy.x,rate,q[col]};
       if(fwrite(&rec,sizeof rec,1,bin)!=1) fail("record write failed");
     }
