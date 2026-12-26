@@ -37,6 +37,17 @@ foreach (['2026-12-26T14:30:00Z', '2026-12-26T18:15:00Z'] as $shiftedStart) {
     $assert($shifted[2]['precipitationAvailable'] === true && $shifted[3]['precipitationAvailable'] === true, 'Shifted exact matches must remain paired.');
 }
 
+// A newer cloud sequence wins even when an older sequence has more rain
+// matches. The newer sequence keeps moving and uses cloud-only frames where
+// its exact H60B counterparts are not yet available.
+$olderCloud = $times('2026-12-26T11:00:00Z', 4);
+$newerCloud = $times('2026-12-26T14:30:00Z', 4);
+$rollingCloud = array_merge($olderCloud, $newerCloud);
+$rollingRain = array_merge($olderCloud, array_slice($newerCloud, 0, 2));
+$rolling = ObservedFrameTimeline::select($rollingCloud, $rollingRain);
+$assert(array_column($rolling, 'time') === array_reverse($newerCloud), 'The newest full cloud sequence must win over an older sequence with more rain matches.');
+$assert(array_column($rolling, 'precipitationAvailable') === [false, false, true, true], 'The newest sequence must keep its exact rain pairs and fill later slots with cloud-only frames.');
+
 // No nearby-time substitution: a rain frame 15 minutes away is not a match.
 $singleCloud = ['2026-12-26T11:00:00Z'];
 $nearbyRain = ['2026-12-26T11:15:00Z'];
@@ -91,6 +102,7 @@ $assert(is_string($homeSyncSource), 'The home-server synchronization script must
 $assert(str_contains($homeSyncSource, '--ftp-pasv --netrc-file'), 'H-SAF retrieval must use passive FTP and a private netrc file.');
 $assert(str_contains($homeSyncSource, 'GAUGEIQ_RAIN_STATUS_URL') && str_contains($homeSyncSource, 'report_sync_exit'), 'Home-sync failures must be reported to the app-visible rain-server log.');
 $assert(str_contains($homeSyncSource, 'required=$((anchor - slot * 3600))'), 'The home server must select exact one-hour cloud slots.');
+$assert(!str_contains($homeSyncSource, 'best_pairs') && str_contains($homeSyncSource, 'must not pin the cloud layer to an older sequence'), 'The home server must keep the newest cloud sequence rolling independently of older rain-match density.');
 $assert(str_contains($homeSyncSource, 'RAIN_FILE_BY_EPOCH[$required]'), 'Only exact H60B/cloud timestamp intersections may be downloaded.');
 $assert(str_contains($homeSyncSource, 'REGION_MIN_LON') && str_contains($homeSyncSource, '"$REGION_MIN_LON" "$REGION_MIN_LAT" "$REGION_MAX_LON" "$REGION_MAX_LAT"'), 'The home server must pass the union of configured map regions to the native decoder.');
 $assert(str_contains($homeSyncSource, 'BOUNDS_CHANGED=true') && str_contains($homeSyncSource, 'LOCAL_SOURCE_BY_EPOCH') && str_contains($homeSyncSource, 'LOCAL_ARCHIVE_BY_EPOCH'), 'The home server must reuse retained sources and re-decode when configured map bounds change.');
