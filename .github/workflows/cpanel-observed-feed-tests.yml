@@ -15,6 +15,7 @@ on:
       - "app/ObservedFeedWorkerRunner.php"
       - "tests/observed-feed-worker-runner.test.php"
       - "tests/observed-feed-cron-wiring.test.php"
+      - "tests/no-double-escaped-newline-logs.test.php"
       - "tools/observed-feeds/test-lightning-native-cron.sh"
       - "tools/mtg-lightning/extract_product_archives.php"
       - "tools/mtg-lightning/publish_local.php"
@@ -102,6 +103,8 @@ jobs:
           php tests/observed-feed-cron-wiring.test.php
           php -l tests/lightning-local-runtime.test.php
           php tests/lightning-local-runtime.test.php
+          php -l tests/no-double-escaped-newline-logs.test.php
+          php tests/no-double-escaped-newline-logs.test.php
           php -l tools/mtg-lightning/extract_product_archives.php
           php -l tools/mtg-lightning/publish_local.php
           php -l tests/mtg-li-native-worker.test.php
