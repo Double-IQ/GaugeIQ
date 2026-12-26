@@ -16,6 +16,7 @@ $wmap = file_get_contents(__DIR__ . '/../public/js/weather-map.js');
 $homeSync = file_get_contents(__DIR__ . '/../tools/h60b-home-server/sync-h60b-to-cpanel.sh');
 $ingest = file_get_contents(__DIR__ . '/../public/api/rain-server-ingest.php');
 $timeline = file_get_contents(__DIR__ . '/../public/api/rain-server-timeline.php');
+$status = file_get_contents(__DIR__ . '/../public/api/rain-server-status.php');
 $relayWorkflow = file_get_contents(__DIR__ . '/../.github/workflows/h60b-source-relay.yml');
 $decoderSource = file_get_contents(__DIR__ . '/../tools/h60b-inspect/native/decode_h60b.c');
 
@@ -55,6 +56,8 @@ assertNativeSatellite(is_string($relayWorkflow) && !str_contains($relayWorkflow,
 assertNativeSatellite(is_string($ingest) && str_contains($ingest, 'HTTP_X_GAUGEIQ_RAIN_TOKEN') && str_contains($ingest, 'hash_equals'), 'Native archive ingestion must require shared-token authentication.');
 assertNativeSatellite(str_contains($ingest, 'H60BNativeGridArchive::validateArchive($temporaryPath, $time)') && str_contains($ingest, 'rename($temporaryPath, $targetPath)'), 'Only validated exact-time archives may be atomically published.');
 assertNativeSatellite(is_string($timeline) && str_contains($timeline, 'HTTP_X_GAUGEIQ_RAIN_TOKEN') && str_contains($timeline, 'hash_equals'), 'Timeline publication must require shared-token authentication.');
+assertNativeSatellite(is_string($status) && str_contains($status, 'HTTP_X_GAUGEIQ_RAIN_TOKEN') && str_contains($status, 'hash_equals') && str_contains($status, 'RainServerLogger::log'), 'Home-sync failure diagnostics must be authenticated and written to GaugeIQ visible logs.');
+assertNativeSatellite(str_contains($homeSync, 'GAUGEIQ_RAIN_STATUS_URL') && str_contains($homeSync, 'trap report_sync_exit EXIT'), 'The home server must report failed sync phases to GaugeIQ before cleanup.');
 assertNativeSatellite(str_contains($timeline, '!== 3600') && str_contains($timeline, 'H60BNativeGridArchive::validateArchive($archivePath, $time)'), 'The timeline endpoint must enforce exact hourly spacing and validate every paired rain archive.');
 
 assertNativeSatellite(is_string($archive) && str_contains($archive, 'H60B archive lookup requires an exact UTC observation timestamp'), 'The native archive must reject non-exact observation timestamps.');
