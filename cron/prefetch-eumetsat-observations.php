@@ -447,6 +447,12 @@ foreach ($locations as $locationId) {
             abs($previousRainDate->getTimestamp() - $cloudDate->getTimestamp()) <= 3600;
         $fallbackTime = $fallbackValid ? $previousRainTime : null;
         $fallbackAge = $fallbackValid ? (int)floor(abs($previousRainDate->getTimestamp() - $cloudDate->getTimestamp()) / 60) : null;
+        // If the previous marker points at the same candidate, it cannot be
+        // treated as an independent fallback when that candidate itself fails.
+        if ($candidateTime !== null && $fallbackTime === $candidateTime) {
+            $fallbackTime = null;
+            $fallbackAge = null;
+        }
 
         $rainCandidateTimeByFrame[$cloudTime] = $candidateTime;
         $rainFallbackTimeByFrame[$cloudTime] = $fallbackTime;
@@ -968,6 +974,30 @@ foreach ($locations as $locationId) {
         if (file_put_contents($tmp, $encoded, LOCK_EX) !== strlen($encoded) || !rename($tmp, $marker)) {
             @unlink($tmp);
             throw new RuntimeException('Could not publish EUMETSAT prepared-frame marker.');
+        }
+
+        // Retain only the rainfall observation referenced by the newly
+        // published frame marker. This removes partial failed attempts and
+        // stale alternatives without touching the previous good set early.
+        $rainFrameRoot = $regionCacheRoot . '/' . $date->format('YmdHi') . '/precipitation';
+        $activeRainDate = is_string($rainObservationTime) && $rainObservationTime !== ''
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $rainObservationTime, new DateTimeZone('UTC'))
+            : false;
+        $activeRainDirectory = $activeRainDate instanceof DateTimeImmutable ? $activeRainDate->format('YmdHi') : '';
+        if (is_dir($rainFrameRoot)) {
+            foreach (new DirectoryIterator($rainFrameRoot) as $rainDirectoryEntry) {
+                if ($rainDirectoryEntry->isDot() || !$rainDirectoryEntry->isDir() ||
+                    $rainDirectoryEntry->getFilename() === $activeRainDirectory) continue;
+                $staleRainIterator = new RecursiveIteratorIterator(
+                    new RecursiveDirectoryIterator($rainDirectoryEntry->getPathname(), FilesystemIterator::SKIP_DOTS),
+                    RecursiveIteratorIterator::CHILD_FIRST
+                );
+                foreach ($staleRainIterator as $staleRainEntry) {
+                    if ($staleRainEntry->isDir()) @rmdir($staleRainEntry->getPathname());
+                    else @unlink($staleRainEntry->getPathname());
+                }
+                @rmdir($rainDirectoryEntry->getPathname());
+            }
         }
         printf("EUMETSAT frame prepared: Location %s, %s\n", $locationId, $time);
         $locationProgress['stage'] = 'frame ready';
