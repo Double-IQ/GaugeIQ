@@ -35,7 +35,11 @@ jobs:
 
       - name: Validate inspector against a synthetic NetCDF4 fixture
         run: |
-          ncgen -4 -o /tmp/fci-clm-minimal.nc tools/mtg-cloud/tests/fci-clm-minimal.cdl
+          gcc -O2 -std=c11 -Wall -Wextra -Werror \
+            tools/mtg-cloud/tests/create_fci_clm_fixture.c \
+            -o /tmp/gaugeiq-create-fci-clm-fixture \
+            $(pkg-config --cflags --libs netcdf)
+          /tmp/gaugeiq-create-fci-clm-fixture /tmp/fci-clm-minimal.nc
           /tmp/gaugeiq-inspect-fci-clm /tmp/fci-clm-minimal.nc | tee /tmp/fci-clm-inspection.txt
           grep -F "DATA cloud_state elements=6 classes=0:1,1:1,2:1,3:1,4:1,9:1" /tmp/fci-clm-inspection.txt
           grep -F "USER_TYPE cloud_state name=cloud_state_t" /tmp/fci-clm-inspection.txt
