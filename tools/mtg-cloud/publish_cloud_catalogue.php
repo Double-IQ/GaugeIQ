@@ -7,7 +7,12 @@ if (PHP_SAPI !== 'cli' || $argc !== 3) {
 }
 
 $root = dirname(__DIR__, 2);
-$cacheRoot = $root . '/storage/weather-map-cache/eumetsat/cloud';
+$cacheBase = (string)(getenv('GAUGEIQ_WEATHER_MAP_CACHE') ?: ($root . '/storage/weather-map-cache'));
+if ($cacheBase === '' || $cacheBase[0] !== '/') {
+    fwrite(STDERR, "GAUGEIQ_WEATHER_MAP_CACHE must be an absolute path.\\n");
+    exit(2);
+}
+$cacheRoot = rtrim($cacheBase, '/') . '/eumetsat/cloud';
 $productsRoot = realpath($cacheRoot . '/products');
 $inputPath = $argv[1];
 $cadence = (int)$argv[2];
