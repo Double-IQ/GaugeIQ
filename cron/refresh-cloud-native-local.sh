@@ -235,7 +235,7 @@ for index in "${!SELECTED_IDS[@]}"; do
   end_iso="${product_end:0:4}-${product_end:4:2}-${product_end:6:2}T${product_end:8:2}:${product_end:10:2}:${product_end:12:2}Z"
   frame_iso="$(date -u -d "@$epoch" '+%Y-%m-%dT%H:%M:%SZ')"
   if [[ "${CACHED_VALID_BY_EPOCH[$epoch]:-0}" != "1" ]]; then
-    nc_path="$(find "$NETCDF_DIR" -type f \\( -iname '*.nc' -o -iname '*.nc4' \\) | grep -F "_${product_start}_${product_end}_" | head -n 1 || true)"
+    nc_path="$(find "$NETCDF_DIR" -type f \( -iname '*.nc' -o -iname '*.nc4' \) | grep -F "_${product_start}_${product_end}_" | head -n 1 || true)"
     [[ -n "$nc_path" && -s "$nc_path" ]] || fail "No NetCDF file was extracted for product $product_id."
     validation_dir="$WORK/validation-$product_end"
     STEP="native_validation"
