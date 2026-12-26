@@ -13,6 +13,7 @@ try {
     $config = require $configPath;
     require_once __DIR__ . '/../../app/Database.php';
     require_once __DIR__ . '/../../app/WeatherMapRegionSettings.php';
+    require_once __DIR__ . '/../../app/ObservedRainfallMatcher.php';
     $pdo = (new Database($config))->pdo();
     // filter_input() reads the SAPI request data and does not reliably see
     // manually populated $_GET values when this API is included by the CLI
@@ -327,6 +328,7 @@ try {
         $layerTimes[] = $available;
     }
 
+    $rainObservationTimestamps = [];
     // Rainfall is an independent optional WMS image-tile feed. Record its
     // newest completed observation for health reporting, but never let a
     // missing/late rainfall layer block the cloud animation schedule.
@@ -347,7 +349,6 @@ try {
                 }
             }
             if ($rainTimeNode instanceof DOMElement) {
-                $rainAvailable = [];
                 foreach (preg_split('/\\s*,\\s*/', trim((string)$rainTimeNode->textContent), -1, PREG_SPLIT_NO_EMPTY) as $entry) {
                     if (preg_match('/^(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z)\\/(\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z)\\/PT(10|15)M$/', $entry, $parts)) {
                         $rangeStart = (new DateTimeImmutable($parts[1], new DateTimeZone('UTC')))->getTimestamp();
@@ -355,16 +356,19 @@ try {
                         $stepSeconds = (int)$parts[3] * 60;
                         $completedEnd = min($rangeEnd, $nowTimestamp);
                         if ($completedEnd >= $rangeStart) {
-                            $steps = intdiv($completedEnd - $rangeStart, $stepSeconds);
-                            $rainAvailable[] = $rangeStart + ($steps * $stepSeconds);
+                            $windowStart = max($rangeStart, $completedEnd - 48 * 3600);
+                            $firstStep = (int)ceil(($windowStart - $rangeStart) / $stepSeconds);
+                            for ($epoch = $rangeStart + ($firstStep * $stepSeconds); $epoch <= $completedEnd; $epoch += $stepSeconds) {
+                                $rainObservationTimestamps[$epoch] = true;
+                            }
                         }
                     } elseif (preg_match('/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/', $entry)) {
-                        $rainAvailable[] = (new DateTimeImmutable($entry, new DateTimeZone('UTC')))->getTimestamp();
+                        $epoch = (new DateTimeImmutable($entry, new DateTimeZone('UTC')))->getTimestamp();
+                        if ($epoch <= $nowTimestamp) $rainObservationTimestamps[$epoch] = true;
                     }
                 }
-                $rainCompleted = array_values(array_filter($rainAvailable, static fn(int $timestamp): bool => $timestamp <= $nowTimestamp));
-                if ($rainCompleted !== []) {
-                    $layerLatestTimestamps[$rainLayerName] = gmdate('Y-m-d\\TH:i:s\\Z', max($rainCompleted));
+                if ($rainObservationTimestamps !== []) {
+                    $layerLatestTimestamps[$rainLayerName] = gmdate('Y-m-d\\TH:i:s\\Z', max(array_map('intval', array_keys($rainObservationTimestamps))));
                 }
             }
         }
@@ -572,6 +576,9 @@ try {
             );
         }
     }
+    $rainCandidateEpochs = array_map('intval', array_keys($rainObservationTimestamps));
+    $rainMatches = ObservedRainfallMatcher::match($selectedTimestamps, $rainCandidateEpochs, 3600);
+
     $frames = [];
     foreach ($selectedTimestamps as $slot => $selected) {
         $time = gmdate('Y-m-d\\TH:i:s\\Z', $selected);
@@ -582,6 +589,14 @@ try {
             'source' => 'EUMETSAT MSG satellite observation',
             'serverProxy' => true,
             'regionBounds' => $regionBounds,
+            'precipitationAvailable' => isset($rainMatches[$selected]),
+            'precipitationSource' => isset($rainMatches[$selected]) ? 'EUMETSAT WMS satellite imagery' : null,
+            'precipitationObservationTime' => isset($rainMatches[$selected])
+                ? gmdate('Y-m-d\\TH:i:s\\Z', $rainMatches[$selected]['timestamp'])
+                : null,
+            'precipitationAgeMinutes' => isset($rainMatches[$selected])
+                ? (int)floor($rainMatches[$selected]['ageSeconds'] / 60)
+                : null,
         ];
         if (isset($preparedFrameMarkers[$selected])) {
             // The generation changes only when the frame content is rebuilt.
@@ -622,6 +637,11 @@ try {
             'latestByLayer' => $layerLatestTimestamps,
             'latestCommon' => $commonLatestTimestamp,
             'latestCommonAgeMinutes' => max(0, (int)floor(($nowTimestamp - $latestObservation) / 60)),
+            'rainMatches' => array_map(static fn(int $cloudEpoch, array $match): array => [
+                'cloudTime' => gmdate('Y-m-d\\TH:i:s\\Z', $cloudEpoch),
+                'rainTime' => gmdate('Y-m-d\\TH:i:s\\Z', $match['timestamp']),
+                'ageMinutes' => (int)floor($match['ageSeconds'] / 60),
+            ], array_keys($rainMatches), array_values($rainMatches)),
         ],
         'serverProxy' => true,
     ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
