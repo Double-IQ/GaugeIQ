@@ -31,7 +31,7 @@ assertNativeSatellite(str_contains($prefetch, '$nativeGridObservationTimesByFram
 assertNativeSatellite(!str_contains($prefetch, '$nativeCandidatesByEpoch') && !str_contains($prefetch, 'foreach ([3600, 1800] as $rainCadenceSeconds)'), 'Nearest-time and cadence-substitution H60B matching must be removed.');
 assertNativeSatellite(!str_contains($prefetch, 'abs($candidate') && !str_contains($prefetch, '> 3600'), 'No time-tolerance matching may remain in the rain-frame selector.');
 assertNativeSatellite(str_contains($prefetch, "'precipitationAvailable' => \$nativeFingerprint !== ''") && str_contains($prefetch, "'precipitationSource' => \$nativeFingerprint !== '' ? 'H60B native NetCDF' : null"), 'Cloud-only frames must be published with explicit unavailable precipitation metadata.');
-assertNativeSatellite(str_contains($prefetch, 'never reuse') && str_contains($prefetch, 'older precipitation tile'), 'A frame without its exact native H60B grid must never reuse stale precipitation.');
+assertNativeSatellite(str_contains($prefetch, "if (\$variable === 'precipitation' && !is_string(\$nativeGridPathsByTime[\$time] ?? null))"), 'A frame without its exact native H60B grid must skip the precipitation tile pass.');
 
 assertNativeSatellite(is_string($frames) && str_contains($frames, "'sourceMode' => 'cloud-catalogue'") && str_contains($frames, "'cloudTimes' => \$catalogueTimes"), 'The public cloud catalogue must expose genuine cloud timestamps for selective H60B retrieval.');
 assertNativeSatellite(str_contains($frames, 'HTTP_X_GAUGEIQ_RAIN_TOKEN') && str_contains($frames, 'hash_equals'), 'The home-server cloud catalogue must be protected by the shared token.');
