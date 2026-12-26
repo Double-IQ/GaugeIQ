@@ -42,19 +42,14 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
 require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';
 require_once __DIR__ . '/../app/EumetsatCloudTileRenderer.php';
 
-// Cloud and lightning acquisition run independently of the map frame schedule.
-// A failure in one worker must not prevent the other feed or the prepared map.
-try {
-    ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh', 'MTG-LI lightning');
-} catch (Throwable $lightningWorkerError) {
-    error_log('GaugeIQ independent MTG-LI worker failed; cloud refresh continues: ' . $lightningWorkerError->getMessage());
-}
+// Start cloud and lightning acquisition concurrently. Each worker selects,
+// validates and publishes its own feed; one worker's failure cannot prevent
+// the other from starting or completing.
 putenv('GAUGEIQ_WEATHER_MAP_CACHE=' . $cacheBase);
-try {
-    ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-cloud-native-local.sh', 'MTG-FCI cloud');
-} catch (Throwable $cloudWorkerError) {
-    error_log('GaugeIQ independent MTG-FCI cloud worker failed; last published cloud catalogue retained: ' . $cloudWorkerError->getMessage());
-}
+ObservedFeedWorkerRunner::runMany(dirname(__DIR__), [
+    ['script' => __DIR__ . '/refresh-lightning-native-local.sh', 'label' => 'MTG-LI lightning'],
+    ['script' => __DIR__ . '/refresh-cloud-native-local.sh', 'label' => 'MTG-FCI cloud'],
+]);
 putenv('GAUGEIQ_WEATHER_MAP_CACHE');
 
 // Cloud-frame publication is independent of the optional rainfall overlay.
