@@ -179,52 +179,70 @@ for cadence in 3600 1800; do
 done
 [[ "${#SELECTED_IDS[@]}" -eq 4 ]] || fail "Four complete MTG-FCI cloud products are not available at hourly or 30-minute cadence."
 
+SELECTED_FINAL_PATHS=()
+NEED_DOWNLOAD_IDS=()
+for index in "${!SELECTED_IDS[@]}"; do
+  epoch="${SELECTED_EPOCHS[$index]}"
+  product_id="${SELECTED_IDS[$index]}"
+  product_end="${END_BY_EPOCH[$epoch]}"
+  hash="$(printf '%s' "$product_id" | sha256sum | cut -c1-12)"
+  final_path="$PRODUCTS_ROOT/${product_end}_${hash}.nc"
+  SELECTED_FINAL_PATHS+=("$final_path")
+  if [[ ! -s "$final_path" ]]; then NEED_DOWNLOAD_IDS+=("$product_id"); fi
+done
+
 DOWNLOAD_DIR="$WORK/download"
 NETCDF_DIR="$WORK/netcdf"
 mkdir -p "$DOWNLOAD_DIR" "$NETCDF_DIR"
-STEP="product_download"
-"$EUMDAC_BIN" download -y --no-progress-bars -c "$COLLECTION" \
-  -p "${SELECTED_IDS[@]}" -o "$DOWNLOAD_DIR" --onedir
+if [[ "${#NEED_DOWNLOAD_IDS[@]}" -gt 0 ]]; then
+  STEP="product_download"
+  "$EUMDAC_BIN" download -y --no-progress-bars -c "$COLLECTION" \
+    -p "${NEED_DOWNLOAD_IDS[@]}" -o "$DOWNLOAD_DIR" --onedir
+  STEP="archive_extraction"
+  "$PHP_BIN" "$ROOT/tools/mtg-lightning/extract_product_archives.php" "$DOWNLOAD_DIR" "$NETCDF_DIR"
+fi
 
-STEP="archive_extraction"
-"$PHP_BIN" "$ROOT/tools/mtg-lightning/extract_product_archives.php" "$DOWNLOAD_DIR" "$NETCDF_DIR"
 TILE_LIST="$WORK/validate-tile-list.txt"
 printf '2 2 2\\n' > "$TILE_LIST"
-MANIFEST_INPUT="$WORK/selected-products.tsv"
+MANIFEST_INPUT="$WORK/final-products.tsv"
 : > "$MANIFEST_INPUT"
 READY_DIR="$WORK/ready"
 mkdir -p "$READY_DIR"
+READY_FINAL_PATHS=()
+READY_STAGED_PATHS=()
 
 for index in "${!SELECTED_IDS[@]}"; do
   epoch="${SELECTED_EPOCHS[$index]}"
   product_id="${SELECTED_IDS[$index]}"
   product_start="${START_BY_EPOCH[$epoch]}"
   product_end="${END_BY_EPOCH[$epoch]}"
-  compact="${product_end}"
+  final_path="${SELECTED_FINAL_PATHS[$index]}"
   start_iso="${product_start:0:4}-${product_start:4:2}-${product_start:6:2}T${product_start:8:2}:${product_start:10:2}:${product_start:12:2}Z"
   end_iso="${product_end:0:4}-${product_end:4:2}-${product_end:6:2}T${product_end:8:2}:${product_end:10:2}:${product_end:12:2}Z"
   frame_iso="$(date -u -d "@$epoch" '+%Y-%m-%dT%H:%M:%SZ')"
-  nc_path="$(find "$NETCDF_DIR" -type f \( -iname '*.nc' -o -iname '*.nc4' \) | grep -F "_${product_start}_${product_end}_" | head -n 1 || true)"
-  [[ -n "$nc_path" && -s "$nc_path" ]] || fail "No NetCDF file was extracted for product $product_id."
-  validation_dir="$WORK/validation-$compact"
-  STEP="native_validation"
-  "$DECODER" "$nc_path" "$TILE_LIST" "$validation_dir"
-  test -s "$validation_dir/2/2/2.bin"
-  hash="$(printf '%s' "$product_id" | sha256sum | cut -c1-12)"
-  ready_path="$READY_DIR/${compact}_${hash}.nc"
-  cp "$nc_path" "$ready_path"
-  test -s "$ready_path"
-  printf '%s\\t%s\\t%s\\t%s\\t%s\\n' "$frame_iso" "$product_id" "$ready_path" "$start_iso" "$end_iso" >> "$MANIFEST_INPUT"
+  source_path="$final_path"
+  if [[ ! -s "$final_path" ]]; then
+    nc_path="$(find "$NETCDF_DIR" -type f \\( -iname '*.nc' -o -iname '*.nc4' \\) | grep -F "_${product_start}_${product_end}_" | head -n 1 || true)"
+    [[ -n "$nc_path" && -s "$nc_path" ]] || fail "No NetCDF file was extracted for product $product_id."
+    validation_dir="$WORK/validation-$product_end"
+    STEP="native_validation"
+    "$DECODER" "$nc_path" "$TILE_LIST" "$validation_dir"
+    test -s "$validation_dir/2/2/2.bin"
+    staged_path="$READY_DIR/$(basename "$final_path")"
+    cp "$nc_path" "$staged_path"
+    test -s "$staged_path"
+    READY_FINAL_PATHS+=("$final_path")
+    READY_STAGED_PATHS+=("$staged_path")
+    source_path="$staged_path"
+  fi
+  printf '%s\\t%s\\t%s\\t%s\\t%s\\n' "$frame_iso" "$product_id" "$final_path" "$start_iso" "$end_iso" >> "$MANIFEST_INPUT"
 done
 
 STEP="staged_product_publication"
-while IFS=$'\\t' read -r frame_time product_id staged_path product_start product_end; do
-  filename="$(basename "$staged_path")"
-  final_path="$PRODUCTS_ROOT/$filename"
-  mv "$staged_path" "$final_path"
-  NEW_PRODUCT_PATHS+=("$final_path")
-  printf '%s\\t%s\\t%s\\t%s\\t%s\\n' "$frame_time" "$product_id" "$final_path" "$product_start" "$product_end"
-done < "$MANIFEST_INPUT" > "$WORK/final-products.tsv"
+for index in "${!READY_FINAL_PATHS[@]}"; do
+  mv "${READY_STAGED_PATHS[$index]}" "${READY_FINAL_PATHS[$index]}"
+  NEW_PRODUCT_PATHS+=("${READY_FINAL_PATHS[$index]}")
+done
 
 STEP="catalogue_publication"
 "$PHP_BIN" "$ROOT/tools/mtg-cloud/publish_cloud_catalogue.php" "$WORK/final-products.tsv" "$SELECTED_CADENCE"
