@@ -48,10 +48,11 @@ Target product contract (confirmed against the published MTG-FCI CLM product doc
 - Collection: `EO:EUM:DAT:0678`; Data Tailor product identifier: `FCIL2CLM`.
 - NetCDF4 product variables include `cloud_state`, `quality_illumination`, `quality_MTG_parameters`, `quality_nwp_parameters` and `quality_overall_processing`.
 - The full-disk grid is 5568×5568 at approximately 2 km sampling and a 10-minute repeat cycle.
-- The nine valid `cloud_state` classes include cloud-free (1), cloud-contaminated (2) and cloud-opaque (3); dust, ash, snow/ice, undefined and invalid classes must not be painted as cloud.
-- The gridded product uses projection metadata and x/y coordinate axes; do not assume per-pixel latitude/longitude arrays. The decoder must read the product's grid mapping/spatial reference and coordinate axes.
+- `cloud_state` is a NetCDF enum (base NC_BYTE): 0 not processed, 1 cloud-free, 2 cloud-contaminated, 3 cloud-filled/opaque, 4–5 dust, 6–7 ash, 8 snow/ice and 9 undefined. Only states 1–3 are cloud-mask candidates; dust/ash/snow/ice/undefined must not be painted as cloud.
+- `quality_overall_processing` is also an enum: 0 not processed, 1 good quality/high confidence, 2 low confidence after restoral tests, 3 low confidence due to sunlight. The native decoder currently accepts only quality value 1.
+- The 5568×5568 x/y axes are stored as NC_SHORT index values with `scale_factor`/`add_offset` scan-angle metadata. The grid mapping variable is `mtg_geos_projection` with geostationary height, ellipsoid and sweep-axis attributes; do not assume WKT or per-pixel latitude/longitude arrays.
 
-A native C metadata inspector is now in `tools/mtg-cloud/inspect_fci_clm.c`. The CI-only workflow `.github/workflows/mtg-fci-cloud-product-validation.yml` compiles it, checks a synthetic NetCDF4 fixture, and conditionally downloads/inspects one real collection product when repository EUMDAC credentials are configured. This is validation only; it is not a production worker or runtime dependency.
+A native C metadata inspector is in `tools/mtg-cloud/inspect_fci_clm.c`; a native geostationary tile decoder is in `tools/mtg-cloud/decode_fci_cloud.c`. The CI-only workflow `.github/workflows/mtg-fci-cloud-product-validation.yml` compiles them, checks synthetic NetCDF4 fixtures and conditionally downloads/inspects/decodes a real collection product when repository EUMDAC credentials are configured. These are build/test steps only; they are not a production worker or runtime dependency.
 
 Before production decoder implementation:
 1. Confirm authenticated EUMDAC search and download for the registered account.
