@@ -110,7 +110,7 @@ try {
                     ($publishedFrame['precipitationSource'] ?? null) === 'H60B native NetCDF' &&
                     $candidateRainDate instanceof DateTimeImmutable &&
                     $candidateRainDate->format('Y-m-d\\TH:i:s\\Z') === $candidateRainTime &&
-                    $candidateRainAge >= 0 && $candidateRainAge <= 60 &&
+                    $candidateRainAge === 0 && $candidateRainTime === $time &&
                     (int)($marker['precipitationAgeMinutes'] ?? -1) === $candidateRainAge &&
                     ($publishedFrame['precipitationObservationTime'] ?? null) === $candidateRainTime &&
                     (int)($publishedFrame['precipitationAgeMinutes'] ?? -1) === $candidateRainAge &&
