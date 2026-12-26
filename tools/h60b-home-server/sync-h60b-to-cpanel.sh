@@ -196,6 +196,8 @@ if [[ "$BOUNDS_CHANGED" == false ]]; then
 fi
 
 (("${#RAIN_FILE_BY_EPOCH[@]}" > 0 || "${#LOCAL_SOURCE_BY_EPOCH[@]}" > 0 || "${#LOCAL_ARCHIVE_BY_EPOCH[@]}" > 0)) || {
+  SYNC_PHASE="h60b-catalogue"
+  SYNC_LAST_ERROR="The H-SAF listing contained no usable H60B products or retained exact-match frames."
   echo "The H-SAF listing contained no usable H60B products; retaining the last published timeline." >&2
   exit 1
 }
