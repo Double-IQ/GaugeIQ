@@ -51,6 +51,8 @@ Target product contract (confirmed against the published MTG-FCI CLM product doc
 - The nine valid `cloud_state` classes include cloud-free (1), cloud-contaminated (2) and cloud-opaque (3); dust, ash, snow/ice, undefined and invalid classes must not be painted as cloud.
 - The gridded product uses projection metadata and x/y coordinate axes; do not assume per-pixel latitude/longitude arrays. The decoder must read the product's grid mapping/spatial reference and coordinate axes.
 
+A native C metadata inspector is now in `tools/mtg-cloud/inspect_fci_clm.c`. The CI-only workflow `.github/workflows/mtg-fci-cloud-product-validation.yml` compiles it, checks a synthetic NetCDF4 fixture, and conditionally downloads/inspects one real collection product when repository EUMDAC credentials are configured. This is validation only; it is not a production worker or runtime dependency.
+
 Before production decoder implementation:
 1. Confirm authenticated EUMDAC search and download for the registered account.
 2. Inspect one real downloaded NetCDF file to confirm exact variable/group paths, dimension order, coordinate units and direction, projection WKT/attributes, fill values and quality-flag encoding.
