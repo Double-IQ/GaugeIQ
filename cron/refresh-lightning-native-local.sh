@@ -116,8 +116,8 @@ case "$TARGET" in
   *) fail "GAUGEIQ_OBSERVED_FEEDS_TARGET must be staging or live." ;;
 esac
 
-mkdir -p "$ROOT/storage/locks" "$ROOT/storage/observed-feed-state/eumdac" "$OUT"
-chmod 700 "$ROOT/storage/observed-feed-state" "$ROOT/storage/observed-feed-state/eumdac"
+mkdir -p "$ROOT/storage/locks" "$ROOT/storage/observed-feed-state/eumdac-lightning" "$OUT"
+chmod 700 "$ROOT/storage/observed-feed-state" "$ROOT/storage/observed-feed-state/eumdac-lightning"
 exec 9>"$LOCK_FILE"
 STEP="locking"
 if flock -n -E 200 9; then
@@ -143,7 +143,7 @@ PYINSTALLER_TMP="$WORK/pyinstaller-tmp"
 mkdir -m 700 "$PYINSTALLER_TMP"
 export TMPDIR="$PYINSTALLER_TMP" TEMP="$PYINSTALLER_TMP" TMP="$PYINSTALLER_TMP"
 # The EXIT handler below records the result and removes this private work directory.
-export EUMDAC_HOME="$ROOT/storage/observed-feed-state/eumdac"
+export EUMDAC_HOME="$ROOT/storage/observed-feed-state/eumdac-lightning"
 export LD_LIBRARY_PATH="$(dirname "$EUMDAC_BIN"):$NATIVE/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 NOW="$(date -u '+%Y-%m-%dT%H:%M:%S')"
