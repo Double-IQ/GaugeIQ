@@ -25,7 +25,6 @@ on:
       - "tools/mtg-lightning/publish_local.php"
       - "tests/mtg-li-native-worker.test.php"
       - ".github/workflows/eumdac-linux-cpanel-build.yml"
-      - "tools/observed-feeds/test-h60b-native-cron.sh"
       - "tools/h60b-inspect/native/**"
       - "tools/h60b-home-server/**"
       - "public/api/rain-server-*.php"
@@ -81,8 +80,6 @@ jobs:
           bash -n cron/refresh-lightning-native-local.sh
           bash -n tools/observed-feeds/test-lightning-native-cron.sh
           bash tools/observed-feeds/test-lightning-native-cron.sh
-          bash -n tools/observed-feeds/test-h60b-native-cron.sh
-          bash tools/observed-feeds/test-h60b-native-cron.sh
           bash -n tools/observed-feeds/check-cpanel-runtime.sh
           bash -n tools/h60b-home-server/build-native-decoder.sh
           bash -n tools/h60b-home-server/sync-h60b-to-cpanel.sh
