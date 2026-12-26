@@ -53,7 +53,6 @@ try {
     $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
     $cacheBase = (string)($config['weather_map_cache']['directory'] ?? (dirname(__DIR__, 2) . '/storage/weather-map-cache'));
     if ($cacheBase === '' || $cacheBase[0] !== '/') observationTileFail(500, 'Invalid weather-map cache directory.');
-    $layer = $variable === 'precipitation' ? 'msg_fes:h60b' : 'msg_fes:clm';
     $cacheRoot = rtrim($cacheBase, '/') . '/eumetsat';
     $regionDirectory = $cacheRoot . '/' . $regionHash;
     $frameCacheDirectory = $regionDirectory . '/' . $date->format('YmdHi');
@@ -90,6 +89,41 @@ try {
         $rainObservationTime = $candidateRainTime;
     }
 
+    $cloudTileMarkerValue = '';
+    if ($variable === 'cloud_cover' && preg_match('/^[a-f0-9]{24}$/', $generation) !== 1) {
+        $preparedDirectory = $cacheRoot . '/prepared';
+        $markerPath = $preparedDirectory . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
+        $markerContents = is_file($markerPath) ? file_get_contents($markerPath) : false;
+        $marker = is_string($markerContents) ? json_decode($markerContents, true) : null;
+        $cloudObservationTime = is_array($marker) ? (string)($marker['cloudObservationTime'] ?? '') : '';
+        $naturalColourObservationTime = is_array($marker) ? (string)($marker['naturalColourObservationTime'] ?? '') : '';
+        $cloudProductId = is_array($marker) ? (string)($marker['cloudProductId'] ?? '') : '';
+        $cloudObservationDate = $cloudObservationTime !== ''
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudObservationTime, new DateTimeZone('UTC'))
+            : false;
+        $naturalColourObservationDate = $naturalColourObservationTime !== ''
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $naturalColourObservationTime, new DateTimeZone('UTC'))
+            : false;
+        $naturalColourAgeMinutes = $naturalColourObservationDate instanceof DateTimeImmutable
+            ? (int)floor(abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) / 60)
+            : -1;
+        if (!is_array($marker) ||
+            ($marker['time'] ?? '') !== $time ||
+            ($marker['cloudSource'] ?? '') !== 'MTG-FCI CLM NetCDF' ||
+            (int)($marker['cloudStyleVersion'] ?? 0) !== 15 ||
+            trim($cloudProductId) === '' ||
+            !$cloudObservationDate instanceof DateTimeImmutable ||
+            $cloudObservationDate->format('Y-m-d\\TH:i:s\\Z') !== $cloudObservationTime ||
+            !$naturalColourObservationDate instanceof DateTimeImmutable ||
+            $naturalColourObservationDate->format('Y-m-d\\TH:i:s\\Z') !== $naturalColourObservationTime ||
+            abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) > 600 ||
+            (int)($marker['naturalColourAgeMinutes'] ?? -1) !== $naturalColourAgeMinutes) {
+            observationTileFail(503, 'Native MTG-FCI cloud tile is not prepared with valid product and RGB provenance.');
+        }
+        $cloudTileMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':product:' .
+            substr(hash('sha256', $cloudProductId), 0, 12) . ':rgb:' . $naturalColourObservationTime;
+    }
+
     // Legacy animation URLs carry the published generation. Resolve their
     // timestamp and rainfall observation through that immutable generation
     // manifest so old clients can finish loading the previous complete set.
@@ -112,6 +146,33 @@ try {
             observationTileFail(503, 'The requested animation frame is not part of a published generation.');
         }
         $frameCacheDirectory = $regionDirectory . '/' . $cachePath;
+        if ($variable === 'cloud_cover') {
+            $cloudObservationTime = (string)($matchedFrame['cloudObservationTime'] ?? '');
+            $naturalColourObservationTime = (string)($matchedFrame['naturalColourObservationTime'] ?? '');
+            $cloudProductId = (string)($matchedFrame['cloudProductId'] ?? '');
+            $cloudObservationDate = $cloudObservationTime !== ''
+                ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudObservationTime, new DateTimeZone('UTC'))
+                : false;
+            $naturalColourObservationDate = $naturalColourObservationTime !== ''
+                ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $naturalColourObservationTime, new DateTimeZone('UTC'))
+                : false;
+            $naturalColourAgeMinutes = $naturalColourObservationDate instanceof DateTimeImmutable
+                ? (int)floor(abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) / 60)
+                : -1;
+            if (($matchedFrame['cloudSource'] ?? '') !== 'MTG-FCI CLM NetCDF' ||
+                (int)($matchedFrame['cloudStyleVersion'] ?? 0) !== 15 ||
+                trim($cloudProductId) === '' ||
+                !$cloudObservationDate instanceof DateTimeImmutable ||
+                $cloudObservationDate->format('Y-m-d\\TH:i:s\\Z') !== $cloudObservationTime ||
+                !$naturalColourObservationDate instanceof DateTimeImmutable ||
+                $naturalColourObservationDate->format('Y-m-d\\TH:i:s\\Z') !== $naturalColourObservationTime ||
+                abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) > 600 ||
+                (int)($matchedFrame['naturalColourAgeMinutes'] ?? -1) !== $naturalColourAgeMinutes) {
+                observationTileFail(503, 'Native MTG-FCI cloud tile is not part of the requested published generation.');
+            }
+            $cloudTileMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':product:' .
+                substr(hash('sha256', $cloudProductId), 0, 12) . ':rgb:' . $naturalColourObservationTime;
+        }
         if ($variable === 'precipitation') {
             $rainObservationTime = (string)($matchedFrame['precipitationObservationTime'] ?? '');
             $candidateRainDate = $rainObservationTime !== ''
@@ -153,6 +214,17 @@ try {
         observationTileFail(503, 'Observed tile has not been prepared by the server yet.');
     }
     $path = $directory . '/' . $y . '.png';
+    if ($variable === 'cloud_cover') {
+        $cloudTileMarker = $path . '.cloud-colour-v15';
+        $cloudTileMarkerContents = is_file($cloudTileMarker) ? trim((string)@file_get_contents($cloudTileMarker)) : '';
+        $cloudTileSize = is_file($path) ? @getimagesize($path) : false;
+        if ($cloudTileMarkerValue === '' || $cloudTileMarkerContents !== $cloudTileMarkerValue ||
+            !is_array($cloudTileSize) ||
+            (int)$cloudTileSize[0] !== 1024 ||
+            (int)$cloudTileSize[1] !== 1024) {
+            observationTileFail(503, 'Prepared native MTG-FCI cloud tile failed provenance or dimension validation.');
+        }
+    }
     if ($variable === 'precipitation') {
         $rainTileMarker = $path . '.precip-colour-v2';
         $rainTileMarkerValue = is_file($rainTileMarker) ? trim((string)@file_get_contents($rainTileMarker)) : '';
