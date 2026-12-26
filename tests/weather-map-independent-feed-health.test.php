@@ -20,7 +20,8 @@ if (!str_contains($cloudWorker, 'EO:EUM:DAT:0678') ||
     !str_contains($cloudWorker, 'decode_fci_cloud') ||
     !str_contains($cloudWorker, 'publish_cloud_catalogue.php') ||
     !str_contains($cloudWorker, 'extract_product_archives.php') ||
-    !str_contains($cloudWorker, 'if [[ ! -s "$final_path" ]]') ||
+    !str_contains($cloudWorker, 'if [[ -s "$final_path" ]]') ||
+    !str_contains($cloudWorker, 'CACHED_VALID_BY_EPOCH') ||
     str_contains($cloudWorker, 'github.com') ||
     str_contains($cloudWorker, 'ftp://') ||
     str_contains($cloudWorker, 'H60B') ||
