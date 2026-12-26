@@ -1,16 +1,9 @@
 name: H-SAF H60B source relay
 
+# Legacy relay retained for reference only. The home rain server is now the
+# sole H60B acquisition path; this workflow has no automatic runtime trigger.
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/h60b-source-relay.yml"
-      - "tools/h60b-relay/publish_h60b_source.py"
-  schedule:
-    # Start fifteen minutes before cPanel's :09/:39 native refreshes.
-    # The cPanel worker also retries once if this publication is still stale.
-    - cron: "24,54 * * * *"
 
 concurrency:
   group: hsaf-h60b-source-relay
