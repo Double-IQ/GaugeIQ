@@ -11,7 +11,7 @@ if (!is_string($frames) || !is_string($health) || !is_string($admin) || !is_stri
     throw new RuntimeException('Could not read independent satellite feed health sources.');
 }
 
-if (str_contains($prefetch, "$_GET['selected_times'] =") ||
+if (str_contains($prefetch, "\$_GET['selected_times'] =") ||
     str_contains($prefetch, "no valid home rain-server timeline is available; the last published cloud/rain animation is retained.") ||
     !str_contains($prefetch, "Cloud-frame publication is independent of the optional legacy rain timeline.")) {
     throw new RuntimeException('Cloud frame scheduling must not depend on the rain-server timeline.');
