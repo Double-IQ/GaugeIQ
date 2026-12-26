@@ -104,6 +104,7 @@ valid_native_archive() {
 CATALOGUE="$WORK/cloud-catalogue.json"
 FTP_LIST="$WORK/h60b-listing.txt"
 SYNC_PHASE="cloud-catalogue"
+SYNC_LAST_ERROR="GaugeIQ cloud timestamp catalogue request failed."
 echo "Fetching GaugeIQ's current cloud timestamp catalogue."
 curl --silent --show-error --fail --location --connect-timeout 15 --max-time 60 \
   -H "X-GaugeIQ-Rain-Token: $GAUGEIQ_RAIN_SERVER_TOKEN" \
@@ -138,6 +139,7 @@ mapfile -t CLOUD_TIMES < <(jq -r '.cloudTimes[]?' "$CATALOGUE")
 }
 
 SYNC_PHASE="hsaf-listing"
+SYNC_LAST_ERROR="H-SAF H60B FTP catalogue listing failed."
 echo "Listing H-SAF H60B filenames before downloading any data."
 FTP_BASE="ftp://$HSAF_FTP_HOST$HSAF_FTP_REMOTE_DIR/"
 curl --silent --show-error --fail --ftp-pasv --netrc-file "$NETRC" \
@@ -262,6 +264,8 @@ for epoch in "${best_epochs[@]}"; do
       source_file="$DOWNLOAD_DIR/$product"
       if [[ ! -s "$source_file" ]] || ! gzip -t "$source_file" >/dev/null 2>&1; then
         echo "Downloading exact-match H60B source: $product"
+        SYNC_PHASE="h60b-download:$observation_time"
+        SYNC_LAST_ERROR="H-SAF H60B download or gzip validation failed for $observation_time."
         if ! curl --silent --show-error --fail --ftp-pasv --netrc-file "$NETRC" \
             --connect-timeout 20 --max-time 240 --retry 2 --retry-delay 5 \
             "$FTP_BASE$product" -o "$source_file" || ! gzip -t "$source_file" >/dev/null 2>&1; then
