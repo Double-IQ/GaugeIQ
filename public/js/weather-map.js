@@ -1413,10 +1413,9 @@ protocolOptions.fileReaderConfig = {
                     throw new Error('The server schedule contains an incomplete or invalid past-frame set.');
                 }
 
-                // Open-Meteo requires delta_time_hours for accumulated variables
-                // such as precipitation. Derive it from the preceding valid time
-                // between past timestamps; native IFS 0.25° steps change
-                // from the native three-hourly cadence in the past schedule.
+                // The rolling observed satellite timeline targets one-hour
+                // intervals. If only one frame is available, retain that target
+                // rather than falling back to the old three-hourly forecast cadence.
                 pastFrames.sort((a, b) => a.time - b.time);
                 const chronologicalFrames = [...pastFrames]
                     .sort((a, b) => a.time - b.time);
@@ -1426,7 +1425,7 @@ protocolOptions.fileReaderConfig = {
                         : chronologicalFrames[index - 1];
                     const deltaHours = neighbour
                         ? Math.abs(frame.time - neighbour.time) / 3600000
-                        : 3;
+                        : 1;
                     if (!Number.isFinite(deltaHours) || deltaHours <= 0) {
                         throw new Error('The scheduled weather-map frame interval is invalid.');
                     }
