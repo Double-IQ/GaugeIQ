@@ -42,7 +42,7 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
 // Cloud and rainfall schedules are independent; rainfall matches are supplied per frame by the frames API.
 
 // Resolve the cloud-only frame schedule for lightning. Lightning remains on its
-// existing independent schedule and is not moved by the rain-server timeline.
+// existing independent schedule and is not moved by rainfall availability.
 $workerSchedule = (static function (): array {
     $previousGet = $_GET ?? [];
     $_GET = ['location_id' => 1];
@@ -607,8 +607,8 @@ foreach ($locations as $locationId) {
     $frameWork = [];
     $recolourWork = [];
 
-    // PASS 1: download missing cloud-mask and Natural Colour RGB tiles sequentially.
-    // Rainfall comes from the timestamp-matched native NetCDF archive in PASS 2.
+    // PASS 1: download missing WMS rainfall and cloud-mask tiles sequentially.
+    // Natural Colour RGB remains an additional cloud-background request.
     foreach ($schedule['frames'] as $frame) {
         $time = (string)($frame['time'] ?? '');
         $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $time, new DateTimeZone('UTC'));
