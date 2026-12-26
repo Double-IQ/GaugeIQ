@@ -24,7 +24,9 @@ if (!str_contains($cloudWorker, '"last_success_at"') ||
     throw new RuntimeException('Admin worker health must retain last-success times and MTG-LI source coverage freshness independently of the latest attempt.');
 }
 
-if (!str_contains($cloudWorker, 'EO:EUM:DAT:0678') ||
+if (!str_contains($cloudWorker, 'eumdac-cloud') ||
+    !str_contains($lightningWorker, 'eumdac-lightning') ||
+    !str_contains($cloudWorker, 'EO:EUM:DAT:0678') ||
     !str_contains($cloudWorker, 'EUMDAC_USER') ||
     !str_contains($cloudWorker, 'EUMDAC_PW') ||
     !str_contains($cloudWorker, 'decode_fci_cloud') ||
