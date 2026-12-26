@@ -36,6 +36,16 @@ try {
     // prefetch worker owns catalogue discovery and only publishes after every
     // PNG tile has been downloaded, processed and verified.
     $catalogueRequest = (string)($_GET['catalogue'] ?? '') === '1';
+    if ($catalogueRequest) {
+        $tokenValue = $config['rain_server_ingest_token'] ?? getenv('GAUGEIQ_RAIN_SERVER_TOKEN');
+        $expectedToken = is_string($tokenValue) ? trim($tokenValue) : '';
+        $providedToken = trim((string)($_SERVER['HTTP_X_GAUGEIQ_RAIN_TOKEN'] ?? ''));
+        if ($expectedToken === '' || $providedToken === '' || !hash_equals($expectedToken, $providedToken)) {
+            http_response_code(401);
+            echo json_encode(['ok' => false, 'error' => 'Rain-server authentication failed.'], JSON_UNESCAPED_SLASHES);
+            exit;
+        }
+    }
 
     if (!defined('GAUGEIQ_EUMETSAT_PREFETCH') && !$catalogueRequest) {
         $preparedDirectory = $directory . '/prepared';
