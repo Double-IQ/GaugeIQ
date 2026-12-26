@@ -1,0 +1,71 @@
+# GaugeIQ home rain server
+
+This is the home-server-only H-SAF H60B acquisition path. It uses the existing
+native C NetCDF decoder; it does not use Python and does not expose a service on
+the home network. All traffic is outbound: H-SAF FTP retrieval and HTTPS posts
+to GaugeIQ cPanel.
+
+## One-time setup
+
+Install the native build and runtime dependencies on Ubuntu:
+
+```bash
+sudo apt update
+sudo apt install build-essential pkg-config libnetcdf-dev libproj-dev proj-data zlib1g-dev curl jq
+```
+
+Copy `.env.example` to `.env`, fill in the H-SAF credentials, GaugeIQ HTTPS
+endpoints and a long random shared token. Keep `.env` private:
+
+```bash
+chmod 600 tools/h60b-home-server/.env
+bash tools/h60b-home-server/build-native-decoder.sh
+```
+
+The decoder is compiled locally from `tools/h60b-inspect/native/decode_h60b.c`
+against the Ubuntu NetCDF and PROJ libraries. No Python packages are required.
+
+On cPanel, add the same shared token to `config/local.php`:
+
+```php
+'rain_server_ingest_token' => 'the-same-long-random-token',
+```
+
+Do not put the token in a URL, source file, GitHub secret, or public log.
+
+## Synchronization
+
+Run:
+
+```bash
+bash tools/h60b-home-server/sync-h60b-to-cpanel.sh
+```
+
+The sync does the following:
+
+1. Retrieves GaugeIQ's eligible cloud timestamp catalogue.
+2. Lists the registered H-SAF H60B directory in passive FTP mode.
+3. Intersects the two catalogues by exact UTC timestamp before downloading.
+4. Selects the best available sequence of up to four cloud frames at exactly
+   one-hour intervals. The anchor can shift by 15 or 30 minutes as new exact
+   matches become available.
+5. Downloads only the H60B NetCDF files needed by the selected sequence.
+6. Decodes each source locally with the native C decoder and uploads the
+   validated native archive to cPanel over outbound HTTPS.
+7. Publishes the selected timeline only after the frame uploads have completed.
+
+Cloud frames without an exact H60B counterpart remain cloud-only. No nearest
+time, tolerance, interpolation, rounding or synthetic precipitation frame is
+used. A failed transfer leaves the prior cPanel timeline untouched; decoded
+local archives remain available for retry.
+
+The script uses a private temporary netrc file for FTP authentication, a local
+lock to prevent overlapping runs, and a bounded native archive format already
+validated by GaugeIQ. It does not open inbound ports or require router changes.
+
+## Suggested schedule
+
+Run every 30 minutes, aligned with the existing home-server maintenance
+schedule. Do not add or alter any cPanel cron job for this component. The cPanel
+satellite prefetch job will consume the published timeline once its integration
+is enabled.
