@@ -17,6 +17,11 @@ if (str_contains($prefetch, "\$_GET['selected_times'] =") ||
     throw new RuntimeException('Cloud frame scheduling must not depend on the rain-server timeline.');
 }
 
+if (!str_contains($frames, 'ObservedRainfallMatcher::match($selectedTimestamps, $rainCandidateEpochs, 3600)') ||
+    !str_contains($frames, "'precipitationObservationTime' => isset(\$rainMatches[\$selected])")) {
+    throw new RuntimeException('Cloud frames must carry independent rainfall image timestamps matched within one hour.');
+}
+
 if (!str_contains($frames, '$rainLayerName = \'msg_fes:h60b\';') ||
     !str_contains($frames, '$layerLatestTimestamps[$rainLayerName] = gmdate')) {
     throw new RuntimeException('The optional rainfall WMS observation must be reported independently.');
