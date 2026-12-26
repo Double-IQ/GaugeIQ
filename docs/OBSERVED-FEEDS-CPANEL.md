@@ -12,7 +12,7 @@ Each feed must be independently acquired, validated, published and monitored. Fa
 
 ## cPanel diagnostic status
 
-`tools/observed-feeds/check-cpanel-runtime.sh` still contains checks for the retired H60B native decoder and home-server-era configuration. It is not yet aligned with the target architecture and must not be treated as the final migration acceptance check. The diagnostic will be updated after the cloud NetCDF worker and rain tile restoration are implemented.
+`tools/observed-feeds/check-cpanel-runtime.sh` now checks the direct EUMDAC standalone client, native MTG-LI decoder, PHP ZipArchive and cPanel storage/runtime requirements. It no longer checks H60B native binaries, H-SAF FTP or home-server credentials. The cloud NetCDF worker is not yet packaged, so this diagnostic is not the final migration acceptance check.
 
 Do not add or change production cron entries during this migration. Preserve the existing satellite prefetch cadence and use the existing cPanel Cron UI only after the final worker wiring and release package have been reviewed.
 
