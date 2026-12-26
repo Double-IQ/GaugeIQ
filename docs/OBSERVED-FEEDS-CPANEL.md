@@ -12,7 +12,7 @@ Each feed must be independently acquired, validated, published and monitored. Fa
 
 ## cPanel diagnostic status
 
-`tools/observed-feeds/check-cpanel-runtime.sh` checks the direct EUMDAC standalone client, native MTG-LI and MTG-FCI decoders, bundled PROJ database, PHP ZipArchive/GD and cPanel storage/runtime requirements. It does not require H-SAF FTP or home-server credentials. The MTG-FCI AlmaLinux 8/glibc 2.28 package is built by CI and must pass its vendor-commit and runtime diagnostics before deployment.
+`tools/observed-feeds/check-cpanel-runtime.sh` checks the direct EUMDAC standalone client, native MTG-LI and MTG-FCI decoders, bundled PROJ database, PHP ZipArchive/GD and cPanel storage/runtime requirements. It does not require H-SAF FTP or home-server credentials. The MTG-FCI AlmaLinux 8/glibc 2.28 package is vendored in the PR branch; native build and runtime diagnostic checks have passed. The target cPanel deployment and live worker test remain outstanding.
 
 Do not add or change production cron entries during this migration. Preserve the existing satellite prefetch cadence and use the existing cPanel Cron UI only after the final worker wiring and release package have been reviewed.
 
