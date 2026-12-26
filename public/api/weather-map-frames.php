@@ -32,23 +32,7 @@ try {
     $directory = rtrim($cacheRoot, '/') . '/eumetsat';
     if (!is_dir($directory) && !mkdir($directory, 0750, true) && !is_dir($directory)) throw new RuntimeException('EUMETSAT cache directory is unavailable.');
 
-    // Public browsers consume only the atomically published, fully prepared
-    // frame set. They must not depend on a live WMS catalogue request: the
-    // prefetch worker owns catalogue discovery and only publishes after every
-    // PNG tile has been downloaded, processed and verified.
-    $catalogueRequest = (string)($_GET['catalogue'] ?? '') === '1';
-    if ($catalogueRequest) {
-        $tokenValue = $config['rain_server_ingest_token'] ?? getenv('GAUGEIQ_RAIN_SERVER_TOKEN');
-        $expectedToken = is_string($tokenValue) ? trim($tokenValue) : '';
-        $providedToken = trim((string)($_SERVER['HTTP_X_GAUGEIQ_RAIN_TOKEN'] ?? ''));
-        if ($expectedToken === '' || $providedToken === '' || !hash_equals($expectedToken, $providedToken)) {
-            http_response_code(401);
-            echo json_encode(['ok' => false, 'error' => 'Rain-server authentication failed.'], JSON_UNESCAPED_SLASHES);
-            exit;
-        }
-    }
-
-    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH') && !$catalogueRequest) {
+    if (!defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
         $preparedDirectory = $directory . '/prepared';
         $regionHash = hash('sha256', json_encode($regionBounds, JSON_THROW_ON_ERROR));
         $publishedSetPath = $preparedDirectory . '/published-set-' . $regionHash . '.json';
@@ -154,7 +138,7 @@ try {
 
         // Feed freshness comes from the scheduled catalogue check, not the
         // prepared animation's shared frame time. Read its atomic diagnostic
-        // snapshot so cloud and H60B retain independent timestamps without
+        // snapshot so cloud and rainfall retain independent timestamps without
         // making an upstream WMS request from this public endpoint.
         $statusPath = dirname(__DIR__, 2) . '/storage/eumetsat-prefetch-status.json';
         $statusContents = is_file($statusPath) ? file_get_contents($statusPath) : false;
@@ -374,7 +358,7 @@ try {
     }
 
     // Satellite imagery freshness is governed by the cloud mask and Natural Colour RGB.
-    // H60B rainfall is an optional overlay with its own slower publication cadence;
+    // Rainfall WMS imagery is an optional overlay with its own publication cadence;
     // it must never hold the entire observed satellite animation several hours back.
     $commonTimes = array_intersect_key($layerTimes[0], $layerTimes[1]);
     if ($commonTimes === []) throw new RuntimeException('EUMETSAT cloud-mask and Natural Colour RGB observations have no common timestamps.');
@@ -397,53 +381,6 @@ try {
     }
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
-
-    // The home rain server needs the full eligible cloud catalogue so it can
-    // compare exact H60B timestamps before downloading any NetCDF files. This
-    // read-only mode exposes genuine cloud-mask/Natural Colour intersections;
-    // it does not expose unprepared tile URLs or alter the browser animation.
-    if ($catalogueRequest && !defined('GAUGEIQ_EUMETSAT_PREFETCH')) {
-        $catalogueTimes = array_map(
-            static fn(int $timestamp): string => gmdate('Y-m-d\\TH:i:s\\Z', $timestamp),
-            $eligibleTimes
-        );
-        // Location 1 is the active map region. Include location 2 only when
-        // it has explicit coordinates; an unconfigured location resolves to a
-        // broad default footprint and must not inflate the home-server clip.
-        $catalogueRegions = [];
-        $primaryRegionBounds = WeatherMapRegionSettings::get($pdo, 1, $config);
-        $catalogueRegions[] = [
-            'locationId' => 1,
-            'bounds' => array_map('floatval', array_values($primaryRegionBounds)),
-        ];
-        $secondLocationStatement = $pdo->prepare(
-            "SELECT `key`, `value` FROM gaugeiq_settings WHERE `key` IN (?, ?)"
-        );
-        $secondLocationStatement->execute(['second_location_latitude', 'second_location_longitude']);
-        $secondLocationSettings = [];
-        foreach ($secondLocationStatement->fetchAll(PDO::FETCH_ASSOC) as $setting) {
-            $secondLocationSettings[(string)$setting['key']] = $setting['value'];
-        }
-        if (is_numeric($secondLocationSettings['second_location_latitude'] ?? null) &&
-            is_numeric($secondLocationSettings['second_location_longitude'] ?? null)) {
-            $secondRegionBounds = WeatherMapRegionSettings::get($pdo, 2, $config);
-            $catalogueRegions[] = [
-                'locationId' => 2,
-                'bounds' => array_map('floatval', array_values($secondRegionBounds)),
-            ];
-        }
-        echo json_encode([
-            'source' => 'EUMETSAT',
-            'sourceMode' => 'cloud-catalogue',
-            'intervalTargetSeconds' => 3600,
-            'frameLimit' => 4,
-            'cloudTimes' => $catalogueTimes,
-            'regions' => $catalogueRegions,
-            'latestCloudTime' => $catalogueTimes !== [] ? $catalogueTimes[count($catalogueTimes) - 1] : null,
-            'catalogueCheckedAt' => gmdate('Y-m-d\\TH:i:s\\Z'),
-        ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        exit;
-    }
 
     // The scheduled prefetch job selects source observations before their
     // tiles exist. Public clients consume only the last atomically published
@@ -532,44 +469,16 @@ try {
 
     $selectedCadenceSeconds = 3600;
     $selectedCadenceLabel = 'approximately-hourly';
-    $requestedTimeline = trim((string)($_GET['selected_times'] ?? ''));
-    if ($requestedTimeline !== '') {
-        $requestedTimes = explode(',', $requestedTimeline);
-        if (count($requestedTimes) < 1 || count($requestedTimes) > 4) {
-            throw new RuntimeException('The requested rolling timeline must contain between one and four cloud timestamps.');
-        }
-        $selectedTimestamps = [];
-        $previousRequestedEpoch = null;
-        foreach ($requestedTimes as $requestedTime) {
-            $requestedDate = DateTimeImmutable::createFromFormat(
-                '!Y-m-d\\TH:i:s\\Z',
-                $requestedTime,
-                new DateTimeZone('UTC')
-            );
-            if (!$requestedDate ||
-                $requestedDate->format('Y-m-d\\TH:i:s\\Z') !== $requestedTime) {
-                throw new RuntimeException('The requested rolling timeline contains an invalid UTC timestamp.');
-            }
-            $requestedEpoch = $requestedDate->getTimestamp();
-            if (!isset($cloudTimestampSet[$requestedEpoch]) ||
-                ($previousRequestedEpoch !== null && $previousRequestedEpoch - $requestedEpoch !== 3600)) {
-                throw new RuntimeException('The requested rolling timeline must use available exact cloud observations one hour apart.');
-            }
-            $selectedTimestamps[] = $requestedEpoch;
-            $previousRequestedEpoch = $requestedEpoch;
-        }
-    } else {
+    $selectedTimestamps = $findCadenceSequence($cloudTimestampSet, $selectedCadenceSeconds);
+    if ($selectedTimestamps === null) {
+        $selectedCadenceSeconds = 1800;
+        $selectedCadenceLabel = 'approximately-30-minute';
         $selectedTimestamps = $findCadenceSequence($cloudTimestampSet, $selectedCadenceSeconds);
-        if ($selectedTimestamps === null) {
-            $selectedCadenceSeconds = 1800;
-            $selectedCadenceLabel = 'approximately-30-minute';
-            $selectedTimestamps = $findCadenceSequence($cloudTimestampSet, $selectedCadenceSeconds);
-        }
-        if ($selectedTimestamps === null) {
-            throw new RuntimeException(
-                'Four genuine common cloud observations are not available at either 60-minute or 30-minute intervals.'
-            );
-        }
+    }
+    if ($selectedTimestamps === null) {
+        throw new RuntimeException(
+            'Four genuine common cloud observations are not available at either 60-minute or 30-minute intervals.'
+        );
     }
     $rainCandidateEpochs = array_map('intval', array_keys($rainObservationTimestamps));
     $rainMatches = ObservedRainfallMatcher::match($selectedTimestamps, $rainCandidateEpochs, 3600);
