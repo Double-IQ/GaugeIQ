@@ -28,4 +28,4 @@ foreach ($paths as $relativePath) {
     }
 }
 
-echo "Rain-server logging newline-escape checks passed.\\n";
+echo 'Rain-server logging newline-escape checks passed.' . PHP_EOL;
