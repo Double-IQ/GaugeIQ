@@ -119,7 +119,9 @@ static int read_text_attribute(int ncid, int varid, const char *name, char *buff
   if (type == NC_STRING && length == 1) {
     char *value = NULL;
     if (nc_get_att_string(ncid, varid, name, &value) != NC_NOERR || !value) return 0;
-    snprintf(buffer, capacity, "%s", value);
+    size_t copy_length = strnlen(value, capacity - 1);
+    memcpy(buffer, value, copy_length);
+    buffer[copy_length] = '\0';
     nc_free_string(1, &value);
     return 1;
   }
