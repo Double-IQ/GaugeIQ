@@ -1199,6 +1199,7 @@ foreach ($locations as $locationId) {
             'time' => $verifiedTime,
             'preparedAt' => (string)($verifiedData['preparedAt'] ?? ''),
             'cloudSource' => (string)$verifiedData['cloudSource'],
+            'cloudStyleVersion' => (int)$verifiedData['cloudStyleVersion'],
             'cloudObservationTime' => (string)$verifiedData['cloudObservationTime'],
             'cloudProductId' => (string)$verifiedData['cloudProductId'],
             'naturalColourObservationTime' => (string)$verifiedData['naturalColourObservationTime'],
