@@ -42,6 +42,18 @@ if (str_contains($cronSource, 'foreach ([3600, 1800] as $rainCadenceSeconds)') |
 if (!str_contains($source, '$previousRequestedEpoch - $requestedEpoch !== 3600')) {
     throw new RuntimeException('The requested rolling cloud timeline must enforce exact one-hour intervals.');
 }
+if (!str_contains($source, "'cloudTimes' => \$catalogueTimes") ||
+    !str_contains($source, "'sourceMode' => 'cloud-catalogue'")) {
+    throw new RuntimeException('The public catalogue mode must expose genuine cloud timestamps to the home rain server.');
+}
+if (!str_contains($cronSource, "rain-server-timeline.json") ||
+    !str_contains($cronSource, "if (\$rainServerTimelineValid)") ||
+    !str_contains($cronSource, "'selected_times'")) {
+    throw new RuntimeException('The cPanel prefetch worker must consume the authenticated rolling timeline manifest.');
+}
+if (!str_contains($cronSource, "refresh-lightning-native-local.sh")) {
+    throw new RuntimeException('The existing independent lightning refresh must remain wired.');
+}
 if (str_contains($source, "gmdate('i:s', \\$timestamp) === '00:00'")) {
     throw new RuntimeException('Observed-frame selection must not require UTC hour-boundary timestamps.');
 }
