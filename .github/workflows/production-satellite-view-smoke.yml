@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "tests/production-weather-smoke.mjs"
+      - ".github/workflows/production-satellite-view-smoke.yml"
 
 permissions:
   contents: read
@@ -33,7 +34,7 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
 
-      - name: Report deployed version, EUMETSAT, H60B and lightning status
+      - name: Report deployed rain-server route, EUMETSAT, H60B and lightning status
         env:
           GAUGEIQ_BASE_URL: https://weather.bichet.co.za
         run: |
@@ -53,19 +54,17 @@ jobs:
                 try { return { http_status: response.status, data: JSON.parse(body) }; }
                 catch { return { http_status: response.status, non_json: body.slice(0, 180) }; }
               };
-              const [update, prefetch, lightning, frames] = await Promise.all([
-                get('/api/update-check.php'),
+              const [rainServerIngest, prefetch, lightning, frames] = await Promise.all([
+                get('/api/rain-server-ingest.php'),
                 get('/api/weather-map-prefetch-status.php'),
                 get('/api/weather-map-lightning.php?location_id=1'),
                 get('/api/weather-map-frames.php?location_id=1')
               ]);
               return {
-                update: update.data ? {
-                  current_version: update.data.current_version,
-                  latest_version: update.data.latest_version,
-                  update_available: update.data.update_available,
-                  package_ready: update.data.package_ready
-                } : update,
+                rain_server_ingest: rainServerIngest.data ? {
+                  method_guard_status: rainServerIngest.http_status,
+                  method_guard: rainServerIngest.data.error === 'Method not allowed.'
+                } : rainServerIngest,
                 prefetch: prefetch.data ? {
                   status: prefetch.data.status,
                   started_at: prefetch.data.started_at,
@@ -114,7 +113,7 @@ jobs:
           npm install --no-save playwright
           npx playwright install --with-deps chromium
 
-      - name: Resolve expected stable release version
+      - name: Resolve expected stable release tag
         id: expected-release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -123,20 +122,20 @@ jobs:
           version="${tag#v}"
           test -n "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Expected production version: $version"
+          echo "Expected stable release package: $version"
 
       - name: Wait for the rolling EUMETSAT cloud timeline to reach production
         timeout-minutes: 80
         env:
           GAUGEIQ_BASE_URL: https://weather.bichet.co.za
-          GAUGEIQ_EXPECTED_VERSION: ${{ steps.expected-release.outputs.version }}
+          GAUGEIQ_EXPECTED_RELEASE_TAG: ${{ steps.expected-release.outputs.version }}
         run: |
           node --input-type=module <<'NODE'
           import { chromium } from 'playwright';
           let base = String(process.env.GAUGEIQ_BASE_URL || '').trim();
           while (base.endsWith('/')) base = base.slice(0, -1);
-          const expectedVersion = String(process.env.GAUGEIQ_EXPECTED_VERSION || '').trim();
-          if (!expectedVersion) throw new Error('Expected stable release version was not resolved.');
+          const expectedReleaseTag = String(process.env.GAUGEIQ_EXPECTED_RELEASE_TAG || '').trim();
+          if (!expectedReleaseTag) throw new Error('Expected stable release tag was not resolved.');
           const browser = await chromium.launch({ headless: true });
           const page = await browser.newPage();
           try {
@@ -164,7 +163,7 @@ jobs:
                     catch { return { status: response.status, text: body.slice(0, 300) }; }
                   };
                   return {
-                    update: await get('/api/update-check.php'),
+                    rainServerIngest: await get('/api/rain-server-ingest.php'),
                     frames: await get('/api/weather-map-frames.php?location_id=1'),
                     prefetch: await get('/api/weather-map-prefetch-status.php'),
                     lightning: await get('/api/weather-map-lightning.php?location_id=1'),
@@ -174,12 +173,13 @@ jobs:
                     }
                   };
                 });
-                const update = state.update.json || {};
+                const rainServerIngest = state.rainServerIngest.json || {};
                 const frames = state.frames.json || {};
+                const rainServerRouteReady = state.rainServerIngest.status === 405 &&
+                  rainServerIngest.ok === false &&
+                  rainServerIngest.error === 'Method not allowed.';
                 const ready = response?.status() === 200 &&
-                  update.current_version === expectedVersion &&
-                  update.latest_version === expectedVersion &&
-                  update.update_available === false &&
+                  rainServerRouteReady &&
                   state.page.map && state.page.rainRadarAbsent &&
                   frames.source === 'EUMETSAT' && frames.sourceMode === 'prepared-cache' &&
                   Array.isArray(frames.frames) && frames.frames.length >= 1 && frames.frames.length <= 4 &&
@@ -192,22 +192,21 @@ jobs:
                   Array.isArray(state.lightning.json?.detections) &&
                   state.lightning.json?.feed_status === 'online';
                 if (ready) {
-                  console.log('Production release, rolling cloud timeline and exact-match precipitation metadata are ready.');
+                  console.log('Production rain-server endpoint, rolling cloud timeline and exact-match precipitation metadata are ready.');
                   process.exitCode = 0;
                   break;
                 }
-                console.log(`Waiting for deployed release and prepared observation frames (${attempt}/450): ${JSON.stringify({
+                console.log(`Waiting for deployed rain-server endpoint and prepared observation frames (${attempt}/450): ${JSON.stringify({
                   pageStatus: response?.status(),
-                  updateStatus: state.update.status,
-                  expectedVersion,
-                  currentVersion: update.current_version,
-                  latestVersion: update.latest_version,
+                  rainServerRouteStatus: state.rainServerIngest.status,
+                  expectedReleaseTag,
+                  rainServerRouteMessage: rainServerIngest.error,
                   frameStatus: state.frames.status,
                   frameCount: frames.frames?.length,
                   precipitationFrames: frames.frames?.filter(frame => frame.precipitationAvailable === true).length,
                   prefetchStatus: state.prefetch.json?.status,
                   lightningStatus: state.lightning.json?.feed_status,
-                  challenge: !state.update.json || !state.frames.json || !state.prefetch.json || !state.lightning.json
+                  challenge: !state.rainServerIngest.json || !state.frames.json || !state.prefetch.json || !state.lightning.json
                 })}`);
               } catch (error) {
                 console.log(`Production readiness attempt ${attempt}/450: ${error.message}`);

@@ -120,32 +120,44 @@ jobs:
         run: |
           set -euo pipefail
           RUNTIME_DIR="$RUNNER_TEMP/gaugeiq-h60b-runtime"
-          RUNS="$(gh run list --workflow h60b-native-cpanel-build.yml --branch main --limit 50 --json databaseId,headSha,status,conclusion)"
           mkdir -p "$RUNTIME_DIR"
           RUN_ID=""
 
-          # Reuse only a successful, retained artifact from an ancestor commit whose
-          # decoder source and build workflow are byte-for-byte identical to this target.
-          while read -r CANDIDATE_RUN CANDIDATE_SHA; do
-            [[ -n "$CANDIDATE_RUN" && -n "$CANDIDATE_SHA" ]] || continue
-            git merge-base --is-ancestor "$CANDIDATE_SHA" "$TARGET_SHA" || continue
-            git diff --quiet "$CANDIDATE_SHA" "$TARGET_SHA" -- \
-              tools/h60b-inspect/native/decode_h60b.c \
-              .github/workflows/h60b-native-cpanel-build.yml || continue
+          # The PHP checks and native build are separate workflows and can finish
+          # in either order. Poll for a successful compatible artifact instead of
+          # failing the automatic release when the native build is still running.
+          for attempt in {1..30}; do
+            RUNS="$(gh run list --workflow h60b-native-cpanel-build.yml --branch main --limit 50 --json databaseId,headSha,status,conclusion)"
 
-            rm -rf "$RUNTIME_DIR"
-            mkdir -p "$RUNTIME_DIR"
-            if gh run download "$CANDIDATE_RUN" --name gaugeiq-native-h60b-glibc228-x86_64 --dir "$RUNTIME_DIR"; then
-              if [[ -s "$RUNTIME_DIR/bin/decode_h60b" && -s "$RUNTIME_DIR/proj-data/proj.db" && -d "$RUNTIME_DIR/lib" ]]; then
-                RUN_ID="$CANDIDATE_RUN"
-                echo "Reusing verified H60B runtime from successful ancestor run $RUN_ID ($CANDIDATE_SHA); decoder source and build workflow match $TARGET_SHA."
-                break
+            # Reuse only a successful artifact from an ancestor commit whose
+            # decoder source and build workflow are byte-for-byte identical.
+            while read -r CANDIDATE_RUN CANDIDATE_SHA; do
+              [[ -n "$CANDIDATE_RUN" && -n "$CANDIDATE_SHA" ]] || continue
+              git merge-base --is-ancestor "$CANDIDATE_SHA" "$TARGET_SHA" || continue
+              git diff --quiet "$CANDIDATE_SHA" "$TARGET_SHA" -- \\
+                tools/h60b-inspect/native/decode_h60b.c \\
+                .github/workflows/h60b-native-cpanel-build.yml || continue
+
+              rm -rf "$RUNTIME_DIR"
+              mkdir -p "$RUNTIME_DIR"
+              if gh run download "$CANDIDATE_RUN" --name gaugeiq-native-h60b-glibc228-x86_64 --dir "$RUNTIME_DIR"; then
+                if [[ -s "$RUNTIME_DIR/bin/decode_h60b" && -s "$RUNTIME_DIR/proj-data/proj.db" && -d "$RUNTIME_DIR/lib" ]]; then
+                  RUN_ID="$CANDIDATE_RUN"
+                  echo "Reusing verified H60B runtime from successful ancestor run $RUN_ID ($CANDIDATE_SHA); decoder source and build workflow match $TARGET_SHA."
+                  break
+                fi
               fi
+            done < <(jq -r '[.[] | select(.status == "completed" and .conclusion == "success")] | sort_by(.databaseId) | reverse | .[] | "\\(.databaseId) \\(.headSha)"' <<< "$RUNS")
+
+            [[ -n "$RUN_ID" ]] && break
+            if (( attempt < 30 )); then
+              echo "No compatible successful H60B runtime artifact yet for $TARGET_SHA (attempt $attempt/30); waiting for the main build."
+              sleep 10
             fi
-          done < <(jq -r '[.[] | select(.status == "completed" and .conclusion == "success")] | sort_by(.databaseId) | reverse | .[] | "\(.databaseId) \(.headSha)"' <<< "$RUNS")
+          done
 
           if [[ -z "$RUN_ID" ]]; then
-            echo "No retained successful H60B runtime artifact is compatible with $TARGET_SHA. A fresh native build is required." >&2
+            echo "No retained successful H60B runtime artifact is compatible with $TARGET_SHA after waiting for the main build. A fresh native build is required." >&2
             exit 1
           fi
 
@@ -155,7 +167,6 @@ jobs:
           test -s "$RUNTIME_DIR/proj-data/proj.db"
           test -d "$RUNTIME_DIR/lib"
           echo "Verified H60B runtime artifact from run $RUN_ID for unchanged native decoder inputs."
-
       - name: Build and verify the installable release package
         if: steps.target.outputs.publish == 'true'
         env:
