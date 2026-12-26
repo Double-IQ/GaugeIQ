@@ -14,6 +14,7 @@ $config = require __DIR__ . '/../config/local.php';
 require_once __DIR__ . '/../app/Database.php';
 require_once __DIR__ . '/../app/WeatherMapRegionSettings.php';
 require_once __DIR__ . '/../app/EumetsatRainfallTileRenderer.php';
+require_once __DIR__ . '/../app/EumetsatRainfallTileSet.php';
 
 $pdo = (new Database($config))->pdo();
 $locations = ['1'];
@@ -550,6 +551,38 @@ foreach ($locations as $locationId) {
             'zoom' => $z, 'xMin' => $xMin, 'xMax' => $xMax,
             'yMin' => $yMin, 'yMax' => $yMax, 'tileCount' => $tileCount,
         ];
+    }
+    // A retained fallback is usable only when its entire previously published
+    // tile footprint is still present and carries matching WMS provenance.
+    // The fallback is not downloaded again: it is the last-good immutable tile set.
+    foreach ($schedule['frames'] as $fallbackFrame) {
+        $fallbackCloudTime = (string)($fallbackFrame['time'] ?? '');
+        $fallbackRainTime = $rainFallbackTimeByFrame[$fallbackCloudTime] ?? null;
+        if (!is_string($fallbackRainTime) || $fallbackRainTime === '') continue;
+        $fallbackCloudDate = DateTimeImmutable::createFromFormat('!Y-m-d\\\\TH:i:s\\\\Z', $fallbackCloudTime, new DateTimeZone('UTC'));
+        $fallbackRainDate = DateTimeImmutable::createFromFormat('!Y-m-d\\\\TH:i:s\\\\Z', $fallbackRainTime, new DateTimeZone('UTC'));
+        $fallbackPaths = [];
+        if ($fallbackCloudDate instanceof DateTimeImmutable && $fallbackRainDate instanceof DateTimeImmutable) {
+            foreach ($tileCoverage as $fallbackCoverage) {
+                $fallbackZoom = (int)$fallbackCoverage['zoom'];
+                for ($fallbackX = (int)$fallbackCoverage['xMin']; $fallbackX <= (int)$fallbackCoverage['xMax']; $fallbackX++) {
+                    for ($fallbackY = (int)$fallbackCoverage['yMin']; $fallbackY <= (int)$fallbackCoverage['yMax']; $fallbackY++) {
+                        $fallbackPaths[] = $prefetchCacheRoot . '/' . $regionHash . '/' . $fallbackCloudDate->format('YmdHi') .
+                            '/precipitation/' . $fallbackRainDate->format('YmdHi') . '/' . $fallbackZoom . '/' . $fallbackX . '/' . $fallbackY . '.png';
+                    }
+                }
+            }
+        }
+        if (!EumetsatRainfallTileSet::isComplete($fallbackPaths, $fallbackRainTime, 1024)) {
+            $rainFallbackTimeByFrame[$fallbackCloudTime] = null;
+            $rainFallbackAgeMinutesByFrame[$fallbackCloudTime] = null;
+            if (!is_string($rainCandidateTimeByFrame[$fallbackCloudTime] ?? null)) {
+                $rainObservationTimeByFrame[$fallbackCloudTime] = null;
+                $rainAgeMinutesByFrame[$fallbackCloudTime] = null;
+            }
+            printf("EUMETSAT rainfall fallback rejected: Location %s, cloud frame %s; cached last-good tile set is incomplete.\\n",
+                $locationId, $fallbackCloudTime);
+        }
     }
     $prefetchDiagnostics[$locationId]['regionBounds'] = [
         'west' => $west, 'south' => $south, 'east' => $east, 'north' => $north,
