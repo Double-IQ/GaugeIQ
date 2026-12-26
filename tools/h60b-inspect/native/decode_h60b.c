@@ -72,7 +72,10 @@ static int utc_suffix_only(const char *p) {
   if (*p == '.') {
     p++;
     if (!isdigit((unsigned char)*p)) return 0;
-    while (isdigit((unsigned char)*p)) p++;
+    while (isdigit((unsigned char)*p)) {
+      if (*p != '0') return 0;
+      p++;
+    }
   }
   while (isspace((unsigned char)*p)) p++;
   if (*p == 'Z' || *p == 'z') p++;
@@ -185,7 +188,9 @@ static int time_variable_matches(int ncid, int64_t expected_epoch, int *metadata
       *metadata_found = 1;
       double seconds = values[i] * scale;
       if (seconds < -3155760000.0 || seconds > 3155760000.0) continue;
-      int64_t candidate = base_epoch + (int64_t)llround(seconds);
+      double rounded_seconds = round(seconds);
+      if (fabs(seconds - rounded_seconds) > 0.000001) continue;
+      int64_t candidate = base_epoch + (int64_t)rounded_seconds;
       if (candidate == expected_epoch) { matched = 1; break; }
     }
   }
