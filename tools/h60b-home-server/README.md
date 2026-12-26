@@ -80,16 +80,24 @@ The sync does the following:
 5. Downloads only the H60B NetCDF files needed by the selected sequence.
 6. Decodes each source locally with the native C decoder and uploads the
    validated native archive to cPanel over outbound HTTPS.
-7. Publishes the selected timeline only after the frame uploads have completed.
+7. Publishes the selected timeline only after the frame uploads have completed, including the exact region bounds used by the native decoder.
 
 Cloud frames without an exact H60B counterpart remain cloud-only. No nearest
 time, tolerance, interpolation, rounding or synthetic precipitation frame is
 used. A failed transfer leaves the prior cPanel timeline untouched; decoded
-local archives remain available for retry.
+local archives and their selected source NetCDF files remain available for retry.
+After a successful publication with rain matches, the local cache is pruned to
+those selected frames. The current region bounds are saved; if the configured
+map region changes, retained source files are decoded again with the new bounds
+without downloading the same H60B products again. Cloud-only publication does
+not prune the previous last-good rain files.
 
 The script uses a private temporary netrc file for FTP authentication, a local
 lock to prevent overlapping runs, and a bounded native archive format already
-validated by GaugeIQ. It does not open inbound ports or require router changes.
+validated by GaugeIQ. GaugeIQ checks that the published clip bounds still cover
+all active map regions before preparing tiles. Upload, publication, consumption
+and failure diagnostics are written to `storage/logs/rain-server.log`. It does
+not open inbound ports or require router changes.
 
 ## Suggested schedule
 
