@@ -21,7 +21,7 @@ Do not add or change production cron entries during this migration. Preserve the
 - Lightning API local-only cutover and removal of the GitHub runtime fallback are in the draft migration PR. Actual cPanel acquisition and deployed map verification remain outstanding.
 - Independent cloud/rain freshness reporting is being updated.
 - MTG-FCI cloud NetCDF acquisition/decoder is not yet implemented.
-- Historical WMS rain tile acquisition/recolouring has not yet been restored.
+- Historical WMS rain palette rendering, one-hour cloud/rain timestamp matching and tile API provenance checks are restored in part; the prefetch download/recolour/atomic-publication path is still unfinished.
 - H60B native, FTP, home-server and relay paths have not yet been fully removed from runtime code, tests, configuration or workflows.
 
 The migration is incomplete. Keep the draft PR unmerged until the acceptance gates in the canonical migration guide are met and the user approves the merge/deployment.
