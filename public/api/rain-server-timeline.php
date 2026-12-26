@@ -93,9 +93,11 @@ try {
         $previousEpoch = $epoch;
 
         $archivePath = $archiveDirectory . '/' . $date->format('Ymd\\THi\\Z') . '.h60b.gz';
-        $precipitationAvailable = is_file($archivePath) &&
+        $requestedPrecipitationAvailable = ($frame['precipitationAvailable'] ?? false) === true;
+        $precipitationAvailable = $requestedPrecipitationAvailable &&
+            is_file($archivePath) &&
             H60BNativeGridArchive::validateArchive($archivePath, $time);
-        if (($frame['precipitationAvailable'] ?? false) === true && !$precipitationAvailable) {
+        if ($requestedPrecipitationAvailable && !$precipitationAvailable) {
             rainServerTimelineFail(409, 'An exact-match H60B archive is missing or invalid for ' . $time . '.');
         }
         $publishedFrames[] = [
