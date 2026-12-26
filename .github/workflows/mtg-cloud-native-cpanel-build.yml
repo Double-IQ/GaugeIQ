@@ -79,7 +79,7 @@ jobs:
             -o /tmp/create-fci-cloud-grid \
             $(pkg-config --cflags --libs netcdf)
           /tmp/create-fci-cloud-grid /tmp/fci-cloud-full-disk.nc
-          printf '2 2 2\\n' > /tmp/fci-cloud-tiles.txt
+          printf '2 2 2\n' > /tmp/fci-cloud-tiles.txt
           LD_LIBRARY_PATH="$PWD/dist/lib" PROJ_LIB="$PWD/dist/proj-data" \
             dist/bin/decode_fci_cloud /tmp/fci-cloud-full-disk.nc \
             /tmp/fci-cloud-tiles.txt /tmp/fci-cloud-rendered
