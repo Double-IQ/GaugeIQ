@@ -78,13 +78,16 @@ The first restoration components are now in the draft branch:
 - `public/api/weather-map-observation-tile.php` now accepts only the WMS rainfall source marker and 1024×1024 locally prepared tiles; old H60B NetCDF provenance is no longer accepted.
 - The prefetch cron no longer returns early or passes a home rain-server timeline as its cloud selected-times schedule.
 
-The WMS rainfall source-tile download, historical PNG recolouring, independent timestamp selection and prepared-marker publication are now implemented in the draft branch. The public tile API only serves locally prepared WMS rainfall tiles with matching source provenance.
+The WMS rainfall source-tile download, historical PNG recolouring, independent timestamp selection and prepared-marker publication are implemented in the draft branch. The public tile API only serves locally prepared WMS rainfall tiles with matching source provenance.
+
+The native MTG-FCI cloud worker is now implemented in `cron/refresh-cloud-native-local.sh`. It authenticates directly to collection `EO:EUM:DAT:0678`, selects four hourly products where possible (30-minute fallback), reuses validated local products, validates new products with the native decoder, and atomically publishes a cloud catalogue. The prefetch cron invokes cloud and lightning acquisition independently. The frames API uses native FCI product times, matches Natural Colour RGB within ten minutes and treats rainfall WMS imagery as an optional overlay matched within one hour. The native cloud decoder and PHP mask-to-PNG adapter are integrated into the prefetch tile pipeline.
 
 Remaining work:
-- Run the full regression suite against the WMS rainfall prefetch path and fix any failures.
-- Verify the actual EUMETSAT WMS tile response dimensions, source palette and output transparency against a real observation.
-- Confirm that rainfall WMS errors do not prevent cloud tile publication and that the last-good rainfall tiles survive failed refreshes.
-- Verify the animation and overlay using Spectral-IQ before merge/deployment.
+- Complete the cPanel glibc 2.28 native runtime build and verify the vendored binary/libs/PROJ database.
+- Run all PHP, shell, native decoder, catalogue publisher, feed independence and newline-escaping tests on the final PR head.
+- Verify the actual EUMETSAT WMS rainfall tile palette, dimensions and transparency against a real observation.
+- Confirm rainfall WMS failures do not prevent cloud publication and that last-good rainfall/cloud frames survive failed refreshes.
+- Verify the animation and overlays using Spectral-IQ before merge/deployment.
 - Do not restore H60B NetCDF decoders, native-grid archives, H-SAF FTP, home-server ingestion or GitHub relay paths.
 
 The historical code was recovered selectively. Do not roll back entire files or undo unrelated improvements.
@@ -136,7 +139,7 @@ EUMDAC_PW='...'
 # GAUGEIQ_PHP_BIN='/opt/cpanel/ea-php84/root/usr/bin/php'
 ```
 
-Cloud acquisition will use the same EUMDAC credential names. Do not add H-SAF FTP credentials or rain-server tokens for the target architecture. Keep private credentials outside the public document root and out of Git.
+Cloud acquisition uses the same EUMDAC credential names. Do not add H-SAF FTP credentials or rain-server tokens for the target architecture. Keep private credentials outside the public document root and out of Git.
 
 Production root remains `/home/bicheveb/GaugeIQ`; public document root remains `/home/bicheveb/GaugeIQ/public`. The user works through cPanel UI and does not rely on an interactive Terminal workflow.
 
@@ -152,4 +155,4 @@ Do not call the migration complete until all of the following are verified:
 7. Spectral-IQ confirms the deployed cloud, rain and lightning map layers, animation and last-good behaviour.
 8. The user approves merging and deployment.
 
-The current migration is incomplete. The draft PR must remain unmerged until every gate above is satisfied.
+The migration remains incomplete until the native cPanel package, final CI, real WMS rainfall verification and Spectral-IQ map verification are complete. The draft PR must remain unmerged until every gate above is satisfied.
