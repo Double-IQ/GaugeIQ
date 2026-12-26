@@ -27,8 +27,8 @@ $assert(count($selected) === 4, 'The rolling timeline must retain all four avail
 $assert(array_column($selected, 'time') === array_reverse($cloud), 'The selected frames must be newest-first.');
 $assert(array_column($selected, 'precipitationAvailable') === [false, false, true, true], 'Only the two exact cloud/rain matches may show precipitation.');
 
-// The timeline may shift to any 15- or 30-minute anchor; it is not locked to
-// quarter-hour or top-of-hour boundaries.
+// The rolling anchor can shift to any available quarter-hour timestamp
+// (for example :30 or :15); it is not locked to :00.
 foreach (['2026-12-26T14:30:00Z', '2026-12-26T18:15:00Z'] as $shiftedStart) {
     $shiftedCloud = $times($shiftedStart, 4);
     $shifted = ObservedFrameTimeline::select($shiftedCloud, array_slice($shiftedCloud, 0, 2));
