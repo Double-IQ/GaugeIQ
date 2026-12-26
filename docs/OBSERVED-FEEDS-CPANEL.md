@@ -12,16 +12,16 @@ Each feed must be independently acquired, validated, published and monitored. Fa
 
 ## cPanel diagnostic status
 
-`tools/observed-feeds/check-cpanel-runtime.sh` now checks the direct EUMDAC standalone client, native MTG-LI decoder, PHP ZipArchive and cPanel storage/runtime requirements. It no longer checks H60B native binaries, H-SAF FTP or home-server credentials. The cloud NetCDF worker is not yet packaged, so this diagnostic is not the final migration acceptance check.
+`tools/observed-feeds/check-cpanel-runtime.sh` checks the direct EUMDAC standalone client, native MTG-LI and MTG-FCI decoders, bundled PROJ database, PHP ZipArchive/GD and cPanel storage/runtime requirements. It does not require H-SAF FTP or home-server credentials. The MTG-FCI AlmaLinux 8/glibc 2.28 package is built by CI and must pass its vendor-commit and runtime diagnostics before deployment.
 
 Do not add or change production cron entries during this migration. Preserve the existing satellite prefetch cadence and use the existing cPanel Cron UI only after the final worker wiring and release package have been reviewed.
 
 ## Current implementation status
 
-- Lightning API local-only cutover and removal of the GitHub runtime fallback are in the draft migration PR. Actual cPanel acquisition and deployed map verification remain outstanding.
-- Independent cloud/rain freshness reporting is being updated.
-- MTG-FCI cloud NetCDF acquisition/decoder is not yet implemented.
+- Lightning API local-only cutover and removal of the GitHub runtime fallback are implemented in the draft migration PR. Actual cPanel acquisition and deployed map verification remain outstanding.
+- Independent cloud, rain and lightning freshness/worker status is exposed in the admin health panel.
+- MTG-FCI cloud NetCDF acquisition, four-frame catalogue publication, native geostationary decoding, PHP mask-to-PNG conversion and prefetch integration are implemented in the draft branch. The native cPanel package build/vendor workflow and final CI must pass before deployment.
 - Historical WMS rain palette rendering, one-hour cloud/rain timestamp matching, 1024px tile prefetch/recolour and WMS provenance publication are implemented in the draft branch; full regression and real-tile verification remain outstanding.
-- Obsolete H60B NetCDF/home-server APIs, native decoder assets, tests and build workflow are being removed after dependency checks. The WMS layer identifier `msg_fes:h60b` remains because it is the historic rainfall imagery layer, not because GaugeIQ uses H60B NetCDF.
+- The H60B NetCDF/home-server/FTP relay architecture has been retired from runtime paths. The WMS layer identifier `msg_fes:h60b` remains only as the historic rainfall imagery layer; it does not imply H60B NetCDF use.
 
 The migration is incomplete. Keep the draft PR unmerged until the acceptance gates in the canonical migration guide are met and the user approves the merge/deployment.
