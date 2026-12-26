@@ -17,6 +17,12 @@ sudo apt install build-essential pkg-config libnetcdf-dev libproj-dev proj-data 
 Copy `.env.example` to `.env`, fill in the H-SAF credentials, GaugeIQ HTTPS
 endpoints and a long random shared token. Keep `.env` private:
 
+If the existing `~/GaugeIQ-Rain-Server/.env` already contains the H-SAF
+credentials, you can reuse it by invoking the sync script with
+`GAUGEIQ_RAIN_SERVER_ENV="$HOME/GaugeIQ-Rain-Server/.env"`. Add the GaugeIQ
+endpoint URLs and shared token to that private file rather than duplicating
+the H-SAF password.
+
 ```bash
 chmod 600 tools/h60b-home-server/.env
 bash tools/h60b-home-server/build-native-decoder.sh
