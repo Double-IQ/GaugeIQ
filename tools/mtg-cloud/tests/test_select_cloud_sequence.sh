@@ -14,7 +14,7 @@ cat > "$WORK/hourly.tsv" <<'EOF'
 1798264800 hourly-10
 1798263000 unrelated
 EOF
-"$SELECTOR" "$WORK/hourly.tsv" > "$WORK/result"
+bash "$SELECTOR" "$WORK/hourly.tsv" > "$WORK/result"
 [[ "$(sed -n '1p' "$WORK/result")" == "3600" ]]
 [[ "$(sed -n '2p' "$WORK/result")" == $'1798275600\thourly-13' ]]
 [[ "$(sed -n '5p' "$WORK/result")" == $'1798264800\thourly-10' ]]
@@ -28,7 +28,7 @@ cat > "$WORK/half-hourly.tsv" <<'EOF'
 1798273200 half-4
 1798269600 gap
 EOF
-"$SELECTOR" "$WORK/half-hourly.tsv" > "$WORK/result"
+bash "$SELECTOR" "$WORK/half-hourly.tsv" > "$WORK/result"
 [[ "$(sed -n '1p' "$WORK/result")" == "1800" ]]
 [[ "$(sed -n '2p' "$WORK/result")" == $'1798280400\thalf-newest' ]]
 [[ "$(sed -n '5p' "$WORK/result")" == $'1798275000\thalf-3' ]]
@@ -39,7 +39,7 @@ cat > "$WORK/incomplete.tsv" <<'EOF'
 1798276800 only-2
 1798273200 only-3
 EOF
-if "$SELECTOR" "$WORK/incomplete.tsv" > "$WORK/result" 2>/dev/null; then
+if bash "$SELECTOR" "$WORK/incomplete.tsv" > "$WORK/result" 2>/dev/null; then
   echo "Incomplete cloud sequence was incorrectly accepted." >&2
   exit 1
 fi
