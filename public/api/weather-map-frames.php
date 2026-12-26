@@ -390,6 +390,7 @@ try {
             'source' => 'EUMETSAT',
             'sourceMode' => 'cloud-catalogue',
             'intervalTargetSeconds' => 3600,
+            'frameLimit' => 4,
             'cloudTimes' => $catalogueTimes,
             'regions' => $catalogueRegions,
             'latestCloudTime' => $catalogueTimes !== [] ? $catalogueTimes[count($catalogueTimes) - 1] : null,
