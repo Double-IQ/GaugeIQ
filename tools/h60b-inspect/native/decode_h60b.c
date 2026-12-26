@@ -92,13 +92,14 @@ static int parse_utc_metadata_time(const char *value, int64_t *epoch) {
     char *end = strptime(value, formats[i], &parsed);
     if (!end || !utc_suffix_only(end)) continue;
     parsed.tm_isdst = 0;
+    struct tm original = parsed;
     int64_t candidate = (int64_t)timegm(&parsed);
     time_t candidate_time = (time_t)candidate;
     struct tm check;
     if (!gmtime_r(&candidate_time, &check)) continue;
-    if (check.tm_year != parsed.tm_year || check.tm_mon != parsed.tm_mon ||
-        check.tm_mday != parsed.tm_mday || check.tm_hour != parsed.tm_hour ||
-        check.tm_min != parsed.tm_min || check.tm_sec != parsed.tm_sec) continue;
+    if (check.tm_year != original.tm_year || check.tm_mon != original.tm_mon ||
+        check.tm_mday != original.tm_mday || check.tm_hour != original.tm_hour ||
+        check.tm_min != original.tm_min || check.tm_sec != original.tm_sec) continue;
     *epoch = candidate;
     return 1;
   }
