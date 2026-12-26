@@ -12,7 +12,6 @@
     const overall = el('eumetsatHealthOverall');
     const summary = el('eumetsatHealthSummary');
     const checked = el('eumetsatHealthChecked');
-    const sharedAge = el('eumetsatSharedAge');
     const cloudState = el('eumetsatCloudState');
     const rainState = el('eumetsatRainState');
     const cloudTime = el('eumetsatCloudTime');
@@ -60,9 +59,6 @@
         const now = Date.now();
         const cloud = renderFeed(latest['msg_fes:clm'], cloudState, cloudTime, now);
         const rain = renderFeed(latest['msg_fes:h60b'], rainState, rainTime, now);
-        const commonAge = Number(diagnostics.latestCommonAgeMinutes);
-        sharedAge.textContent = Number.isFinite(commonAge) ? formatAge(commonAge) : 'Unavailable';
-
         const checkedAt = Date.parse(String(diagnostics.catalogueCheckedAt || ''));
         checked.textContent = Number.isFinite(checkedAt)
             ? 'Catalogue checked · ' + new Date(checkedAt).toLocaleTimeString('en-ZA', {
@@ -89,9 +85,9 @@
         summary.textContent = state === 'healthy'
             ? 'Cloud and precipitation observations less than two hours old are considered operational.'
             : state === 'delayed'
-                ? 'One or more EUMETSAT feeds are 2 to under 4 hours old. GaugeIQ keeps displaying the last complete, timestamp-matched frames.'
+                ? 'One or more EUMETSAT feeds are 2 to under 4 hours old. GaugeIQ keeps the last good data for each layer independently.'
                 : state === 'stale' && worstAge < 360
-                    ? 'One or more EUMETSAT feeds are 4 to under 6 hours old and significantly delayed. GaugeIQ keeps the last complete frames rather than mixing timestamps.'
+                    ? 'One or more EUMETSAT feeds are 4 to under 6 hours old and significantly delayed. GaugeIQ keeps the last good data for each layer independently.'
                     : state === 'stale'
                         ? 'One or more EUMETSAT feeds are at least 6 hours old. GaugeIQ keeps the last complete frames rather than mixing timestamps.'
                         : 'GaugeIQ could not confirm the current feed status. Previously prepared map frames are left unchanged.';
@@ -107,7 +103,6 @@
         rainState.textContent = 'Unavailable';
         rainState.className = 'eumetsat-health-feed-state is-unavailable';
         rainTime.textContent = 'Latest observation unavailable';
-        sharedAge.textContent = 'Unavailable';
         checked.textContent = 'Catalogue check failed';
     };
 
