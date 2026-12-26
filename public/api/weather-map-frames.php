@@ -45,10 +45,13 @@ try {
             : 0;
         // Cloud-frame publication is authoritative. Satellite-image rainfall
         // provenance is optional metadata and can never suppress cloud frames.
+        $nativeCloudSet = is_array($publishedSet) &&
+            ($publishedSet['cloudSource'] ?? '') === 'MTG-FCI CLM NetCDF';
         $wmsRainSet = is_array($publishedSet) &&
             ($publishedSet['rainfallSource'] ?? '') === 'EUMETSAT WMS satellite imagery' &&
             (float)($publishedSet['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2;
         if (!is_array($publishedSet) ||
+            !$nativeCloudSet ||
             ($publishedSet['bounds'] ?? null) !== $regionBounds ||
             (int)($publishedSet['minZoom'] ?? 0) !== 2 ||
             (int)($publishedSet['maxZoom'] ?? 0) !== 2 ||
