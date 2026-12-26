@@ -20,6 +20,7 @@ on:
       - "tests/eumetsat-cloud-tile-renderer.test.php"
       - "public/api/weather-map-frames.php"
       - "public/js/admin-eumetsat-health.js"
+      - "public/api/admin-eumetsat-prefetch.php"
       - "public/admin.php"
       - "tools/observed-feeds/test-lightning-native-cron.sh"
       - "tools/mtg-lightning/extract_product_archives.php"
