@@ -75,8 +75,18 @@ fi
 printf '\n[Direct EUMDAC native runtime]\n'
 LIGHTNING_BIN="$ROOT/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
 LIGHTNING_LIB="$ROOT/tools/mtg-lightning/native/linux-x86_64/lib"
+CLOUD_BIN="$ROOT/tools/mtg-cloud/native/linux-x86_64/bin/decode_fci_cloud"
+CLOUD_ROOT="$ROOT/tools/mtg-cloud/native/linux-x86_64"
+CLOUD_LIB="$CLOUD_ROOT/lib"
+PROJ_DATABASE="$CLOUD_ROOT/proj-data/proj.db"
 EUMDAC_BIN="$ROOT/tools/mtg-lightning/native/linux-x86_64/eumdac/eumdac"
 check_binary "Native MTG-LI lightning NetCDF decoder" "$LIGHTNING_BIN" "$LIGHTNING_LIB"
+check_binary "Native MTG-FCI cloud NetCDF decoder" "$CLOUD_BIN" "$CLOUD_LIB"
+if [ -s "$PROJ_DATABASE" ]; then
+  ok "Bundled PROJ database exists for native MTG-FCI geostationary mapping."
+else
+  fail "Bundled PROJ database is missing: $PROJ_DATABASE"
+fi
 if [ ! -f "$EUMDAC_BIN" ]; then
   fail "Official EUMDAC 4 standalone Linux client is absent: $EUMDAC_BIN"
 elif [ ! -x "$EUMDAC_BIN" ]; then
@@ -108,9 +118,9 @@ if [ -n "$PHP_BIN" ] && [ -x "$PHP_BIN" ]; then
     else { echo "MISS  PHP ZipArchive class is unavailable.", PHP_EOL; }
   ' 2>&1
   if "$PHP_BIN" -r 'exit(class_exists("ZipArchive") ? 0 : 1);'; then
-    ok "PHP ZipArchive is ready for safe MTG-LI product extraction."
+    ok "PHP ZipArchive is ready for safe EUMETSAT MTG-LI and MTG-FCI product extraction."
   else
-    fail "PHP ZipArchive is required for safe MTG-LI product extraction."
+    fail "PHP ZipArchive is required for safe EUMETSAT MTG-LI and MTG-FCI product extraction."
   fi
   if "$PHP_BIN" -r 'exit(extension_loaded("curl") ? 0 : 1);'; then
     ok "PHP cURL is ready for EUMETSAT WMS tile retrieval."
@@ -118,9 +128,9 @@ if [ -n "$PHP_BIN" ] && [ -x "$PHP_BIN" ]; then
     fail "PHP cURL is required for EUMETSAT WMS tile retrieval."
   fi
   if "$PHP_BIN" -r 'exit(extension_loaded("gd") ? 0 : 1);'; then
-    ok "PHP GD is ready for local satellite tile recolouring."
+    ok "PHP GD is ready for native cloud-mask PNG conversion and local satellite tile recolouring."
   else
-    fail "PHP GD is required for local satellite tile recolouring."
+    fail "PHP GD is required for native cloud-mask PNG conversion and local satellite tile recolouring."
   fi
   if "$PHP_BIN" -r 'exit(function_exists("proc_open") ? 0 : 1);'; then
     ok "PHP proc_open is available for invoking native workers from existing cPanel cron jobs."
