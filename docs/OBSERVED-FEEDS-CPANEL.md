@@ -19,7 +19,7 @@ Do not add or change production cron entries during this migration. Preserve the
 ## Current implementation status
 
 - Lightning API local-only cutover and removal of the GitHub runtime fallback are implemented in the draft migration PR. Actual cPanel acquisition and deployed map verification remain outstanding.
-- Independent cloud, rain and lightning freshness/worker status is exposed in the admin health panel.
+- Cloud, rain and lightning freshness/worker status is exposed independently in the admin health panel. Cloud and lightning acquisition workers start concurrently and use isolated EUMDAC client state directories.
 - MTG-FCI cloud NetCDF acquisition, four-frame catalogue publication, native geostationary decoding, PHP mask-to-PNG conversion and prefetch integration are implemented in the draft branch. The native cPanel package build/vendor workflow and final CI must pass before deployment.
 - Historical WMS rain palette rendering, one-hour cloud/rain timestamp matching, 1024px tile prefetch/recolour and WMS provenance publication are implemented in the draft branch; full regression and real-tile verification remain outstanding.
 - The H60B NetCDF/home-server/FTP relay architecture has been retired from runtime paths. The WMS layer identifier `msg_fes:h60b` remains only as the historic rainfall imagery layer; it does not imply H60B NetCDF use.
