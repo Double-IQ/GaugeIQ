@@ -29,7 +29,10 @@ bash tools/h60b-home-server/build-native-decoder.sh
 ```
 
 The decoder is compiled locally from `tools/h60b-inspect/native/decode_h60b.c`
-against the Ubuntu NetCDF and PROJ libraries. No Python packages are required.
+against the Ubuntu NetCDF and PROJ libraries. It clips decoded points to the
+union of the configured GaugeIQ map regions returned by the cloud catalogue,
+so unrelated global rain pixels are not transferred to cPanel. No Python
+packages are required.
 
 Run the scripts from a clone of the GaugeIQ repository. To reuse the existing
 `~/GaugeIQ-Rain-Server` project directory for downloaded and decoded data, set
@@ -91,6 +94,8 @@ validated by GaugeIQ. It does not open inbound ports or require router changes.
 ## Suggested schedule
 
 Run every 30 minutes, aligned with the existing home-server maintenance
-schedule. Do not add or alter any cPanel cron job for this component. The cPanel
-satellite prefetch job will consume the published timeline once its integration
-is enabled.
+schedule. Do not add or alter any cPanel cron job for this component. The
+existing cPanel satellite prefetch job consumes the published timeline; it
+never performs H60B FTP retrieval or calls the GitHub relay. If no valid
+home-server manifest is available, it skips map publication and retains the
+last successful animation. The independent lightning schedule remains unchanged.
