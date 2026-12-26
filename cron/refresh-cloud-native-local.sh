@@ -86,7 +86,9 @@ PHP_BIN="${GAUGEIQ_PHP_BIN:-/opt/cpanel/ea-php84/root/usr/bin/php}"
 : "${EUMDAC_USER:?EUMDAC_USER is missing from the private observed-feed environment}"
 : "${EUMDAC_PW:?EUMDAC_PW is missing from the private observed-feed environment}"
 [[ -n "$PHP_BIN" && -x "$PHP_BIN" ]] || fail "PHP CLI is unavailable."
-[[ -x "$DECODER" ]] || fail "packaged native MTG-FCI cloud decoder is missing or not executable."
+[[ -f "$DECODER" ]] || fail "packaged native MTG-FCI cloud decoder is missing."
+if [[ ! -x "$DECODER" ]]; then chmod 0755 "$DECODER" 2>/dev/null || fail "native MTG-FCI cloud decoder execute permission could not be restored."; fi
+[[ -s "$NATIVE/proj-data/proj.db" ]] || fail "packaged PROJ database is missing from the native cloud runtime."
 EUMDAC_BIN="$EUMDAC_ROOT/eumdac"
 [[ -f "$EUMDAC_BIN" ]] || fail "official EUMDAC 4 standalone Linux client is missing at $EUMDAC_BIN"
 if [[ ! -x "$EUMDAC_BIN" ]]; then chmod 0755 "$EUMDAC_BIN" 2>/dev/null || fail "EUMDAC client execute permission could not be restored."; fi
