@@ -64,6 +64,16 @@ Do not treat the existing MSG/SEVIRI WMS cloud mask (`msg_fes:clm`) as the new M
 
 The target is the pre-native-NetCDF tile implementation from historical revision `4ea4672653ed2018d79a3614c9073103c13a1642`, not the H60B NetCDF architecture introduced later.
 
+
+The first restoration components are now in the draft branch:
+- `app/EumetsatRainfallTileRenderer.php` contains the historical WMS source-palette classifier and transparent recolouring, with regression tests.
+- `app/ObservedRainfallMatcher.php` matches each cloud frame to a unique nearest rain observation within one hour.
+- `public/api/weather-map-frames.php` reports rainfall WMS freshness independently and attaches optional rainfall observation timestamps without using them to select cloud frames.
+- `public/api/weather-map-observation-tile.php` now accepts only the WMS rainfall source marker and 1024×1024 locally prepared tiles; old H60B NetCDF provenance is no longer accepted.
+- The prefetch cron no longer returns early or passes a home rain-server timeline as its cloud selected-times schedule.
+
+The prefetcher still needs to download, recolour and atomically publish the WMS rainfall tiles. The public frames API will keep the rainfall overlay unavailable until those tiles and their WMS markers are published.
+
 Required work:
 - Restore the historical WMS source-tile download and local PNG recolouring path for `msg_fes:h60b`.
 - Preserve the historical source palette classification, output colours, transparency and 1024-pixel source tile handling.
