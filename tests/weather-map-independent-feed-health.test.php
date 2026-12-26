@@ -40,7 +40,7 @@ if (!str_contains($frames, 'missing/late rainfall layer') ||
 }
 if (!str_contains($tileApi, "EUMETSAT WMS satellite imagery") ||
     !str_contains($tileApi, "'wms-v2:' . \$rainObservationTime") ||
-    !str_contains($tileApi, "'/precipitation/' . $rainDateForPath->format('YmdHi')") ||
+    !str_contains($tileApi, "'/precipitation/' . \$rainDateForPath->format('YmdHi')") ||
     !str_contains($tileApi, "(int)\$rainTileSize[0] !== 1024") ||
     str_contains($tileApi, 'H60B native NetCDF')) {
     throw new RuntimeException('Rain tile API must validate the restored satellite-image source, timestamp and tile dimensions.');
