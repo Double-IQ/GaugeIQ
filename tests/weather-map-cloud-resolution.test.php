@@ -44,10 +44,10 @@ $assert(
 );
 $assert(
     str_contains($source, "\$cloudColourMarker = \$path . '.cloud-colour-v15';") &&
-    str_contains($source, "\$cloudMarkerValue = 'fci-netcdf-v1:'") &&
+    str_contains($source, "\$cloudColourMarkerValue = 'fci-netcdf-v1:'") &&
     str_contains($source, '$cloudStyleVersion = $cloudSatelliteComplete ? 15 : 0;') &&
     str_contains($source, "'cloudStyleVersion' => \$cloudStyleVersion"),
-    'The stored cloud marker must identify the native FCI product and publish cloud style version 15.'
+    'The native FCI cloud marker must invalidate stale tiles and publish style version 15.'
 );
 $assert(
     str_contains($source, '$retryableResponse = in_array($status, $retryableStatuses, true) || ($status === 200 && !$valid);'),
