@@ -1,15 +1,19 @@
 <?php
 declare(strict_types=1);
 
-/** Ensure H60B comes only from the home rain server and lightning stays independent. */
-$prefetchPath = __DIR__ . '/../cron/prefetch-eumetsat-observations.php';
-$pressurePath = __DIR__ . '/../cron/check-pressure.php';
-foreach ([$prefetchPath, $pressurePath] as $path) {
-    if (!is_file($path)) throw new RuntimeException('Missing cron entry point: ' . $path);
+/** Ensure the existing prefetch cron keeps lightning independent of rainfall. */
+$root = dirname(__DIR__);
+$prefetchPath = $root . '/cron/prefetch-eumetsat-observations.php';
+$pressurePath = $root . '/cron/check-pressure.php';
+$framesPath = $root . '/public/api/weather-map-frames.php';
+
+foreach ([$prefetchPath, $pressurePath, $framesPath] as $path) {
+    if (!is_file($path)) throw new RuntimeException('Missing observed-feed source: ' . $path);
 }
+
 $stripComments = static function (string $path): string {
     $source = file_get_contents($path);
-    if (!is_string($source)) throw new RuntimeException('Could not read cron entry point: ' . basename($path));
+    if (!is_string($source)) throw new RuntimeException('Could not read source: ' . basename($path));
     $executable = '';
     foreach (token_get_all($source) as $token) {
         if (is_array($token)) {
@@ -21,8 +25,10 @@ $stripComments = static function (string $path): string {
     }
     return $executable;
 };
+
 $prefetch = $stripComments($prefetchPath);
 $pressure = $stripComments($pressurePath);
+$frames = $stripComments($framesPath);
 
 $lightningCall = "ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh',";
 if (!str_contains($prefetch, $lightningCall)) {
@@ -30,25 +36,20 @@ if (!str_contains($prefetch, $lightningCall)) {
 }
 $h60bCall = "ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-h60b-native-local.sh',";
 if (str_contains($prefetch, $h60bCall)) {
-    throw new RuntimeException('The cPanel prefetch cron must not acquire H60B; the home rain server is the sole source.');
+    throw new RuntimeException('The cPanel prefetch cron must not invoke a retired H60B native worker.');
 }
 if (str_contains($pressure, 'refresh-lightning-native-local.sh')) {
     throw new RuntimeException('Lightning worker is still coupled to the pressure-monitor cron.');
 }
-foreach ([
-    'rain-server-timeline.json',
-    "'selected_times'",
-    'ObservedFrameTimeline::select($rainServerTimelineTimes, $exactRainTimes)',
-    'H60BNativeGridArchive::pathForObservation($cloudTime, $prefetchCacheRoot)',
-    'GAUGEIQ_OBSERVATION_FRAME_TIMES',
-    '$workerScheduleTimes',
-] as $required) {
-    if (!str_contains($prefetch, $required)) {
-        throw new RuntimeException('The prefetch cron is missing home-timeline or independent-lightning wiring: ' . $required);
-    }
+if (str_contains($prefetch, "\$_GET['selected_times'] =") ||
+    !str_contains($prefetch, 'Cloud-frame publication is independent of the optional legacy rain timeline.')) {
+    throw new RuntimeException('Cloud-frame scheduling must not depend on a home rain-server selected-times manifest.');
 }
-if (!str_contains($prefetch, 'if (!$rainServerTimelineValid)') ||
-    !str_contains($prefetch, 'last published cloud/rain animation is retained')) {
-    throw new RuntimeException('A missing home-server timeline must preserve the last published animation.');
+if (!str_contains($frames, 'ObservedRainfallMatcher::match($selectedTimestamps, $rainCandidateEpochs, 3600)')) {
+    throw new RuntimeException('The frames API must match optional rain imagery independently within one hour of cloud frames.');
 }
-echo "PASS: home server is the sole H60B source; lightning remains on its independent prefetch schedule.\n";
+if (!str_contains($prefetch, '$workerScheduleTimes')) {
+    throw new RuntimeException('The independent lightning worker must receive the current cloud-frame schedule.');
+}
+
+echo "PASS: cloud scheduling is independent; lightning remains on its own local worker schedule.\n";
