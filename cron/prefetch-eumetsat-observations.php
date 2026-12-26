@@ -40,6 +40,7 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
 }
 
 require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';
+require_once __DIR__ . '/../app/EumetsatCloudTileRenderer.php';
 
 // Cloud and lightning acquisition run independently of the map frame schedule.
 // A failure in one worker must not prevent the other feed or the prepared map.
@@ -590,6 +591,106 @@ foreach ($locations as $locationId) {
         'interpolatedFrames' => 0,
         'maximumTilesForSelectedObservedFrames' => $tilesPerFramePerLayer * 2 * count($schedule['frames']),
     ];
+
+    // Decode the native MTG-FCI CLM NetCDF product once per frame and region.
+    // The generated mask PNGs are temporary sources for the existing cloud/RGB
+    // recolouring pipeline; no WMS cloud-mask request is made.
+    $cloudNativeRoot = dirname(__DIR__) . '/tools/mtg-cloud/native/linux-x86_64';
+    $cloudDecoder = $cloudNativeRoot . '/bin/decode_fci_cloud';
+    if (!is_file($cloudDecoder)) throw new RuntimeException('Packaged native MTG-FCI cloud decoder is missing.');
+    if (!is_executable($cloudDecoder) && !@chmod($cloudDecoder, 0755)) {
+        throw new RuntimeException('Native MTG-FCI cloud decoder is not executable.');
+    }
+    if (!is_file($cloudNativeRoot . '/proj-data/proj.db')) {
+        throw new RuntimeException('Native MTG-FCI cloud PROJ database is missing.');
+    }
+    $previousLdLibraryPath = (string)(getenv('LD_LIBRARY_PATH') ?: '');
+    $cloudLdLibraryPath = $cloudNativeRoot . '/lib' . ($previousLdLibraryPath !== '' ? ':' . $previousLdLibraryPath : '');
+    putenv('LD_LIBRARY_PATH=' . $cloudLdLibraryPath);
+    putenv('PROJ_LIB=' . $cloudNativeRoot . '/proj-data');
+    putenv('PROJ_DATA=' . $cloudNativeRoot . '/proj-data');
+
+    $nativeCloudTempRoot = rtrim(sys_get_temp_dir(), '/') . '/gaugeiq-fci-cloud-' . bin2hex(random_bytes(6));
+    if (!mkdir($nativeCloudTempRoot, 0700, true) && !is_dir($nativeCloudTempRoot)) {
+        throw new RuntimeException('Could not create temporary MTG-FCI cloud decode directory.');
+    }
+    $nativeCloudCleanupRoot = $nativeCloudTempRoot;
+    register_shutdown_function(static function () use ($nativeCloudCleanupRoot): void {
+        if (!is_dir($nativeCloudCleanupRoot)) return;
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($nativeCloudCleanupRoot, FilesystemIterator::SKIP_DOTS),
+            RecursiveIteratorIterator::CHILD_FIRST
+        );
+        foreach ($iterator as $entry) {
+            if ($entry->isDir()) @rmdir($entry->getPathname());
+            else @unlink($entry->getPathname());
+        }
+        @rmdir($nativeCloudCleanupRoot);
+    });
+
+    $nativeCloudMaskPathsByFrame = [];
+    foreach ($schedule['frames'] as $nativeFrame) {
+        $nativeTime = (string)($nativeFrame['time'] ?? '');
+        $nativeProductPath = (string)($nativeFrame['cloudProductPath'] ?? '');
+        if ($nativeTime === '' || $nativeProductPath === '' || !is_file($nativeProductPath) || filesize($nativeProductPath) < 1) {
+            throw new RuntimeException('Selected MTG-FCI frame is missing its validated NetCDF product.');
+        }
+        $frameTempRoot = $nativeCloudTempRoot . '/' . preg_replace('/[^0-9]/', '', $nativeTime);
+        $tileListPath = $frameTempRoot . '/tiles.txt';
+        $nativeOutputRoot = $frameTempRoot . '/mask';
+        if (!mkdir($frameTempRoot, 0700, true) && !is_dir($frameTempRoot)) {
+            throw new RuntimeException('Could not create per-frame native cloud staging directory.');
+        }
+        $tileList = fopen($tileListPath, 'wb');
+        if ($tileList === false) throw new RuntimeException('Could not create native cloud tile list.');
+        foreach ($tileCoverage as $coverage) {
+            $zoom = (int)$coverage['zoom'];
+            for ($tileX = (int)$coverage['xMin']; $tileX <= (int)$coverage['xMax']; $tileX++) {
+                for ($tileY = (int)$coverage['yMin']; $tileY <= (int)$coverage['yMax']; $tileY++) {
+                    fwrite($tileList, $zoom . ' ' . $tileX . ' ' . $tileY . PHP_EOL);
+                }
+            }
+        }
+        fclose($tileList);
+
+        $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        $process = proc_open([$cloudDecoder, $nativeProductPath, $tileListPath, $nativeOutputRoot], $descriptors, $pipes, dirname(__DIR__));
+        if (!is_resource($process)) throw new RuntimeException('Could not start native MTG-FCI cloud decoder.');
+        fclose($pipes[0]);
+        $decoderOutput = stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        $decoderError = stream_get_contents($pipes[2]);
+        fclose($pipes[2]);
+        $decoderExitCode = proc_close($process);
+        if ($decoderExitCode !== 0) {
+            throw new RuntimeException('Native MTG-FCI cloud decoder failed for ' . $nativeTime . ': ' . trim((string)$decoderError));
+        }
+
+        $nativeCloudMaskPathsByFrame[$nativeTime] = [];
+        foreach ($tileCoverage as $coverage) {
+            $zoom = (int)$coverage['zoom'];
+            for ($tileX = (int)$coverage['xMin']; $tileX <= (int)$coverage['xMax']; $tileX++) {
+                for ($tileY = (int)$coverage['yMin']; $tileY <= (int)$coverage['yMax']; $tileY++) {
+                    $tileKey = $zoom . '/' . $tileX . '/' . $tileY;
+                    $maskPath = $nativeOutputRoot . '/' . $zoom . '/' . $tileX . '/' . $tileY . '.bin';
+                    $maskBytes = is_file($maskPath) ? file_get_contents($maskPath) : false;
+                    if (!is_string($maskBytes)) throw new RuntimeException('Native MTG-FCI cloud mask tile is missing: ' . $tileKey);
+                    $maskPng = EumetsatCloudTileRenderer::maskToPng($maskBytes);
+                    if (!is_string($maskPng)) throw new RuntimeException('Native MTG-FCI cloud mask PNG conversion failed: ' . $tileKey);
+                    $pngDirectory = $frameTempRoot . '/png/' . $zoom . '/' . $tileX;
+                    if (!is_dir($pngDirectory) && !mkdir($pngDirectory, 0700, true) && !is_dir($pngDirectory)) {
+                        throw new RuntimeException('Could not create native cloud PNG staging directory.');
+                    }
+                    $pngPath = $pngDirectory . '/' . $tileY . '.png';
+                    if (file_put_contents($pngPath, $maskPng, LOCK_EX) !== strlen($maskPng)) {
+                        throw new RuntimeException('Could not save native MTG-FCI cloud mask PNG.');
+                    }
+                    $nativeCloudMaskPathsByFrame[$nativeTime][$tileKey] = $pngPath;
+                }
+            }
+        }
+        printf("Native MTG-FCI cloud mask decoded for %s: %s", $nativeTime, trim((string)$decoderOutput) . PHP_EOL);
+    }
     $writePrefetchStatus([
         'status' => 'running', 'started_at' => $prefetchStartedAt,
         'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
