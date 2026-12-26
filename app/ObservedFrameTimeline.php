@@ -5,9 +5,9 @@ declare(strict_types=1);
  * Selects a rolling, approximately-hourly cloud animation and marks rainfall
  * only when an H60B observation exists at the identical UTC timestamp.
  *
- * The sequence anchor is not tied to :00, :15, :30 or :45. Any genuine cloud
- * timestamp may anchor the rolling hour pattern. Missing exact rain matches
- * remain cloud-only frames; they are never filled with nearby observations.
+ * The sequence anchor follows the newest available genuine cloud timestamp,
+ * including :15, :30 or :45 anchors; it is not fixed to :00. Missing exact rain
+ * matches remain cloud-only frames and never use nearby observations.
  */
 final class ObservedFrameTimeline
 {
