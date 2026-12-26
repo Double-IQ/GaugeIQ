@@ -175,7 +175,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
                 <p class="eumetsat-health-summary" id="eumetsatHealthSummary">Checking the latest independent cloud and precipitation observations.</p>
                 <div class="eumetsat-health-feeds">
                     <div class="eumetsat-health-feed">
-                        <span class="eumetsat-health-feed-name">Cloud imagery</span>
+                        <span class="eumetsat-health-feed-name">MTG-FCI cloud mask (NetCDF)</span>
                         <strong class="eumetsat-health-feed-state is-checking" id="eumetsatCloudState">Checking…</strong>
                         <small id="eumetsatCloudTime">Latest observation —</small>
                     </div>
@@ -183,6 +183,16 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
                         <span class="eumetsat-health-feed-name">Precipitation (satellite imagery)</span>
                         <strong class="eumetsat-health-feed-state is-checking" id="eumetsatRainState">Checking…</strong>
                         <small id="eumetsatRainTime">Latest observation —</small>
+                    </div>
+                    <div class="eumetsat-health-feed">
+                        <span class="eumetsat-health-feed-name">MTG-FCI acquisition worker</span>
+                        <strong class="eumetsat-health-feed-state is-checking" id="eumetsatCloudWorkerState">Checking…</strong>
+                        <small id="eumetsatCloudWorkerMessage">Worker status unavailable</small>
+                    </div>
+                    <div class="eumetsat-health-feed">
+                        <span class="eumetsat-health-feed-name">MTG-LI lightning worker</span>
+                        <strong class="eumetsat-health-feed-state is-checking" id="eumetsatLightningWorkerState">Checking…</strong>
+                        <small id="eumetsatLightningWorkerMessage">Worker status unavailable</small>
                     </div>
                 </div>
                 <div class="eumetsat-health-links">
