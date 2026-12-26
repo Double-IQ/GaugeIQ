@@ -12,8 +12,7 @@ on:
 
 permissions:
   contents: write
-  actions: write
-  checks: read
+  actions: read
 
 concurrency:
   group: gaugeiq-production-release
@@ -24,13 +23,13 @@ jobs:
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check out the exact commit that passed CI
+      - name: Check out the exact commit that passed the complete regression suite
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
 
-      - name: Confirm tested commit is still main
+      - name: Confirm tested commit is still main and contains application changes
         id: target
         env:
           TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
@@ -41,11 +40,11 @@ jobs:
           git fetch origin main
           MAIN_SHA="$(git rev-parse origin/main)"
           if [[ "$TARGET_SHA" != "$MAIN_SHA" ]]; then
-            echo "Main has moved to $MAIN_SHA; skipping release of older tested commit $TARGET_SHA."
+            echo "Main has moved to $MAIN_SHA; skipping older tested commit $TARGET_SHA."
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          # Find the newest production release that actually has both verified installer assets.
+
           VERIFIED_TAG=""
           while IFS= read -r CANDIDATE; do
             [[ -n "$CANDIDATE" ]] || continue
@@ -61,13 +60,13 @@ jobs:
             | grep -E '^v[0-9]+[.][0-9]+[.][0-9]+$' | sort -V -r)
 
           if [[ -z "$VERIFIED_TAG" ]]; then
-            echo "No previously verified production package exists; refusing to guess a baseline." >&2
+            echo "No prior verified production package exists; refusing to guess a baseline." >&2
             exit 1
           fi
 
           CHANGED_FILES="$(git diff --name-only "${VERIFIED_TAG}^{commit}" "$TARGET_SHA")"
           if ! grep -qvE '^([.]github/|spectraiq/|tests/|docs/|ops/|README[.]md$|ROADMAP[.]md$|CONTRIBUTING[.]md$|LICENSE$)' <<< "$CHANGED_FILES"; then
-            echo "No application runtime changes since verified release $VERIFIED_TAG; skipping an unnecessary production package release."
+            echo "No application runtime changes since $VERIFIED_TAG; skipping package release."
             echo "publish=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -82,101 +81,39 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           LATEST_TAG="$(gh release list --limit 100 --json tagName,isDraft,isPrerelease \
             --jq '.[] | select(.isDraft == false and .isPrerelease == false) | .tagName' \
             | grep -E '^v[0-9]+[.][0-9]+[.][0-9]+$' | sort -V | tail -n 1 || true)"
-
           if [[ -z "$LATEST_TAG" ]]; then
-            LATEST_TAG="v1.0.1"
+            echo "No production release found; refusing to invent a starting version." >&2
+            exit 1
           fi
-
           VERSION="${LATEST_TAG#v}"
           IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
           NEXT_TAG="v${MAJOR}.${MINOR}.$((PATCH + 1))"
-
           if git ls-remote --exit-code --tags origin "refs/tags/$NEXT_TAG" >/dev/null 2>&1; then
             echo "Release tag $NEXT_TAG already exists; refusing to overwrite it."
             exit 1
           fi
-
           echo "tag=$NEXT_TAG" >> "$GITHUB_OUTPUT"
           echo "Publishing $NEXT_TAG from tested commit $GITHUB_SHA"
 
-      - name: Set up PHP for the release package
+      - name: Set up PHP and Composer
         if: steps.target.outputs.publish == 'true'
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.3'
-          extensions: curl, mbstring, openssl, pdo_sqlite, pdo_mysql, zip
+          php-version: '8.4'
+          extensions: curl, gd, mbstring, openssl, pdo_sqlite, pdo_mysql, zip
           tools: composer
 
-      - name: Download a verified compatible H60B native runtime
+      - name: Build and verify the current cloud, rainfall-tile, and lightning package
         if: steps.target.outputs.publish == 'true'
         env:
-          GH_TOKEN: ${{ github.token }}
-          TARGET_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          RUNTIME_DIR="$RUNNER_TEMP/gaugeiq-h60b-runtime"
-          mkdir -p "$RUNTIME_DIR"
-          RUN_ID=""
-
-          # The PHP checks and native build are separate workflows and can finish
-          # in either order. Poll for a successful compatible artifact instead of
-          # failing the automatic release when the native build is still running.
-          for attempt in {1..30}; do
-            RUNS="$(gh run list --workflow h60b-native-cpanel-build.yml --branch main --limit 50 --json databaseId,headSha,status,conclusion)"
-
-            # Reuse only a successful artifact from an ancestor commit whose
-            # decoder source and build workflow are byte-for-byte identical.
-            while read -r CANDIDATE_RUN CANDIDATE_SHA; do
-              [[ -n "$CANDIDATE_RUN" && -n "$CANDIDATE_SHA" ]] || continue
-              git merge-base --is-ancestor "$CANDIDATE_SHA" "$TARGET_SHA" || continue
-              git diff --quiet "$CANDIDATE_SHA" "$TARGET_SHA" -- \\
-                tools/h60b-inspect/native/decode_h60b.c \\
-                .github/workflows/h60b-native-cpanel-build.yml || continue
-
-              rm -rf "$RUNTIME_DIR"
-              mkdir -p "$RUNTIME_DIR"
-              if gh run download "$CANDIDATE_RUN" --name gaugeiq-native-h60b-glibc228-x86_64 --dir "$RUNTIME_DIR"; then
-                if [[ -s "$RUNTIME_DIR/bin/decode_h60b" && -s "$RUNTIME_DIR/proj-data/proj.db" && -d "$RUNTIME_DIR/lib" ]]; then
-                  RUN_ID="$CANDIDATE_RUN"
-                  echo "Reusing verified H60B runtime from successful ancestor run $RUN_ID ($CANDIDATE_SHA); decoder source and build workflow match $TARGET_SHA."
-                  break
-                fi
-              fi
-            done < <(jq -r '[.[] | select(.status == "completed" and .conclusion == "success")] | sort_by(.databaseId) | reverse | .[] | "\\(.databaseId) \\(.headSha)"' <<< "$RUNS")
-
-            [[ -n "$RUN_ID" ]] && break
-            if (( attempt < 30 )); then
-              echo "No compatible successful H60B runtime artifact yet for $TARGET_SHA (attempt $attempt/30); waiting for the main build."
-              sleep 10
-            fi
-          done
-
-          if [[ -z "$RUN_ID" ]]; then
-            echo "No retained successful H60B runtime artifact is compatible with $TARGET_SHA after waiting for the main build. A fresh native build is required." >&2
-            exit 1
-          fi
-
-          # GitHub artifact ZIPs do not reliably preserve executable mode bits.
-          chmod 0755 "$RUNTIME_DIR/bin/decode_h60b"
-          test -x "$RUNTIME_DIR/bin/decode_h60b"
-          test -s "$RUNTIME_DIR/proj-data/proj.db"
-          test -d "$RUNTIME_DIR/lib"
-          echo "Verified H60B runtime artifact from run $RUN_ID for unchanged native decoder inputs."
-      - name: Build and verify the installable release package
-        if: steps.target.outputs.publish == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ steps.version.outputs.tag }}
         shell: bash
         run: |
           set -euo pipefail
-          VERSION="${RELEASE_TAG}"
-          SAFE_VERSION="${VERSION#v}"
+          SAFE_VERSION="${RELEASE_TAG#v}"
           PACKAGE="GaugeIQ-${SAFE_VERSION}"
 
           cat > app/Version.php <<PHP
@@ -202,41 +139,57 @@ jobs:
             --exclude='config/installed.lock' \
             --exclude='storage/*' \
             --exclude='*.log' \
-            --exclude='tools/h60b-inspect/*.py' \
             --exclude='tools/mtg-lightning/*.py' \
+            --exclude='tools/mtg-cloud/tests/**' \
             ./ "dist/${PACKAGE}/"
 
-          rm -rf "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64"
-          mkdir -p "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64"
-          cp -a "$RUNNER_TEMP/gaugeiq-h60b-runtime/." "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/"
           rm -rf "dist/${PACKAGE}/storage"
           mkdir -p "dist/${PACKAGE}/storage"
           test -f "dist/${PACKAGE}/vendor/autoload.php"
           test -d "dist/${PACKAGE}/vendor/minishlink/web-push"
+          test -f "dist/${PACKAGE}/vendor/web-token/jwt-library/KeyManagement/JWKFactory.php"
           test -f "dist/${PACKAGE}/tools/observed-feeds/check-cpanel-runtime.sh"
-          test -f "dist/${PACKAGE}/cron/refresh-h60b-native-local.sh"
-          test ! -e "dist/${PACKAGE}/tools/h60b-inspect/refresh_h60b_local.py"
-          test ! -e "dist/${PACKAGE}/tools/mtg-lightning/refresh_lightning_local.py"
-          test -f "dist/${PACKAGE}/tools/h60b-inspect/validate_native_grid.php"
-          test -f "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
-          test -x "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/bin/decode_h60b"
-          test -s "dist/${PACKAGE}/tools/h60b-inspect/native/linux-x86_64/proj-data/proj.db"
+
+          # MTG-FCI cloud: packaged native decoder and its runtime data.
+          test -f "dist/${PACKAGE}/cron/refresh-cloud-native-local.sh"
+          test -f "dist/${PACKAGE}/tools/mtg-cloud/publish_cloud_catalogue.php"
+          test -f "dist/${PACKAGE}/app/EumetsatCloudTileRenderer.php"
+          test -x "dist/${PACKAGE}/tools/mtg-cloud/native/linux-x86_64/bin/decode_fci_cloud"
+          test -s "dist/${PACKAGE}/tools/mtg-cloud/native/linux-x86_64/proj-data/proj.db"
+          find "dist/${PACKAGE}/tools/mtg-cloud/native/linux-x86_64/lib" -type f -name '*.so*' | grep -q .
+
+          # Rain remains the independent satellite-image-tile renderer.
+          test -f "dist/${PACKAGE}/app/EumetsatRainfallTileRenderer.php"
+          test -f "dist/${PACKAGE}/tests/eumetsat-rainfall-tile-renderer.test.php"
+
+          # MTG-LI lightning retains its independent native acquisition/decoder.
           test -f "dist/${PACKAGE}/cron/refresh-lightning-native-local.sh"
           test -f "dist/${PACKAGE}/tools/mtg-lightning/extract_product_archives.php"
           test -f "dist/${PACKAGE}/tools/mtg-lightning/publish_local.php"
           find "dist/${PACKAGE}/tools/mtg-lightning/native/linux-x86_64/eumdac" -type f -name eumdac -perm /111 | grep -q .
           test -f "dist/${PACKAGE}/tools/mtg-lightning/native/linux-x86_64/verify-runtime.sh"
           test -x "dist/${PACKAGE}/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
-          test -f "dist/${PACKAGE}/vendor/web-token/jwt-library/KeyManagement/JWKFactory.php"
 
+          # Prevent retired H60B NetCDF and home-server components re-entering the installer.
+          test ! -e "dist/${PACKAGE}/cron/refresh-h60b-native-local.sh"
+          test ! -e "dist/${PACKAGE}/tools/h60b-inspect"
+          test ! -e "dist/${PACKAGE}/tools/h60b-home-server"
+          test ! -e "dist/${PACKAGE}/tools/h60b-relay"
+          test ! -e "dist/${PACKAGE}/public/api/rain-server-ingest.php"
+          test ! -e "dist/${PACKAGE}/public/api/rain-server-status.php"
+
+          cp "dist/${PACKAGE}/app/Version.php" "dist/${PACKAGE}.Version.php"
           cd dist
           zip -qr "${PACKAGE}.zip" "${PACKAGE}"
           unzip -t "${PACKAGE}.zip" >/dev/null
           unzip -l "${PACKAGE}.zip" | grep -q "/vendor/autoload.php$"
+          unzip -l "${PACKAGE}.zip" | grep -q "/tools/mtg-cloud/native/linux-x86_64/bin/decode_fci_cloud$"
+          unzip -l "${PACKAGE}.zip" | grep -q "/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning$"
           sha256sum "${PACKAGE}.zip" > "${PACKAGE}.zip.sha256"
-          echo "Package built and verified: dist/${PACKAGE}.zip"
+          grep -q "VERSION = '${SAFE_VERSION}'" "${PACKAGE}.Version.php"
+          echo "Verified installer and checksum: dist/${PACKAGE}.zip"
 
-      - name: Publish the verified package and checksum
+      - name: Publish the verified installer and checksum
         if: steps.target.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -251,10 +204,10 @@ jobs:
           gh release create "$RELEASE_TAG" \
             --target "$TARGET_SHA" \
             --title "GaugeIQ $RELEASE_TAG" \
-            --notes "Automated production release built from main after all PHP syntax, regression, and native runtime package checks passed." \
+            --notes "Automated production release built from main after the PHP syntax, regression, and current native-feed package checks passed." \
             "dist/${PACKAGE}.zip" "dist/${PACKAGE}.zip.sha256"
 
-      - name: Verify both installer assets are attached
+      - name: Verify both production installer assets are attached
         if: steps.target.outputs.publish == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -262,7 +215,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          gh release view "${RELEASE_TAG}" --json assets \
-            --jq '.assets[].name' | grep -Fx "GaugeIQ-${RELEASE_TAG#v}.zip"
-          gh release view "${RELEASE_TAG}" --json assets \
-            --jq '.assets[].name' | grep -Fx "GaugeIQ-${RELEASE_TAG#v}.zip.sha256"
+          gh release view "${RELEASE_TAG}" --json assets --jq '.assets[].name' \
+            | grep -Fx "GaugeIQ-${RELEASE_TAG#v}.zip"
+          gh release view "${RELEASE_TAG}" --json assets --jq '.assets[].name' \
+            | grep -Fx "GaugeIQ-${RELEASE_TAG#v}.zip.sha256"

@@ -11,6 +11,10 @@ on:
   pull_request:
     branches:
       - main
+  # A scheduled full regression pass is the safety net for merges made by
+  # GitHub App/API credentials, which may suppress push-triggered workflows.
+  schedule:
+    - cron: '*/15 * * * *'
 
 permissions:
   contents: read
