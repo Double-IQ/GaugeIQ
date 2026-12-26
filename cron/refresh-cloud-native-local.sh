@@ -125,7 +125,7 @@ PYINSTALLER_TMP="$WORK/pyinstaller-tmp"
 mkdir -m 700 "$PYINSTALLER_TMP"
 export TMPDIR="$PYINSTALLER_TMP" TEMP="$PYINSTALLER_TMP" TMP="$PYINSTALLER_TMP"
 export EUMDAC_HOME="$ROOT/storage/observed-feed-state/eumdac"
-export LD_LIBRARY_PATH="$(dirname "$EUMDAC_BIN"):$ROOT/tools/mtg-lightning/native/linux-x86_64/lib:$NATIVE/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export LD_LIBRARY_PATH="$(dirname "$EUMDAC_BIN"):$ROOT/tools/mtg-lightning/native/linux-x86_64/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 export PROJ_LIB="$NATIVE/proj-data"
 export PROJ_DATA="$NATIVE/proj-data"
 
