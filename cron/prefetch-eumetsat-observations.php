@@ -85,6 +85,20 @@ if ((int)($rainServerTimeline['intervalSeconds'] ?? 0) === 3600 &&
     $rainServerTimelineValid = $validRainServerFrames &&
         count($rainServerTimelineTimes) === count($rainServerFrames);
 }
+if ($rainServerTimelineValid) {
+    $exactRainTimes = [];
+    foreach ($rainServerTimelineTimes as $rainServerTime) {
+        if (H60BNativeGridArchive::pathForObservation($rainServerTime, $prefetchCacheRoot) !== null) {
+            $exactRainTimes[] = $rainServerTime;
+        }
+    }
+    $selectedRainTimeline = ObservedFrameTimeline::select($rainServerTimelineTimes, $exactRainTimes);
+    $rainServerTimelineTimes = array_values(array_map(
+        static fn(array $frame): string => (string)$frame['time'],
+        $selectedRainTimeline
+    ));
+    $rainServerTimelineValid = $rainServerTimelineTimes !== [];
+}
 if (!$rainServerTimelineValid && is_file($rainServerTimelinePath)) {
     error_log('GaugeIQ rain-server timeline ignored: manifest is invalid; retaining the existing acquisition path.');
 }
