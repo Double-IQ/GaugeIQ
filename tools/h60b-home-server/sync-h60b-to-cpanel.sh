@@ -288,7 +288,7 @@ for epoch in "${best_epochs[@]}"; do
         keep_sources+=("$source_file")
         keep_archives+=("$archive")
       else
-        decoder_error="$(tr '\\r\\n' ' ' < "$WORK/decoder-error.log" 2>/dev/null | head -c 500)"
+        decoder_error="$(tr '\r\n' ' ' < "$WORK/decoder-error.log" 2>/dev/null | head -c 500)"
         if [[ -n "$decoder_error" ]]; then
           SYNC_LAST_ERROR="Native H60B decode or timestamp metadata validation failed for $observation_time: $decoder_error"
         fi
