@@ -44,12 +44,6 @@ return [
         'specific_directions' => [],
     ],
 
-    // Observed weather feeds are acquired and published by GaugeIQ's own
-    // configured runtime workers. GitHub Actions is CI/build only.
-    'observed_feeds' => [
-        'lightning' => ['local_only' => true],
-    ],
-
     'push' => [
         'subject' => 'mailto:admin@example.com',
         'public_key' => '',
