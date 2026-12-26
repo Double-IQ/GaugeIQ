@@ -9,35 +9,28 @@ $assert = static function (bool $condition, string $message): void {
     if (!$condition) throw new RuntimeException($message);
 };
 $assert(
-    str_contains($source, "data/latest.json?v=' . gmdate('YmdHi')"),
-    'Lightning source requests must use a minute-versioned URL so stale raw-content CDN responses are not reused.'
+    str_contains($source, '$localOnly = true;') &&
+    str_contains($source, '$payload = $localPayload;'),
+    'Lightning API must serve only the locally published cache.'
 );
 $assert(
-    str_contains($source, "'Cache-Control: no-cache'") &&
-    str_contains($source, "'Pragma: no-cache'"),
-    'Lightning upstream requests must explicitly revalidate cached content.'
+    !str_contains($source, 'raw.githubusercontent.com') &&
+    !str_contains($source, 'curl_init(') &&
+    !str_contains($source, "file_get_contents('https://"),
+    'Lightning API must not contain a remote runtime feed fallback.'
+);
+$assert(
+    str_contains($source, 'if ($payload === null)') &&
+    str_contains($source, 'no remote runtime fallback is configured'),
+    'Missing local lightning data must fail closed.'
+);
+$assert(
+    str_contains($source, 'Freshness changes the indicator, not whether the previous good cache exists.') &&
+    str_contains($source, '$feedStatus = $coverageIsFresh ?'),
+    'A delayed refresh must continue serving the last locally published payload while reporting its freshness.'
 );
 $assert(
     str_contains($source, "'Cache-Control: no-store, max-age=0'"),
     'The browser-facing lightning response must not be cached as a stale feed.'
 );
-$assert(
-    str_contains($source, "['observed_feeds']['lightning']['local_only']"),
-    'Lightning API must expose an explicit local-only cutover switch.'
-);
-$assert(
-    str_contains($source, '$localCoverageIsFresh ? $localPayload : null') &&
-    str_contains($source, 'Prefer a fresh cPanel-published observation'),
-    'A fresh cPanel MTG-LI payload must be preferred for its full source-coverage window, not only 120 seconds after file modification.'
-);
-$assert(
-    str_contains($source, 'if ($payload === null && $localOnly)') &&
-    str_contains($source, 'The local observed lightning feed is not available yet.'),
-    'Local-only mode must fail closed when the cPanel cache is missing instead of falling back to GitHub.'
-);
-$assert(
-    str_contains($source, 'if ($localOnly && !$coverageIsFresh)') &&
-    str_contains($source, 'The local observed lightning feed is stale; waiting for a successful cPanel refresh.'),
-    'Local-only mode must fail closed on stale source coverage instead of serving an old local payload indefinitely.'
-);
-echo "Observed lightning feed cache tests passed.\n";
+echo "Observed lightning feed cache tests passed.\\n";
