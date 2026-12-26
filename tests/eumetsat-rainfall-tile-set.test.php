@@ -12,8 +12,8 @@ $root = sys_get_temp_dir() . '/gaugeiq-rain-fallback-' . bin2hex(random_bytes(5)
 if (!mkdir($root, 0700, true)) throw new RuntimeException('Could not create rainfall tile-set test directory.');
 try {
     $observation = '2026-12-26T10:00:00Z';
-$parsedObservation = DateTimeImmutable::createFromFormat('!Y-m-d\\\\TH:i:s\\\\Z', $observation, new DateTimeZone('UTC'));
-assertRainTileSet($parsedObservation instanceof DateTimeImmutable && $parsedObservation->format('Y-m-d\\\\TH:i:s\\\\Z') === $observation,
+$parsedObservation = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $observation, new DateTimeZone('UTC'));
+assertRainTileSet($parsedObservation instanceof DateTimeImmutable && $parsedObservation->format('Y-m-d\\TH:i:s\\Z') === $observation,
     'Rainfall fallback timestamps must parse using the same literal UTC format as the prefetch pipeline.');
     $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=', true);
     if (!is_string($png)) throw new RuntimeException('Could not decode test PNG.');
