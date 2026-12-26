@@ -44,7 +44,7 @@ jobs:
             -o /tmp/gaugeiq-create-fci-cloud-grid \
             $(pkg-config --cflags --libs netcdf)
           /tmp/gaugeiq-create-fci-cloud-grid /tmp/fci-cloud-full-disk.nc
-          printf '2 2 2\\n' > /tmp/fci-cloud-tiles.txt
+          printf '2 2 2\n' > /tmp/fci-cloud-tiles.txt
           PROJ_LIB=/usr/share/proj /tmp/gaugeiq-decode-fci-cloud \
             /tmp/fci-cloud-full-disk.nc /tmp/fci-cloud-tiles.txt /tmp/fci-cloud-rendered
           python -c 'from collections import Counter; p="/tmp/fci-cloud-rendered/2/2/2.bin"; b=open(p,"rb").read(); c=Counter(b); assert len(b)==1024*1024 and c[1]>0 and c[2]>0 and c[0]>0, c; print("Synthetic native cloud tile classes:", dict(c))'
@@ -95,7 +95,7 @@ jobs:
             exit 1
           fi
           /tmp/gaugeiq-inspect-fci-clm "${NETCDF_FILES[0]}"
-          printf '2 2 2\\n' > /tmp/fci-clm-real-tiles.txt
+          printf '2 2 2\n' > /tmp/fci-clm-real-tiles.txt
           PROJ_LIB=/usr/share/proj /tmp/gaugeiq-decode-fci-cloud \
             "${NETCDF_FILES[0]}" /tmp/fci-clm-real-tiles.txt /tmp/fci-clm-real-rendered
           python -c 'from collections import Counter; p="/tmp/fci-clm-real-rendered/2/2/2.bin"; b=open(p,"rb").read(); c=Counter(b); assert len(b)==1024*1024 and c[1]+c[2]>0, c; print("Real MTG-FCI CLM cloud tile classes:", dict(c))'
