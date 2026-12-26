@@ -85,7 +85,8 @@ static int utc_suffix_only(const char *p) {
 static int parse_utc_metadata_time(const char *value, int64_t *epoch) {
   static const char *formats[] = {
     "%Y-%m-%dT%H:%M:%S", "%Y-%m-%d %H:%M:%S",
-    "%Y%m%dT%H%M%S", "%Y%m%dT%H%M", "%Y%m%d_%H%M"
+    "%Y%m%dT%H%M%S", "%Y%m%dT%H%M", "%Y%m%d_%H%M",
+    "%Y%m%d%H%M%S", "%Y%m%d%H%M"
   };
   for (size_t i = 0; i < sizeof formats / sizeof formats[0]; i++) {
     struct tm parsed = {0};
