@@ -105,7 +105,9 @@ try {
                 abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) <= 600 &&
                 (int)($marker['naturalColourAgeMinutes'] ?? -1) === $naturalColourAgeMinutes &&
                 (string)($publishedFrame['cloudObservationTime'] ?? '') === $cloudObservationTime &&
-                (string)($publishedFrame['naturalColourObservationTime'] ?? '') === $naturalColourObservationTime;
+                (string)($publishedFrame['cloudProductId'] ?? '') === (string)($marker['cloudProductId'] ?? '') &&
+                (string)($publishedFrame['naturalColourObservationTime'] ?? '') === $naturalColourObservationTime &&
+                (int)($publishedFrame['naturalColourAgeMinutes'] ?? -1) === $naturalColourAgeMinutes;
             if (!$cloudSourceValid) {
                 throw new RuntimeException('A published MTG-FCI cloud frame has invalid native provenance or RGB matching.');
             }
