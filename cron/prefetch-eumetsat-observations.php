@@ -131,6 +131,11 @@ if ($rainServerTimelineValid) {
         static fn(array $frame): string => (string)$frame['time'],
         $selectedRainTimeline
     ));
+    $selectedRainServerTimes = array_fill_keys($rainServerTimelineTimes, true);
+    $exactRainTimes = array_values(array_filter(
+        $exactRainTimes,
+        static fn(string $time): bool => isset($selectedRainServerTimes[$time])
+    ));
     $rainServerTimelineValid = $rainServerTimelineTimes !== [];
     if ($rainServerTimelineValid) {
         RainServerLogger::log('timeline-consumed', [
