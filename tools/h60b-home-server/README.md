@@ -33,6 +33,19 @@ On cPanel, add the same shared token to `config/local.php`:
 
 Do not put the token in a URL, source file, GitHub secret, or public log.
 
+### Cloudflare access
+
+The production host may present a browser challenge to raw command-line HTTP clients. If the home server receives a Cloudflare challenge instead of JSON, add a narrowly scoped Cloudflare custom rule for only these three API paths:
+
+- `/api/weather-map-frames.php?catalogue=1`
+- `/api/rain-server-ingest.php`
+- `/api/rain-server-timeline.php`
+
+Have the rule skip the relevant browser/managed challenge only when the
+`X-GaugeIQ-Rain-Token` request header matches the same secret. Do not allowlist
+the home server broadly or disable protection for the whole site; each PHP
+endpoint independently validates the token at the origin.
+
 ## Synchronization
 
 Run:
