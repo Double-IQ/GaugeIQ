@@ -127,7 +127,6 @@ try {
         $existingHash = hash_file('sha256', $targetPath);
         if (is_string($existingHash) && hash_equals($existingHash, $newHash)) {
             @unlink($temporaryPath);
-            RainServerLogger::log('archive-already-present', ['time' => $time, 'sha256' => $newHash]);
             echo json_encode([
                 'ok' => true,
                 'status' => 'already-present',
