@@ -57,11 +57,12 @@ The production host currently presents a browser challenge to raw command-line H
 - `/api/weather-map-frames.php` when the query includes `catalogue=1`
 - `/api/rain-server-ingest.php`
 - `/api/rain-server-timeline.php`
+- `/api/rain-server-status.php`
 
 Require the `X-GaugeIQ-Rain-Token` request header to match the shared secret,
 then skip only the relevant browser/managed challenge. Do not allowlist the
 home server broadly or disable protection for the whole site; each PHP
-endpoint independently validates the token at the origin.
+endpoint independently validates the token at the origin. Failed home-sync phases are reported to `storage/logs/rain-server.log`, including catalogue, H-SAF listing, decoder, upload and timeline-publication failures.
 
 ## Synchronization
 
@@ -83,6 +84,7 @@ The sync does the following:
 6. Decodes each source locally with the native C decoder and uploads the
    validated native archive to cPanel over outbound HTTPS.
 7. Publishes the selected timeline only after the frame uploads have completed, including the exact region bounds used by the native decoder.
+8. Reports a failed sync phase to GaugeIQ's visible `storage/logs/rain-server.log`.
 
 Cloud frames without an exact H60B counterpart remain cloud-only. No nearest
 time, tolerance, interpolation, rounding or synthetic precipitation frame is
