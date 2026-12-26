@@ -20,7 +20,7 @@ jobs:
         run: |
           dnf install -y git epel-release dnf-plugins-core
           dnf config-manager --set-enabled powertools
-          dnf install -y gcc netcdf-devel proj-devel zlib-devel pkgconf-pkg-config patchelf file binutils
+          dnf install -y gcc python3 netcdf-devel proj-devel zlib-devel pkgconf-pkg-config patchelf file binutils
 
       - name: Check out GaugeIQ
         uses: actions/checkout@v4
@@ -83,7 +83,7 @@ jobs:
           LD_LIBRARY_PATH="$PWD/dist/lib" PROJ_LIB="$PWD/dist/proj-data" \
             dist/bin/decode_fci_cloud /tmp/fci-cloud-full-disk.nc \
             /tmp/fci-cloud-tiles.txt /tmp/fci-cloud-rendered
-          python -c 'from collections import Counter; p="/tmp/fci-cloud-rendered/2/2/2.bin"; b=open(p,"rb").read(); c=Counter(b); assert len(b)==1024*1024 and c[1]>0 and c[2]>0 and c[0]>0, c; print("Bundled cPanel decoder classes:", dict(c))'
+          python3 -c 'from collections import Counter; p="/tmp/fci-cloud-rendered/2/2/2.bin"; b=open(p,"rb").read(); c=Counter(b); assert len(b)==1024*1024 and c[1]>0 and c[2]>0 and c[0]>0, c; print("Bundled cPanel decoder classes:", dict(c))'
 
       - name: Commit native runtime into the PR branch
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
