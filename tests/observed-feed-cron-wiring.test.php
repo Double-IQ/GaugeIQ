@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Ensure the existing prefetch cron keeps lightning independent of rainfall. */
+/** Ensure the existing prefetch cron runs cloud and lightning acquisition independently. */
 $root = dirname(__DIR__);
 $prefetchPath = $root . '/cron/prefetch-eumetsat-observations.php';
 $pressurePath = $root . '/cron/check-pressure.php';
@@ -31,8 +31,13 @@ $pressure = $stripComments($pressurePath);
 $frames = $stripComments($framesPath);
 
 $lightningCall = "ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh',";
-if (!str_contains($prefetch, $lightningCall)) {
-    throw new RuntimeException('The existing satellite prefetch cron must continue to refresh lightning independently.');
+$cloudCall = "ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-cloud-native-local.sh',";
+if (!str_contains($prefetch, $lightningCall) || !str_contains($prefetch, $cloudCall)) {
+    throw new RuntimeException('The existing satellite prefetch cron must invoke independent cloud and lightning workers.');
+}
+if (str_contains($prefetch, '$workerScheduleTimes') ||
+    str_contains($prefetch, 'GAUGEIQ_OBSERVATION_FRAME_TIMES')) {
+    throw new RuntimeException('Lightning acquisition must not depend on the cloud animation timestamp schedule.');
 }
 $h60bCall = "ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-h60b-native-local.sh',";
 if (str_contains($prefetch, $h60bCall)) {
