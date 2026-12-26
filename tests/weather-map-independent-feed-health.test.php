@@ -13,9 +13,13 @@ if (!is_string($frames) || !is_string($health) || !is_string($admin) || !is_stri
 }
 
 if (str_contains($prefetch, "\$_GET['selected_times'] =") ||
-    str_contains($prefetch, "no valid home rain-server timeline is available; the last published cloud/rain animation is retained.") ||
-    !str_contains($prefetch, "Cloud-frame publication is independent of the optional legacy rain timeline.")) {
-    throw new RuntimeException('Cloud frame scheduling must not depend on the rain-server timeline.');
+    str_contains($prefetch, 'rain-server-timeline.json') ||
+    str_contains($prefetch, 'H60BNativeGrid') ||
+    str_contains($prefetch, 'H60BNativeGridArchive') ||
+    !str_contains($prefetch, 'EumetsatRainfallTileRenderer::recolourPng') ||
+    !str_contains($prefetch, "'layers' => \$layer") ||
+    !str_contains($prefetch, "'time' => \$variable === 'precipitation' ? \$rainObservationTime : \$time")) {
+    throw new RuntimeException('The prefetcher must publish cloud frames independently and restore rainfall WMS tiles without the H60B NetCDF/home-server path.');
 }
 
 if (!str_contains($frames, 'ObservedRainfallMatcher::match($selectedTimestamps, $rainCandidateEpochs, 3600)') ||
