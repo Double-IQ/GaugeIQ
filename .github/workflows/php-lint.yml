@@ -45,6 +45,8 @@ jobs:
         run: php -l tests/eumetsat-rainfall-tile-renderer.test.php && php tests/eumetsat-rainfall-tile-renderer.test.php
       - name: Run native FCI cloud mask PNG renderer tests
         run: php -l app/EumetsatCloudTileRenderer.php && php -l tests/eumetsat-cloud-tile-renderer.test.php && php tests/eumetsat-cloud-tile-renderer.test.php
+      - name: Run MTG-FCI cloud catalogue publication tests
+        run: php -l tools/mtg-cloud/publish_cloud_catalogue.php && php -l tests/mtg-fci-cloud-catalogue.test.php && php tests/mtg-fci-cloud-catalogue.test.php
       - name: Run independent cloud and rainfall timestamp matching tests
         run: php -l tests/observed-rainfall-matcher.test.php && php tests/observed-rainfall-matcher.test.php
       - name: Run independent satellite feed health tests
