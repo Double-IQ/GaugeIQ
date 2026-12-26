@@ -119,6 +119,8 @@ else
   exit "$status"
 fi
 
+write_status "running" "Acquiring and validating MTG-LI lightning products."
+
 WORK="$(mktemp -d "$ROOT/storage/.lightning-refresh.XXXXXX")"
 # PyInstaller's one-file EUMDAC client extracts libpython into a temporary
 # directory. Shared /tmp may be mounted noexec on cPanel, preventing the
