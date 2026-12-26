@@ -24,7 +24,7 @@ jobs:
       - name: Install native NetCDF tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y --no-install-recommends gcc libnetcdf-dev netcdf-bin unzip
+          sudo apt-get install -y --no-install-recommends gcc libnetcdf-dev libproj-dev proj-bin proj-data unzip
 
       - name: Compile native FCI CLM product inspector
         run: |
@@ -32,6 +32,22 @@ jobs:
             tools/mtg-cloud/inspect_fci_clm.c \
             -o /tmp/gaugeiq-inspect-fci-clm \
             $(pkg-config --cflags --libs netcdf)
+
+      - name: Build and test native geostationary cloud tile decoder
+        run: |
+          gcc -O2 -std=c11 -Wall -Wextra -Werror \
+            tools/mtg-cloud/decode_fci_cloud.c \
+            -o /tmp/gaugeiq-decode-fci-cloud \
+            $(pkg-config --cflags --libs netcdf proj) -lm
+          gcc -O2 -std=c11 -Wall -Wextra -Werror \
+            tools/mtg-cloud/tests/create_fci_cloud_grid_fixture.c \
+            -o /tmp/gaugeiq-create-fci-cloud-grid \
+            $(pkg-config --cflags --libs netcdf)
+          /tmp/gaugeiq-create-fci-cloud-grid /tmp/fci-cloud-full-disk.nc
+          printf '2 2 2\\n' > /tmp/fci-cloud-tiles.txt
+          PROJ_LIB=/usr/share/proj /tmp/gaugeiq-decode-fci-cloud \
+            /tmp/fci-cloud-full-disk.nc /tmp/fci-cloud-tiles.txt /tmp/fci-cloud-rendered
+          python -c 'from collections import Counter; p="/tmp/fci-cloud-rendered/2/2/2.bin"; b=open(p,"rb").read(); c=Counter(b); assert len(b)==1024*1024 and c[1]>0 and c[2]>0 and c[0]>0, c; print("Synthetic native cloud tile classes:", dict(c))'
 
       - name: Validate inspector against a synthetic NetCDF4 fixture
         run: |
