@@ -76,9 +76,24 @@ static void gunzip_file(const char *src, char *dst, size_t cap) {
   if(fclose(out)!=0 || (zerr!=Z_OK && zerr!=Z_STREAM_END)) fail("gzip stream is truncated or corrupt");
 }
 int main(int argc,char **argv) {
-  if(argc<3 || argc>4) { fprintf(stderr,"Usage: %s input.nc[.gz] output-directory [threshold-mm-h]\n",argv[0]); return 2; }
-  const char *input=argv[1], *outdir=argv[2]; double threshold=argc==4?atof(argv[3]):0.2;
+  if(argc!=3 && argc!=4 && argc!=8) {
+    fprintf(stderr,"Usage: %s input.nc[.gz] output-directory [threshold-mm-h [min-lon min-lat max-lon max-lat]]\n",argv[0]);
+    return 2;
+  }
+  const char *input=argv[1], *outdir=argv[2];
+  double threshold=argc>=4?atof(argv[3]):0.2;
+  int has_bounds=argc==8;
+  double min_lon=0,min_lat=0,max_lon=0,max_lat=0;
   if(!isfinite(threshold)||threshold<0) fail("invalid rainfall threshold");
+  if(has_bounds) {
+    char *end=NULL;
+    min_lon=strtod(argv[4],&end); if(end==argv[4]||*end!='\\0'||!isfinite(min_lon)) fail("invalid minimum longitude");
+    min_lat=strtod(argv[5],&end); if(end==argv[5]||*end!='\\0'||!isfinite(min_lat)) fail("invalid minimum latitude");
+    max_lon=strtod(argv[6],&end); if(end==argv[6]||*end!='\\0'||!isfinite(max_lon)) fail("invalid maximum longitude");
+    max_lat=strtod(argv[7],&end); if(end==argv[7]||*end!='\\0'||!isfinite(max_lat)) fail("invalid maximum latitude");
+    if(min_lon < -180 || max_lon > 180 || min_lat < -90 || max_lat > 90 ||
+       min_lon >= max_lon || min_lat >= max_lat) fail("invalid geographic clipping bounds");
+  }
   struct stat st; if(stat(input,&st)||!S_ISREG(st.st_mode)) fail("input file not found");
   if(mkdir(outdir,0750)!=0 && access(outdir,W_OK)!=0) fail("output directory unavailable");
   int64_t epoch=observation_epoch(strrchr(input,'/')?strrchr(input,'/')+1:input);
@@ -126,7 +141,8 @@ int main(int argc,char **argv) {
       if(!isfinite(rr[col])||invalid_value(rr[col],&rr_markers)||!isfinite(rate)||rate<threshold||
          !isfinite(q[col])||invalid_value(q[col],&q_markers)||q[col]<0) continue;
       PJ_COORD in=proj_coord(nx[col]*height,ny[r]*height,0,0), o=proj_trans(tr,PJ_FWD,in);
-      if(isfinite(o.xy.x)&&isfinite(o.xy.y)&&fabs(o.xy.x)<=180&&fabs(o.xy.y)<=90) wet++;
+      if(isfinite(o.xy.x)&&isfinite(o.xy.y)&&fabs(o.xy.x)<=180&&fabs(o.xy.y)<=90 &&
+         (!has_bounds || (o.xy.x>=min_lon && o.xy.x<=max_lon && o.xy.y>=min_lat && o.xy.y<=max_lat))) wet++;
     }
   }
   if(wet>UINT32_MAX) fail("too many wet pixels");
@@ -174,7 +190,7 @@ int main(int argc,char **argv) {
   FILE *m=fopen(meta_tmp,"w"); if(!m) fail("cannot write metadata");
   time_t published_epoch=time(NULL); struct tm published_tm; gmtime_r(&published_epoch,&published_tm);
   char published_at[32]; strftime(published_at,sizeof published_at,"%Y-%m-%dT%H:%M:%SZ",&published_tm);
-  fprintf(m,"{\n  \"source\": \"H-SAF H60B native NetCDF\",\n  \"observation_time\": \"%04d-%02d-%02dT%02d:%02d:00Z\",\n  \"local_published_at\": \"%s\",\n  \"threshold_mm_per_hour\": %.3f,\n  \"wet_pixel_count\": %u,\n  \"record_bytes\": 16,\n  \"rainfall_variable\": \"rr\",\n  \"quality_variable\": \"qind\",\n  \"rainfall_units\": \"mm/h\",\n  \"quality_units\": \"%%\",\n  \"binary_file\": \"latest.h60b.gz\",\n  \"observation_binary_file\": \"%s\",\n  \"binary_format\": \"GIQH60B1 | uint64_le unix_timestamp | uint32_le count | repeated float32_le latitude, longitude, rr_mm_h, qind_percent\"\n}\n",tmv.tm_year+1900,tmv.tm_mon+1,tmv.tm_mday,tmv.tm_hour,tmv.tm_min,published_at,threshold,n,stamp);
+  fprintf(m,"{\n  \"source\": \"H-SAF H60B native NetCDF\",\n  \"observation_time\": \"%04d-%02d-%02dT%02d:%02d:00Z\",\n  \"local_published_at\": \"%s\",\n  \"threshold_mm_per_hour\": %.3f,\n  \"wet_pixel_count\": %u,\n  \"record_bytes\": 16,\n  \"clip_bounds\": %s,\n  \"rainfall_variable\": \"rr\",\n  \"quality_variable\": \"qind\",\n  \"rainfall_units\": \"mm/h\",\n  \"quality_units\": \"%%\",\n  \"binary_file\": \"latest.h60b.gz\",\n  \"observation_binary_file\": \"%s\",\n  \"binary_format\": \"GIQH60B1 | uint64_le unix_timestamp | uint32_le count | repeated float32_le latitude, longitude, rr_mm_h, qind_percent\"\n}\n",tmv.tm_year+1900,tmv.tm_mon+1,tmv.tm_mday,tmv.tm_hour,tmv.tm_min,published_at,threshold,n,has_bounds?"[bounds]":"null",stamp);
   fclose(m); if(rename(meta_tmp,metadata)) fail("atomic metadata publish failed");
   printf("Published %s: %u wet pixels\n",archive,n);
   nc_close(ncid); if(temp[0]) unlink(temp);
