@@ -59,4 +59,12 @@ $assert(str_contains($apiSource, "'sourceMode' => 'cloud-catalogue'"), 'The cata
 $assert(str_contains($apiSource, "'cloudTimes' => \$catalogueTimes"), 'The catalogue response must expose eligible cloud timestamps.');
 $assert(str_contains($apiSource, "'intervalTargetSeconds' => 3600"), 'The catalogue must advertise the one-hour target interval.');
 
+
+$clientSource = file_get_contents(__DIR__ . '/../public/js/weather-map.js');
+$assert(is_string($clientSource), 'The weather-map client source must be readable.');
+$assert(str_contains($clientSource, 'schedule.frames.length < 1 || schedule.frames.length > 4'), 'The client must accept one to four published frames.');
+$assert(str_contains($clientSource, 'frames.length < 1 || frames.length > 4'), 'The current-frame refresh must accept partial animations.');
+$assert(str_contains($apiSource, '$expectedCount < 1 || $expectedCount > 4'), 'The public API must accept a partial published set.');
+$assert(str_contains($apiSource, '$expectedPublishedCount < 1 || $expectedPublishedCount > 4'), 'The prepared-marker validator must accept a partial published set.');
+
 echo "Rolling exact-match cloud/rain timeline tests passed.\n";
