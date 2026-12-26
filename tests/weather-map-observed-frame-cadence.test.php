@@ -54,7 +54,7 @@ if (!str_contains($cronSource, "rain-server-timeline.json") ||
 if (!str_contains($cronSource, "refresh-lightning-native-local.sh")) {
     throw new RuntimeException('The existing independent lightning refresh must remain wired.');
 }
-if (str_contains($source, "gmdate('i:s', \\$timestamp) === '00:00'")) {
+if (str_contains($source, "gmdate('i:s', \$timestamp) === '00:00'")) {
     throw new RuntimeException('Observed-frame selection must not require UTC hour-boundary timestamps.');
 }
 
