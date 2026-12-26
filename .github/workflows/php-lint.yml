@@ -54,6 +54,8 @@ jobs:
           php tests/weather-map-rolling-timeline.test.php
           php -l tests/weather-map-observed-frame-cadence.test.php
           php tests/weather-map-observed-frame-cadence.test.php
+          php -l tests/no-double-escaped-newline-logs.test.php
+          php tests/no-double-escaped-newline-logs.test.php
           bash -n tools/h60b-home-server/build-native-decoder.sh
           bash -n tools/h60b-home-server/sync-h60b-to-cpanel.sh
           sudo apt-get update
