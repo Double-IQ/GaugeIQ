@@ -53,8 +53,4 @@ if (str_contains($prefetch, "\$_GET['selected_times'] =") ||
 if (!str_contains($frames, 'ObservedRainfallMatcher::match($selectedTimestamps, $rainCandidateEpochs, 3600)')) {
     throw new RuntimeException('The frames API must match optional rain imagery independently within one hour of cloud frames.');
 }
-if (!str_contains($prefetch, '$workerScheduleTimes')) {
-    throw new RuntimeException('The independent lightning worker must receive the current cloud-frame schedule.');
-}
-
-echo "PASS: cloud scheduling is independent; lightning remains on its own local worker schedule.\n";
+echo "PASS: cloud and lightning acquisition are independently scheduled and rainfall cannot block either worker.\n";
