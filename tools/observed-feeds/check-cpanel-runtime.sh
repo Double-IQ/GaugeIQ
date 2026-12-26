@@ -101,7 +101,7 @@ if [ -n "$PHP_BIN" ] && [ -x "$PHP_BIN" ]; then
   ok "PHP CLI found: $PHP_BIN"
   "$PHP_BIN" -r '
     echo "PHP version: ", PHP_VERSION, PHP_EOL;
-    foreach (["zip", "json", "zlib"] as $ext) {
+    foreach (["curl", "gd", "zip", "json"] as $ext) {
       echo (extension_loaded($ext) ? "PASS  " : "MISS  "), "PHP extension: ", $ext, PHP_EOL;
     }
     if (class_exists("ZipArchive")) { echo "PASS  PHP ZipArchive class is available.", PHP_EOL; }
@@ -111,6 +111,16 @@ if [ -n "$PHP_BIN" ] && [ -x "$PHP_BIN" ]; then
     ok "PHP ZipArchive is ready for safe MTG-LI product extraction."
   else
     fail "PHP ZipArchive is required for safe MTG-LI product extraction."
+  fi
+  if "$PHP_BIN" -r 'exit(extension_loaded("curl") ? 0 : 1);'; then
+    ok "PHP cURL is ready for EUMETSAT WMS tile retrieval."
+  else
+    fail "PHP cURL is required for EUMETSAT WMS tile retrieval."
+  fi
+  if "$PHP_BIN" -r 'exit(extension_loaded("gd") ? 0 : 1);'; then
+    ok "PHP GD is ready for local satellite tile recolouring."
+  else
+    fail "PHP GD is required for local satellite tile recolouring."
   fi
   if "$PHP_BIN" -r 'exit(function_exists("proc_open") ? 0 : 1);'; then
     ok "PHP proc_open is available for invoking native workers from existing cPanel cron jobs."
