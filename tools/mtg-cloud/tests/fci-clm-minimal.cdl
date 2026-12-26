@@ -3,13 +3,17 @@ dimensions:
     y = 2 ;
     x = 3 ;
 
+types:
+    ubyte enum cloud_state_t { cloud_free = 1, cloud_contaminated = 2, cloud_opaque = 3, dust = 4, ash = 5, snow_ice = 6, undefined = 7, invalid = 8, reserved = 9 } ;
+    ubyte enum quality_overall_t { not_processed = 0, good = 1, degraded = 2 } ;
+
 variables:
-    byte cloud_state(y, x) ;
+    cloud_state_t cloud_state(y, x) ;
         cloud_state:_FillValue = 0b ;
         cloud_state:grid_mapping = "spatial_ref" ;
         cloud_state:flag_values = 1b, 2b, 3b, 4b, 5b, 6b, 7b, 8b, 9b ;
         cloud_state:flag_meanings = "cloud_free cloud_contaminated cloud_opaque dust ash snow_ice undefined invalid reserved" ;
-    byte quality_overall_processing(y, x) ;
+    quality_overall_t quality_overall_processing(y, x) ;
         quality_overall_processing:_FillValue = 0b ;
     double x(x) ;
         x:standard_name = "projection_x_coordinate" ;
