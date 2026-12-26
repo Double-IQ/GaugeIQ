@@ -1,0 +1,33 @@
+<?php
+declare(strict_types=1);
+
+$root = dirname(__DIR__);
+$frames = file_get_contents($root . '/public/api/weather-map-frames.php');
+$health = file_get_contents($root . '/public/js/admin-eumetsat-health.js');
+$admin = file_get_contents($root . '/public/admin.php');
+
+if (!is_string($frames) || !is_string($health) || !is_string($admin)) {
+    throw new RuntimeException('Could not read independent satellite feed health sources.');
+}
+
+if (!str_contains($frames, '$rainLayerName = \'msg_fes:h60b\';') ||
+    !str_contains($frames, '$layerLatestTimestamps[$rainLayerName] = gmdate')) {
+    throw new RuntimeException('The optional rainfall WMS observation must be reported independently.');
+}
+if (!str_contains($frames, 'missing/late rainfall layer') ||
+    !str_contains($frames, '$commonTimes = array_intersect_key($layerTimes[0], $layerTimes[1]);')) {
+    throw new RuntimeException('Rainfall catalogue availability must not control cloud frame selection.');
+}
+if (!str_contains($health, "latest['msg_fes:clm']") ||
+    !str_contains($health, "latest['msg_fes:h60b']") ||
+    str_contains($health, 'sharedAge') ||
+    str_contains($health, 'timestamp-matched frames')) {
+    throw new RuntimeException('Admin feed health must report independent cloud and rainfall freshness.');
+}
+if (!str_contains($admin, 'Precipitation (satellite imagery)') ||
+    str_contains($admin, 'Cloud and precipitation freshness are measured independently') ||
+    str_contains($admin, 'eumetsatHealthChecked')) {
+    throw new RuntimeException('Admin health labels must describe the independent satellite feed architecture.');
+}
+
+echo 'Independent satellite feed health tests passed.' . PHP_EOL;
