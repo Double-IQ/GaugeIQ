@@ -26,7 +26,7 @@ int main(int argc, char **argv) {
     check(nc_def_dim(ncid, "y", 2, &ydim), "define y dimension");
     check(nc_def_dim(ncid, "x", 3, &xdim), "define x dimension");
 
-    check(nc_def_enum(ncid, NC_UBYTE, "cloud_state_t", &cloud_type), "define cloud_state enum");
+    check(nc_def_enum(ncid, NC_BYTE, "cloud_state_t", &cloud_type), "define cloud_state enum");
     add_enum_member(ncid, cloud_type, "cloud_free", 1);
     add_enum_member(ncid, cloud_type, "cloud_contaminated", 2);
     add_enum_member(ncid, cloud_type, "cloud_opaque", 3);
@@ -37,7 +37,7 @@ int main(int argc, char **argv) {
     add_enum_member(ncid, cloud_type, "invalid", 8);
     add_enum_member(ncid, cloud_type, "reserved", 9);
 
-    check(nc_def_enum(ncid, NC_UBYTE, "quality_overall_t", &quality_type), "define quality enum");
+    check(nc_def_enum(ncid, NC_BYTE, "quality_overall_t", &quality_type), "define quality enum");
     add_enum_member(ncid, quality_type, "not_processed", 0);
     add_enum_member(ncid, quality_type, "good", 1);
     add_enum_member(ncid, quality_type, "degraded", 2);
