@@ -44,21 +44,24 @@ Still required:
 
 ### Cloud — NetCDF migration not yet implemented
 
-Target product contract:
-- Collection: `EO:EUM:DAT:0678`.
-- Data Tailor product identifier: `FCIL2CLM`.
-- NetCDF product contains `cloud_state` and quality fields including `quality_illumination`, `quality_MTG_parameters`, `quality_nwp_parameters` and `quality_overall_processing`.
-- Product cadence is approximately 10 minutes; published product format is NetCDF.
+Target product contract (confirmed against the published MTG-FCI CLM product documentation and a 2026 study using this collection):
+- Collection: `EO:EUM:DAT:0678`; Data Tailor product identifier: `FCIL2CLM`.
+- NetCDF4 product variables include `cloud_state`, `quality_illumination`, `quality_MTG_parameters`, `quality_nwp_parameters` and `quality_overall_processing`.
+- The full-disk grid is 5568×5568 at approximately 2 km sampling and a 10-minute repeat cycle.
+- The nine valid `cloud_state` classes include cloud-free (1), cloud-contaminated (2) and cloud-opaque (3); dust, ash, snow/ice, undefined and invalid classes must not be painted as cloud.
+- The gridded product uses projection metadata and x/y coordinate axes; do not assume per-pixel latitude/longitude arrays. The decoder must read the product's grid mapping/spatial reference and coordinate axes.
 
 Before production decoder implementation:
 1. Confirm authenticated EUMDAC search and download for the registered account.
-2. Confirm Data Tailor output format and product customisation parameters for `FCIL2CLM`.
-3. Inspect a real downloaded/tailored NetCDF file to verify dimensions, geolocation/projection metadata, fill values, class codes and quality encoding.
-4. Verify the product footprint covers the configured GaugeIQ regions, including East London.
-5. Implement the packaged native decoder and publish atomically to a cloud-specific cache.
-6. Add fixture tests and real-product parity tests before wiring the cloud worker into the scheduled prefetch job.
+2. Inspect one real downloaded NetCDF file to confirm exact variable/group paths, dimension order, coordinate units and direction, projection WKT/attributes, fill values and quality-flag encoding.
+3. Verify the product footprint covers the configured GaugeIQ regions, including East London.
+4. Implement the packaged native decoder to produce the existing 1024px cloud-mask source tiles from the native grid, then use the existing local cloud/RGB recolouring path.
+5. Publish cloud product metadata and tiles atomically to a cloud-specific cache, preserving the previous published set on any failure.
+6. Add synthetic fixture tests and real-product parity tests before wiring the cloud worker into the scheduled prefetch job.
 
-Do not treat the existing MSG/SEVIRI WMS cloud mask (`msg_fes:clm`) as the new MTG-FCI NetCDF feed. It may remain as a temporary display path until the new feed is validated and cut over.
+The EUMETSAT Data Store guide documents EUMDAC CLI product customisation through the `download --tailor` option. A published study using this exact collection/product reports the required variables and cloud class meanings. The Destination Earth MTG-FCI reader documentation confirms the CLM 5568×5568, 2 km grid and projection-aware georeferencing.
+
+Do not treat the existing MSG/SEVIRI WMS cloud mask (`msg_fes:clm`) as the new MTG-FCI NetCDF feed. It may remain only as the current display source until the new feed is validated and cut over.
 
 ### Rain — restore the historical satellite image-tile path
 
