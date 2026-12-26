@@ -25,6 +25,12 @@ bash tools/h60b-home-server/build-native-decoder.sh
 The decoder is compiled locally from `tools/h60b-inspect/native/decode_h60b.c`
 against the Ubuntu NetCDF and PROJ libraries. No Python packages are required.
 
+Run the scripts from a clone of the GaugeIQ repository. To reuse the existing
+`~/GaugeIQ-Rain-Server` project directory for downloaded and decoded data, set
+`GAUGEIQ_RAIN_DATA_DIR="$HOME/GaugeIQ-Rain-Server"` in the private `.env`.
+The scripts create only their own `downloads`, `native` and `state`
+subdirectories there; they do not change disk mounts.
+
 On cPanel, add the same shared token to `config/local.php`:
 
 ```php
