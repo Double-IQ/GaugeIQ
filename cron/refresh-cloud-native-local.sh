@@ -117,6 +117,8 @@ else
 fi
 
 WORK="$(mktemp -d "$ROOT/storage/.cloud-refresh.XXXXXX")"
+TILE_LIST="$WORK/validate-tile-list.txt"
+printf '2 2 2\\n' > "$TILE_LIST"
 PYINSTALLER_TMP="$WORK/pyinstaller-tmp"
 mkdir -m 700 "$PYINSTALLER_TMP"
 export TMPDIR="$PYINSTALLER_TMP" TEMP="$PYINSTALLER_TMP" TMP="$PYINSTALLER_TMP"
@@ -183,6 +185,7 @@ done
 
 SELECTED_FINAL_PATHS=()
 NEED_DOWNLOAD_IDS=()
+declare -A CACHED_VALID_BY_EPOCH=()
 for index in "${!SELECTED_IDS[@]}"; do
   epoch="${SELECTED_EPOCHS[$index]}"
   product_id="${SELECTED_IDS[$index]}"
@@ -190,7 +193,16 @@ for index in "${!SELECTED_IDS[@]}"; do
   hash="$(printf '%s' "$product_id" | sha256sum | cut -c1-12)"
   final_path="$PRODUCTS_ROOT/${product_end}_${hash}.nc"
   SELECTED_FINAL_PATHS+=("$final_path")
-  if [[ ! -s "$final_path" ]]; then NEED_DOWNLOAD_IDS+=("$product_id"); fi
+  if [[ -s "$final_path" ]]; then
+    validation_dir="$WORK/cache-validation-$product_end"
+    if "$DECODER" "$final_path" "$TILE_LIST" "$validation_dir" >/dev/null 2>&1; then
+      CACHED_VALID_BY_EPOCH[$epoch]=1
+    else
+      NEED_DOWNLOAD_IDS+=("$product_id")
+    fi
+  else
+    NEED_DOWNLOAD_IDS+=("$product_id")
+  fi
 done
 
 DOWNLOAD_DIR="$WORK/download"
@@ -204,8 +216,6 @@ if [[ "${#NEED_DOWNLOAD_IDS[@]}" -gt 0 ]]; then
   "$PHP_BIN" "$ROOT/tools/mtg-lightning/extract_product_archives.php" "$DOWNLOAD_DIR" "$NETCDF_DIR"
 fi
 
-TILE_LIST="$WORK/validate-tile-list.txt"
-printf '2 2 2\\n' > "$TILE_LIST"
 MANIFEST_INPUT="$WORK/final-products.tsv"
 : > "$MANIFEST_INPUT"
 READY_DIR="$WORK/ready"
@@ -222,8 +232,7 @@ for index in "${!SELECTED_IDS[@]}"; do
   start_iso="${product_start:0:4}-${product_start:4:2}-${product_start:6:2}T${product_start:8:2}:${product_start:10:2}:${product_start:12:2}Z"
   end_iso="${product_end:0:4}-${product_end:4:2}-${product_end:6:2}T${product_end:8:2}:${product_end:10:2}:${product_end:12:2}Z"
   frame_iso="$(date -u -d "@$epoch" '+%Y-%m-%dT%H:%M:%SZ')"
-  source_path="$final_path"
-  if [[ ! -s "$final_path" ]]; then
+  if [[ "${CACHED_VALID_BY_EPOCH[$epoch]:-0}" != "1" ]]; then
     nc_path="$(find "$NETCDF_DIR" -type f \\( -iname '*.nc' -o -iname '*.nc4' \\) | grep -F "_${product_start}_${product_end}_" | head -n 1 || true)"
     [[ -n "$nc_path" && -s "$nc_path" ]] || fail "No NetCDF file was extracted for product $product_id."
     validation_dir="$WORK/validation-$product_end"
@@ -235,7 +244,6 @@ for index in "${!SELECTED_IDS[@]}"; do
     test -s "$staged_path"
     READY_FINAL_PATHS+=("$final_path")
     READY_STAGED_PATHS+=("$staged_path")
-    source_path="$staged_path"
   fi
   printf '%s\\t%s\\t%s\\t%s\\t%s\\n' "$frame_iso" "$product_id" "$final_path" "$start_iso" "$end_iso" >> "$MANIFEST_INPUT"
 done
