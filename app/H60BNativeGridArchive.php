@@ -56,7 +56,7 @@ final class H60BNativeGridArchive
      * retains the newest observations; this mirrors that rolling retention
      * without deleting any grid needed during the current prefetch run.
      */
-    public static function pruneCache(string $cacheRoot, int $keep = 12): void
+    public static function pruneCache(string $cacheRoot, int $keep = 12, array $protectedObservationTimes = []): void
     {
         if ($keep < 4 || $keep > 64) {
             throw new InvalidArgumentException('Native H60B cache retention must be between 4 and 64 frames.');
@@ -65,11 +65,39 @@ final class H60BNativeGridArchive
         if (!is_dir($directory)) {
             return;
         }
+
+        // Keep the native archives referenced by the newly published timeline
+        // even when older than other cached observations. The ordinary rolling
+        // limit applies only to unreferenced files.
+        $protectedPaths = [];
+        foreach ($protectedObservationTimes as $time) {
+            if (!is_string($time)) {
+                continue;
+            }
+            $date = DateTimeImmutable::createFromFormat(
+                '!Y-m-d\\TH:i:s\\Z',
+                $time,
+                new DateTimeZone('UTC')
+            );
+            if (!$date || $date->format('Y-m-d\\TH:i:s\\Z') !== $time) {
+                throw new InvalidArgumentException('Protected H60B cache timestamps must be exact UTC observation times.');
+            }
+            $path = $directory . '/' . $date->format('Ymd\\THi\\Z') . '.h60b.gz';
+            if (is_file($path)) {
+                $protectedPaths[$path] = true;
+            }
+        }
+
         $files = glob($directory . '/*.h60b.gz') ?: [];
-        sort($files, SORT_STRING);
-        $removeCount = max(0, count($files) - $keep);
+        $unprotectedFiles = array_values(array_filter(
+            $files,
+            static fn(string $path): bool => !isset($protectedPaths[$path])
+        ));
+        sort($unprotectedFiles, SORT_STRING);
+        $remainingSlots = max(0, $keep - count($protectedPaths));
+        $removeCount = max(0, count($unprotectedFiles) - $remainingSlots);
         for ($index = 0; $index < $removeCount; $index++) {
-            @unlink($files[$index]);
+            @unlink($unprotectedFiles[$index]);
         }
     }
 
