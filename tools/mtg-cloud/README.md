@@ -30,12 +30,12 @@ The tile list contains one `z x y` triple per line. Output files are written as 
 - It selects four exact hourly products where available, otherwise four 30-minute products; reuses cached validated products and downloads only missing/corrupt products.
 - Each newly acquired product is decoded against a South Africa sentinel tile before the cloud catalogue is atomically published. Old products are pruned only after successful publication.
 - `tools/mtg-cloud/publish_cloud_catalogue.php` publishes `storage/weather-map-cache/eumetsat/cloud/latest.json`.
-- `cron/prefetch-eumetsat-observations.php` runs cloud and lightning workers independently. The frames API uses the FCI catalogue as the cloud frame clock, matches Natural Colour RGB within ten minutes, and matches optional WMS rainfall within one hour.
+- `cron/prefetch-eumetsat-observations.php` starts cloud and lightning workers concurrently, with separate EUMDAC client state directories, locks and status files. The frames API uses the FCI catalogue as the cloud frame clock, matches Natural Colour RGB within ten minutes, and matches optional WMS rainfall within one hour.
 - The native decoder emits byte masks; `app/EumetsatCloudTileRenderer.php` converts them into the source PNG consumed by the existing cloud/RGB recolouring pipeline.
 - The admin health endpoint reports cloud and lightning worker states separately.
 
 ## Build and verification status
 
-The native decoder has passed a synthetic full-disk tile test and an authenticated real-product test against a downloaded 5568×5568 FCI CLM NetCDF product. The cPanel runtime build/vendor workflow is `.github/workflows/mtg-cloud-native-cpanel-build.yml`; it targets the AlmaLinux 8 / glibc 2.28 baseline and vendors the native binary, dependent libraries and PROJ database into the repository branch. The full map pipeline still requires final CI, cPanel deployment and Spectral-IQ visual verification before it can be considered production-ready.
+The native decoder has passed a synthetic full-disk tile test and an authenticated real-product test against a downloaded 5568×5568 FCI CLM NetCDF product. The cPanel runtime build/vendor workflow is `.github/workflows/mtg-cloud-native-cpanel-build.yml`; it targets the AlmaLinux 8 / glibc 2.28 baseline and vendors the native binary, dependent libraries and PROJ database into the repository branch. The native AlmaLinux 8 build, RPATH/ABI checks and synthetic tile decoding have passed. The full diagnostic script still needs to be run on the target cPanel host, followed by a live worker run and Spectral-IQ visual verification before the map pipeline can be considered production-ready.
 
 GitHub Actions is permitted for CI/build/release only; live EUMDAC acquisition and decoding run on GaugeIQ's own infrastructure.
