@@ -5,7 +5,8 @@ $root = dirname(__DIR__);
 $api = file_get_contents($root . '/public/api/weather-map-lightning.php');
 $config = file_get_contents($root . '/config/config.example.php');
 $readme = file_get_contents($root . '/tools/mtg-lightning/README.md');
-if (!is_string($api) || !is_string($config) || !is_string($readme)) {
+$runtimeCheck = file_get_contents($root . '/tools/observed-feeds/check-cpanel-runtime.sh');
+if (!is_string($api) || !is_string($config) || !is_string($readme) || !is_string($runtimeCheck)) {
     throw new RuntimeException('Could not read lightning runtime configuration.');
 }
 if (!str_contains($api, '$localOnly = true;')) {
