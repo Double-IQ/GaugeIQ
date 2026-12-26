@@ -91,7 +91,7 @@ static void inspect_enum_type(int gid, nc_type type, const char *path) {
     for (size_t i = 0; i < member_count; i++) {
         char member_name[NC_MAX_NAME + 1] = {0};
         unsigned char raw[8] = {0};
-        if (nc_inq_enum(gid, type, (int)i, member_name, raw) != NC_NOERR) continue;
+        if (nc_inq_enum_member(gid, type, (int)i, member_name, raw) != NC_NOERR) continue;
         long long value = 0;
         if (base_type == NC_BYTE) value = (long long)*(int8_t *)raw;
         else if (base_type == NC_UBYTE) value = (long long)*raw;
