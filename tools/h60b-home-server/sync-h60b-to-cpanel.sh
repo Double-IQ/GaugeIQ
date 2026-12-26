@@ -204,32 +204,23 @@ fi
   exit 1
 }
 
-# Pick the best real cloud sequence at exactly one-hour intervals. Exact
-# H60B timestamp matches score first; then prefer more cloud slots; then the
-# newest anchor. The anchor can move to any minute offered by both catalogues.
+# Keep the cloud animation rolling forward at exact one-hour intervals.
+# Prefer the newest sequence with the most real cloud slots; exact H60B matches
+# annotate those slots and must not pin the cloud layer to an older sequence.
 mapfile -t ANCHORS < <(printf '%s\n' "${!CLOUD_BY_EPOCH[@]}" | sort -nr)
-best_pairs=-1
 best_count=0
 best_anchor=-1
 best_epochs=()
 for anchor in "${ANCHORS[@]}"; do
   candidate_epochs=()
-  pair_count=0
   for slot in 0 1 2 3; do
     required=$((anchor - slot * 3600))
     [[ -n "${CLOUD_BY_EPOCH[$required]:-}" ]] || break
     candidate_epochs+=("$required")
-    if [[ -n "${RAIN_FILE_BY_EPOCH[$required]:-}" ||
-          -n "${LOCAL_SOURCE_BY_EPOCH[$required]:-}" ||
-          -n "${LOCAL_ARCHIVE_BY_EPOCH[$required]:-}" ]]; then
-      pair_count=$((pair_count + 1))
-    fi
   done
   candidate_count="${#candidate_epochs[@]}"
-  if (( pair_count > best_pairs ||
-        (pair_count == best_pairs && candidate_count > best_count) ||
-        (pair_count == best_pairs && candidate_count == best_count && anchor > best_anchor) )); then
-    best_pairs="$pair_count"
+  if (( candidate_count > best_count ||
+        (candidate_count == best_count && anchor > best_anchor) )); then
     best_count="$candidate_count"
     best_anchor="$anchor"
     best_epochs=("${candidate_epochs[@]}")
