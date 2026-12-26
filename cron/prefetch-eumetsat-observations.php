@@ -559,8 +559,8 @@ foreach ($locations as $locationId) {
         $fallbackCloudTime = (string)($fallbackFrame['time'] ?? '');
         $fallbackRainTime = $rainFallbackTimeByFrame[$fallbackCloudTime] ?? null;
         if (!is_string($fallbackRainTime) || $fallbackRainTime === '') continue;
-        $fallbackCloudDate = DateTimeImmutable::createFromFormat('!Y-m-d\\\\TH:i:s\\\\Z', $fallbackCloudTime, new DateTimeZone('UTC'));
-        $fallbackRainDate = DateTimeImmutable::createFromFormat('!Y-m-d\\\\TH:i:s\\\\Z', $fallbackRainTime, new DateTimeZone('UTC'));
+        $fallbackCloudDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $fallbackCloudTime, new DateTimeZone('UTC'));
+        $fallbackRainDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $fallbackRainTime, new DateTimeZone('UTC'));
         $fallbackPaths = [];
         if ($fallbackCloudDate instanceof DateTimeImmutable && $fallbackRainDate instanceof DateTimeImmutable) {
             foreach ($tileCoverage as $fallbackCoverage) {
