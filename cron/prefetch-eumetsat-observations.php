@@ -141,26 +141,21 @@ $workerSchedule = (static function (): array {
 $workerScheduleTimes = $workerSchedule['times'];
 $workerScheduleCadence = $workerSchedule['cadence'];
 require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';
-$h60bCandidateTimes = [];
+// The H60B source is acquired only by the home rain server. The cPanel
+// prefetcher never falls back to the GitHub relay or performs its own FTP fetch.
+$h60bCandidateTimes = $rainServerTimelineTimes;
 if (count($workerScheduleTimes) === 4) {
-    if (!$rainServerTimelineValid) {
-        foreach ($workerScheduleTimes as $cloudTime) {
-            $cloudEpoch = (new DateTimeImmutable($cloudTime, new DateTimeZone('UTC')))->getTimestamp();
-            for ($offset = -3600; $offset <= 3600; $offset += 900) {
-                $h60bCandidateTimes[$cloudEpoch + $offset] = gmdate('Y-m-d\\TH:i:s\\Z', $cloudEpoch + $offset);
-            }
-        }
-        ksort($h60bCandidateTimes, SORT_NUMERIC);
-        putenv('GAUGEIQ_H60B_CANDIDATE_TIMES=' . implode(',', array_values($h60bCandidateTimes)));
-        ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-h60b-native-local.sh', 'H-SAF H60B');
-        putenv('GAUGEIQ_H60B_CANDIDATE_TIMES');
-    }
-    // Lightning keeps its existing independent cloud-only frame schedule.
+    // Lightning retains its existing independent cloud-only frame schedule.
     putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES=' . implode(',', $workerScheduleTimes));
     ObservedFeedWorkerRunner::run(dirname(__DIR__), __DIR__ . '/refresh-lightning-native-local.sh', 'MTG-LI lightning');
     putenv('GAUGEIQ_OBSERVATION_FRAME_TIMES');
 } elseif (!$rainServerTimelineValid) {
-    error_log('GaugeIQ observed-feed workers skipped: four consistent cloud frame timestamps at the selected cadence were not available.');
+    error_log('GaugeIQ lightning refresh skipped: four consistent cloud frame timestamps were not available.');
+}
+
+if (!$rainServerTimelineValid) {
+    error_log('GaugeIQ EUMETSAT prefetch skipped: no valid home rain-server timeline is available; the last published cloud/rain animation is retained.');
+    return;
 }
 
 $statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
