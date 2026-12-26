@@ -59,7 +59,7 @@ assertNativeSatellite(str_contains($timeline, '!== 3600') && str_contains($timel
 assertNativeSatellite(is_string($archive) && str_contains($archive, 'H60B archive lookup requires an exact UTC observation timestamp'), 'The native archive must reject non-exact observation timestamps.');
 assertNativeSatellite(str_contains($archive, 'public static function validateArchive'), 'The ingest endpoint must be able to validate a staged native archive.');
 assertNativeSatellite(str_contains($archive, 'public static function pruneCache'), 'The local native NetCDF archive cache must support bounded retention.');
-assertNativeSatellite(str_contains($prefetch, 'H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 4)'), 'The prefetcher must retain only the four newest local NetCDF grids after completing all regions.');
+assertNativeSatellite(str_contains($prefetch, 'H60BNativeGridArchive::pruneCache($prefetchCacheRoot, 4, $exactRainTimes)'), 'The prefetcher must retain four local grids while protecting every active exact-match rain frame.');
 
 $cacheRoot = sys_get_temp_dir() . '/gaugeiq-native-cache-' . bin2hex(random_bytes(5));
 $observationDirectory = $cacheRoot . '/native/observations';
@@ -81,6 +81,33 @@ try {
     @rmdir($observationDirectory);
     @rmdir(dirname($observationDirectory));
     @rmdir($cacheRoot);
+}
+
+$protectedCacheRoot = sys_get_temp_dir() . '/gaugeiq-native-protected-' . bin2hex(random_bytes(5));
+$protectedDirectory = $protectedCacheRoot . '/native/observations';
+if (!mkdir($protectedDirectory, 0750, true) && !is_dir($protectedDirectory)) {
+    throw new RuntimeException('Could not create protected native H60B retention fixture.');
+}
+$protectedNames = [
+    '20261219T1000Z.h60b.gz',
+    '20261219T1015Z.h60b.gz',
+    '20261219T1030Z.h60b.gz',
+    '20261219T1045Z.h60b.gz',
+    '20261219T1100Z.h60b.gz',
+    '20261219T1115Z.h60b.gz',
+];
+foreach ($protectedNames as $name) file_put_contents($protectedDirectory . '/' . $name, 'fixture');
+try {
+    H60BNativeGridArchive::pruneCache($protectedCacheRoot, 4, ['2026-12-19T10:00:00Z']);
+    $remaining = glob($protectedDirectory . '/*.h60b.gz') ?: [];
+    assertNativeSatellite(count($remaining) === 4, 'Protected native H60B frames must be retained within the rolling cache limit.');
+    assertNativeSatellite(is_file($protectedDirectory . '/20261219T1000Z.h60b.gz'), 'The active published H60B frame must survive pruning even when older than other cached observations.');
+    assertNativeSatellite(!is_file($protectedDirectory . '/20261219T1015Z.h60b.gz') && !is_file($protectedDirectory . '/20261219T1030Z.h60b.gz'), 'Only unreferenced older native H60B frames may be pruned.');
+} finally {
+    foreach (glob($protectedDirectory . '/*.h60b.gz') ?: [] as $file) @unlink($file);
+    @rmdir($protectedDirectory);
+    @rmdir(dirname($protectedDirectory));
+    @rmdir($protectedCacheRoot);
 }
 
 echo "Native NetCDF rolling timeline integration tests passed.\n";
