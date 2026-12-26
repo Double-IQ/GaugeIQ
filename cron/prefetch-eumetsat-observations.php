@@ -1129,12 +1129,22 @@ foreach ($locations as $locationId) {
         $rainObservationTime = $rainObservationTimeByFrame[$time] ?? null;
         $rainAgeMinutes = $rainAgeMinutesByFrame[$time] ?? null;
         $rainAvailable = is_string($rainObservationTime) && $rainObservationTime !== '';
+        $cloudSource = (string)$frameWork[$time]['cloudSource'];
+        $cloudObservationTime = (string)$frameWork[$time]['cloudObservationTime'];
+        $cloudProductId = (string)$frameWork[$time]['cloudProductId'];
+        $naturalColourObservationTime = (string)$frameWork[$time]['naturalColourObservationTime'];
+        $naturalColourAgeMinutes = (int)$frameWork[$time]['naturalColourAgeMinutes'];
         $previousMarkerMatches = is_array($previousMarker) &&
             ($previousMarker['time'] ?? '') === $time &&
             ($previousMarker['bounds'] ?? null) === $bounds &&
             (int)($previousMarker['minZoom'] ?? 0) === 2 &&
             (int)($previousMarker['maxZoom'] ?? 0) === 2 &&
             (int)($previousMarker['cloudStyleVersion'] ?? 0) === $cloudStyleVersion &&
+            ($previousMarker['cloudSource'] ?? '') === $cloudSource &&
+            ($previousMarker['cloudObservationTime'] ?? '') === $cloudObservationTime &&
+            ($previousMarker['cloudProductId'] ?? '') === $cloudProductId &&
+            ($previousMarker['naturalColourObservationTime'] ?? '') === $naturalColourObservationTime &&
+            (int)($previousMarker['naturalColourAgeMinutes'] ?? -1) === $naturalColourAgeMinutes &&
             ($previousMarker['rainfallSource'] ?? '') === 'EUMETSAT WMS satellite imagery' &&
             (float)($previousMarker['rainfallThresholdMmPerHour'] ?? 0.0) === 0.2 &&
             (bool)($previousMarker['precipitationAvailable'] ?? false) === $rainAvailable &&
@@ -1147,6 +1157,11 @@ foreach ($locations as $locationId) {
         $markerData = [
             'time' => $time, 'bounds' => $bounds, 'preparedAt' => $preparedAt,
             'minZoom' => 2, 'maxZoom' => 2, 'cloudStyleVersion' => $cloudStyleVersion,
+            'cloudSource' => $cloudSource,
+            'cloudObservationTime' => $cloudObservationTime,
+            'cloudProductId' => $cloudProductId,
+            'naturalColourObservationTime' => $naturalColourObservationTime,
+            'naturalColourAgeMinutes' => $naturalColourAgeMinutes,
             'rainfallSource' => 'EUMETSAT WMS satellite imagery',
             'rainfallThresholdMmPerHour' => 0.2,
             'precipitationAvailable' => $rainAvailable,
@@ -1203,6 +1218,10 @@ foreach ($locations as $locationId) {
             ($verifiedData['bounds'] ?? null) !== $bounds ||
             (int)($verifiedData['minZoom'] ?? 0) !== 2 ||
             (int)($verifiedData['maxZoom'] ?? 0) !== 2 ||
+            ($verifiedData['cloudSource'] ?? '') !== 'MTG-FCI CLM NetCDF' ||
+            trim((string)($verifiedData['cloudObservationTime'] ?? '')) === '' ||
+            trim((string)($verifiedData['cloudProductId'] ?? '')) === '' ||
+            trim((string)($verifiedData['naturalColourObservationTime'] ?? '')) === '' ||
             ($verifiedData['rainfallSource'] ?? '') !== 'EUMETSAT WMS satellite imagery' ||
             (float)($verifiedData['rainfallThresholdMmPerHour'] ?? 0.0) !== 0.2 ||
             (bool)($verifiedData['precipitationAvailable'] ?? false) !== is_string($rainObservationTimeByFrame[$verifiedTime] ?? null) ||
@@ -1214,6 +1233,11 @@ foreach ($locations as $locationId) {
         $verifiedEndpointFrames[] = [
             'time' => $verifiedTime,
             'preparedAt' => (string)($verifiedData['preparedAt'] ?? ''),
+            'cloudSource' => (string)$verifiedData['cloudSource'],
+            'cloudObservationTime' => (string)$verifiedData['cloudObservationTime'],
+            'cloudProductId' => (string)$verifiedData['cloudProductId'],
+            'naturalColourObservationTime' => (string)$verifiedData['naturalColourObservationTime'],
+            'naturalColourAgeMinutes' => (int)$verifiedData['naturalColourAgeMinutes'],
             'rainfallSource' => (string)$verifiedData['rainfallSource'],
             'rainfallThresholdMmPerHour' => 0.2,
             'precipitationAvailable' => (bool)$verifiedData['precipitationAvailable'],
@@ -1238,6 +1262,7 @@ foreach ($locations as $locationId) {
         'maxZoom' => 2,
         'cadence' => $scheduleCadence,
         'expectedFrameCount' => $expectedFrameCount,
+        'cloudSource' => 'MTG-FCI CLM NetCDF',
         'rainfallSource' => 'EUMETSAT WMS satellite imagery',
         'rainfallThresholdMmPerHour' => 0.2,
         'frames' => $verifiedEndpointFrames,
