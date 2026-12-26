@@ -95,6 +95,7 @@ jobs:
           PACKAGE="$RUNNER_TEMP/gaugeiq-fci-cloud-native"
           mkdir -p "$PACKAGE"
           cp -a dist/. "$PACKAGE/"
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git fetch origin "$BRANCH"
           git checkout -B "$BRANCH" "origin/$BRANCH"
           mkdir -p tools/mtg-cloud/native/linux-x86_64
