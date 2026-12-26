@@ -90,17 +90,6 @@ try {
     // Runtime weather acquisition is local-only. GitHub is never a feed source.
     $localOnly = true;
     $localPayload = $readLightningCache($cacheFile);
-    $localCoverageIsFresh = false;
-    if ($localPayload !== null && !empty($localPayload['source_coverage_end'])) {
-        try {
-            $localCoverageEnd = new DateTimeImmutable((string)$localPayload['source_coverage_end']);
-            $localCoverageAge = time() - $localCoverageEnd->getTimestamp();
-            $localCoverageIsFresh = WeatherMapLightningFilter::isFreshCoverageAge($localCoverageAge);
-        } catch (Throwable) {
-            $localCoverageIsFresh = false;
-        }
-    }
-
     // Serve only the locally published worker output. Never fetch weather data
     // from GitHub or another remote runtime fallback.
     $payload = $localPayload;
