@@ -49,7 +49,7 @@ foreach ($requiredPrefetch as $needle) {
 $workers = [
     'refresh-cloud-native-local.sh' => [
         'CLOUD | RUN STARTED',
-        'CLOUD | POST-DOWNLOAD PROCESSING',
+        'log_section "POST-DOWNLOAD PROCESSING"',
         'CLOUD | RUN COMPLETED',
         'CLOUD | RUN FAILED',
         'authentication',
@@ -64,7 +64,7 @@ $workers = [
     ],
     'refresh-lightning-native-local.sh' => [
         'LIGHTNING | RUN STARTED',
-        'LIGHTNING | POST-DOWNLOAD PROCESSING',
+        'log_section "POST-DOWNLOAD PROCESSING"',
         'LIGHTNING | RUN COMPLETED',
         'LIGHTNING | RUN FAILED',
         'authentication',
