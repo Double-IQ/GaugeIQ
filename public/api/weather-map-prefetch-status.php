@@ -10,17 +10,26 @@ $progress = is_array($state['progress'] ?? null) ? $state['progress'] : [];
 $rawDiagnostics = is_array($state['diagnostics'] ?? null) ? $state['diagnostics'] : [];
 $diagnostics = [];
 foreach ([1, 2] as $locationId) {
-    $entry = $rawDiagnostics['h60b_location_' . $locationId] ?? null;
+    // The prefetcher stores each location under its numeric string ID.
+    // Keep the old response key names for clients that still consume them,
+    // but read the current diagnostic schema and expose independent cloud/rain
+    // catalogue freshness and prepared-frame counts.
+    $entry = $rawDiagnostics[(string)$locationId] ?? null;
     if (!is_array($entry)) {
         continue;
     }
+    $latestByLayer = is_array($entry['latestByLayer'] ?? null) ? $entry['latestByLayer'] : [];
     $diagnostics['h60b_location_' . $locationId] = [
-        'status' => in_array((string)($entry['status'] ?? ''), ['ready', 'unavailable', 'error'], true)
-            ? (string)$entry['status']
-            : 'unknown',
-        'updated_at' => substr((string)($entry['updated_at'] ?? ''), 0, 40),
-        'observation_time' => substr((string)($entry['observation_time'] ?? ''), 0, 40),
-        'measurement_source' => substr((string)($entry['measurement_source'] ?? ''), 0, 40),
+        'status' => (int)($entry['preparedFrameCount'] ?? 0) > 0 ? 'ready' : 'unknown',
+        'updated_at' => substr((string)($entry['catalogueCheckedAt'] ?? ''), 0, 40),
+        'observation_time' => substr((string)($latestByLayer['msg_fes:h60b'] ?? ''), 0, 40),
+        'measurement_source' => 'EUMETSAT WMS satellite imagery',
+        'cloud_observation_time' => substr((string)($latestByLayer['mtg_fci:clm'] ?? ''), 0, 40),
+        'latest_common' => substr((string)($entry['latestCommon'] ?? ''), 0, 40),
+        'latest_common_age_minutes' => max(0, (int)($entry['latestCommonAgeMinutes'] ?? 0)),
+        'prepared_frame_count' => max(0, (int)($entry['preparedFrameCount'] ?? 0)),
+        'rainfall_source' => 'EUMETSAT WMS satellite imagery',
+        'rainfall_available_frames' => max(0, (int)($entry['rainfallAvailableFrameCount'] ?? 0)),
     ];
 }
 echo json_encode([
