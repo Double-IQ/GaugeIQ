@@ -90,7 +90,7 @@ try {
     }
 
     $cloudTileMarkerValue = '';
-    $cloudTileMarkerSuffix = '.cloud-colour-v16';
+    $cloudTileMarkerSuffix = '.cloud-colour-v17';
     if ($variable === 'cloud_cover' && preg_match('/^[a-f0-9]{24}$/', $generation) !== 1) {
         $preparedDirectory = $cacheRoot . '/prepared';
         $markerPath = $preparedDirectory . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
@@ -111,7 +111,7 @@ try {
         if (!is_array($marker) || ($marker['time'] ?? '') !== $time) {
             observationTileFail(503, 'Prepared cloud tile marker is missing or invalid.');
         }
-        if ((int)($marker['cloudStyleVersion'] ?? 0) === 16 &&
+        if ((int)($marker['cloudStyleVersion'] ?? 0) === 17 &&
             ($marker['cloudSource'] ?? '') === 'MTG-FCI CLM NetCDF') {
             if (trim($cloudProductId) === '' ||
                 !$cloudObservationDate instanceof DateTimeImmutable ||
