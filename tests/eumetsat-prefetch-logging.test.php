@@ -8,7 +8,7 @@ if (!is_string($source)) {
 $required = [
     "'/storage/logs'",
     "'/eumetsat-prefetch.log'",
-    "FILE_APPEND | LOCK_EX",
+    'FILE_APPEND | LOCK_EX',
     "'feed_worker_failed'",
     "'tile_request_failed'",
     "'run_failed'",
@@ -23,8 +23,17 @@ $required = [
     'if (!$prefetchHadErrors)',
 ];
 foreach ($required as $needle) {
-    if (!str_contains($source, "\$line . \"\\\\n\", FILE_APPEND | LOCK_EX)") ||
-    str_contains($source, "\$line . \"\\\\\\\\n\", FILE_APPEND | LOCK_EX)")) {
+    if (!str_contains($source, $needle)) {
+        throw new RuntimeException('Persistent EUMETSAT diagnostics are missing required logging field/event: ' . $needle);
+    }
+}
+$expectedAppend = <<<'PHP'
+$line . "\\n", FILE_APPEND | LOCK_EX
+PHP;
+$doubleEscapedAppend = <<<'PHP'
+$line . "\\\\n", FILE_APPEND | LOCK_EX
+PHP;
+if (!str_contains($source, $expectedAppend) || str_contains($source, $doubleEscapedAppend)) {
     throw new RuntimeException('Persistent EUMETSAT log must append one real newline-delimited JSON record per event.');
 }
 foreach (["'run_started'", "'feed_workers_finished'", "'frame_schedule_selected'", "'frame_prepared'", "'frame_set_verified'", "'published_set_replaced'", "'run_completed'"] as $successEvent) {
@@ -43,4 +52,4 @@ foreach (['refresh-cloud-native-local.sh', 'refresh-lightning-native-local.sh'] 
         throw new RuntimeException('Feed worker log must retain failure output and emit only one success line: ' . $workerFile);
     }
 }
-echo "EUMETSAT and feed-worker logging tests passed.\n";
+echo "EUMETSAT and feed-worker logging tests passed.\\n";
