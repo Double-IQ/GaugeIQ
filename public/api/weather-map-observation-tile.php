@@ -187,8 +187,7 @@ try {
                 (int)($matchedFrame['cloudStyleVersion'] ?? 0) !== 16 ||
                 trim($cloudProductId) === '' ||
                 !$cloudObservationDate instanceof DateTimeImmutable ||
-                $cloudObservationDate->format('Y-m-d\TH:i:s\Z') !== $cloudObservationTime ||
-                false) {
+                $cloudObservationDate->format('Y-m-d\TH:i:s\Z') !== $cloudObservationTime) {
                 observationTileFail(503, 'Native MTG-FCI cloud tile is not part of the requested published generation.');
             }
             $cloudTileMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':product:' .
