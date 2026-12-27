@@ -445,7 +445,7 @@ protocolOptions.fileReaderConfig = {
         let animationFrames = [];
         let animationSequence = [];
         // Keep the frame transition proportional to its playback interval.
-        const ANIMATION_FRAME_INTERVAL_MS = 700;
+        const ANIMATION_FRAME_INTERVAL_MS = 3000;
         const ANIMATION_CROSSFADE_RATIO = 0.3;
         const ANIMATION_CROSSFADE_MS = Math.round(ANIMATION_FRAME_INTERVAL_MS * ANIMATION_CROSSFADE_RATIO);
         let animationTimer = null;

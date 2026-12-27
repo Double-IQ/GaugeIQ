@@ -7,7 +7,7 @@ if (!is_string($source)) {
 }
 
 $required = [
-    'const ANIMATION_FRAME_INTERVAL_MS = 700;',
+    'const ANIMATION_FRAME_INTERVAL_MS = 3000;',
     'const ANIMATION_CROSSFADE_RATIO = 0.3;',
     'const ANIMATION_CROSSFADE_MS = Math.round(ANIMATION_FRAME_INTERVAL_MS * ANIMATION_CROSSFADE_RATIO);',
     'function showFrame(index, transitionDuration = 0, previousIndex = null)',
