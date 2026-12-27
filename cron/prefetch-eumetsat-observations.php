@@ -43,22 +43,6 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
 require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';
 require_once __DIR__ . '/../app/EumetsatCloudTileRenderer.php';
 
-// Start cloud and lightning acquisition concurrently. Each worker selects,
-// validates and publishes its own feed; one worker's failure cannot prevent
-// the other from starting or completing.
-putenv('GAUGEIQ_WEATHER_MAP_CACHE=' . $cacheBase);
-$workerResults = ObservedFeedWorkerRunner::runMany(dirname(__DIR__), [
-    ['script' => __DIR__ . '/refresh-lightning-native-local.sh', 'label' => 'MTG-LI lightning'],
-    ['script' => __DIR__ . '/refresh-cloud-native-local.sh', 'label' => 'MTG-FCI cloud'],
-]);
-$writePrefetchLog('feed_workers_finished', ['results' => $workerResults]);
-putenv('GAUGEIQ_WEATHER_MAP_CACHE');
-
-// Cloud-frame publication is independent of the optional rainfall overlay.
-
-$statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
-$statusDir = dirname($statusPath);
-if (!is_dir($statusDir)) @mkdir($statusDir, 0750, true);
 $prefetchStartedAt = gmdate('c');
 $logDirectory = dirname(__DIR__) . '/storage/logs';
 if (!is_dir($logDirectory) && !@mkdir($logDirectory, 0750, true) && !is_dir($logDirectory)) {
@@ -82,6 +66,25 @@ $writePrefetchLog('run_started', [
     'locations' => $locations,
     'cache_root' => $prefetchCacheRoot,
 ]);
+
+// Start cloud and lightning acquisition concurrently. Each worker selects,
+// validates and publishes its own feed; one worker's failure cannot prevent
+// the other from starting or completing.
+putenv('GAUGEIQ_WEATHER_MAP_CACHE=' . $cacheBase);
+$workerResults = ObservedFeedWorkerRunner::runMany(dirname(__DIR__), [
+    ['script' => __DIR__ . '/refresh-lightning-native-local.sh', 'label' => 'MTG-LI lightning'],
+    ['script' => __DIR__ . '/refresh-cloud-native-local.sh', 'label' => 'MTG-FCI cloud'],
+]);
+foreach ($workerResults as $workerLabel => $workerSucceeded) {
+    if (!$workerSucceeded) $writePrefetchLog('feed_worker_failed', ['worker' => $workerLabel]);
+}
+putenv('GAUGEIQ_WEATHER_MAP_CACHE');
+
+// Cloud-frame publication is independent of the optional rainfall overlay.
+
+$statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
+$statusDir = dirname($statusPath);
+if (!is_dir($statusDir)) @mkdir($statusDir, 0750, true);
 $prefetchDiagnostics = [];
 $locationProgress = [];
 $downloadedTileRequests = 0;
@@ -278,17 +281,6 @@ $fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$down
             'attempts' => $attempt,
             'sample' => $sample,
         ];
-        if (!$valid) {
-            $writePrefetchLog('tile_http_attempt_failed', [
-                'http_status' => $status,
-                'content_type' => $type,
-                'attempt' => $attempt,
-                'error' => $error,
-                'response_sample' => $sample,
-                'url_host' => (string)(parse_url($url, PHP_URL_HOST) ?: ''),
-                'url_path' => (string)(parse_url($url, PHP_URL_PATH) ?: ''),
-            ]);
-        }
         if ($valid) {
             $downloadedTileRequests++;
             $downloadedBytes += strlen($png);
@@ -309,6 +301,17 @@ $fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$down
         }
         $retryDelay = max(1, min(20, $retryDelay ?? ($retryDelays[$attempt - 1] ?? 12)));
         sleep($retryDelay);
+    }
+    if (!($last['png'] ?? null)) {
+        $writePrefetchLog('tile_request_failed', [
+            'http_status' => $last['status'] ?? 0,
+            'content_type' => $last['type'] ?? '',
+            'attempts' => $last['attempts'] ?? 0,
+            'error' => $last['error'] ?? '',
+            'response_sample' => $last['sample'] ?? '',
+            'url_host' => (string)(parse_url($url, PHP_URL_HOST) ?: ''),
+            'url_path' => (string)(parse_url($url, PHP_URL_PATH) ?: ''),
+        ]);
     }
     return $last;
 };
@@ -359,15 +362,6 @@ foreach ($locations as $locationId) {
     }
     $schedule = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
     $scheduleCadence = (string)($schedule['cadence'] ?? '');
-    $writePrefetchLog('frame_schedule_selected', [
-        'location_id' => $locationId,
-        'cadence' => $scheduleCadence,
-        'frames' => array_map(static fn(array $frame): array => [
-            'time' => $frame['time'] ?? null,
-            'precipitation_observation_time' => $frame['precipitationObservationTime'] ?? null,
-            'precipitation_available' => $frame['precipitationAvailable'] ?? false,
-        ], is_array($schedule['frames'] ?? null) ? $schedule['frames'] : []),
-    ]);
     $expectedFrameCount = in_array($scheduleCadence, ['approximately-hourly', 'approximately-30-minute', 'approximately-hourly-fallback'], true)
         ? count(is_array($schedule['frames'] ?? null) ? $schedule['frames'] : [])
         : 0;
@@ -1301,12 +1295,6 @@ foreach ($locations as $locationId) {
             'precipitationAgeMinutes' => $verifiedData['precipitationAgeMinutes'] ?? null,
         ];
     }
-    $writePrefetchLog('frame_set_verified', [
-        'location_id' => $locationId,
-        'expected_frame_count' => $expectedFrameCount,
-        'verified_frame_count' => count($verifiedPreparedFrames),
-        'verified_frames' => $verifiedPreparedFrames,
-    ]);
     $prefetchDiagnostics[$locationId]['preparedFrameCount'] = count($verifiedPreparedFrames);
     $prefetchDiagnostics[$locationId]['verifiedPreparedFrames'] = $verifiedPreparedFrames;
 
@@ -1338,13 +1326,6 @@ foreach ($locations as $locationId) {
     }
 
 
-    $writePrefetchLog('published_set_replaced', [
-        'location_id' => $locationId,
-        'published_set_path' => $publishedSetPath,
-        'frame_count' => count($verifiedEndpointFrames),
-        'cadence' => $scheduleCadence,
-        'published_at' => $publishedSetData['publishedAt'],
-    ]);
     $locationProgress['completed_frames'] = count($verifiedPreparedFrames);
     $locationProgress['stage'] = 'verified ' . count($verifiedPreparedFrames) . ' of ' . $expectedFrameCount . ' observed frames (' . ($scheduleCadence === 'approximately-30-minute' ? '30-minute mode' : 'hourly mode') . ')';
     $locationProgress['completed_tiles'] = (int)$locationProgress['total_tiles'];
@@ -1402,11 +1383,6 @@ if (is_dir($preparedDir)) {
 
 $locationProgress['downloaded_tiles'] = $downloadedTileRequests;
 $locationProgress['downloaded_bytes'] = $downloadedBytes;
-$writePrefetchLog('run_completed', [
-    'downloaded_tile_requests' => $downloadedTileRequests,
-    'downloaded_bytes' => $downloadedBytes,
-    'locations' => $locationProgress,
-]);
 $writePrefetchStatus([
     'status' => 'complete',
     'started_at' => $prefetchStartedAt,
