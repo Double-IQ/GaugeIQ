@@ -65,10 +65,11 @@ $writePrefetchLog = static function (string $event, array $context = []) use ($p
 };
 
 
-$writePrefetchStage = static function (string $stage, array $context = []) use ($prefetchLogPath, $prefetchStartedAt): void {
-    $entry = ['timestamp' => gmdate('c'), 'run_started_at' => $prefetchStartedAt, 'type' => 'stage_completed', 'stage' => $stage, 'context' => $context];
-    $line = json_encode($entry, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
-    if (is_string($line)) @file_put_contents($prefetchLogPath, $line . "\n", FILE_APPEND | LOCK_EX);
+$writePrefetchStage = static function (string $stage, array $context = []) use ($prefetchLogPath): void {
+    $timestamp = gmdate('Y-m-d\\TH:i:s\\Z');
+    $details = $context === [] ? '' : ' | ' . (string)json_encode($context, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    $line = '[' . $timestamp . '] [RAIN] [OK] ' . $stage . $details . "\n";
+    @file_put_contents($prefetchLogPath, $line, FILE_APPEND | LOCK_EX);
 };
 
 // Start cloud and lightning acquisition concurrently. Each worker selects,
