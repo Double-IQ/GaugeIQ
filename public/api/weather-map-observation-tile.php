@@ -237,8 +237,17 @@ try {
     if ($variable === 'cloud_cover') {
         $cloudTileMarker = $path . $cloudTileMarkerSuffix;
         $cloudTileMarkerContents = is_file($cloudTileMarker) ? trim((string)@file_get_contents($cloudTileMarker)) : '';
+        // The native prefetcher deliberately publishes mask-only tiles when
+        // Natural Colour RGB is unavailable. Accept that explicit provenance
+        // alongside RGB-backed tiles; otherwise every valid mask-only tile is
+        // rejected here and the entire weather map fails to render.
+        $cloudTileMarkerValues = [$cloudTileMarkerValue, $cloudTileMarkerValue . ':mask-only-v1'];
+        if (str_contains($cloudTileMarkerValue, ':rgb:')) {
+            $maskOnlyValue = preg_replace('/:rgb:.+$/', ':mask-only-v1', $cloudTileMarkerValue);
+            if (is_string($maskOnlyValue)) $cloudTileMarkerValues[] = $maskOnlyValue;
+        }
         $cloudTileSize = is_file($path) ? @getimagesize($path) : false;
-        if ($cloudTileMarkerValue === '' || $cloudTileMarkerContents !== $cloudTileMarkerValue ||
+        if ($cloudTileMarkerValue === '' || !in_array($cloudTileMarkerContents, $cloudTileMarkerValues, true) ||
             !is_array($cloudTileSize) ||
             (int)$cloudTileSize[0] !== 1024 ||
             (int)$cloudTileSize[1] !== 1024) {
