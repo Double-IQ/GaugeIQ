@@ -161,7 +161,6 @@ NOW="$(date -u '+%Y-%m-%dT%H:%M:%S')"
 START="$(date -u -d '90 minutes ago' '+%Y-%m-%dT%H:%M:%S')"
 PRODUCT_LIST="$WORK/products.txt"
 printf '\n========== LIGHTNING | RUN STARTED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
-printf '\n========== LIGHTNING | RUN STARTED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
 STEP="authentication"
 "$EUMDAC_BIN" auth
 log_stage_complete "authentication"
