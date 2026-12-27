@@ -339,13 +339,21 @@ protocolOptions.fileReaderConfig = {
             OMWeatherMapLayer.omProtocol(params, abortController, protocolOptions)
         );
 
-        // Keep the weather map at one fixed regional scale. Ignore older
-        // saved zoom preferences so every device opens at zoom level 2.
-        const savedMapZoom = 2;
+        // Keep the regional map within the user's established zoom range.
+        // The previous fixed-zoom migration overwrote saved preferences with 2;
+        // migrate that forced value to the intended default (4) exactly once.
+        let savedMapZoom = 4;
         try {
-            localStorage.setItem('gaugeiqWeatherMapZoom', '2');
+            const zoomMigrationVersion = Number(localStorage.getItem('gaugeiqWeatherMapZoomFixVersion') || 0);
+            const storedZoom = Number(localStorage.getItem('gaugeiqWeatherMapZoom'));
+            if (zoomMigrationVersion < 1) {
+                localStorage.setItem('gaugeiqWeatherMapZoom', '4');
+                localStorage.setItem('gaugeiqWeatherMapZoomFixVersion', '1');
+            } else if (Number.isFinite(storedZoom)) {
+                savedMapZoom = Math.max(2, Math.min(4, storedZoom));
+            }
         } catch (error) {
-            console.warn('Could not save the fixed weather-map zoom level.', error);
+            console.warn('Could not restore the weather-map zoom preference.', error);
         }
 
         let mapInstance = null;
@@ -372,7 +380,7 @@ protocolOptions.fileReaderConfig = {
             cooperativeGestures: false,
             attributionControl: false
         });
-        // Keep the regional map fixed at zoom 2. Disable map gestures and
+        // Keep the regional map within zoom levels 2–4. Disable scroll zoom and
         // omit the +/- navigation control; normal page scrolling remains usable.
         map.dragPan.disable();
         map.scrollZoom.disable();
@@ -1917,10 +1925,12 @@ protocolOptions.fileReaderConfig = {
 
         const applyCoverageZoomLimit = () => {
             if (!map) return;
-            // One fixed zoom level prevents extra zoom-level tile downloads.
             map.setMinZoom(2);
-            map.setMaxZoom(2);
-            if (map.getZoom() !== 2) map.jumpTo({ zoom: 2 });
+            map.setMaxZoom(4);
+            const currentZoom = map.getZoom();
+            if (currentZoom < 2 || currentZoom > 4) {
+                map.jumpTo({ zoom: Math.max(2, Math.min(4, currentZoom)) });
+            }
         };
 
         map.on('load', () => {
