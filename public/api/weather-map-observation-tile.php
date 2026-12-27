@@ -192,6 +192,12 @@ try {
             }
             $cloudTileMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':product:' .
                 substr(hash('sha256', $cloudProductId), 0, 12);
+            if ($naturalColourObservationDate instanceof DateTimeImmutable &&
+                $naturalColourObservationDate->format('Y-m-d\\TH:i:s\\Z') === $naturalColourObservationTime &&
+                abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) <= 600 &&
+                (int)($matchedFrame['naturalColourAgeMinutes'] ?? -1) === (int)floor(abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) / 60)) {
+                $cloudTileMarkerValue .= ':rgb:' . $naturalColourObservationTime;
+            }
         }
         if ($variable === 'precipitation') {
             $rainObservationTime = (string)($matchedFrame['precipitationObservationTime'] ?? '');
