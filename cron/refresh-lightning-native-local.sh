@@ -20,7 +20,7 @@ STEP="initialising"
 LAST_ERROR=""
 
 log_stage_complete() {
-  printf '[%s] [LIGHTNING] [OK] %s\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG_FILE"
+  printf '[%s] [LIGHTNING] [OK] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG_FILE"
 }
 
 write_status() {
@@ -61,14 +61,14 @@ finish() {
   local exit_code=$?
   trap - EXIT
   if [[ "$STEP" == "lock_busy" && "$exit_code" -eq 0 ]]; then
-    printf '\\n========== LIGHTNING | SKIPPED | %s =========\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+    printf '\n========== LIGHTNING | SKIPPED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
     printf '[%s] [LIGHTNING] [SKIPPED] another refresh is already running.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
   elif [[ "$exit_code" -eq 0 && "$STEP" == "published" ]]; then
-    printf '\\n========== LIGHTNING | RUN COMPLETED | %s =========\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+    printf '\n========== LIGHTNING | RUN COMPLETED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
     printf '[%s] [LIGHTNING] [OK] process completed successfully.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
   else
     {
-      printf '\\n========== LIGHTNING | RUN FAILED | %s =========\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      printf '\n========== LIGHTNING | RUN FAILED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
       printf '[%s] [LIGHTNING] [ERROR] failed at stage %s (exit code %s).\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$STEP" "$exit_code"
       cat "$LOG_CAPTURE"
     } >> "$LOG_FILE"
@@ -160,8 +160,8 @@ NOW="$(date -u '+%Y-%m-%dT%H:%M:%S')"
 # delivery. Publication still rejects source coverage older than 45 minutes.
 START="$(date -u -d '90 minutes ago' '+%Y-%m-%dT%H:%M:%S')"
 PRODUCT_LIST="$WORK/products.txt"
-printf '\\n========== LIGHTNING | RUN STARTED | %s =========\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
-printf '\\n========== LIGHTNING | RUN STARTED | %s =========\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+printf '\n========== LIGHTNING | RUN STARTED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+printf '\n========== LIGHTNING | RUN STARTED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
 STEP="authentication"
 "$EUMDAC_BIN" auth
 log_stage_complete "authentication"
