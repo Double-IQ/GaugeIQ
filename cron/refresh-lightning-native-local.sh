@@ -69,6 +69,7 @@ finish() {
     write_status "failed" "$LAST_ERROR"
   fi
   if [[ "$STEP" == "lock_busy" && "$exit_code" -eq 0 ]]; then
+    printf '\\n========== LIGHTNING | SKIPPED | %s =========\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
     printf '[%s] process skipped: another refresh is already running.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
   elif [[ "$exit_code" -eq 0 && "$STEP" == "published" ]]; then
     printf '[%s] process completed successfully.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
@@ -86,7 +87,7 @@ trap finish EXIT
 
 handle_worker_error() {
   local status="$1" line="$2"
-  LAST_ERROR="MTG-LI stage $STEP failed at worker line $line (exit code $status). See GaugeIQ System logs: mtg-li-lightning.log."
+  LAST_ERROR="MTG-LI stage $STEP failed at worker line $line (exit code $status). See GaugeIQ System logs: eumetsat-prefetch.log."
   echo "$LAST_ERROR" >&2
   exit "$status"
 }
@@ -165,6 +166,7 @@ NOW="$(date -u '+%Y-%m-%dT%H:%M:%S')"
 # delivery. Publication still rejects source coverage older than 45 minutes.
 START="$(date -u -d '90 minutes ago' '+%Y-%m-%dT%H:%M:%S')"
 PRODUCT_LIST="$WORK/products.txt"
+printf '\\n========== LIGHTNING | RUN STARTED | %s =========\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
 STEP="authentication"
 "$EUMDAC_BIN" auth
 log_stage_complete "authentication"
