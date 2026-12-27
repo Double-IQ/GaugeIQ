@@ -390,8 +390,8 @@ try {
     }
 
     // Native MTG-FCI CLM timestamps are authoritative for cloud frames.
-    // Natural Colour RGB is not a cloud dependency: missing RGB observations
-    // must never prevent independently decoded CLM frames from being published.
+    // GeoColour RGB is fetched during tile preparation, not catalogue selection.
+    // Missing RGB must preserve the previous complete set without blocking CLM discovery.
     $availableTimes = array_map('intval', array_keys($cloudTimestampSet));
     sort($availableTimes, SORT_NUMERIC);
     if ($availableTimes === []) {
