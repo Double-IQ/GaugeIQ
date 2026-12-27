@@ -38,6 +38,7 @@ foreach (['refresh-cloud-native-local.sh', 'refresh-lightning-native-local.sh'] 
     $worker = file_get_contents(__DIR__ . '/../cron/' . $workerFile);
     if (!is_string($worker) ||
         !str_contains($worker, 'LOG_CAPTURE=') ||
+        !str_contains($worker, 'exec >/dev/null 2>"$LOG_CAPTURE"') ||
         !str_contains($worker, 'process completed successfully') ||
         !str_contains($worker, 'cat "$LOG_CAPTURE"') ||
         str_contains($worker, 'tee -a "$LOG_FILE"')) {
