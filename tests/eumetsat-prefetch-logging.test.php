@@ -9,19 +9,13 @@ $required = [
     "'/storage/logs'",
     "'/eumetsat-prefetch.log'",
     "FILE_APPEND | LOCK_EX",
-    "'run_started'",
-    "'feed_workers_finished'",
-    "'frame_schedule_selected'",
-    "'tile_http_attempt_failed'",
-    "'frame_prepared'",
-    "'frame_set_verified'",
-    "'published_set_replaced'",
+    "'feed_worker_failed'",
+    "'tile_request_failed'",
     "'run_failed'",
-    "'run_completed'",
-    "'http_status' => \$status",
+    "'http_status' => \$last['status']",
+    "'attempts' => \$last['attempts']",
     "'url_host' =>",
     "'url_path' =>",
-    "'published_set_path' => \$publishedSetPath",
     "'file' => \$last['file']",
     "'line' => \$last['line']",
 ];
@@ -33,5 +27,10 @@ foreach ($required as $needle) {
 if (!str_contains($source, '$line . "\\n", FILE_APPEND | LOCK_EX)') ||
     str_contains($source, '$line . "\\\\n", FILE_APPEND | LOCK_EX)') {
     throw new RuntimeException('Persistent EUMETSAT log must append one real newline-delimited JSON record per event.');
+}
+foreach (["'run_started'", "'feed_workers_finished'", "'frame_schedule_selected'", "'frame_prepared'", "'frame_set_verified'", "'published_set_replaced'", "'run_completed'"] as $successEvent) {
+    if (str_contains($source, $successEvent)) {
+        throw new RuntimeException('EUMETSAT log must remain error-only; found success event ' . $successEvent);
+    }
 }
 echo "EUMETSAT prefetch logging tests passed.\n";
