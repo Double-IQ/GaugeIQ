@@ -8,19 +8,34 @@ on:
       - completed
     branches:
       - main
+  # Reconcile main independently of push events, which can be suppressed by
+  # [skip ci] merge commits or GitHub App/API merges.
+  schedule:
+    - cron: '*/15 * * * *'
   workflow_dispatch: {}
 
 permissions:
   contents: write
-  actions: read
+  actions: write
 
 concurrency:
   group: gaugeiq-production-release
   cancel-in-progress: false
 
 jobs:
+  # Scheduled/manual runs start the same full regression workflow used by
+  # normal pushes. Publishing remains exclusively gated by its success.
+  dispatch_regression:
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch the full main regression suite
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run php-lint.yml --ref main
+
   publish:
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out the exact commit that passed the complete regression suite
