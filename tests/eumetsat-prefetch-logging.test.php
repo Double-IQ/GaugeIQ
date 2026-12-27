@@ -15,7 +15,7 @@ $requiredPrefetch = [
     "'frame_schedule_selected'",
     "'rain-and-cloud-source-downloads_completed'",
     'POST-DOWNLOAD PROCESSING STARTED',
-    '[RAIN] [POST-DOWNLOAD] starting local cloud-mask and rainfall tile processing',
+    'starting local cloud-mask and rainfall tile processing',
     "'cloud_tile_work_items' =>",
     "'rain_tile_work_items' =>",
     "'cloud-mask and rainfall tile processing completed'",
