@@ -1,25 +1,19 @@
 <?php
 declare(strict_types=1);
 
-$source = file_get_contents(__DIR__ . '/../cron/prefetch-eumetsat-observations.php');
-if (!is_string($source)) {
+$root = dirname(__DIR__);
+$prefetch = file_get_contents($root . '/cron/prefetch-eumetsat-observations.php');
+if (!is_string($prefetch)) {
     throw new RuntimeException('Could not read EUMETSAT prefetch source.');
 }
-$required = [
-    "'/storage/logs'",
-    "'/eumetsat-prefetch.log'",
-    'LOG_FILE="$LOG_DIR/eumetsat-prefetch.log"',
-    '[CLOUD] [OK]',
-    '[LIGHTNING] [OK]',
-    '[RAIN] [OK]',
-    'CLOUD | RUN STARTED',
-    'CLOUD | RUN COMPLETED',
-    'CLOUD | RUN FAILED',
-    'LIGHTNING | RUN STARTED',
-    'LIGHTNING | RUN COMPLETED',
-    'LIGHTNING | RUN FAILED',
-    "'type' => 'stage_completed'",
-    "'run_completed'",    "'rain-and-cloud-source-downloads_completed'",
+
+$requiredPrefetch = [
+    "$" . "logDirectory = dirname(__DIR__) . '/storage/logs';",
+    "$" . "prefetchLogPath = $" . "logDirectory . '/eumetsat-prefetch.log';",
+    "$" . "writePrefetchStage = static function",
+    "'[RAIN] [OK] '",
+    "'frame_schedule_selected'",
+    "'rain-and-cloud-source-downloads_completed'",
     "'tile_recolouring_completed'",
     "'frame_tile_verification_completed'",
     "'published_frame_set'",
@@ -27,33 +21,48 @@ $required = [
     "'feed_worker_failed'",
     "'tile_request_failed'",
     "'run_failed'",
-    "'http_status' => \$last['status']",
-    "'attempts' => \$last['attempts']",
+    "'http_status' => $" . "last['status']",
+    "'attempts' => $" . "last['attempts']",
     "'url_host' =>",
     "'url_path' =>",
-    "'file' => \$last['file']",
-    "'line' => \$last['line']",
+    "'file' => $" . "last['file']",
+    "'line' => $" . "last['line']",
     "'message' => 'EUMETSAT prefetch process completed successfully'",
     '$prefetchHadErrors = false;',
     'if (!$prefetchHadErrors)',
 ];
-foreach ($required as $needle) {
-    if (!str_contains($source, $needle)) {
-        throw new RuntimeException('Persistent EUMETSAT diagnostics are missing required logging field/event: ' . $needle);
+foreach ($requiredPrefetch as $needle) {
+    if (!str_contains($prefetch, $needle)) {
+        throw new RuntimeException('Rain prefetch log is missing required stage or diagnostic: ' . $needle);
     }
 }
-$expectedAppend = '$line . "' . '\\' . 'n", FILE_APPEND | LOCK_EX';
-$doubleEscapedAppend = '$line . "' . '\\\\' . 'n", FILE_APPEND | LOCK_EX';
-if (!str_contains($source, $expectedAppend) || str_contains($source, $doubleEscapedAppend)) {
-    throw new RuntimeException('Persistent EUMETSAT log must append one real newline-delimited JSON record per event.');
-}
-foreach (["'run_started'", "'feed_workers_finished'", "'frame_schedule_selected'", "'frame_prepared'", "'frame_set_verified'", "'published_set_replaced'", "'run_completed'"] as $successEvent) {
-    if (str_contains($source, $successEvent)) {
-        throw new RuntimeException('EUMETSAT log must not record individual successful steps: ' . $successEvent);
-    }
-}
-foreach (['refresh-cloud-native-local.sh', 'refresh-lightning-native-local.sh'] as $workerFile) {
-    $worker = file_get_contents(__DIR__ . '/../cron/' . $workerFile);
+
+$workers = [
+    'refresh-cloud-native-local.sh' => [
+        'CLOUD | RUN STARTED',
+        'CLOUD | RUN COMPLETED',
+        'CLOUD | RUN FAILED',
+        'authentication',
+        'product search',
+        'product download',
+        'archive extraction',
+        'native NetCDF decode and tile validation',
+        'catalogue publication',
+    ],
+    'refresh-lightning-native-local.sh' => [
+        'LIGHTNING | RUN STARTED',
+        'LIGHTNING | RUN COMPLETED',
+        'LIGHTNING | RUN FAILED',
+        'authentication',
+        'product search',
+        'product download',
+        'archive extraction',
+        'native NetCDF decode',
+        'validated lightning publication',
+    ],
+];
+foreach ($workers as $workerFile => $stages) {
+    $worker = file_get_contents($root . '/cron/' . $workerFile);
     if (!is_string($worker) ||
         !str_contains($worker, 'LOG_FILE="$LOG_DIR/eumetsat-prefetch.log"') ||
         !str_contains($worker, 'LOG_CAPTURE=') ||
@@ -62,7 +71,22 @@ foreach (['refresh-cloud-native-local.sh', 'refresh-lightning-native-local.sh'] 
         !str_contains($worker, 'log_stage_complete') ||
         !str_contains($worker, 'cat "$LOG_CAPTURE"') ||
         str_contains($worker, 'tee -a "$LOG_FILE"')) {
-        throw new RuntimeException('Feed worker log must retain failure output and emit only one success line: ' . $workerFile);
+        throw new RuntimeException('Feed worker must use the shared log and retain detailed failure output: ' . $workerFile);
+    }
+    foreach ($stages as $stage) {
+        if (!str_contains($worker, $stage)) {
+            throw new RuntimeException('Feed worker is missing a labelled processing stage (' . $stage . '): ' . $workerFile);
+        }
+    }
+    if (!str_contains($worker, '[OK]')) {
+        throw new RuntimeException('Feed worker success stages must be visibly identifiable: ' . $workerFile);
     }
 }
-echo "EUMETSAT and feed-worker logging tests passed.\\n";
+
+$expectedNewline = '$line . "' . '\\' . 'n", FILE_APPEND | LOCK_EX';
+$doubleEscapedNewline = '$line . "' . '\\\\' . 'n", FILE_APPEND | LOCK_EX';
+if (!str_contains($prefetch, $expectedNewline) || str_contains($prefetch, $doubleEscapedNewline)) {
+    throw new RuntimeException('Persistent rain diagnostics must append real newline-delimited records.');
+}
+
+echo "EUMETSAT shared processing log tests passed.\n";
