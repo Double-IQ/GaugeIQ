@@ -15,6 +15,7 @@ $required = [
     "if (\$naturalColourObservationTime === '') \$naturalColourObservationTime = \$cloudObservationTime;",
     'MTG FCI GeoColour RGB unavailable for cloud tile',
     "':geocolour-v1:rgb:' . \$naturalColourObservationTime",
+    "\$satelliteMarkerValue = 'geocolour-v1:' . \$naturalColourObservationTime;",
     "str_contains(\$cloudTileMarkerValue, ':rgb:')",
     "'layers' => 'mtg_fd:rgb_geocolour'",
     "'.cloud-colour-v17'",
