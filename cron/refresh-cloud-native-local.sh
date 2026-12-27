@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG_DIR="$ROOT/storage/logs"
-LOG_FILE="$LOG_DIR/mtg-fci-cloud.log"
+LOG_FILE="$LOG_DIR/eumetsat-prefetch.log"
 mkdir -p "$LOG_DIR"
 LOG_CAPTURE="$(mktemp "$LOG_DIR/.mtg-fci-cloud.XXXXXX")"
 exec >/dev/null 2>"$LOG_CAPTURE"
@@ -21,6 +21,10 @@ STEP="initialising"
 LAST_ERROR=""
 PUBLISHED=0
 NEW_PRODUCT_PATHS=()
+
+log_stage_complete() {
+  printf '[%s] [CLOUD] [OK] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG_FILE"
+}
 
 write_status() {
   [[ -n "$PHP_BIN" && -x "$PHP_BIN" ]] || return 0
@@ -60,12 +64,15 @@ finish() {
     fi
   fi
   if [[ "$STEP" == "lock_busy" && "$exit_code" -eq 0 ]]; then
-    printf '[%s] process skipped: another refresh is already running.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+    printf '\n========== CLOUD | SKIPPED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+    printf '[%s] [CLOUD] [SKIPPED] another refresh is already running.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
   elif [[ "$exit_code" -eq 0 && "$STEP" == "published" ]]; then
-    printf '[%s] process completed successfully.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+    printf '\n========== CLOUD | RUN COMPLETED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+    printf '[%s] [CLOUD] [OK] process completed successfully.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
   else
     {
-      printf '[%s] process failed at stage %s (exit code %s).\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$STEP" "$exit_code"
+      printf '\n========== CLOUD | RUN FAILED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      printf '[%s] [CLOUD] [ERROR] failed at stage %s (exit code %s).\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$STEP" "$exit_code"
       cat "$LOG_CAPTURE"
     } >> "$LOG_FILE"
   fi
@@ -77,7 +84,7 @@ trap finish EXIT
 
 handle_worker_error() {
   local status="$1" line="$2"
-  LAST_ERROR="MTG-FCI CLM stage $STEP failed at worker line $line (exit code $status). See GaugeIQ System logs: mtg-fci-cloud.log."
+  LAST_ERROR="MTG-FCI CLM stage $STEP failed at worker line $line (exit code $status). See GaugeIQ System logs: eumetsat-prefetch.log."
   echo "$LAST_ERROR" >&2
   exit "$status"
 }
@@ -145,11 +152,14 @@ export PROJ_DATA="$NATIVE/proj-data"
 NOW="$(date -u '+%Y-%m-%dT%H:%M:%S')"
 START="$(date -u -d '6 hours ago' '+%Y-%m-%dT%H:%M:%S')"
 PRODUCT_LIST="$WORK/products.txt"
+printf '\n========== CLOUD | RUN STARTED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
 STEP="authentication"
 "$EUMDAC_BIN" auth
+log_stage_complete "authentication"
 STEP="product_search"
 "$EUMDAC_BIN" search -c "$COLLECTION" --start "$START" --end "$NOW" \
   --sort sensing --desc --limit 100 > "$PRODUCT_LIST"
+log_stage_complete "product search"
 
 declare -A PRODUCT_BY_EPOCH=()
 declare -A START_BY_EPOCH=()
@@ -224,8 +234,10 @@ if [[ "${#NEED_DOWNLOAD_IDS[@]}" -gt 0 ]]; then
   STEP="product_download"
   "$EUMDAC_BIN" download -y --no-progress-bars -c "$COLLECTION" \
     -p "${NEED_DOWNLOAD_IDS[@]}" -o "$DOWNLOAD_DIR" --onedir
+  log_stage_complete "product download"
   STEP="archive_extraction"
   "$PHP_BIN" "$ROOT/tools/mtg-lightning/extract_product_archives.php" "$DOWNLOAD_DIR" "$NETCDF_DIR"
+  log_stage_complete "archive extraction"
 fi
 
 MANIFEST_INPUT="$WORK/final-products.tsv"
@@ -251,6 +263,7 @@ for index in "${!SELECTED_IDS[@]}"; do
     STEP="native_validation"
     "$DECODER" "$nc_path" "$TILE_LIST" "$validation_dir"
     test -s "$validation_dir/2/2/2.bin"
+    log_stage_complete "native NetCDF decode and tile validation"
     staged_path="$READY_DIR/$(basename "$final_path")"
     cp "$nc_path" "$staged_path"
     test -s "$staged_path"
@@ -268,6 +281,7 @@ done
 
 STEP="catalogue_publication"
 "$PHP_BIN" "$ROOT/tools/mtg-cloud/publish_cloud_catalogue.php" "$WORK/final-products.tsv" "$SELECTED_CADENCE"
+log_stage_complete "catalogue publication"
 PUBLISHED=1
 STEP="published"
 LAST_ERROR="Published four MTG-FCI CLM NetCDF products at $SELECTED_CADENCE-second cadence."

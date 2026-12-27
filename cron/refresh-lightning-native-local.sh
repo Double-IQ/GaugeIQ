@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG_DIR="$ROOT/storage/logs"
-LOG_FILE="$LOG_DIR/mtg-li-lightning.log"
+LOG_FILE="$LOG_DIR/eumetsat-prefetch.log"
 mkdir -p "$LOG_DIR"
 LOG_CAPTURE="$(mktemp "$LOG_DIR/.mtg-li-lightning.XXXXXX")"
 exec >/dev/null 2>"$LOG_CAPTURE"
@@ -18,6 +18,10 @@ PHP_BIN="${GAUGEIQ_PHP_BIN:-/opt/cpanel/ea-php84/root/usr/bin/php}"
 [[ -x "$PHP_BIN" ]] || PHP_BIN="$(command -v php || true)"
 STEP="initialising"
 LAST_ERROR=""
+
+log_stage_complete() {
+  printf '[%s] [LIGHTNING] [OK] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG_FILE"
+}
 
 write_status() {
   [[ -n "$PHP_BIN" && -x "$PHP_BIN" ]] || return 0
@@ -65,12 +69,15 @@ finish() {
     write_status "failed" "$LAST_ERROR"
   fi
   if [[ "$STEP" == "lock_busy" && "$exit_code" -eq 0 ]]; then
-    printf '[%s] process skipped: another refresh is already running.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+    printf '\n========== LIGHTNING | SKIPPED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+    printf '[%s] [LIGHTNING] [SKIPPED] another refresh is already running.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
   elif [[ "$exit_code" -eq 0 && "$STEP" == "published" ]]; then
-    printf '[%s] process completed successfully.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+    printf '\n========== LIGHTNING | RUN COMPLETED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+    printf '[%s] [LIGHTNING] [OK] process completed successfully.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
   else
     {
-      printf '[%s] process failed at stage %s (exit code %s).\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$STEP" "$exit_code"
+      printf '\n========== LIGHTNING | RUN FAILED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      printf '[%s] [LIGHTNING] [ERROR] failed at stage %s (exit code %s).\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$STEP" "$exit_code"
       cat "$LOG_CAPTURE"
     } >> "$LOG_FILE"
   fi
@@ -82,7 +89,7 @@ trap finish EXIT
 
 handle_worker_error() {
   local status="$1" line="$2"
-  LAST_ERROR="MTG-LI stage $STEP failed at worker line $line (exit code $status). See GaugeIQ System logs: mtg-li-lightning.log."
+  LAST_ERROR="MTG-LI stage $STEP failed at worker line $line (exit code $status). See GaugeIQ System logs: eumetsat-prefetch.log."
   echo "$LAST_ERROR" >&2
   exit "$status"
 }
@@ -161,11 +168,14 @@ NOW="$(date -u '+%Y-%m-%dT%H:%M:%S')"
 # delivery. Publication still rejects source coverage older than 45 minutes.
 START="$(date -u -d '90 minutes ago' '+%Y-%m-%dT%H:%M:%S')"
 PRODUCT_LIST="$WORK/products.txt"
+printf '\n========== LIGHTNING | RUN STARTED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
 STEP="authentication"
 "$EUMDAC_BIN" auth
+log_stage_complete "authentication"
 STEP="product_search"
 "$EUMDAC_BIN" search -c "$COLLECTION" --start "$START" --end "$NOW" \
   --sort sensing --desc --limit 12 > "$PRODUCT_LIST"
+log_stage_complete "product search"
 mapfile -t PRODUCT_IDS < <(sed '/^[[:space:]]*$/d' "$PRODUCT_LIST" | awk '!seen[$0]++')
 [[ "${#PRODUCT_IDS[@]}" -gt 0 ]] || fail "EUMETSAT returned no MTG-LI products in the 90-minute search window."
 
@@ -175,17 +185,21 @@ mkdir -p "$DOWNLOAD_DIR" "$NETCDF_DIR"
 STEP="product_download"
 "$EUMDAC_BIN" download -y --no-progress-bars -c "$COLLECTION" \
   -p "${PRODUCT_IDS[@]}" -o "$DOWNLOAD_DIR" --onedir
+log_stage_complete "product download"
 
 STEP="archive_extraction"
 "$PHP_BIN" "$ROOT/tools/mtg-lightning/extract_product_archives.php" "$DOWNLOAD_DIR" "$NETCDF_DIR"
+log_stage_complete "archive extraction"
 BODY_COUNT="$(find "$NETCDF_DIR" -type f \( -iname '*BODY*.nc' -o -iname '*BODY*.nc4' \) | wc -l | tr -d ' ')"
 [[ "$BODY_COUNT" -gt 0 ]] || fail "Downloaded products contain no MTG-LI BODY NetCDF chunks."
 
 STAGED_JSON="$WORK/latest.json"
 STEP="native_decode"
 "$DECODER" --input-dir "$NETCDF_DIR" --output "$STAGED_JSON"
+log_stage_complete "native NetCDF decode"
 STEP="publication"
 "$PHP_BIN" "$ROOT/tools/mtg-lightning/publish_local.php" "$STAGED_JSON" "$OUT"
+log_stage_complete "validated lightning publication"
 
 STEP="published"
 LAST_ERROR="Published ${#PRODUCT_IDS[@]} product(s), $BODY_COUNT BODY NetCDF chunk(s); target=$TARGET."
