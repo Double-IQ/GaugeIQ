@@ -21,6 +21,7 @@
     const THRESHOLD_MM = 0.2;
     let forecasts = [];
     let animationStartedAt = 0;
+    let lastAnimationPaint = 0;
 
     const safe = value => Number.isFinite(Number(value)) ? Number(value) : null;
     const fmtTime = value => value ? new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(value) : '—';
@@ -233,9 +234,16 @@
     }
 
     function animate(timestamp) {
+        if (document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            window.requestAnimationFrame(animate);
+            return;
+        }
         if (!animationStartedAt) animationStartedAt = timestamp;
-        const position = ((timestamp - animationStartedAt) % 24000) / 24000 * 3;
-        renderMap(position);
+        if (timestamp - lastAnimationPaint >= 100) {
+            const position = ((timestamp - animationStartedAt) % 24000) / 24000 * 3;
+            renderMap(position);
+            lastAnimationPaint = timestamp;
+        }
         window.requestAnimationFrame(animate);
     }
 
