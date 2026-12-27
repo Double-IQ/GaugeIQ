@@ -92,7 +92,7 @@ try {
             $cloudSource = 'Legacy prepared cloud tiles';
             if ($nativeCloudSet) {
                 $cloudObservationTime = (string)($marker['cloudObservationTime'] ?? '');
-                $naturalColourObservationTime = (string)($marker['naturalColourObservationTime'] ?? '');
+                $naturalColourObservationTime = trim((string)($marker['naturalColourObservationTime'] ?? ''));
                 $cloudObservationDate = $cloudObservationTime !== ''
                     ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $cloudObservationTime, new DateTimeZone('UTC'))
                     : false;
@@ -101,7 +101,7 @@ try {
                     : false;
                 $naturalColourAgeMinutes = $naturalColourObservationDate instanceof DateTimeImmutable
                     ? (int)floor(abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) / 60)
-                    : -1;
+                    : null;
                 $cloudSource = 'MTG-FCI CLM NetCDF';
                 $cloudSourceValid =
                     ($marker['cloudSource'] ?? '') === 'MTG-FCI CLM NetCDF' &&
@@ -110,14 +110,17 @@ try {
                     (int)($publishedFrame['cloudStyleVersion'] ?? 0) === 16 &&
                     $cloudObservationDate instanceof DateTimeImmutable &&
                     $cloudObservationDate->format('Y-m-d\TH:i:s\Z') === $cloudObservationTime &&
-                    $naturalColourObservationDate instanceof DateTimeImmutable &&
-                    $naturalColourObservationDate->format('Y-m-d\TH:i:s\Z') === $naturalColourObservationTime &&
-                    abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) <= 600 &&
-                    (int)($marker['naturalColourAgeMinutes'] ?? -1) === $naturalColourAgeMinutes &&
+                    ($naturalColourObservationTime === '' ||
+                        ($naturalColourObservationDate instanceof DateTimeImmutable &&
+                         $naturalColourObservationDate->format('Y-m-d\TH:i:s\Z') === $naturalColourObservationTime &&
+                         abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) <= 600 &&
+                         (int)($marker['naturalColourAgeMinutes'] ?? -1) === $naturalColourAgeMinutes)) &&
                     (string)($publishedFrame['cloudObservationTime'] ?? '') === $cloudObservationTime &&
                     (string)($publishedFrame['cloudProductId'] ?? '') === (string)($marker['cloudProductId'] ?? '') &&
-                    (string)($publishedFrame['naturalColourObservationTime'] ?? '') === $naturalColourObservationTime &&
-                    ($naturalColourAgeMinutes === null || (int)($publishedFrame['naturalColourAgeMinutes'] ?? -1) === $naturalColourAgeMinutes);
+                    trim((string)($publishedFrame['naturalColourObservationTime'] ?? '')) === $naturalColourObservationTime &&
+                    ($naturalColourAgeMinutes === null
+                        ? ($publishedFrame['naturalColourAgeMinutes'] ?? null) === null
+                        : (int)($publishedFrame['naturalColourAgeMinutes'] ?? -1) === $naturalColourAgeMinutes);
                 if (!$cloudSourceValid) {
                     throw new RuntimeException('A published MTG-FCI cloud frame has invalid native provenance.');
                 }
@@ -403,7 +406,7 @@ try {
         static fn(int $timestamp): bool => $timestamp <= $nowTimestamp
     ));
     if ($eligibleTimes === []) {
-        throw new RuntimeException('MTG-FCI cloud products have no completed Natural Colour RGB match.');
+        throw new RuntimeException('MTG-FCI cloud products have no completed observations available.');
     }
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\TH:i:s\Z', $latestObservation);
@@ -462,11 +465,10 @@ try {
         $eligibleTimes = $preparedTimes;
     }
 
-    // Cloud-mask and Natural Colour RGB alone determine the animation.
+    // Native MTG-FCI CLM observations alone determine the cloud animation.
     // Prefer four genuine observations exactly 60 minutes apart. Only when no
     // complete hourly sequence exists, fall back to four observations 30
-    // minutes apart. Rainfall is matched independently and cannot move the
-    // cloud animation backwards.
+    // minutes apart. Rainfall remains independently matched and optional.
     $eligibleTimes = array_values(array_unique(array_map('intval', $eligibleTimes)));
     rsort($eligibleTimes, SORT_NUMERIC);
     if ($eligibleTimes === []) {
@@ -526,8 +528,8 @@ try {
             'cloudProductId' => $cloudProduct['productId'],
             'cloudProductPath' => $cloudProduct['productPath'],
             'cloudObservationTime' => $cloudProduct['cloudObservationTime'],
-            'naturalColourObservationTime' => gmdate('Y-m-d\TH:i:s\Z', $rgbMatch['timestamp']),
-            'naturalColourAgeMinutes' => (int)floor($rgbMatch['ageSeconds'] / 60),
+            'naturalColourObservationTime' => null,
+            'naturalColourAgeMinutes' => null,
             'serverProxy' => true,
             'regionBounds' => $regionBounds,
             'precipitationAvailable' => isset($rainMatches[$selected]),
