@@ -707,8 +707,8 @@ foreach ($locations as $locationId) {
     $recolourWork = [];
     $rainFailedByTime = [];
 
-    // PASS 1: download missing WMS rainfall and cloud-mask tiles sequentially.
-    // Natural Colour RGB remains an additional cloud-background request.
+    // PASS 1: download missing WMS rainfall and native cloud-mask tiles sequentially.
+    // Natural Colour RGB is optional and never blocks native cloud publication.
     foreach ($schedule['frames'] as $frame) {
         $time = (string)($frame['time'] ?? '');
         $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $time, new DateTimeZone('UTC'));
@@ -908,6 +908,9 @@ foreach ($locations as $locationId) {
                                     @unlink($satelliteMarkerTmp);
                                     throw new RuntimeException('Could not publish Natural Colour RGB source timestamp marker.');
                                 }
+                                } else {
+                                    $cloudColourMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':product:' .
+                                        substr(hash('sha256', (string)($frame['cloudProductId'] ?? '')), 0, 12) . ':mask-only-v1';
                                 }
                             }
 
