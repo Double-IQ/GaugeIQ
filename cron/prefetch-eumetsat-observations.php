@@ -71,6 +71,16 @@ $writePrefetchStage = static function (string $stage, array $context = []) use (
     $line = '[' . $timestamp . '] [RAIN] [OK] ' . $stage . $details . "\n";
     @file_put_contents($prefetchLogPath, $line, FILE_APPEND | LOCK_EX);
 };
+$writePrefetchPostDownloadStage = static function (string $stage, array $context = []) use ($prefetchLogPath): void {
+    $timestamp = gmdate('Y-m-d\TH:i:s\Z');
+    $details = $context === [] ? '' : ' | ' . (string)json_encode($context, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    $line = '[' . $timestamp . '] [RAIN] [POST-DOWNLOAD] ' . $stage . $details . "\n";
+    @file_put_contents($prefetchLogPath, $line, FILE_APPEND | LOCK_EX);
+};
+$writePrefetchSection = static function (string $section) use ($prefetchLogPath): void {
+    $line = "\n========== RAIN | " . $section . " | " . gmdate('Y-m-d\TH:i:s\Z') . " ==========\n";
+    @file_put_contents($prefetchLogPath, $line, FILE_APPEND | LOCK_EX);
+};
 
 // Start cloud and lightning acquisition concurrently. Each worker selects,
 // validates and publishes its own feed; one worker's failure cannot prevent
@@ -987,6 +997,8 @@ foreach ($locations as $locationId) {
     }
 
     $writePrefetchStage('rain-and-cloud-source-downloads_completed', ['location_id' => $locationId, 'downloaded_tile_requests' => $downloadedTileRequests, 'downloaded_bytes' => $downloadedBytes, 'rain_tile_stats' => $rainTileStatsByFrame]);
+    $writePrefetchSection('POST-DOWNLOAD PROCESSING STARTED');
+    $writePrefetchPostDownloadStage('starting local cloud and rainfall tile recolouring', ['location_id' => $locationId, 'work_items' => count($recolourWork)]);
 
     // PASS 2: only after every required EUMETSAT download has succeeded, recolour
     // the staged originals locally. Requests remain strictly sequential (one at a time).
@@ -1106,9 +1118,10 @@ foreach ($locations as $locationId) {
         $publishTileProgress();
     }
 
-    $writePrefetchStage('tile_recolouring_completed', ['location_id' => $locationId, 'recolour_work_items' => count($recolourWork), 'rain_tile_stats' => $rainTileStatsByFrame]);
+    $writePrefetchPostDownloadStage('tile_recolouring_completed', ['location_id' => $locationId, 'recolour_work_items' => count($recolourWork), 'rain_tile_stats' => $rainTileStatsByFrame]);
 
     // Verify every frame only after the complete recolouring pass has finished.
+    $writePrefetchPostDownloadStage('starting cloud and precipitation tile verification', ['location_id' => $locationId, 'frame_count' => $expectedFrameCount]);
     foreach ($schedule['frames'] as $frame) {
         $time = (string)($frame['time'] ?? '');
         $date = $frameWork[$time]['date'];
@@ -1308,7 +1321,9 @@ foreach ($locations as $locationId) {
     $prefetchDiagnostics[$locationId]['preparedFrameCount'] = count($verifiedPreparedFrames);
     $prefetchDiagnostics[$locationId]['verifiedPreparedFrames'] = $verifiedPreparedFrames;
 
-    $writePrefetchStage('frame_tile_verification_completed', ['location_id' => $locationId, 'verified_frame_count' => count($verifiedPreparedFrames), 'expected_frame_count' => $expectedFrameCount, 'rain_tile_stats' => $rainTileStatsByFrame]);
+    $writePrefetchPostDownloadStage('frame_tile_verification_completed', ['location_id' => $locationId, 'verified_frame_count' => count($verifiedPreparedFrames), 'expected_frame_count' => $expectedFrameCount, 'rain_tile_stats' => $rainTileStatsByFrame]);
+
+    $writePrefetchPostDownloadStage('all frame tiles verified; publishing complete frame set', ['location_id' => $locationId, 'frame_count' => count($verifiedEndpointFrames)]);
 
     // Publish the complete frame set as one atomic pointer only after every
     // frame marker and tile footprint has been verified. Public clients keep
@@ -1338,7 +1353,8 @@ foreach ($locations as $locationId) {
     }
 
 
-    $writePrefetchStage('published_frame_set', ['location_id' => $locationId, 'published_set' => basename($publishedSetPath), 'frame_count' => count($verifiedPreparedFrames), 'rain_tile_stats' => $rainTileStatsByFrame]);
+    $writePrefetchPostDownloadStage('published_frame_set', ['location_id' => $locationId, 'published_set' => basename($publishedSetPath), 'frame_count' => count($verifiedPreparedFrames), 'rain_tile_stats' => $rainTileStatsByFrame]);
+    $writePrefetchSection('POST-DOWNLOAD PROCESSING COMPLETED');
     $locationProgress['completed_frames'] = count($verifiedPreparedFrames);
     $locationProgress['stage'] = 'verified ' . count($verifiedPreparedFrames) . ' of ' . $expectedFrameCount . ' observed frames (' . ($scheduleCadence === 'approximately-30-minute' ? '30-minute mode' : 'hourly mode') . ')';
     $locationProgress['completed_tiles'] = (int)$locationProgress['total_tiles'];
