@@ -119,13 +119,30 @@
             }
         });
         svg.append(make('circle', { cx: 180, cy: 180, r: 5, class: 'ifs-location-dot' }));
-        const centre = centrePoint(hour);
-        if (centre.windSpeed !== null && centre.windDirection !== null) {
-            const angle = (centre.windDirection - 90) * Math.PI / 180;
-            const x2 = 180 + Math.cos(angle) * 34;
-            const y2 = 180 + Math.sin(angle) * 34;
-            svg.append(make('line', { x1: 180, y1: 180, x2, y2, class: 'ifs-wind-vector' }));
-            svg.append(make('path', { d: 'M ' + (x2 - 5) + ' ' + (y2 - 2) + ' L ' + x2 + ' ' + y2 + ' L ' + (x2 - 2) + ' ' + (y2 + 5), class: 'ifs-wind-arrow' }));
+        const currentRain = rainCentroid(hour);
+        const nextRain = hour < 3 ? rainCentroid(hour + 1) : rainCentroid(hour - 1);
+        if (currentRain && nextRain) {
+            const direction = hour < 3 ? 1 : -1;
+            const dx = (nextRain.x - currentRain.x) * direction;
+            const dy = (nextRain.y - currentRain.y) * direction;
+            const length = Math.hypot(dx, dy);
+            if (length > 0.08) {
+                const x1 = 180 + (currentRain.x - 3) * 25;
+                const y1 = 180 + (currentRain.y - 3) * 25;
+                const x2 = x1 + dx / length * 34;
+                const y2 = y1 + dy / length * 34;
+                svg.append(make('line', { x1, y1, x2, y2, class: 'ifs-wind-vector' }));
+                svg.append(make('path', { d: 'M ' + (x2 - 5) + ' ' + (y2 - 2) + ' L ' + x2 + ' ' + y2 + ' L ' + (x2 - 2) + ' ' + (y2 + 5), class: 'ifs-wind-arrow' }));
+            }
+        } else {
+            const centre = centrePoint(hour);
+            if (centre.windSpeed !== null && centre.windDirection !== null) {
+                const angle = (centre.windDirection + 90) * Math.PI / 180;
+                const x2 = 180 + Math.cos(angle) * 34;
+                const y2 = 180 + Math.sin(angle) * 34;
+                svg.append(make('line', { x1: 180, y1: 180, x2, y2, class: 'ifs-wind-vector' }));
+                svg.append(make('path', { d: 'M ' + (x2 - 5) + ' ' + (y2 - 2) + ' L ' + x2 + ' ' + y2 + ' L ' + (x2 - 2) + ' ' + (y2 + 5), class: 'ifs-wind-arrow' }));
+            }
         }
         map.append(svg);
     }
