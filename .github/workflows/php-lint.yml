@@ -35,6 +35,9 @@ jobs:
       - name: Lint PHP files
         run: find app public cron bin database api -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 
+      - name: Check observed-feed worker shell syntax
+        run: bash -n cron/refresh-cloud-native-local.sh cron/refresh-lightning-native-local.sh
+
       - name: Check production browser smoke test syntax
         run: node --check tests/production-weather-smoke.mjs
       - name: Run satellite observation freshness tests
