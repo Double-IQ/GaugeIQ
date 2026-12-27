@@ -27,12 +27,8 @@ foreach ($required as $needle) {
         throw new RuntimeException('Persistent EUMETSAT diagnostics are missing required logging field/event: ' . $needle);
     }
 }
-$expectedAppend = <<<'PHP'
-$line . "\\n", FILE_APPEND | LOCK_EX
-PHP;
-$doubleEscapedAppend = <<<'PHP'
-$line . "\\\\n", FILE_APPEND | LOCK_EX
-PHP;
+$expectedAppend = '$line . "' . '\\' . 'n", FILE_APPEND | LOCK_EX';
+$doubleEscapedAppend = '$line . "' . '\\\\' . 'n", FILE_APPEND | LOCK_EX';
 if (!str_contains($source, $expectedAppend) || str_contains($source, $doubleEscapedAppend)) {
     throw new RuntimeException('Persistent EUMETSAT log must append one real newline-delimited JSON record per event.');
 }
