@@ -111,7 +111,7 @@ int main(int argc, char **argv) {
     }
     for (size_t i = 0; i < CELLS; i++) {
         cloud_values[i] = (int8_t)((i % 3) + 1);
-        quality_values[i] = 1;
+        quality_values[i] = (int8_t)(2 + (i % 2));
     }
     int projection_value = 0;
     check(nc_put_var_short(ncid, x_var, x_values), "write x");
