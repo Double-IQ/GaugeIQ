@@ -250,7 +250,11 @@ int main(int argc, char **argv) {
                 size_t source_index = (size_t)row * columns + (size_t)column;
                 unsigned int state = cloud[source_index];
                 unsigned int quality_state = quality[source_index];
-                if (quality_state != 1) {
+                // Quality 2 (restoral) and 3 (sunlight) are still processed
+                // classifications. Hiding them removes valid cloud regions,
+                // especially around illumination transitions. Only state 0
+                // means the pixel was not processed and must be transparent.
+                if (quality_state == 0) {
                     mask[(size_t)py * TILE_SIZE + (size_t)px] = 0;
                 } else if (state == 1) {
                     mask[(size_t)py * TILE_SIZE + (size_t)px] = 1;
@@ -282,7 +286,7 @@ int main(int argc, char **argv) {
     free(tiles);
     proj_destroy(transform);
     proj_context_destroy(context);
-    printf("FCI CLM native tile decode complete: %zu tile(s), %zux%zu source grid, quality=good only.\n",
+    printf("FCI CLM native tile decode complete: %zu tile(s), %zux%zu source grid, processed quality states 1-3.\n",
            tile_count, columns, rows);
     return 0;
 }

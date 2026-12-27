@@ -12,9 +12,14 @@ The actual NetCDF4 product schema has been inspected using the authenticated EUM
 
 - `inspect_fci_clm.c` prints NetCDF dimensions, attributes, enum definitions and categorical value counts. It is a validation utility.
 - `decode_fci_cloud.c` reads the native enum grids and geostationary projection, maps requested Web Mercator tiles back to source pixels, and emits one byte per 1024×1024 pixel:
-  - `0`: invalid, not processed, non-cloud class or non-good quality.
-  - `1`: good-quality cloud-free pixel.
-  - `2`: good-quality cloud-contaminated or cloud-opaque pixel.
+  - `0`: invalid, not processed, or non-cloud class.
+  - `1`: cloud-free pixel with any processed quality state (1–3).
+  - `2`: cloud-contaminated or cloud-opaque pixel with any processed quality state (1–3).
+
+Quality state 2 (restoral) and 3 (sunlight) are retained rather than erased. They
+still contain processed cloud classifications; dropping them created transparent
+gaps around areas where processing quality was downgraded. Only quality state 0
+(not processed/corrupt) is excluded.
 
 Decoder command:
 
