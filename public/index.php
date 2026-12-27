@@ -288,6 +288,7 @@ if ($current && !empty($current['observed_at'])) {
             <img src="/branding/gaugeiq-logo-dark-background-original.png" alt="GaugeIQ" width="150" height="60" class="header-brand-logo">
         </div>
         <div class="header-actions">
+            <a class="menu-button" href="help.php" aria-label="Open GaugeIQ Help Centre">Help</a>
             <button id="gaugeiqMenuButton" class="menu-button" type="button" aria-label="Open GaugeIQ administration">Admin</button>
         </div>
     </header>
