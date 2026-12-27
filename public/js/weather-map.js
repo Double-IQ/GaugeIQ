@@ -339,18 +339,17 @@ protocolOptions.fileReaderConfig = {
             OMWeatherMapLayer.omProtocol(params, abortController, protocolOptions)
         );
 
-        // Keep the regional map within the user's established zoom range.
-        // The previous fixed-zoom migration overwrote saved preferences with 2;
-        // migrate that forced value to the intended default (4) exactly once.
-        let savedMapZoom = 4;
+        // GaugeIQ's regional weather map is intentionally fixed at zoom level 2.
+        // Migrate any previously saved zoom-4 preference back to zoom 2 once.
+        let savedMapZoom = 2;
         try {
             const zoomMigrationVersion = Number(localStorage.getItem('gaugeiqWeatherMapZoomFixVersion') || 0);
             const storedZoom = Number(localStorage.getItem('gaugeiqWeatherMapZoom'));
-            if (zoomMigrationVersion < 1) {
-                localStorage.setItem('gaugeiqWeatherMapZoom', '4');
-                localStorage.setItem('gaugeiqWeatherMapZoomFixVersion', '1');
+            if (zoomMigrationVersion < 2) {
+                localStorage.setItem('gaugeiqWeatherMapZoom', '2');
+                localStorage.setItem('gaugeiqWeatherMapZoomFixVersion', '2');
             } else if (Number.isFinite(storedZoom)) {
-                savedMapZoom = Math.max(2, Math.min(4, storedZoom));
+                savedMapZoom = 2;
             }
         } catch (error) {
             console.warn('Could not restore the weather-map zoom preference.', error);
@@ -380,8 +379,8 @@ protocolOptions.fileReaderConfig = {
             cooperativeGestures: false,
             attributionControl: false
         });
-        // Keep the regional map within zoom levels 2–4. Disable scroll zoom and
-        // omit the +/- navigation control; normal page scrolling remains usable.
+        // Keep the regional map fixed at zoom level 2. Disable map zoom gestures
+        // and omit the +/- navigation control; normal page scrolling remains usable.
         map.dragPan.disable();
         map.scrollZoom.disable();
         map.boxZoom.disable();
@@ -1926,10 +1925,10 @@ protocolOptions.fileReaderConfig = {
         const applyCoverageZoomLimit = () => {
             if (!map) return;
             map.setMinZoom(2);
-            map.setMaxZoom(4);
+            map.setMaxZoom(2);
             const currentZoom = map.getZoom();
-            if (currentZoom < 2 || currentZoom > 4) {
-                map.jumpTo({ zoom: Math.max(2, Math.min(4, currentZoom)) });
+            if (currentZoom !== 2) {
+                map.jumpTo({ zoom: 2 });
             }
         };
 

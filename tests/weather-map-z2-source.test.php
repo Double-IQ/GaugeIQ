@@ -45,4 +45,19 @@ $assert(
     count(array_filter($maxZooms, static fn (int $zoom): bool => $zoom === 2)) >= 2,
     'The EOx basemap must retain native detail through z13 while the observation overlays stay capped at z2.'
 );
+$assert(
+    str_contains($source, "localStorage.setItem('gaugeiqWeatherMapZoom', '2')") &&
+    str_contains($source, "localStorage.setItem('gaugeiqWeatherMapZoomFixVersion', '2')"),
+    'Previously saved zoom-4 preferences must be migrated to zoom 2.'
+);
+$assert(
+    str_contains($source, 'map.setMaxZoom(2)') &&
+    str_contains($source, 'map.jumpTo({ zoom: 2 })'),
+    'The post-load coverage handler must also keep the map fixed at zoom 2.'
+);
+$assert(
+    !str_contains($source, 'map.setMaxZoom(4)') &&
+    !str_contains($source, "localStorage.setItem('gaugeiqWeatherMapZoom', '4')"),
+    'No later handler or migration may restore zoom 4.'
+);
 echo "Weather-map z2 source regression tests passed.\n";
