@@ -332,12 +332,12 @@ foreach ($locations as $locationId) {
         $cloudTime = (string)($scheduledFrame['time'] ?? '');
         $rainTime = (string)($scheduledFrame['precipitationObservationTime'] ?? '');
         $rainDate = $rainTime !== ''
-            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $rainTime, new DateTimeZone('UTC'))
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $rainTime, new DateTimeZone('UTC'))
             : false;
-        $cloudDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudTime, new DateTimeZone('UTC'));
+        $cloudDate = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $cloudTime, new DateTimeZone('UTC'));
         $candidateValid = (bool)($scheduledFrame['precipitationAvailable'] ?? false) &&
             $rainDate instanceof DateTimeImmutable && $cloudDate instanceof DateTimeImmutable &&
-            $rainDate->format('Y-m-d\\TH:i:s\\Z') === $rainTime &&
+            $rainDate->format('Y-m-d\TH:i:s\Z') === $rainTime &&
             abs($rainDate->getTimestamp() - $cloudDate->getTimestamp()) <= 3600;
         $candidateTime = $candidateValid ? $rainTime : null;
         $candidateAge = $candidateValid ? (int)floor(abs($rainDate->getTimestamp() - $cloudDate->getTimestamp()) / 60) : null;
@@ -355,11 +355,11 @@ foreach ($locations as $locationId) {
             ? (string)($previousMarker['precipitationObservationTime'] ?? '')
             : '';
         $previousRainDate = $previousRainTime !== ''
-            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $previousRainTime, new DateTimeZone('UTC'))
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $previousRainTime, new DateTimeZone('UTC'))
             : false;
         $fallbackValid = $previousRainDate instanceof DateTimeImmutable &&
             $cloudDate instanceof DateTimeImmutable &&
-            $previousRainDate->format('Y-m-d\\TH:i:s\\Z') === $previousRainTime &&
+            $previousRainDate->format('Y-m-d\TH:i:s\Z') === $previousRainTime &&
             abs($previousRainDate->getTimestamp() - $cloudDate->getTimestamp()) <= 3600;
         $fallbackTime = $fallbackValid ? $previousRainTime : null;
         $fallbackAge = $fallbackValid ? (int)floor(abs($previousRainDate->getTimestamp() - $cloudDate->getTimestamp()) / 60) : null;
@@ -507,8 +507,8 @@ foreach ($locations as $locationId) {
         $fallbackCloudTime = (string)($fallbackFrame['time'] ?? '');
         $fallbackRainTime = $rainFallbackTimeByFrame[$fallbackCloudTime] ?? null;
         if (!is_string($fallbackRainTime) || $fallbackRainTime === '') continue;
-        $fallbackCloudDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $fallbackCloudTime, new DateTimeZone('UTC'));
-        $fallbackRainDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $fallbackRainTime, new DateTimeZone('UTC'));
+        $fallbackCloudDate = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $fallbackCloudTime, new DateTimeZone('UTC'));
+        $fallbackRainDate = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $fallbackRainTime, new DateTimeZone('UTC'));
         $fallbackPaths = [];
         if ($fallbackCloudDate instanceof DateTimeImmutable && $fallbackRainDate instanceof DateTimeImmutable) {
             foreach ($tileCoverage as $fallbackCoverage) {
@@ -709,11 +709,11 @@ foreach ($locations as $locationId) {
         }
         $cloudObservationTime = (string)($frame['cloudObservationTime'] ?? $time);
         $naturalColourObservationTime = (string)($frame['naturalColourObservationTime'] ?? '');
-        $cloudObservationDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudObservationTime, new DateTimeZone('UTC'));
-        $naturalColourObservationDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $naturalColourObservationTime, new DateTimeZone('UTC'));
+        $cloudObservationDate = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $cloudObservationTime, new DateTimeZone('UTC'));
+        $naturalColourObservationDate = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $naturalColourObservationTime, new DateTimeZone('UTC'));
         if (!$cloudObservationDate instanceof DateTimeImmutable ||
             !$naturalColourObservationDate instanceof DateTimeImmutable ||
-            $naturalColourObservationDate->format('Y-m-d\\TH:i:s\\Z') !== $naturalColourObservationTime ||
+            $naturalColourObservationDate->format('Y-m-d\TH:i:s\Z') !== $naturalColourObservationTime ||
             abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) > 600) {
             throw new RuntimeException('Selected MTG-FCI cloud frame has invalid cloud/RGB observation metadata.');
         }
@@ -750,7 +750,7 @@ foreach ($locations as $locationId) {
                         $frameCacheDirectory = $regionCacheRoot . '/' . $date->format('YmdHi');
                         $rainObservationTime = (string)($rainObservationTimeByFrame[$time] ?? '');
                         if ($variable === 'precipitation') {
-                            $rainDateForPath = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $rainObservationTime, new DateTimeZone('UTC'));
+                            $rainDateForPath = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $rainObservationTime, new DateTimeZone('UTC'));
                             if (!$rainDateForPath instanceof DateTimeImmutable) continue;
                             $directory = $frameCacheDirectory . '/precipitation/' . $rainDateForPath->format('YmdHi') . '/' . $z . '/' . $x;
                         } else {
@@ -1045,7 +1045,7 @@ foreach ($locations as $locationId) {
                         if ($verifyVariable === 'precipitation') {
                             $verifyRainTime = (string)($rainObservationTimeByFrame[$time] ?? '');
                             $verifyRainDate = $verifyRainTime !== ''
-                                ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $verifyRainTime, new DateTimeZone('UTC'))
+                                ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $verifyRainTime, new DateTimeZone('UTC'))
                                 : false;
                             if (!$verifyRainDate instanceof DateTimeImmutable) continue;
                             $verifyPath = $verifyFrameDirectory . '/precipitation/' . $verifyRainDate->format('YmdHi') .
@@ -1146,7 +1146,7 @@ foreach ($locations as $locationId) {
         // stale alternatives without touching the previous good set early.
         $rainFrameRoot = $regionCacheRoot . '/' . $date->format('YmdHi') . '/precipitation';
         $activeRainDate = is_string($rainObservationTime) && $rainObservationTime !== ''
-            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $rainObservationTime, new DateTimeZone('UTC'))
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $rainObservationTime, new DateTimeZone('UTC'))
             : false;
         $activeRainDirectory = $activeRainDate instanceof DateTimeImmutable ? $activeRainDate->format('YmdHi') : '';
         if (is_dir($rainFrameRoot)) {
@@ -1270,7 +1270,7 @@ foreach ($cacheIterator as $regionEntry) {
     foreach (new DirectoryIterator($regionEntry->getPathname()) as $frameEntry) {
         if ($frameEntry->isDot() || !$frameEntry->isDir() || !preg_match('/^\\d{12}$/', $frameEntry->getFilename())) continue;
         $frameDate = DateTimeImmutable::createFromFormat('!YmdHi', $frameEntry->getFilename(), new DateTimeZone('UTC'));
-        $frameTime = $frameDate ? $frameDate->format('Y-m-d\\TH:i:s\\Z') : '';
+        $frameTime = $frameDate ? $frameDate->format('Y-m-d\TH:i:s\Z') : '';
         if ($frameTime !== '' && isset($activeFrameTimesByRegion[$regionHash][$frameTime])) continue;
         $directoryIterator = new RecursiveIteratorIterator(
             new RecursiveDirectoryIterator($frameEntry->getPathname(), FilesystemIterator::SKIP_DOTS),
