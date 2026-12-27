@@ -69,8 +69,8 @@ try {
         foreach ($publishedFrames as $slot => $publishedFrame) {
             if (!is_array($publishedFrame)) throw new RuntimeException('The published EUMETSAT frame set is invalid.');
             $time = (string)($publishedFrame['time'] ?? '');
-            $date = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $time, new DateTimeZone('UTC'));
-            if (!$date || $date->format('Y-m-d\\TH:i:s\\Z') !== $time) {
+            $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $time, new DateTimeZone('UTC'));
+            if (!$date || $date->format('Y-m-d\TH:i:s\Z') !== $time) {
                 throw new RuntimeException('The published EUMETSAT frame timestamp is invalid.');
             }
             $markerPath = $preparedDirectory . '/' . hash('sha256', $time . '|' . $regionHash) . '.json';
@@ -94,10 +94,10 @@ try {
                 $cloudObservationTime = (string)($marker['cloudObservationTime'] ?? '');
                 $naturalColourObservationTime = (string)($marker['naturalColourObservationTime'] ?? '');
                 $cloudObservationDate = $cloudObservationTime !== ''
-                    ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudObservationTime, new DateTimeZone('UTC'))
+                    ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $cloudObservationTime, new DateTimeZone('UTC'))
                     : false;
                 $naturalColourObservationDate = $naturalColourObservationTime !== ''
-                    ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $naturalColourObservationTime, new DateTimeZone('UTC'))
+                    ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $naturalColourObservationTime, new DateTimeZone('UTC'))
                     : false;
                 $naturalColourAgeMinutes = $naturalColourObservationDate instanceof DateTimeImmutable
                     ? (int)floor(abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) / 60)
@@ -109,9 +109,9 @@ try {
                     ($publishedFrame['cloudSource'] ?? '') === 'MTG-FCI CLM NetCDF' &&
                     (int)($publishedFrame['cloudStyleVersion'] ?? 0) === 16 &&
                     $cloudObservationDate instanceof DateTimeImmutable &&
-                    $cloudObservationDate->format('Y-m-d\\TH:i:s\\Z') === $cloudObservationTime &&
+                    $cloudObservationDate->format('Y-m-d\TH:i:s\Z') === $cloudObservationTime &&
                     $naturalColourObservationDate instanceof DateTimeImmutable &&
-                    $naturalColourObservationDate->format('Y-m-d\\TH:i:s\\Z') === $naturalColourObservationTime &&
+                    $naturalColourObservationDate->format('Y-m-d\TH:i:s\Z') === $naturalColourObservationTime &&
                     abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) <= 600 &&
                     (int)($marker['naturalColourAgeMinutes'] ?? -1) === $naturalColourAgeMinutes &&
                     (string)($publishedFrame['cloudObservationTime'] ?? '') === $cloudObservationTime &&
@@ -136,7 +136,7 @@ try {
             if ($nativeCloudSet && $wmsRainSet && (bool)($marker['precipitationAvailable'] ?? false)) {
                 $candidateRainTime = (string)($marker['precipitationObservationTime'] ?? '');
                 $candidateRainDate = $candidateRainTime !== ''
-                    ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $candidateRainTime, new DateTimeZone('UTC'))
+                    ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $candidateRainTime, new DateTimeZone('UTC'))
                     : false;
                 $candidateRainAge = $candidateRainDate instanceof DateTimeImmutable
                     ? (int)floor(abs($date->getTimestamp() - $candidateRainDate->getTimestamp()) / 60)
@@ -149,7 +149,7 @@ try {
                     ($marker['precipitationSource'] ?? null) === 'EUMETSAT WMS satellite imagery' &&
                     ($publishedFrame['precipitationSource'] ?? null) === 'EUMETSAT WMS satellite imagery' &&
                     $candidateRainDate instanceof DateTimeImmutable &&
-                    $candidateRainDate->format('Y-m-d\\TH:i:s\\Z') === $candidateRainTime &&
+                    $candidateRainDate->format('Y-m-d\TH:i:s\Z') === $candidateRainTime &&
                     abs($date->getTimestamp() - $candidateRainDate->getTimestamp()) <= 3600 &&
                     (int)($marker['precipitationAgeMinutes'] ?? -1) === $candidateRainAge &&
                     ($publishedFrame['precipitationObservationTime'] ?? null) === $candidateRainTime &&
@@ -186,7 +186,7 @@ try {
         }
 
         $latestTimestamp = max($timestamps);
-        $latestTime = gmdate('Y-m-d\\TH:i:s\\Z', $latestTimestamp);
+        $latestTime = gmdate('Y-m-d\TH:i:s\Z', $latestTimestamp);
 
         // Feed freshness comes from the scheduled catalogue check, not the
         // prepared animation's shared frame time. Read its atomic diagnostic
@@ -209,7 +209,7 @@ try {
             'cadence' => $publishedCadence,
             'cadenceIntervalMinutes' => $publishedCadence === 'approximately-30-minute' ? 30 : 60,
             'frames' => $frames,
-            'refreshedAt' => gmdate('Y-m-d\\TH:i:s\\Z'),
+            'refreshedAt' => gmdate('Y-m-d\TH:i:s\Z'),
             'diagnostics' => [
                 'latestByLayer' => $latestByLayer,
                 'latestCommon' => $locationDiagnostics['latestCommon'] ?? $latestTime,
@@ -295,14 +295,14 @@ try {
     foreach ($cloudManifestFrames as $cloudProductFrame) {
         if (!is_array($cloudProductFrame)) throw new RuntimeException('MTG-FCI cloud catalogue frame is invalid.');
         $cloudTime = (string)($cloudProductFrame['time'] ?? '');
-        $cloudDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudTime, new DateTimeZone('UTC'));
+        $cloudDate = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $cloudTime, new DateTimeZone('UTC'));
         $cloudProductPath = realpath((string)($cloudProductFrame['productPath'] ?? ''));
         $cloudProductId = trim((string)($cloudProductFrame['productId'] ?? ''));
         $cloudObservationTime = (string)($cloudProductFrame['cloudObservationTime'] ?? '');
-        $cloudObservationDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudObservationTime, new DateTimeZone('UTC'));
-        if (!$cloudDate instanceof DateTimeImmutable || $cloudDate->format('Y-m-d\\TH:i:s\\Z') !== $cloudTime ||
+        $cloudObservationDate = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $cloudObservationTime, new DateTimeZone('UTC'));
+        if (!$cloudDate instanceof DateTimeImmutable || $cloudDate->format('Y-m-d\TH:i:s\Z') !== $cloudTime ||
             !$cloudObservationDate instanceof DateTimeImmutable ||
-            $cloudObservationDate->format('Y-m-d\\TH:i:s\\Z') !== $cloudObservationTime ||
+            $cloudObservationDate->format('Y-m-d\TH:i:s\Z') !== $cloudObservationTime ||
             $cloudProductPath === false ||
             !str_starts_with($cloudProductPath, $cloudProductsDirectory . DIRECTORY_SEPARATOR) ||
             !is_file($cloudProductPath) || filesize($cloudProductPath) < 1 ||
@@ -334,7 +334,7 @@ try {
     }
     if ($cloudTimestampSet === []) throw new RuntimeException('MTG-FCI cloud catalogue contains no usable timestamps.');
     $layerTimes[] = $cloudTimestampSet;
-    $layerLatestTimestamps['mtg_fci:clm'] = gmdate('Y-m-d\\TH:i:s\\Z', max(array_map('intval', array_keys($cloudTimestampSet))));
+    $layerLatestTimestamps['mtg_fci:clm'] = gmdate('Y-m-d\TH:i:s\Z', max(array_map('intval', array_keys($cloudTimestampSet))));
 
     foreach (['msg_fes:rgb_naturalenhncd'] as $layerName) {
         $nameNodes = $xpath->query('//*[local-name()="Layer"]/*[local-name()="Name" and normalize-space(text())="' . $layerName . '"]');
@@ -421,7 +421,7 @@ try {
         if ($completedLayerTimes === []) {
             throw new RuntimeException('EUMETSAT has no completed observation available for ' . $layerName . '.');
         }
-        $layerLatestTimestamps[$layerName] = gmdate('Y-m-d\\TH:i:s\\Z', max($completedLayerTimes));
+        $layerLatestTimestamps[$layerName] = gmdate('Y-m-d\TH:i:s\Z', max($completedLayerTimes));
         $layerTimes[] = $available;
     }
 
@@ -465,7 +465,7 @@ try {
                     }
                 }
                 if ($rainObservationTimestamps !== []) {
-                    $layerLatestTimestamps[$rainLayerName] = gmdate('Y-m-d\\TH:i:s\\Z', max(array_map('intval', array_keys($rainObservationTimestamps))));
+                    $layerLatestTimestamps[$rainLayerName] = gmdate('Y-m-d\TH:i:s\Z', max(array_map('intval', array_keys($rainObservationTimestamps))));
                 }
             }
         }
@@ -502,7 +502,7 @@ try {
         throw new RuntimeException('MTG-FCI cloud products have no completed Natural Colour RGB match.');
     }
     $latestObservation = max($eligibleTimes);
-    $commonLatestTimestamp = gmdate('Y-m-d\\TH:i:s\\Z', $latestObservation);
+    $commonLatestTimestamp = gmdate('Y-m-d\TH:i:s\Z', $latestObservation);
 
     // The scheduled prefetch job selects source observations before their
     // tiles exist. Public clients consume only the last atomically published
@@ -531,8 +531,8 @@ try {
         foreach ($publishedFrames as $publishedFrame) {
             if (!is_array($publishedFrame)) continue;
             $candidateTime = (string)($publishedFrame['time'] ?? '');
-            $candidateDate = DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $candidateTime, new DateTimeZone('UTC'));
-            if (!$candidateDate || $candidateDate->format('Y-m-d\\TH:i:s\\Z') !== $candidateTime) continue;
+            $candidateDate = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $candidateTime, new DateTimeZone('UTC'));
+            if (!$candidateDate || $candidateDate->format('Y-m-d\TH:i:s\Z') !== $candidateTime) continue;
             $candidateTimestamp = $candidateDate->getTimestamp();
             if (!in_array($candidateTimestamp, $eligibleTimes, true)) continue;
             $markerPath = $preparedDirectory . '/' .
@@ -612,7 +612,7 @@ try {
 
     $frames = [];
     foreach ($selectedTimestamps as $slot => $selected) {
-        $time = gmdate('Y-m-d\\TH:i:s\\Z', $selected);
+        $time = gmdate('Y-m-d\TH:i:s\Z', $selected);
         $cloudProduct = $cloudProductsByTime[$selected] ?? null;
         $rgbMatch = $rgbMatches[$selected] ?? null;
         if (!is_array($cloudProduct) || !is_array($rgbMatch)) {
@@ -627,14 +627,14 @@ try {
             'cloudProductId' => $cloudProduct['productId'],
             'cloudProductPath' => $cloudProduct['productPath'],
             'cloudObservationTime' => $cloudProduct['cloudObservationTime'],
-            'naturalColourObservationTime' => gmdate('Y-m-d\\TH:i:s\\Z', $rgbMatch['timestamp']),
+            'naturalColourObservationTime' => gmdate('Y-m-d\TH:i:s\Z', $rgbMatch['timestamp']),
             'naturalColourAgeMinutes' => (int)floor($rgbMatch['ageSeconds'] / 60),
             'serverProxy' => true,
             'regionBounds' => $regionBounds,
             'precipitationAvailable' => isset($rainMatches[$selected]),
             'precipitationSource' => isset($rainMatches[$selected]) ? 'EUMETSAT WMS satellite imagery' : null,
             'precipitationObservationTime' => isset($rainMatches[$selected])
-                ? gmdate('Y-m-d\\TH:i:s\\Z', $rainMatches[$selected]['timestamp'])
+                ? gmdate('Y-m-d\TH:i:s\Z', $rainMatches[$selected]['timestamp'])
                 : null,
             'precipitationAgeMinutes' => isset($rainMatches[$selected])
                 ? (int)floor($rainMatches[$selected]['ageSeconds'] / 60)
@@ -680,8 +680,8 @@ try {
             'latestCommon' => $commonLatestTimestamp,
             'latestCommonAgeMinutes' => max(0, (int)floor(($nowTimestamp - $latestObservation) / 60)),
             'rainMatches' => array_map(static fn(int $cloudEpoch, array $match): array => [
-                'cloudTime' => gmdate('Y-m-d\\TH:i:s\\Z', $cloudEpoch),
-                'rainTime' => gmdate('Y-m-d\\TH:i:s\\Z', $match['timestamp']),
+                'cloudTime' => gmdate('Y-m-d\TH:i:s\Z', $cloudEpoch),
+                'rainTime' => gmdate('Y-m-d\TH:i:s\Z', $match['timestamp']),
                 'ageMinutes' => (int)floor($match['ageSeconds'] / 60),
             ], array_keys($rainMatches), array_values($rainMatches)),
         ],
