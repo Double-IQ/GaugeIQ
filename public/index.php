@@ -266,10 +266,12 @@ if ($current && !empty($current['observed_at'])) {
 <link rel="modulepreload" href="https://unpkg.com/@openmeteo/weather-map-layer@0.3.1/dist/index.mjs" crossorigin>
 <link rel="modulepreload" href="js/weather-map.js?v=20261219-lightning-health-independent'UTF-8') ?>" crossorigin>
 <link rel="stylesheet" href="css/app.css?v=20261218-wvi-container-fill">
+<link rel="stylesheet" href="css/ecmwf-ifs-radar-nowcast.css?v=<?= (int)(filemtime(__DIR__ . '/css/ecmwf-ifs-radar-nowcast.css') ?: time()) ?>">
 <link rel="stylesheet" href="css/admin-interactions.css?v=20261116-hud-feedback">
 <link rel="stylesheet" href="css/wave-buoy.css?v=20261210-interactive">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-gl.css">
 <script type="module" src="js/weather-map.js?v=<?= htmlspecialchars($weatherMapJsVersion, ENT_QUOTES, 'UTF-8') ?>"></script>
+<script defer src="js/ecmwf-ifs-radar-nowcast.js?v=<?= (int)(filemtime(__DIR__ . '/js/ecmwf-ifs-radar-nowcast.js') ?: time()) ?>"></script>
 <script type="module" src="js/wind-anemometer.js?v=20261213-rotor-042"></script>
 <script defer src="js/weather-map-prefetch-summary.js?v=20261216-phone-download-meter"></script>
 <title>GaugeIQ</title>
@@ -1177,6 +1179,33 @@ if ($current && !empty($current['observed_at'])) {
              data-location-id="<?= $locationId ?>">
         </div>
         <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles" class="gaugeiq-map-feed-dots" role="group" aria-label="Cloud, rain and lightning feed status"></span><span id="weatherMapPrefetchLabel">Data: —</span></div>
+    </section>
+
+    <section id="ecmwfIfsNowcast" class="ifs-nowcast-card" aria-labelledby="ecmwfIfsNowcastTitle">
+        <header class="ifs-nowcast-header">
+            <div>
+                <span class="ifs-nowcast-kicker">G-IQ // NUMERICAL WEATHER PREDICTION</span>
+                <strong class="ifs-nowcast-title" id="ecmwfIfsNowcastTitle">Radar Nowcast</strong>
+                <span class="ifs-nowcast-subtitle">ECMWF IFS HRES · MODEL FORECAST</span>
+            </div>
+            <div class="ifs-nowcast-status" data-ifs-status role="status" aria-live="polite">WAITING FOR MODEL</div>
+        </header>
+        <div class="ifs-nowcast-model-run" data-ifs-model-run>MODEL INITIALISATION · —</div>
+        <div class="ifs-nowcast-layout">
+            <div class="ifs-nowcast-map-wrap">
+                <div class="ifs-nowcast-map" data-ifs-map aria-label="ECMWF IFS forecast map"></div>
+                <div class="ifs-nowcast-map-note">MODELLED PRECIPITATION · <?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></div>
+            </div>
+            <div class="ifs-nowcast-metrics" aria-label="Forecast estimates">
+                <div class="ifs-metric"><span class="ifs-metric-label">Rain arrival</span><strong class="ifs-metric-value" data-ifs-arrival>—</strong></div>
+                <div class="ifs-metric"><span class="ifs-metric-label">Peak hourly rain</span><strong class="ifs-metric-value" data-ifs-peak>—</strong></div>
+                <div class="ifs-metric"><span class="ifs-metric-label">Rain probability</span><strong class="ifs-metric-value" data-ifs-probability>—</strong></div>
+                <div class="ifs-metric"><span class="ifs-metric-label">Clearing estimate</span><strong class="ifs-metric-value" data-ifs-clearing>—</strong></div>
+                <div class="ifs-metric" style="grid-column:1/-1"><span class="ifs-metric-label">Storm motion</span><strong class="ifs-metric-value" data-ifs-motion>—</strong></div>
+            </div>
+        </div>
+        <div class="ifs-nowcast-timeline" data-ifs-timeline aria-label="Forecast timeline"></div>
+        <div class="ifs-nowcast-disclaimer">Forecast projection, not live radar or an observed satellite image. Precipitation, probability and motion estimates are derived from ECMWF IFS model output and may change with each model run. No observed-feed fallback is used.</div>
     </section>
 
     <section class="weather-map-credits-card weather-map-layer-guide-card" aria-labelledby="weatherMapLayersTitle">

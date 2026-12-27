@@ -1,0 +1,39 @@
+
+/* Standalone ECMWF IFS radar-nowcast card. Kept separate from observed satellite map styles. */
+.ifs-nowcast-card{margin:18px 0 20px;padding:0;overflow:hidden;background:var(--card,#111827);border:1px solid var(--border,#374151);border-radius:18px;color:var(--text,#f3f4f6)}
+.ifs-nowcast-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;border-bottom:1px solid var(--border,#374151)}
+.ifs-nowcast-kicker{display:block;font-size:10px;letter-spacing:.15em;font-weight:800;color:var(--muted,#9ca3af)}
+.ifs-nowcast-title{display:block;font-size:19px;font-weight:800;margin-top:4px}
+.ifs-nowcast-subtitle{display:block;font-size:10px;letter-spacing:.1em;color:var(--muted,#9ca3af);margin-top:3px}
+.ifs-nowcast-status{font-size:10px;font-weight:800;letter-spacing:.08em;text-align:right;color:var(--muted,#9ca3af)}
+.ifs-nowcast-status[data-state="ready"]{color:#34d399}
+.ifs-nowcast-status[data-state="error"]{color:#fb7185}
+.ifs-nowcast-model-run{padding:8px 18px;font-size:10px;letter-spacing:.08em;color:var(--muted,#9ca3af);border-bottom:1px solid var(--border,#374151)}
+.ifs-nowcast-layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px;padding:14px}
+.ifs-nowcast-map-wrap{min-width:0;display:flex;align-items:center;justify-content:center;position:relative;background:radial-gradient(circle,#182536 0%,#0b1220 75%);border-radius:14px;min-height:260px}
+.ifs-nowcast-map{width:min(100%,340px);aspect-ratio:1;display:grid;place-items:center}
+.ifs-nowcast-map svg{width:100%;height:100%;overflow:visible}
+.ifs-range-ring{fill:none;stroke:rgba(148,163,184,.3);stroke-width:1;stroke-dasharray:3 5}
+.ifs-range-label{fill:#9ca3af;font-size:8px}
+.ifs-rain-dot{fill:#38bdf8;stroke:rgba(255,255,255,.4);stroke-width:.6;opacity:.78}
+.ifs-rain-dot[data-intensity="moderate"]{fill:#a3e635;opacity:.84}
+.ifs-rain-dot[data-intensity="heavy"]{fill:#f59e0b;opacity:.9}
+.ifs-rain-dot[data-intensity="extreme"]{fill:#f43f5e;opacity:.96}
+.ifs-location-dot{fill:#fff;stroke:#0f172a;stroke-width:2}
+.ifs-wind-vector{stroke:#e2e8f0;stroke-width:2;stroke-linecap:round}
+.ifs-wind-arrow{fill:none;stroke:#e2e8f0;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ifs-nowcast-map-note{position:absolute;bottom:9px;left:12px;right:12px;text-align:center;font-size:9px;color:#aeb9c8;letter-spacing:.05em}
+.ifs-nowcast-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:center}
+.ifs-metric{padding:11px 12px;border:1px solid var(--border,#374151);border-radius:11px;background:rgba(148,163,184,.05);min-width:0}
+.ifs-metric-label{display:block;font-size:9px;letter-spacing:.09em;color:var(--muted,#9ca3af);font-weight:800;text-transform:uppercase}
+.ifs-metric-value{display:block;font-size:17px;font-weight:800;margin-top:5px;overflow-wrap:anywhere}
+.ifs-nowcast-timeline{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 14px 14px;padding:13px 15px;border:1px solid var(--border,#374151);border-radius:11px;background:rgba(148,163,184,.05)}
+.ifs-peak-label{font-size:11px;font-weight:800;letter-spacing:.07em;color:var(--muted,#9ca3af)}
+.ifs-peak-amount{font-size:13px;font-weight:800;text-align:right}
+.ifs-timeline-step{border:1px solid var(--border,#374151);border-radius:10px;padding:9px 4px;background:transparent;color:inherit;display:flex;flex-direction:column;align-items:center;gap:4px;font:inherit;cursor:pointer}
+.ifs-timeline-step span{font-size:13px;font-weight:800}
+.ifs-timeline-step small{font-size:10px;color:var(--muted,#9ca3af)}
+.ifs-timeline-step.is-active{border-color:#38bdf8;background:rgba(56,189,248,.12)}
+.ifs-nowcast-disclaimer{padding:10px 16px;border-top:1px solid var(--border,#374151);font-size:10px;line-height:1.5;color:var(--muted,#9ca3af)}
+@media(max-width:560px){.ifs-nowcast-timeline{align-items:flex-start;flex-direction:column}.ifs-peak-amount{text-align:left}.ifs-nowcast-layout{grid-template-columns:1fr}.ifs-nowcast-map-wrap{min-height:230px}.ifs-nowcast-map{width:min(100%,290px)}.ifs-nowcast-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ifs-nowcast-header{align-items:flex-start}}
+@media(prefers-reduced-motion:no-preference){.ifs-rain-dot{transition:r .2s ease,opacity .2s ease}}
