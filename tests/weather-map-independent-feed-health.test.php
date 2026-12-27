@@ -67,11 +67,12 @@ if (!str_contains($frames, '$cloudDelta = $cloudEpoch - $previousCloudEpoch;') |
 if (!str_contains($frames, "EO:EUM:DAT:0678") ||
     !str_contains($frames, "\$directory . '/cloud/latest.json'") ||
     !str_contains($frames, "'MTG-FCI CLM NetCDF'") ||
-    !str_contains($frames, "ObservedRainfallMatcher::match(\$candidateSequence, \$rgbCandidateEpochs, 600)") ||
+    !str_contains($frames, "\$availableTimes = array_map('intval', array_keys(\$cloudTimestampSet))") ||
     !str_contains($frames, "ObservedRainfallMatcher::match(\$selectedTimestamps, \$rainCandidateEpochs, 3600)") ||
+    str_contains($frames, "rgbCandidateEpochs") ||
     !str_contains($frames, "'cloudProductPath' => \$cloudProduct['productPath']") ||
     str_contains($frames, "\$commonTimes = array_intersect_key")) {
-    throw new RuntimeException('Cloud frames must be selected from native FCI NetCDF products, RGB matched within ten minutes, and rainfall matched independently within one hour.');
+    throw new RuntimeException('Cloud frames must be selected from native FCI NetCDF timestamps without an RGB dependency, while rainfall remains independently matched within one hour.');
 }
 
 if (!str_contains($frames, "\$rainLayerName = 'msg_fes:h60b';") ||
