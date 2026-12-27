@@ -59,6 +59,8 @@ jobs:
         run: php -l tests/observed-rainfall-matcher.test.php && php tests/observed-rainfall-matcher.test.php
       - name: Run independent satellite feed health tests
         run: php -l tests/weather-map-independent-feed-health.test.php && php tests/weather-map-independent-feed-health.test.php
+      - name: Run persistent EUMETSAT prefetch logging tests
+        run: php -l tests/eumetsat-prefetch-logging.test.php && php tests/eumetsat-prefetch-logging.test.php
       - name: Run independent cadence and log newline regression tests
         run: |
           php -l tests/weather-map-observed-frame-cadence.test.php
