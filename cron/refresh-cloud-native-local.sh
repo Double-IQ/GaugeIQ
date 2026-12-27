@@ -6,7 +6,7 @@ LOG_DIR="$ROOT/storage/logs"
 LOG_FILE="$LOG_DIR/mtg-fci-cloud.log"
 mkdir -p "$LOG_DIR"
 LOG_CAPTURE="$(mktemp "$LOG_DIR/.mtg-fci-cloud.XXXXXX")"
-exec >"$LOG_CAPTURE" 2>&1
+exec >/dev/null 2>"$LOG_CAPTURE"
 
 ENV_FILE="$ROOT/config/observed-feeds.env"
 LOCK_FILE="$ROOT/storage/locks/cloud-refresh.lock"
