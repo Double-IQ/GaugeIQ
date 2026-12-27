@@ -7,6 +7,7 @@ declare(strict_types=1);
 $paths = [
     'app/ObservedFeedWorkerRunner.php',
     'cron/prefetch-eumetsat-observations.php',
+    'cron/refresh-cloud-native-local.sh',
     'cron/refresh-lightning-native-local.sh',
     'public/api/weather-map-lightning.php',
     'tools/mtg-lightning/extract_product_archives.php',
