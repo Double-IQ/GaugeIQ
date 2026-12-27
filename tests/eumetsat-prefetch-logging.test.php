@@ -8,6 +8,7 @@ if (!is_string($source)) {
 $required = [
     "'/storage/logs'",
     "'/eumetsat-prefetch.log'",
+    'LOG_FILE="$LOG_DIR/eumetsat-prefetch.log"',
     "'type' => 'stage_completed'",
     "'run_completed'",    "'rain-and-cloud-source-downloads_completed'",
     "'tile_recolouring_completed'",
@@ -45,6 +46,7 @@ foreach (["'run_started'", "'feed_workers_finished'", "'frame_schedule_selected'
 foreach (['refresh-cloud-native-local.sh', 'refresh-lightning-native-local.sh'] as $workerFile) {
     $worker = file_get_contents(__DIR__ . '/../cron/' . $workerFile);
     if (!is_string($worker) ||
+        !str_contains($worker, 'LOG_FILE="$LOG_DIR/eumetsat-prefetch.log"') ||
         !str_contains($worker, 'LOG_CAPTURE=') ||
         !str_contains($worker, 'exec >/dev/null 2>"$LOG_CAPTURE"') ||
         !str_contains($worker, 'process completed successfully') ||

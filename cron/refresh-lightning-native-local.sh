@@ -3,7 +3,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG_DIR="$ROOT/storage/logs"
-LOG_FILE="$LOG_DIR/mtg-li-lightning.log"
+LOG_FILE="$LOG_DIR/eumetsat-prefetch.log"
 mkdir -p "$LOG_DIR"
 LOG_CAPTURE="$(mktemp "$LOG_DIR/.mtg-li-lightning.XXXXXX")"
 exec >/dev/null 2>"$LOG_CAPTURE"
