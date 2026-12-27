@@ -12,10 +12,11 @@
     const probability = card.querySelector('[data-ifs-probability]');
     const clearing = card.querySelector('[data-ifs-clearing]');
     const motion = card.querySelector('[data-ifs-motion]');
-    const location = document.getElementById('map');
-    const latitude = Number(location?.dataset.latitude);
-    const longitude = Number(location?.dataset.longitude);
-    const locationName = location?.dataset.locationName || 'Selected location';
+    // Use the active location values rendered directly into this card by PHP.
+    // The forecast centre must not depend on the separate Satellite map element.
+    const latitude = Number(card.dataset.latitude);
+    const longitude = Number(card.dataset.longitude);
+    const locationName = card.dataset.locationName || 'Selected location';
     const GRID_SIZE = 7;
     const GRID_STEP = 0.3;
     const THRESHOLD_MM = 0.2;
