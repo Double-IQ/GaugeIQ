@@ -20,7 +20,7 @@
     const GRID_STEP = 0.08;
     const THRESHOLD_MM = 0.2;
     let forecasts = [];
-    let selectedHour = 0;
+    let animationStartedAt = 0;
 
     const safe = value => Number.isFinite(Number(value)) ? Number(value) : null;
     const fmtTime = value => value ? new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(value) : '—';
@@ -81,17 +81,30 @@
             })
         }));
         render();
-        status.textContent = 'ECMWF IFS HRES · 9 KM · ' + fmtTime(new Date());
+        animationStartedAt = 0;
+        window.requestAnimationFrame(animate);
+        status.textContent = 'ECMWF IFS · SMOOTH MODEL PROJECTION · ' + fmtTime(new Date());
         status.dataset.state = 'ready';
-        card.querySelector('[data-ifs-model-run]').textContent = 'FORECAST INITIALISATION · ' + fmtTime(new Date(referenceTimes[0] + 'Z'));
+        card.querySelector('[data-ifs-model-run]').textContent = 'MODEL INITIALISATION · ' + fmtTime(new Date(referenceTimes[0] + 'Z'));
     }
 
     function centrePoint(hour) {
         return forecasts[hour].points[24];
     }
 
-    function renderMap(hour) {
-        const frame = forecasts[hour];
+    function interpolatedFrame(position) {
+        const lower = Math.max(0, Math.min(forecasts.length - 1, Math.floor(position)));
+        const upper = Math.min(forecasts.length - 1, lower + 1);
+        const fraction = Math.max(0, Math.min(1, position - lower));
+        return { points: forecasts[lower].points.map((point, index) => {
+            const next = forecasts[upper].points[index];
+            const mix = key => point[key] === null || next[key] === null ? (point[key] ?? next[key]) : point[key] + (next[key] - point[key]) * fraction;
+            return { ...point, precipitation: mix('precipitation'), probability: mix('probability'), windSpeed: mix('windSpeed'), windDirection: mix('windDirection') };
+        }) };
+    }
+
+    function renderMap(position) {
+        const frame = interpolatedFrame(position);
         const ns = 'http://www.w3.org/2000/svg';
         const make = (tag, attrs) => {
             const node = document.createElementNS(ns, tag);
@@ -119,12 +132,11 @@
             }
         });
         svg.append(make('circle', { cx: 180, cy: 180, r: 5, class: 'ifs-location-dot' }));
-        const currentRain = rainCentroid(hour);
-        const nextRain = hour < 3 ? rainCentroid(hour + 1) : rainCentroid(hour - 1);
+        const currentRain = rainCentroidAt(position);
+        const nextRain = rainCentroidAt(Math.min(3, position + 0.15));
         if (currentRain && nextRain) {
-            const direction = hour < 3 ? 1 : -1;
-            const dx = (nextRain.x - currentRain.x) * direction;
-            const dy = (nextRain.y - currentRain.y) * direction;
+            const dx = nextRain.x - currentRain.x;
+            const dy = nextRain.y - currentRain.y;
             const length = Math.hypot(dx, dy);
             if (length > 0.08) {
                 const x1 = 180 + (currentRain.x - 3) * 25;
@@ -135,7 +147,7 @@
                 svg.append(make('path', { d: 'M ' + (x2 - 5) + ' ' + (y2 - 2) + ' L ' + x2 + ' ' + y2 + ' L ' + (x2 - 2) + ' ' + (y2 + 5), class: 'ifs-wind-arrow' }));
             }
         } else {
-            const centre = centrePoint(hour);
+            const centre = frame.points[24];
             if (centre.windSpeed !== null && centre.windDirection !== null) {
                 const angle = (centre.windDirection + 90) * Math.PI / 180;
                 const x2 = 180 + Math.cos(angle) * 34;
@@ -162,6 +174,16 @@
         return weight ? { x: x / weight, y: y / weight } : null;
     }
 
+    function rainCentroidAt(position) {
+        const frame = interpolatedFrame(position);
+        let weight = 0, x = 0, y = 0;
+        frame.points.forEach(point => {
+            const amount = Math.max(0, point.precipitation || 0);
+            if (amount >= THRESHOLD_MM) { weight += amount; x += point.x * amount; y += point.y * amount; }
+        });
+        return weight ? { x: x / weight, y: y / weight } : null;
+    }
+
     function deriveMotion() {
         const centres = forecasts.map((frame, index) => rainCentroid(index));
         for (let i = 1; i < centres.length; i++) {
@@ -172,7 +194,7 @@
                 if (speed > 0.5) return Math.round(speed) + ' km/h estimated centroid motion';
             }
         }
-        const wind = centrePoint(selectedHour);
+        const wind = centrePoint(0);
         return wind.windSpeed === null ? 'Insufficient movement data' : Math.round(wind.windSpeed) + ' km/h modelled 10 m wind';
     }
 
@@ -190,29 +212,31 @@
     }
 
     function renderTimeline() {
+        const peakFrame = forecasts.reduce((best, frame) => {
+            const amount = Math.max(...frame.points.map(point => point.precipitation || 0));
+            return !best || amount > best.amount ? { frame, amount } : best;
+        }, null);
         timeline.replaceChildren();
-        forecasts.forEach((frame, index) => {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'ifs-timeline-step' + (index === selectedHour ? ' is-active' : '');
-            button.setAttribute('aria-pressed', index === selectedHour ? 'true' : 'false');
-            const label = document.createElement('span');
-            label.textContent = index === 0 ? 'Now' : '+' + index + 'h';
-            const time = document.createElement('small');
-            time.textContent = fmtTime(frame.time);
-            button.append(label, time);
-            button.addEventListener('click', () => {
-                selectedHour = index;
-                render();
-            });
-            timeline.append(button);
-        });
+        const label = document.createElement('span');
+        label.className = 'ifs-peak-label';
+        label.textContent = peakFrame && peakFrame.amount >= THRESHOLD_MM ? 'EXPECTED RAIN PEAK · ' + fmtTime(peakFrame.frame.time) : 'NO SIGNIFICANT RAIN PEAK IN FORECAST WINDOW';
+        const amount = document.createElement('strong');
+        amount.className = 'ifs-peak-amount';
+        amount.textContent = peakFrame && peakFrame.amount >= THRESHOLD_MM ? peakFrame.amount.toFixed(1) + ' mm/h modelled maximum' : 'Below ' + THRESHOLD_MM.toFixed(1) + ' mm/h threshold';
+        timeline.append(label, amount);
     }
 
     function render() {
-        renderMap(selectedHour);
+        renderMap(0);
         renderTimeline();
         renderMetrics();
+    }
+
+    function animate(timestamp) {
+        if (!animationStartedAt) animationStartedAt = timestamp;
+        const position = ((timestamp - animationStartedAt) % 24000) / 24000 * 3;
+        renderMap(position);
+        window.requestAnimationFrame(animate);
     }
 
     loadForecast().catch(error => {
