@@ -18,7 +18,9 @@ $required = [
     "'url_path' =>",
     "'file' => \$last['file']",
     "'line' => \$last['line']",
-    "'message' => 'process completed successfully'",
+    "'message' => 'EUMETSAT prefetch process completed successfully'",
+    '$prefetchHadErrors = false;',
+    'if (!$prefetchHadErrors)',
 ];
 foreach ($required as $needle) {
     if (!str_contains($source, $needle)) {
