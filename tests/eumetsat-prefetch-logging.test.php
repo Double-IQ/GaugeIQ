@@ -18,6 +18,7 @@ $required = [
     "'url_path' =>",
     "'file' => \$last['file']",
     "'line' => \$last['line']",
+    "'message' => 'process completed successfully'",
 ];
 foreach ($required as $needle) {
     if (!str_contains($source, $needle)) {
@@ -30,7 +31,17 @@ if (!str_contains($source, '$line . "\\n", FILE_APPEND | LOCK_EX)') ||
 }
 foreach (["'run_started'", "'feed_workers_finished'", "'frame_schedule_selected'", "'frame_prepared'", "'frame_set_verified'", "'published_set_replaced'", "'run_completed'"] as $successEvent) {
     if (str_contains($source, $successEvent)) {
-        throw new RuntimeException('EUMETSAT log must remain error-only; found success event ' . $successEvent);
+        throw new RuntimeException('EUMETSAT log must not record individual successful steps: ' . $successEvent);
     }
 }
-echo "EUMETSAT prefetch logging tests passed.\n";
+foreach (['refresh-cloud-native-local.sh', 'refresh-lightning-native-local.sh'] as $workerFile) {
+    $worker = file_get_contents(__DIR__ . '/../cron/' . $workerFile);
+    if (!is_string($worker) ||
+        !str_contains($worker, 'LOG_CAPTURE=') ||
+        !str_contains($worker, 'process completed successfully') ||
+        !str_contains($worker, 'cat "$LOG_CAPTURE"') ||
+        str_contains($worker, 'tee -a "$LOG_FILE"')) {
+        throw new RuntimeException('Feed worker log must retain failure output and emit only one success line: ' . $workerFile);
+    }
+}
+echo "EUMETSAT and feed-worker logging tests passed.\n";
