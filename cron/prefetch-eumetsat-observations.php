@@ -1252,6 +1252,10 @@ foreach ($locations as $locationId) {
         ];
     }
     $prefetchDiagnostics[$locationId]['preparedFrameCount'] = count($verifiedPreparedFrames);
+    $prefetchDiagnostics[$locationId]['rainfallAvailableFrameCount'] = count(array_filter(
+        $verifiedEndpointFrames,
+        static fn(array $frame): bool => (bool)($frame['precipitationAvailable'] ?? false)
+    ));
     $prefetchDiagnostics[$locationId]['verifiedPreparedFrames'] = $verifiedPreparedFrames;
 
     // Publish the complete frame set as one atomic pointer only after every
