@@ -72,7 +72,7 @@
         {
           "path": "frames.0.precipitationSource",
           "op": "equals",
-          "value": "H60B native NetCDF"
+          "value": "EUMETSAT WMS satellite imagery"
         },
         {
           "path": "frames.0.precipitationThresholdMmPerHour",
@@ -97,7 +97,7 @@
         {
           "path": "frames.1.precipitationSource",
           "op": "equals",
-          "value": "H60B native NetCDF"
+          "value": "EUMETSAT WMS satellite imagery"
         },
         {
           "path": "frames.1.precipitationThresholdMmPerHour",
@@ -112,7 +112,7 @@
         {
           "path": "frames.2.precipitationSource",
           "op": "equals",
-          "value": "H60B native NetCDF"
+          "value": "EUMETSAT WMS satellite imagery"
         },
         {
           "path": "frames.2.precipitationThresholdMmPerHour",
@@ -127,7 +127,7 @@
         {
           "path": "frames.3.precipitationSource",
           "op": "equals",
-          "value": "H60B native NetCDF"
+          "value": "EUMETSAT WMS satellite imagery"
         }
       ]
     },
@@ -283,7 +283,7 @@
         {
           "path": "frames.3.precipitationSource",
           "op": "equals",
-          "value": "H60B native NetCDF"
+          "value": "EUMETSAT WMS satellite imagery"
         },
         {
           "path": "frames.3.precipitationThresholdMmPerHour",
