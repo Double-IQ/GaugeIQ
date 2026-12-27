@@ -104,6 +104,54 @@
         }) };
     }
 
+
+    function drawRainField(frame) {
+        const canvas = document.createElement('canvas');
+        canvas.className = 'ifs-rain-field';
+        canvas.width = 360;
+        canvas.height = 360;
+        canvas.setAttribute('aria-hidden', 'true');
+        const context = canvas.getContext('2d', { alpha: true });
+        const image = context.createImageData(360, 360);
+        const pixels = image.data;
+        const cellSpacing = 46;
+        const origin = 180 - 3 * cellSpacing;
+        const colour = amount => {
+            if (amount < 0.05) return [0, 0, 0, 0];
+            if (amount < 0.2) return [76, 190, 255, 70];
+            if (amount < 1) return [35, 130, 255, 150];
+            if (amount < 2) return [0, 220, 255, 172];
+            if (amount < 4) return [40, 220, 125, 188];
+            if (amount < 8) return [245, 230, 55, 205];
+            if (amount < 12) return [255, 155, 35, 218];
+            if (amount < 20) return [245, 55, 55, 228];
+            return [220, 55, 230, 238];
+        };
+        for (let py = 0; py < 360; py++) {
+            for (let px = 0; px < 360; px++) {
+                const dx = px - 180, dy = py - 180;
+                if (dx * dx + dy * dy > 154 * 154) continue;
+                const gx = (px - origin) / cellSpacing;
+                const gy = (py - origin) / cellSpacing;
+                if (gx < 0 || gy < 0 || gx > 6 || gy > 6) continue;
+                const x0 = Math.min(5, Math.floor(gx)), y0 = Math.min(5, Math.floor(gy));
+                const fx = gx - x0, fy = gy - y0;
+                const at = (x, y) => Math.max(0, frame.points[y * GRID_SIZE + x].precipitation || 0);
+                const top = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx;
+                const bottom = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx;
+                const amount = top * (1 - fy) + bottom * fy;
+                const rgba = colour(amount);
+                const offset = (py * 360 + px) * 4;
+                pixels[offset] = rgba[0];
+                pixels[offset + 1] = rgba[1];
+                pixels[offset + 2] = rgba[2];
+                pixels[offset + 3] = rgba[3];
+            }
+        }
+        context.putImageData(image, 0, 0);
+        return canvas;
+    }
+
     function renderMap(position) {
         const frame = interpolatedFrame(position);
         const ns = 'http://www.w3.org/2000/svg';
@@ -121,17 +169,7 @@
             label.textContent = (index + 1) * 10 + ' km';
             svg.append(label);
         });
-        frame.points.forEach(point => {
-            const cx = 180 + (point.x - 3) * 25;
-            const cy = 180 + (point.y - 3) * 25;
-            const amount = Math.max(0, point.precipitation || 0);
-            if (amount >= 0.05) {
-                const radius = Math.min(14, 4 + Math.sqrt(amount) * 4);
-                const dot = make('circle', { cx, cy, r: radius, class: 'ifs-rain-dot', 'data-intensity': amount >= 8 ? 'extreme' : amount >= 4 ? 'heavy' : amount >= 1 ? 'moderate' : 'light' });
-                dot.setAttribute('aria-label', amount.toFixed(1) + ' millimetres');
-                svg.append(dot);
-            }
-        });
+        map.append(drawRainField(frame));
         svg.append(make('circle', { cx: 180, cy: 180, r: 5, class: 'ifs-location-dot' }));
         const currentRain = rainCentroidAt(position);
         const nextRain = rainCentroidAt(Math.min(3, position + 0.15));
@@ -140,8 +178,8 @@
             const dy = nextRain.y - currentRain.y;
             const length = Math.hypot(dx, dy);
             if (length > 0.08) {
-                const x1 = 180 + (currentRain.x - 3) * 25;
-                const y1 = 180 + (currentRain.y - 3) * 25;
+                const x1 = 180 + (currentRain.x - 3) * 46;
+                const y1 = 180 + (currentRain.y - 3) * 46;
                 const x2 = x1 + dx / length * 34;
                 const y2 = y1 + dy / length * 34;
                 svg.append(make('line', { x1, y1, x2, y2, class: 'ifs-wind-vector' }));
