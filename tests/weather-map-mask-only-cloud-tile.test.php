@@ -14,8 +14,11 @@ if (!is_string($prefetch) || !is_string($api)) {
 $required = [
     "if (\$naturalColourObservationTime === '') \$naturalColourObservationTime = \$cloudObservationTime;",
     'MTG FCI GeoColour RGB unavailable for cloud tile',
-    "':rgb:' . \$naturalColourObservationTime",
+    "':geocolour-v1:rgb:' . \$naturalColourObservationTime",
     "str_contains(\$cloudTileMarkerValue, ':rgb:')",
+    "'layers' => 'mtg_fd:rgb_geocolour'",
+    "'.cloud-colour-v17'",
+    "\$cloudStyleVersion = \$cloudSatelliteComplete ? 17 : 0;", 
     '\$cloudTileMarkerContents !== \$cloudTileMarkerValue',
 ];
 foreach ($required as $needle) {
@@ -24,7 +27,8 @@ foreach ($required as $needle) {
         exit(1);
     }
 }
-if (str_contains($prefetch, ':mask-only-v1') ||
+if (str_contains($prefetch, 'msg_fes:rgb_naturalenhncd') ||
+    str_contains($prefetch, ':mask-only-v1') ||
     str_contains($prefetch, '$red = 226.0') ||
     str_contains($prefetch, '$green = 232.0') ||
     str_contains($prefetch, '$blue = 240.0')) {
