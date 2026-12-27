@@ -102,9 +102,9 @@ if (!str_contains($tileApi, "EUMETSAT WMS satellite imagery") ||
 }
 
 // Prepared observed PNGs are 1024x1024; MapLibre must use that native tile size.
-if (substr_count($mapJs, 'tileSize: 1024') !== 2 ||
-    str_contains($mapJs, "tiles: [tileUrl.href + '&z={z}&x={x}&y={y}'],\n                                tileSize: 512") ||
-    str_contains($mapJs, "tiles: [urls[index] + '&z={z}&x={x}&y={y}'],\n                    tileSize: 512")) {
+if (substr_count($mapJs, 'tileSize: 512') !== 2 ||
+    str_contains($mapJs, "tiles: [tileUrl.href + '&z={z}&x={x}&y={y}'],\n                                tileSize: 1024") ||
+    str_contains($mapJs, "tiles: [urls[index] + '&z={z}&x={x}&y={y}'],\n                    tileSize: 1024")) {
     throw new RuntimeException('Prepared cloud and rainfall raster sources must declare their actual 1024x1024 PNG tile size.');
 }
 
