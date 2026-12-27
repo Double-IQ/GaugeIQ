@@ -74,7 +74,7 @@ $writePrefetchLog = static function (string $event, array $context = []) use ($p
     ];
     $line = json_encode($entry, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     if (is_string($line)) {
-        @file_put_contents($prefetchLogPath, $line . "\\n", FILE_APPEND | LOCK_EX);
+        @file_put_contents($prefetchLogPath, $line . "\n", FILE_APPEND | LOCK_EX);
     }
 };
 $writePrefetchLog('run_started', [
