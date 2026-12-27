@@ -60,12 +60,12 @@ finish() {
     fi
   fi
   if [[ "$STEP" == "lock_busy" && "$exit_code" -eq 0 ]]; then
-    printf '[%s] process skipped: another refresh is already running.\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+    printf '[%s] process skipped: another refresh is already running.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
   elif [[ "$exit_code" -eq 0 && "$STEP" == "published" ]]; then
-    printf '[%s] process completed successfully.\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+    printf '[%s] process completed successfully.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
   else
     {
-      printf '[%s] process failed at stage %s (exit code %s).\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$STEP" "$exit_code"
+      printf '[%s] process failed at stage %s (exit code %s).\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$STEP" "$exit_code"
       cat "$LOG_CAPTURE"
     } >> "$LOG_FILE"
   fi
