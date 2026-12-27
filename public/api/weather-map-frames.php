@@ -390,19 +390,22 @@ try {
         $available = [];
         foreach (preg_split('/\s*,\s*/', $dimension, -1, PREG_SPLIT_NO_EMPTY) as $entry) {
             if (preg_match('/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z)\/PT(10|15)M$/', $entry, $parts)) {
-                $rangeStart = new DateTimeImmutable($parts[1], new DateTimeZone('UTC'));
-                $last = new DateTimeImmutable($parts[2], new DateTimeZone('UTC'));
+                $rangeStart = (new DateTimeImmutable($parts[1], new DateTimeZone('UTC')))->getTimestamp();
+                $rangeEnd = (new DateTimeImmutable($parts[2], new DateTimeZone('UTC')))->getTimestamp();
                 $stepSeconds = (int)$parts[3] * 60;
 
-                // WMS time dimensions can span several years. Expanding the
-                // entire history with a small fixed iteration cap silently
-                // stopped at old dates, leaving no observations near "now".
-                // GaugeIQ only needs a recent window to select the two one-hour
-                // animation endpoints, so expand the latest 48 hours of each range.
-                $windowStart = $last->modify('-48 hours');
-                $cursor = $rangeStart > $windowStart ? $rangeStart : $windowStart;
-                for (; $cursor <= $last; $cursor = $cursor->modify('+' . $stepSeconds . ' seconds')) {
-                    $available[$cursor->getTimestamp()] = true;
+                // Keep expanded timestamps on the provider's original cadence
+                // grid. Starting at an arbitrary "now minus 48 hours" instant
+                // shifts every generated timestamp when that instant is not
+                // aligned to the WMS PT10M/PT15M origin, preventing real RGB
+                // observations from matching the native MTG-FCI cloud frames.
+                $completedEnd = min($rangeEnd, $nowTimestamp);
+                if ($completedEnd >= $rangeStart) {
+                    $windowStart = max($rangeStart, $completedEnd - 48 * 3600);
+                    $firstStep = (int)ceil(($windowStart - $rangeStart) / $stepSeconds);
+                    for ($epoch = $rangeStart + ($firstStep * $stepSeconds); $epoch <= $completedEnd; $epoch += $stepSeconds) {
+                        $available[$epoch] = true;
+                    }
                 }
                 continue;
             }
