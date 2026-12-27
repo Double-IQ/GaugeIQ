@@ -118,14 +118,14 @@
         const cellSpacing = 54.6;
         const origin = 180 - 3 * cellSpacing;
         const colour = amount => {
-            if (amount < 0.05) return [0, 0, 0, 0];
-            if (amount < 0.2) return [76, 190, 255, 70];
-            if (amount < 1) return [35, 130, 255, 150];
-            if (amount < 2) return [0, 220, 255, 172];
-            if (amount < 4) return [40, 220, 125, 188];
-            if (amount < 8) return [245, 230, 55, 205];
-            if (amount < 12) return [255, 155, 35, 218];
-            if (amount < 20) return [245, 55, 55, 228];
+            if (amount < 0.01) return [0, 0, 0, 0];
+            if (amount < 0.2) return [55, 170, 255, 150];
+            if (amount < 1) return [20, 105, 255, 190];
+            if (amount < 2) return [0, 215, 255, 205];
+            if (amount < 4) return [20, 220, 115, 215];
+            if (amount < 8) return [250, 225, 35, 225];
+            if (amount < 12) return [255, 135, 25, 235];
+            if (amount < 20) return [245, 45, 55, 240];
             return [220, 55, 230, 238];
         };
         for (let py = 0; py < 360; py++) {
@@ -209,6 +209,11 @@
             svg.append(label);
         });
         map.append(drawRainField(frame));
+        if (!frame.points.some(point => (point.precipitation || 0) >= 0.01)) {
+            const noRain = make('text', { x: 180, y: 215, class: 'ifs-no-rain-label', 'text-anchor': 'middle' });
+            noRain.textContent = 'NO MODELLED RAIN';
+            svg.append(noRain);
+        }
         svg.append(make('circle', { cx: 180, cy: 180, r: 5, class: 'ifs-location-dot' }));
         const currentRain = rainCentroidAt(position);
         const nextRain = rainCentroidAt(Math.min(3, position + 0.15));
