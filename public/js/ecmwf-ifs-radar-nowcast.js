@@ -22,6 +22,7 @@
     let forecasts = [];
     let animationStartedAt = 0;
     let lastAnimationPaint = 0;
+    let landBase = null;
 
     const safe = value => Number.isFinite(Number(value)) ? Number(value) : null;
     const fmtTime = value => value ? new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(value) : '—';
@@ -178,6 +179,13 @@
                 layer.append(tile);
             }
         }
+        const attribution = document.createElement('a');
+        attribution.className = 'ifs-map-attribution';
+        attribution.href = 'https://www.openstreetmap.org/copyright';
+        attribution.target = '_blank';
+        attribution.rel = 'noopener noreferrer';
+        attribution.textContent = '© OpenStreetMap contributors';
+        layer.append(attribution);
         return layer;
     }
 
@@ -190,7 +198,8 @@
             return node;
         };
         map.replaceChildren();
-        map.append(drawLandBase());
+        if (!landBase) landBase = drawLandBase();
+        map.append(landBase);
         const svg = make('svg', { viewBox: '0 0 360 360', role: 'img', 'aria-label': 'ECMWF IFS model precipitation forecast around ' + locationName });
         svg.append(make('circle', { cx: 180, cy: 180, r: 164, class: 'ifs-range-ring' }));
         [41, 82, 123, 164].forEach((radius, index) => {
