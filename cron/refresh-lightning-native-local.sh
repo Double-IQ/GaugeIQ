@@ -61,6 +61,14 @@ finish() {
   local exit_code=$?
   trap - EXIT
   if [[ "$STEP" == "lock_busy" && "$exit_code" -eq 0 ]]; then
+    write_status "skipped" "Another local lightning refresh is already running."
+  elif [[ "$exit_code" -eq 0 && "$STEP" == "published" ]]; then
+    write_status "online" "$LAST_ERROR"
+  else
+    [[ -n "$LAST_ERROR" ]] || LAST_ERROR="Worker exited with code $exit_code."
+    write_status "failed" "$LAST_ERROR"
+  fi
+  if [[ "$STEP" == "lock_busy" && "$exit_code" -eq 0 ]]; then
     printf '\n========== LIGHTNING | SKIPPED | %s =========\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
     printf '[%s] [LIGHTNING] [SKIPPED] another refresh is already running.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
   elif [[ "$exit_code" -eq 0 && "$STEP" == "published" ]]; then
