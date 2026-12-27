@@ -11,7 +11,7 @@ $requiredPrefetch = [
     "$" . "logDirectory = dirname(__DIR__) . '/storage/logs';",
     "$" . "prefetchLogPath = $" . "logDirectory . '/eumetsat-prefetch.log';",
     "$" . "writePrefetchStage = static function",
-    "'[RAIN] [OK] '",
+    "'] [RAIN] [OK] '",
     "'frame_schedule_selected'",
     "'rain-and-cloud-source-downloads_completed'",
     "'tile_recolouring_completed'",
