@@ -912,7 +912,6 @@ foreach ($locations as $locationId) {
                                     @unlink($satelliteMarkerTmp);
                                     throw new RuntimeException('Could not publish Natural Colour RGB source timestamp marker.');
                                 }
-                                }
                             }
 
                             $recolourWork[] = [
