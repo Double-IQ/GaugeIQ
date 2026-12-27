@@ -43,14 +43,39 @@ if ($prefetchLock === false || !flock($prefetchLock, LOCK_EX | LOCK_NB)) {
 require_once __DIR__ . '/../app/ObservedFeedWorkerRunner.php';
 require_once __DIR__ . '/../app/EumetsatCloudTileRenderer.php';
 
+$prefetchStartedAt = gmdate('c');
+$logDirectory = dirname(__DIR__) . '/storage/logs';
+if (!is_dir($logDirectory) && !@mkdir($logDirectory, 0750, true) && !is_dir($logDirectory)) {
+    throw new RuntimeException('Could not create EUMETSAT prefetch log directory.');
+}
+$prefetchLogPath = $logDirectory . '/eumetsat-prefetch.log';
+$prefetchHadErrors = false;
+$writePrefetchLog = static function (string $event, array $context = []) use ($prefetchLogPath, $prefetchStartedAt, &$prefetchHadErrors): void {
+    $prefetchHadErrors = true;
+    $entry = [
+        'timestamp' => gmdate('c'),
+        'run_started_at' => $prefetchStartedAt,
+        'event' => $event,
+        'context' => $context,
+    ];
+    $line = json_encode($entry, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    if (is_string($line)) {
+        @file_put_contents($prefetchLogPath, $line . "\n", FILE_APPEND | LOCK_EX);
+    }
+};
+
+
 // Start cloud and lightning acquisition concurrently. Each worker selects,
 // validates and publishes its own feed; one worker's failure cannot prevent
 // the other from starting or completing.
 putenv('GAUGEIQ_WEATHER_MAP_CACHE=' . $cacheBase);
-ObservedFeedWorkerRunner::runMany(dirname(__DIR__), [
+$workerResults = ObservedFeedWorkerRunner::runMany(dirname(__DIR__), [
     ['script' => __DIR__ . '/refresh-lightning-native-local.sh', 'label' => 'MTG-LI lightning'],
     ['script' => __DIR__ . '/refresh-cloud-native-local.sh', 'label' => 'MTG-FCI cloud'],
 ]);
+foreach ($workerResults as $workerLabel => $workerSucceeded) {
+    if (!$workerSucceeded) $writePrefetchLog('feed_worker_failed', ['worker' => $workerLabel]);
+}
 putenv('GAUGEIQ_WEATHER_MAP_CACHE');
 
 // Cloud-frame publication is independent of the optional rainfall overlay.
@@ -58,7 +83,6 @@ putenv('GAUGEIQ_WEATHER_MAP_CACHE');
 $statusPath = dirname(__DIR__) . '/storage/eumetsat-prefetch-status.json';
 $statusDir = dirname($statusPath);
 if (!is_dir($statusDir)) @mkdir($statusDir, 0750, true);
-$prefetchStartedAt = gmdate('c');
 $prefetchDiagnostics = [];
 $locationProgress = [];
 $downloadedTileRequests = 0;
@@ -94,15 +118,22 @@ $writePrefetchStatus([
     'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
     'progress' => ['stage' => 'initialising', 'completed_tiles' => 0, 'total_tiles' => 0, 'percent' => 0],
 ]);
-register_shutdown_function(static function () use ($statusPath, $prefetchStartedAt, $prefetchDiagnostics, $writePrefetchStatus): void {
+register_shutdown_function(static function () use ($statusPath, $prefetchStartedAt, $writePrefetchStatus, $writePrefetchLog): void {
     $current = is_file($statusPath) ? json_decode((string)@file_get_contents($statusPath), true) : null;
+    $last = error_get_last();
     if (is_array($current) && ($current['status'] ?? '') === 'running') {
-        $last = error_get_last();
+        $message = $last ? (string)$last['message'] : 'Prefetch ended before completion.';
         $writePrefetchStatus([
             'status' => 'failed', 'started_at' => $prefetchStartedAt, 'finished_at' => gmdate('c'),
             'run_type' => $current['run_type'] ?? 'scheduled',
-            'message' => $last ? (string)$last['message'] : 'Prefetch ended before completion.',
+            'message' => $message,
             'diagnostics' => $current['diagnostics'] ?? [],
+            'progress' => $current['progress'] ?? null,
+        ]);
+        $writePrefetchLog('run_failed', [
+            'message' => $message,
+            'file' => $last['file'] ?? null,
+            'line' => $last['line'] ?? null,
             'progress' => $current['progress'] ?? null,
         ]);
     }
@@ -268,6 +299,17 @@ $fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$down
         }
         $retryDelay = max(1, min(20, $retryDelay ?? ($retryDelays[$attempt - 1] ?? 12)));
         sleep($retryDelay);
+    }
+    if (!($last['png'] ?? null)) {
+        $writePrefetchLog('tile_request_failed', [
+            'http_status' => $last['status'] ?? 0,
+            'content_type' => $last['type'] ?? '',
+            'attempts' => $last['attempts'] ?? 0,
+            'error' => $last['error'] ?? '',
+            'response_sample' => $last['sample'] ?? '',
+            'url_host' => (string)(parse_url($url, PHP_URL_HOST) ?: ''),
+            'url_path' => (string)(parse_url($url, PHP_URL_PATH) ?: ''),
+        ]);
     }
     return $last;
 };
@@ -1347,3 +1389,10 @@ $writePrefetchStatus([
     'diagnostics' => $prefetchDiagnostics,
     'progress' => $locationProgress,
 ]);
+if (!$prefetchHadErrors) {
+$successLine = json_encode([
+    'timestamp' => gmdate('c'),
+    'message' => 'EUMETSAT prefetch process completed successfully',
+], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+@file_put_contents($prefetchLogPath, $successLine . "\n", FILE_APPEND | LOCK_EX);
+}

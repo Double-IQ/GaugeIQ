@@ -5,9 +5,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 LOG_DIR="$ROOT/storage/logs"
 LOG_FILE="$LOG_DIR/mtg-li-lightning.log"
 mkdir -p "$LOG_DIR"
-# Keep diagnostics visible in GaugeIQ System logs and stream them to cPanel cron too.
-exec > >(tee -a "$LOG_FILE") 2>&1
-printf "\n[%s] MTG-LI native refresh started.\n" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+LOG_CAPTURE="$(mktemp "$LOG_DIR/.mtg-li-lightning.XXXXXX")"
+exec >/dev/null 2>"$LOG_CAPTURE"
 ENV_FILE="$ROOT/config/observed-feeds.env"
 LOCK_FILE="$ROOT/storage/locks/lightning-refresh.lock"
 STATUS_FILE="$ROOT/storage/observed-feed-state/lightning-refresh.json"
@@ -65,6 +64,17 @@ finish() {
     [[ -n "$LAST_ERROR" ]] || LAST_ERROR="Worker exited with code $exit_code."
     write_status "failed" "$LAST_ERROR"
   fi
+  if [[ "$STEP" == "lock_busy" && "$exit_code" -eq 0 ]]; then
+    printf '[%s] process skipped: another refresh is already running.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+  elif [[ "$exit_code" -eq 0 && "$STEP" == "published" ]]; then
+    printf '[%s] process completed successfully.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+  else
+    {
+      printf '[%s] process failed at stage %s (exit code %s).\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$STEP" "$exit_code"
+      cat "$LOG_CAPTURE"
+    } >> "$LOG_FILE"
+  fi
+  rm -f "$LOG_CAPTURE"
   [[ -z "${WORK:-}" ]] || rm -rf "$WORK"
   exit "$exit_code"
 }
