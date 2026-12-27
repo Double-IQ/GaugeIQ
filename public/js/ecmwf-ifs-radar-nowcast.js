@@ -17,7 +17,7 @@
     const longitude = Number(location?.dataset.longitude);
     const locationName = location?.dataset.locationName || 'Selected location';
     const GRID_SIZE = 7;
-    const GRID_STEP = 0.08;
+    const GRID_STEP = 0.3;
     const THRESHOLD_MM = 0.2;
     let forecasts = [];
     let animationStartedAt = 0;
@@ -114,7 +114,7 @@
         const context = canvas.getContext('2d', { alpha: true });
         const image = context.createImageData(360, 360);
         const pixels = image.data;
-        const cellSpacing = 46;
+        const cellSpacing = 54.6;
         const origin = 180 - 3 * cellSpacing;
         const colour = amount => {
             if (amount < 0.05) return [0, 0, 0, 0];
@@ -130,7 +130,7 @@
         for (let py = 0; py < 360; py++) {
             for (let px = 0; px < 360; px++) {
                 const dx = px - 180, dy = py - 180;
-                if (dx * dx + dy * dy > 154 * 154) continue;
+                if (dx * dx + dy * dy > 164 * 164) continue;
                 const gx = (px - origin) / cellSpacing;
                 const gy = (py - origin) / cellSpacing;
                 if (gx < 0 || gy < 0 || gx > 6 || gy > 6) continue;
@@ -152,6 +152,35 @@
         return canvas;
     }
 
+    function drawLandBase() {
+        const layer = document.createElement('div');
+        layer.className = 'ifs-map-tiles';
+        layer.setAttribute('aria-hidden', 'true');
+        const zoom = 7;
+        const count = 2 ** zoom;
+        const latRad = Math.max(-85.0511, Math.min(85.0511, latitude)) * Math.PI / 180;
+        const worldX = (longitude + 180) / 360 * count * 256;
+        const worldY = (1 - Math.asinh(Math.tan(latRad)) / Math.PI) / 2 * count * 256;
+        const tileX = Math.floor(worldX / 256);
+        const tileY = Math.floor(worldY / 256);
+        for (let y = tileY - 2; y <= tileY + 2; y++) {
+            if (y < 0 || y >= count) continue;
+            for (let x = tileX - 2; x <= tileX + 2; x++) {
+                const wrappedX = (x % count + count) % count;
+                const tile = document.createElement('img');
+                tile.alt = '';
+                tile.loading = 'eager';
+                tile.decoding = 'async';
+                tile.referrerPolicy = 'no-referrer';
+                tile.src = 'https://tile.openstreetmap.org/' + zoom + '/' + wrappedX + '/' + y + '.png';
+                tile.style.left = (x * 256 - worldX + 180) + 'px';
+                tile.style.top = (y * 256 - worldY + 180) + 'px';
+                layer.append(tile);
+            }
+        }
+        return layer;
+    }
+
     function renderMap(position) {
         const frame = interpolatedFrame(position);
         const ns = 'http://www.w3.org/2000/svg';
@@ -161,12 +190,13 @@
             return node;
         };
         map.replaceChildren();
+        map.append(drawLandBase());
         const svg = make('svg', { viewBox: '0 0 360 360', role: 'img', 'aria-label': 'ECMWF IFS model precipitation forecast around ' + locationName });
-        svg.append(make('circle', { cx: 180, cy: 180, r: 154, class: 'ifs-range-ring' }));
-        [52, 103, 154].forEach((radius, index) => {
+        svg.append(make('circle', { cx: 180, cy: 180, r: 164, class: 'ifs-range-ring' }));
+        [41, 82, 123, 164].forEach((radius, index) => {
             svg.append(make('circle', { cx: 180, cy: 180, r: radius, class: 'ifs-range-ring' }));
             const label = make('text', { x: 185, y: 180 - radius + 13, class: 'ifs-range-label' });
-            label.textContent = (index + 1) * 10 + ' km';
+            label.textContent = (index + 1) * 25 + ' km';
             svg.append(label);
         });
         map.append(drawRainField(frame));
@@ -178,8 +208,8 @@
             const dy = nextRain.y - currentRain.y;
             const length = Math.hypot(dx, dy);
             if (length > 0.08) {
-                const x1 = 180 + (currentRain.x - 3) * 46;
-                const y1 = 180 + (currentRain.y - 3) * 46;
+                const x1 = 180 + (currentRain.x - 3) * 54.6;
+                const y1 = 180 + (currentRain.y - 3) * 54.6;
                 const x2 = x1 + dx / length * 34;
                 const y2 = y1 + dy / length * 34;
                 svg.append(make('line', { x1, y1, x2, y2, class: 'ifs-wind-vector' }));
