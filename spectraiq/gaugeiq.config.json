@@ -27,7 +27,7 @@
     {
       "name": "MTG FCI GeoColour attribution is deployed",
       "type": "text",
-      "selector": ".weather-map-inline-attribution p:nth-child(2)",
+      "selector": "#weatherMapCreditsContent .weather-map-inline-attribution p:nth-child(2)",
       "contains": "NASA"
     },
     {
