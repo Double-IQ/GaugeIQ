@@ -130,19 +130,23 @@
         map.append(svg);
     }
 
-    function deriveMotion() {
-        const centres = forecasts.map(frame => {
-            let weight = 0, x = 0, y = 0;
-            frame.points.forEach(point => {
-                const amount = Math.max(0, point.precipitation || 0);
-                if (amount >= THRESHOLD_MM) {
-                    weight += amount;
-                    x += point.x * amount;
-                    y += point.y * amount;
-                }
-            });
-            return weight ? { x: x / weight, y: y / weight } : null;
+    function rainCentroid(hour) {
+        const frame = forecasts[hour];
+        if (!frame) return null;
+        let weight = 0, x = 0, y = 0;
+        frame.points.forEach(point => {
+            const amount = Math.max(0, point.precipitation || 0);
+            if (amount >= THRESHOLD_MM) {
+                weight += amount;
+                x += point.x * amount;
+                y += point.y * amount;
+            }
         });
+        return weight ? { x: x / weight, y: y / weight } : null;
+    }
+
+    function deriveMotion() {
+        const centres = forecasts.map((frame, index) => rainCentroid(index));
         for (let i = 1; i < centres.length; i++) {
             if (centres[i] && centres[i - 1]) {
                 const dx = (centres[i].x - centres[i - 1].x) * 9;
