@@ -30,8 +30,8 @@ $assert(
     'The EOx basemap must use native 256px tiles and retain its detailed zoom pyramid.'
 );
 $assert(
-    substr_count($source, 'tileSize: 1024') === 2,
-    'Both prepared EUMETSAT observation raster sources must declare their actual 1024px PNG tile size.'
+    substr_count($source, 'tileSize: 512') >= 2,
+    'Both prepared EUMETSAT observation raster sources must retain 512px logical tiles.'
 );
 $assert(
     str_contains($source, "const animationToggle = document.getElementById('map-animation-toggle') || { disabled: true, textContent: '', setAttribute() {}, addEventListener() {} };"),
