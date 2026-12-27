@@ -66,7 +66,7 @@ $writePrefetchLog = static function (string $event, array $context = []) use ($p
 
 
 $writePrefetchStage = static function (string $stage, array $context = []) use ($prefetchLogPath): void {
-    $timestamp = gmdate('Y-m-d\\TH:i:s\\Z');
+    $timestamp = gmdate('Y-m-d\TH:i:s\\Z');
     $details = $context === [] ? '' : ' | ' . (string)json_encode($context, JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
     $line = '[' . $timestamp . '] [RAIN] [OK] ' . $stage . $details . "\n";
     @file_put_contents($prefetchLogPath, $line, FILE_APPEND | LOCK_EX);
