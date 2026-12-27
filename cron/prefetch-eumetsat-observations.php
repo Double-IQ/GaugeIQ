@@ -894,7 +894,7 @@ foreach ($locations as $locationId) {
                             $satelliteRawReady = $naturalColourObservationTime !== '' &&
                                 $rawValid($satelliteRawPath, $expectedTilePixels) &&
                                 is_file($satelliteRawMarker) &&
-                                trim((string)@file_get_contents($satelliteRawMarker)) === 'rgb-v1:' . $naturalColourObservationTime;
+                                trim((string)@file_get_contents($satelliteRawMarker)) === 'geocolour-v1:' . $naturalColourObservationTime;
                             if ($variable === 'cloud_cover' && !$satelliteRawReady) {
                                 $satellitePng = $fetchCloudSatellitePng($naturalColourObservationTime, $z, $x, $y);
                                 if ($satellitePng === null) {
@@ -906,7 +906,7 @@ foreach ($locations as $locationId) {
                                     throw new RuntimeException('Could not save raw MTG FCI GeoColour RGB tile.');
                                 }
                                 $satelliteMarkerTmp = $satelliteRawMarker . '.' . bin2hex(random_bytes(5)) . '.tmp';
-                                $satelliteMarkerValue = 'rgb-v1:' . $naturalColourObservationTime;
+                                $satelliteMarkerValue = 'geocolour-v1:' . $naturalColourObservationTime;
                                 if (file_put_contents($satelliteMarkerTmp, $satelliteMarkerValue, LOCK_EX) !== strlen($satelliteMarkerValue) ||
                                     !rename($satelliteMarkerTmp, $satelliteRawMarker)) {
                                     @unlink($satelliteMarkerTmp);
