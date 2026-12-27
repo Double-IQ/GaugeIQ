@@ -20,7 +20,9 @@ foreach ([1, 2] as $locationId) {
     }
     $latestByLayer = is_array($entry['latestByLayer'] ?? null) ? $entry['latestByLayer'] : [];
     $diagnostics['h60b_location_' . $locationId] = [
-        'status' => (int)($entry['preparedFrameCount'] ?? 0) > 0 ? 'ready' : 'unknown',
+        'status' => (int)($entry['rainfallAvailableFrameCount'] ?? 0) > 0
+            ? 'ready'
+            : ((int)($entry['preparedFrameCount'] ?? 0) > 0 ? 'unavailable' : 'unknown'),
         'updated_at' => substr((string)($entry['catalogueCheckedAt'] ?? ''), 0, 40),
         'observation_time' => substr((string)($latestByLayer['msg_fes:h60b'] ?? ''), 0, 40),
         'measurement_source' => 'EUMETSAT WMS satellite imagery',
