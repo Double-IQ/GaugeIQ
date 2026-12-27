@@ -25,6 +25,14 @@ if (!str_contains($cloudWorker, '"last_success_at"') ||
     throw new RuntimeException('Admin worker health must retain last-success times and MTG-LI source coverage freshness independently of the latest attempt.');
 }
 
+// PHP date-format strings must contain single escaped separators. Double escapes
+// emit literal backslashes or make ISO timestamps fail strict parsing.
+foreach ([$frames, $tileApi, $prefetch] as $source) {
+    if (str_contains($source, "Y-m-d\\\\TH:i:s\\\\Z")) {
+        throw new RuntimeException('Observed map ISO timestamp formats must use single backslash escapes.');
+    }
+}
+
 if (!str_contains($cloudWorker, 'eumdac-cloud') ||
     !str_contains($lightningWorker, 'eumdac-lightning') ||
     !str_contains($cloudWorker, 'EO:EUM:DAT:0678') ||
