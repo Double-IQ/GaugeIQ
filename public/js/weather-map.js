@@ -1534,7 +1534,7 @@ protocolOptions.fileReaderConfig = {
                             sourceOptions = {
                                 type: 'raster',
                                 tiles: [tileUrl.href + '&z={z}&x={x}&y={y}'],
-                                tileSize: 512,
+                                tileSize: 1024,
                                 bounds: weatherRegionBounds,
                                 minzoom: 2,
                                 maxzoom: 2
@@ -1729,7 +1729,7 @@ protocolOptions.fileReaderConfig = {
                 map.addSource(sourceId, {
                     type: 'raster',
                     tiles: [urls[index] + '&z={z}&x={x}&y={y}'],
-                    tileSize: 512,
+                    tileSize: 1024,
                     bounds: weatherRegionBounds,
                     minzoom: 2,
                     maxzoom: 2

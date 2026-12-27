@@ -10,8 +10,9 @@ $cloudWorker = file_get_contents($root . '/cron/refresh-cloud-native-local.sh');
 $lightningWorker = file_get_contents($root . '/cron/refresh-lightning-native-local.sh');
 $tileApi = file_get_contents($root . '/public/api/weather-map-observation-tile.php');
 $adminApi = file_get_contents($root . '/public/api/admin-eumetsat-prefetch.php');
+$mapJs = file_get_contents($root . '/public/js/weather-map.js');
 
-if (!is_string($frames) || !is_string($health) || !is_string($admin) || !is_string($prefetch) || !is_string($cloudWorker) || !is_string($lightningWorker) || !is_string($tileApi) || !is_string($adminApi)) {
+if (!is_string($frames) || !is_string($health) || !is_string($admin) || !is_string($prefetch) || !is_string($cloudWorker) || !is_string($lightningWorker) || !is_string($tileApi) || !is_string($adminApi) || !is_string($mapJs)) {
     throw new RuntimeException('Could not read independent satellite feed health sources.');
 }
 
@@ -98,6 +99,13 @@ if (!str_contains($tileApi, "EUMETSAT WMS satellite imagery") ||
     !str_contains($tileApi, "(int)\$rainTileSize[0] !== 1024") ||
     str_contains($tileApi, 'H60B native NetCDF')) {
     throw new RuntimeException('Rain tile API must validate the restored satellite-image source, timestamp and tile dimensions.');
+}
+
+// Prepared observed PNGs are 1024x1024; MapLibre must use that native tile size.
+if (substr_count($mapJs, 'tileSize: 1024') !== 2 ||
+    str_contains($mapJs, "tiles: [tileUrl.href + '&z={z}&x={x}&y={y}'],\n                                tileSize: 512") ||
+    str_contains($mapJs, "tiles: [urls[index] + '&z={z}&x={x}&y={y}'],\n                    tileSize: 512")) {
+    throw new RuntimeException('Prepared cloud and rainfall raster sources must declare their actual 1024x1024 PNG tile size.');
 }
 
 if (!str_contains($health, "latest['mtg_fci:clm']") ||
