@@ -920,6 +920,7 @@ foreach ($locations as $locationId) {
                                 'satellite_raw_marker' => $satelliteRawMarker,
                                 'cloud_colour_marker' => $cloudColourMarker,
                                 'cloud_colour_marker_value' => $cloudColourMarkerValue,
+                                'natural_colour_observation_time' => $naturalColourObservationTime,
                                 'rain_observation_time' => $rainObservationTime,
                                 'time_string' => $cloudObservationTime, 'z' => $z, 'x' => $x, 'y' => $y,
                             ];
@@ -988,9 +989,18 @@ foreach ($locations as $locationId) {
             if (!is_string($rawPng) || substr($rawPng, 0, 8) !== "\x89PNG\r\n\x1a\n") {
                 throw new RuntimeException('Staged raw cloud source PNG is missing or invalid for ' . $time . ' ' . $z . '/' . $x . '/' . $y . '.');
             }
-            $satellitePng = is_file($work['satellite_raw_path']) ? file_get_contents($work['satellite_raw_path']) : false;
-            if (!is_string($satellitePng) || substr($satellitePng, 0, 8) !== "\x89PNG\r\n\x1a\n") {
-                $satellitePng = null;
+            $satellitePng = null;
+            $naturalColourTime = (string)($work['natural_colour_observation_time'] ?? '');
+            $satelliteMarkerPath = (string)($work['satellite_raw_marker'] ?? '');
+            if ($naturalColourTime !== '' && $satelliteMarkerPath !== '' &&
+                is_file($satelliteMarkerPath) &&
+                trim((string)@file_get_contents($satelliteMarkerPath)) === 'rgb-v1:' . $naturalColourTime) {
+                $candidateSatellitePng = is_file($work['satellite_raw_path'])
+                    ? file_get_contents($work['satellite_raw_path'])
+                    : false;
+                if (is_string($candidateSatellitePng) && substr($candidateSatellitePng, 0, 8) === "\x89PNG\r\n\x1a\n") {
+                    $satellitePng = $candidateSatellitePng;
+                }
             }
             $recoloured = $recolourCloudMask($rawPng, $satellitePng, $z, $x, $y);
             if ($recoloured === null) {
