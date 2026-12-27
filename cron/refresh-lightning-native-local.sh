@@ -20,7 +20,7 @@ STEP="initialising"
 LAST_ERROR=""
 
 log_stage_complete() {
-  printf '[%s] stage completed: %s\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG_FILE"
+  printf '[%s] stage completed: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG_FILE"
 }
 
 write_status() {
