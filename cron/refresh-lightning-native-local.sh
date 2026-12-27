@@ -22,6 +22,12 @@ LAST_ERROR=""
 log_stage_complete() {
   printf '[%s] [LIGHTNING] [OK] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG_FILE"
 }
+log_stage_start() {
+  printf '[%s] [LIGHTNING] [RUNNING] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG_FILE"
+}
+log_section() {
+  printf '\n========== LIGHTNING | %s | %s ==========\n' "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+}
 
 write_status() {
   [[ -n "$PHP_BIN" && -x "$PHP_BIN" ]] || return 0
@@ -190,14 +196,19 @@ log_stage_complete "product download"
 STEP="archive_extraction"
 "$PHP_BIN" "$ROOT/tools/mtg-lightning/extract_product_archives.php" "$DOWNLOAD_DIR" "$NETCDF_DIR"
 log_stage_complete "archive extraction"
+log_section "POST-DOWNLOAD PROCESSING"
+log_stage_start "checking extracted MTG-LI BODY NetCDF chunks"
 BODY_COUNT="$(find "$NETCDF_DIR" -type f \( -iname '*BODY*.nc' -o -iname '*BODY*.nc4' \) | wc -l | tr -d ' ')"
 [[ "$BODY_COUNT" -gt 0 ]] || fail "Downloaded products contain no MTG-LI BODY NetCDF chunks."
+log_stage_complete "found $BODY_COUNT MTG-LI BODY NetCDF chunk(s)"
 
 STAGED_JSON="$WORK/latest.json"
 STEP="native_decode"
+log_stage_start "decoding downloaded NetCDF into lightning flash detections"
 "$DECODER" --input-dir "$NETCDF_DIR" --output "$STAGED_JSON"
 log_stage_complete "native NetCDF decode"
 STEP="publication"
+log_stage_start "validating and publishing lightning detections"
 "$PHP_BIN" "$ROOT/tools/mtg-lightning/publish_local.php" "$STAGED_JSON" "$OUT"
 log_stage_complete "validated lightning publication"
 
