@@ -60,7 +60,7 @@ $workers = [
         'decoded_tile_count=',
         'output_bytes=',
         'cloud catalogue published products=',
-        'catalogue publication',
+        'cloud catalogue published products=',
     ],
     'refresh-lightning-native-local.sh' => [
         'LIGHTNING | RUN STARTED',
