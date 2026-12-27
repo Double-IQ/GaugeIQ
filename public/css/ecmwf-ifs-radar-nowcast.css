@@ -27,11 +27,13 @@
 .ifs-metric{padding:11px 12px;border:1px solid var(--border,#374151);border-radius:11px;background:rgba(148,163,184,.05);min-width:0}
 .ifs-metric-label{display:block;font-size:9px;letter-spacing:.09em;color:var(--muted,#9ca3af);font-weight:800;text-transform:uppercase}
 .ifs-metric-value{display:block;font-size:17px;font-weight:800;margin-top:5px;overflow-wrap:anywhere}
-.ifs-nowcast-timeline{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:0 14px 14px}
+.ifs-nowcast-timeline{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 14px 14px;padding:13px 15px;border:1px solid var(--border,#374151);border-radius:11px;background:rgba(148,163,184,.05)}
+.ifs-peak-label{font-size:11px;font-weight:800;letter-spacing:.07em;color:var(--muted,#9ca3af)}
+.ifs-peak-amount{font-size:13px;font-weight:800;text-align:right}
 .ifs-timeline-step{border:1px solid var(--border,#374151);border-radius:10px;padding:9px 4px;background:transparent;color:inherit;display:flex;flex-direction:column;align-items:center;gap:4px;font:inherit;cursor:pointer}
 .ifs-timeline-step span{font-size:13px;font-weight:800}
 .ifs-timeline-step small{font-size:10px;color:var(--muted,#9ca3af)}
 .ifs-timeline-step.is-active{border-color:#38bdf8;background:rgba(56,189,248,.12)}
 .ifs-nowcast-disclaimer{padding:10px 16px;border-top:1px solid var(--border,#374151);font-size:10px;line-height:1.5;color:var(--muted,#9ca3af)}
-@media(max-width:560px){.ifs-nowcast-layout{grid-template-columns:1fr}.ifs-nowcast-map-wrap{min-height:230px}.ifs-nowcast-map{width:min(100%,290px)}.ifs-nowcast-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ifs-nowcast-header{align-items:flex-start}}
+@media(max-width:560px){.ifs-nowcast-timeline{align-items:flex-start;flex-direction:column}.ifs-peak-amount{text-align:left}.ifs-nowcast-layout{grid-template-columns:1fr}.ifs-nowcast-map-wrap{min-height:230px}.ifs-nowcast-map{width:min(100%,290px)}.ifs-nowcast-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.ifs-nowcast-header{align-items:flex-start}}
 @media(prefers-reduced-motion:no-preference){.ifs-rain-dot{transition:r .2s ease,opacity .2s ease}}
