@@ -19,7 +19,7 @@ $required = [
     "'layers' => 'mtg_fd:rgb_geocolour'",
     "'.cloud-colour-v17'",
     "\$cloudStyleVersion = \$cloudSatelliteComplete ? 17 : 0;",
-    '\$cloudTileMarkerContents !== \$cloudTileMarkerValue',
+    '$cloudTileMarkerContents !== $cloudTileMarkerValue',
 ];
 foreach ($required as $needle) {
     if (!str_contains($prefetch . "\n" . $api, $needle)) {
