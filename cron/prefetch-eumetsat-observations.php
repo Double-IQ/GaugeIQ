@@ -744,7 +744,7 @@ foreach ($locations as $locationId) {
     }
 
     // The strip counts tile positions, not individual PNG requests. A cloud tile's
-    // separate MTG FCI GeoColour request is part of that tile, not another tile.
+    // separate Natural Colour Enhanced RGB request is part of that tile, not another tile.
     $downloadedTileRequests = 0;
     $downloadedBytes = 0;
     $totalDownloadRequests = 0;
@@ -970,7 +970,7 @@ foreach ($locations as $locationId) {
                                 if (file_put_contents($satelliteMarkerTmp, $satelliteMarkerValue, LOCK_EX) !== strlen($satelliteMarkerValue) ||
                                     !rename($satelliteMarkerTmp, $satelliteRawMarker)) {
                                     @unlink($satelliteMarkerTmp);
-                                    throw new RuntimeException('Could not publish MTG FCI GeoColour source timestamp marker.');
+                                    throw new RuntimeException('Could not publish Natural Colour Enhanced source timestamp marker.');
                                 }
                             }
 
