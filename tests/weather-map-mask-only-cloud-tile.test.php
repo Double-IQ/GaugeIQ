@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-// Regression guard: native cloud tiles must retain Natural Colour RGB.
+// Regression guard: native cloud tiles must retain MTG FCI GeoColour RGB.
 // A mask-only placeholder changes daytime appearance and is not publishable.
 $prefetchPath = dirname(__DIR__) . '/cron/prefetch-eumetsat-observations.php';
 $apiPath = dirname(__DIR__) . '/public/api/weather-map-observation-tile.php';
@@ -13,7 +13,7 @@ if (!is_string($prefetch) || !is_string($api)) {
 }
 $required = [
     "if (\$naturalColourObservationTime === '') \$naturalColourObservationTime = \$cloudObservationTime;",
-    'Natural Colour RGB unavailable for cloud tile',
+    'MTG FCI GeoColour RGB unavailable for cloud tile',
     "':rgb:' . \$naturalColourObservationTime",
     "str_contains(\$cloudTileMarkerValue, ':rgb:')",
     '\$cloudTileMarkerContents !== \$cloudTileMarkerValue',
@@ -31,4 +31,4 @@ if (str_contains($prefetch, ':mask-only-v1') ||
     fwrite(STDERR, "Flat-grey mask-only cloud fallback must not be published.\n");
     exit(1);
 }
-echo "Natural Colour RGB cloud appearance regression passed.\n";
+echo "MTG FCI GeoColour RGB cloud appearance regression passed.\n";
