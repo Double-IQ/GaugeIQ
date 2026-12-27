@@ -164,9 +164,9 @@
         const worldY = (1 - Math.asinh(Math.tan(latRad)) / Math.PI) / 2 * count * 256;
         const tileX = Math.floor(worldX / 256);
         const tileY = Math.floor(worldY / 256);
-        for (let y = tileY - 2; y <= tileY + 2; y++) {
+        for (let y = tileY - 1; y <= tileY + 1; y++) {
             if (y < 0 || y >= count) continue;
-            for (let x = tileX - 2; x <= tileX + 2; x++) {
+            for (let x = tileX - 1; x <= tileX + 1; x++) {
                 const wrappedX = (x % count + count) % count;
                 const tile = document.createElement('img');
                 tile.alt = '';
@@ -266,8 +266,8 @@
         const centres = forecasts.map((frame, index) => rainCentroid(index));
         for (let i = 1; i < centres.length; i++) {
             if (centres[i] && centres[i - 1]) {
-                const dx = (centres[i].x - centres[i - 1].x) * 9;
-                const dy = (centres[i].y - centres[i - 1].y) * 9;
+                const dx = (centres[i].x - centres[i - 1].x) * 33.4;
+                const dy = (centres[i].y - centres[i - 1].y) * 33.4;
                 const speed = Math.hypot(dx, dy);
                 if (speed > 0.5) return Math.round(speed) + ' km/h estimated centroid motion';
             }
