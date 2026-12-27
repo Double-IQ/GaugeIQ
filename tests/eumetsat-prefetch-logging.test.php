@@ -8,6 +8,12 @@ if (!is_string($source)) {
 $required = [
     "'/storage/logs'",
     "'/eumetsat-prefetch.log'",
+    "'type' => 'stage_completed'",
+    "'frame_schedule_selected'",
+    "'rain-and-cloud-source-downloads_completed'",
+    "'tile_recolouring_completed'",
+    "'frame_tile_verification_completed'",
+    "'published_frame_set'",
     'FILE_APPEND | LOCK_EX',
     "'feed_worker_failed'",
     "'tile_request_failed'",
@@ -43,6 +49,7 @@ foreach (['refresh-cloud-native-local.sh', 'refresh-lightning-native-local.sh'] 
         !str_contains($worker, 'LOG_CAPTURE=') ||
         !str_contains($worker, 'exec >/dev/null 2>"$LOG_CAPTURE"') ||
         !str_contains($worker, 'process completed successfully') ||
+        !str_contains($worker, 'log_stage_complete') ||
         !str_contains($worker, 'cat "$LOG_CAPTURE"') ||
         str_contains($worker, 'tee -a "$LOG_FILE"')) {
         throw new RuntimeException('Feed worker log must retain failure output and emit only one success line: ' . $workerFile);

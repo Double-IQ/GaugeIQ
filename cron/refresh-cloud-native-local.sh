@@ -22,6 +22,10 @@ LAST_ERROR=""
 PUBLISHED=0
 NEW_PRODUCT_PATHS=()
 
+log_stage_complete() {
+  printf '[%s] stage completed: %s\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG_FILE"
+}
+
 write_status() {
   [[ -n "$PHP_BIN" && -x "$PHP_BIN" ]] || return 0
   mkdir -p "$(dirname "$STATUS_FILE")" || return 0
@@ -147,9 +151,11 @@ START="$(date -u -d '6 hours ago' '+%Y-%m-%dT%H:%M:%S')"
 PRODUCT_LIST="$WORK/products.txt"
 STEP="authentication"
 "$EUMDAC_BIN" auth
+log_stage_complete "authentication"
 STEP="product_search"
 "$EUMDAC_BIN" search -c "$COLLECTION" --start "$START" --end "$NOW" \
   --sort sensing --desc --limit 100 > "$PRODUCT_LIST"
+log_stage_complete "product search"
 
 declare -A PRODUCT_BY_EPOCH=()
 declare -A START_BY_EPOCH=()
@@ -224,8 +230,10 @@ if [[ "${#NEED_DOWNLOAD_IDS[@]}" -gt 0 ]]; then
   STEP="product_download"
   "$EUMDAC_BIN" download -y --no-progress-bars -c "$COLLECTION" \
     -p "${NEED_DOWNLOAD_IDS[@]}" -o "$DOWNLOAD_DIR" --onedir
+  log_stage_complete "product download"
   STEP="archive_extraction"
   "$PHP_BIN" "$ROOT/tools/mtg-lightning/extract_product_archives.php" "$DOWNLOAD_DIR" "$NETCDF_DIR"
+  log_stage_complete "archive extraction"
 fi
 
 MANIFEST_INPUT="$WORK/final-products.tsv"
@@ -251,6 +259,7 @@ for index in "${!SELECTED_IDS[@]}"; do
     STEP="native_validation"
     "$DECODER" "$nc_path" "$TILE_LIST" "$validation_dir"
     test -s "$validation_dir/2/2/2.bin"
+    log_stage_complete "native NetCDF decode and tile validation"
     staged_path="$READY_DIR/$(basename "$final_path")"
     cp "$nc_path" "$staged_path"
     test -s "$staged_path"
@@ -268,6 +277,7 @@ done
 
 STEP="catalogue_publication"
 "$PHP_BIN" "$ROOT/tools/mtg-cloud/publish_cloud_catalogue.php" "$WORK/final-products.tsv" "$SELECTED_CADENCE"
+log_stage_complete "catalogue publication"
 PUBLISHED=1
 STEP="published"
 LAST_ERROR="Published four MTG-FCI CLM NetCDF products at $SELECTED_CADENCE-second cadence."

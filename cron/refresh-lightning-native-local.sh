@@ -19,6 +19,10 @@ PHP_BIN="${GAUGEIQ_PHP_BIN:-/opt/cpanel/ea-php84/root/usr/bin/php}"
 STEP="initialising"
 LAST_ERROR=""
 
+log_stage_complete() {
+  printf '[%s] stage completed: %s\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG_FILE"
+}
+
 write_status() {
   [[ -n "$PHP_BIN" && -x "$PHP_BIN" ]] || return 0
   mkdir -p "$(dirname "$STATUS_FILE")" || return 0
@@ -163,9 +167,11 @@ START="$(date -u -d '90 minutes ago' '+%Y-%m-%dT%H:%M:%S')"
 PRODUCT_LIST="$WORK/products.txt"
 STEP="authentication"
 "$EUMDAC_BIN" auth
+log_stage_complete "authentication"
 STEP="product_search"
 "$EUMDAC_BIN" search -c "$COLLECTION" --start "$START" --end "$NOW" \
   --sort sensing --desc --limit 12 > "$PRODUCT_LIST"
+log_stage_complete "product search"
 mapfile -t PRODUCT_IDS < <(sed '/^[[:space:]]*$/d' "$PRODUCT_LIST" | awk '!seen[$0]++')
 [[ "${#PRODUCT_IDS[@]}" -gt 0 ]] || fail "EUMETSAT returned no MTG-LI products in the 90-minute search window."
 
@@ -175,17 +181,21 @@ mkdir -p "$DOWNLOAD_DIR" "$NETCDF_DIR"
 STEP="product_download"
 "$EUMDAC_BIN" download -y --no-progress-bars -c "$COLLECTION" \
   -p "${PRODUCT_IDS[@]}" -o "$DOWNLOAD_DIR" --onedir
+log_stage_complete "product download"
 
 STEP="archive_extraction"
 "$PHP_BIN" "$ROOT/tools/mtg-lightning/extract_product_archives.php" "$DOWNLOAD_DIR" "$NETCDF_DIR"
+log_stage_complete "archive extraction"
 BODY_COUNT="$(find "$NETCDF_DIR" -type f \( -iname '*BODY*.nc' -o -iname '*BODY*.nc4' \) | wc -l | tr -d ' ')"
 [[ "$BODY_COUNT" -gt 0 ]] || fail "Downloaded products contain no MTG-LI BODY NetCDF chunks."
 
 STAGED_JSON="$WORK/latest.json"
 STEP="native_decode"
 "$DECODER" --input-dir "$NETCDF_DIR" --output "$STAGED_JSON"
+log_stage_complete "native NetCDF decode"
 STEP="publication"
 "$PHP_BIN" "$ROOT/tools/mtg-lightning/publish_local.php" "$STAGED_JSON" "$OUT"
+log_stage_complete "validated lightning publication"
 
 STEP="published"
 LAST_ERROR="Published ${#PRODUCT_IDS[@]} product(s), $BODY_COUNT BODY NetCDF chunk(s); target=$TARGET."
