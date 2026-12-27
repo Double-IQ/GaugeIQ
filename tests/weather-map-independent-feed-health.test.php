@@ -82,8 +82,12 @@ if (!str_contains($frames, "\$rainLayerName = 'msg_fes:h60b';") ||
 if (str_contains($tileApi, 'msg_fes:clm') ||
     !str_contains($tileApi, "MTG-FCI CLM NetCDF") ||
     str_contains($tileApi, ".cloud-colour-v15") ||
-    !str_contains($tileApi, ".cloud-colour-v16") ||
-    !str_contains($tileApi, "cloudStyleVersion")) {
+    str_contains($tileApi, ".cloud-colour-v16") ||
+    !str_contains($tileApi, ".cloud-colour-v17") ||
+    !str_contains($tileApi, "geocolour-v1") ||
+    !str_contains($tileApi, "cloudStyleVersion") ||
+    !str_contains($prefetch, "'layers' => 'mtg_fd:rgb_geocolour'") ||
+    str_contains($prefetch, "msg_fes:rgb_naturalenhncd")) {
     throw new RuntimeException('Cloud tile API must serve only prepared native MTG-FCI tiles with current product/RGB provenance.');
 }
 
