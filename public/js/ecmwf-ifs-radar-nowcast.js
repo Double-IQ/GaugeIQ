@@ -174,7 +174,7 @@
                 tile.loading = 'eager';
                 tile.decoding = 'async';
                 tile.referrerPolicy = 'no-referrer';
-                tile.src = 'https://tile.openstreetmap.org/' + zoom + '/' + wrappedX + '/' + y + '.png';
+                tile.src = 'https://basemaps.cartocdn.com/dark_all/' + zoom + '/' + wrappedX + '/' + y + '.png';
                 tile.style.left = (x * 256 - worldX + 180) + 'px';
                 tile.style.top = (y * 256 - worldY + 180) + 'px';
                 layer.append(tile);
@@ -182,10 +182,10 @@
         }
         const attribution = document.createElement('a');
         attribution.className = 'ifs-map-attribution';
-        attribution.href = 'https://www.openstreetmap.org/copyright';
+        attribution.href = 'https://carto.com/attributions';
         attribution.target = '_blank';
         attribution.rel = 'noopener noreferrer';
-        attribution.textContent = '© OpenStreetMap contributors';
+        attribution.textContent = '© OpenStreetMap contributors © CARTO';
         layer.append(attribution);
         return layer;
     }
