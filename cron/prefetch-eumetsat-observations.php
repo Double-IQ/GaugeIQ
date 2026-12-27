@@ -174,10 +174,9 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, int $z
                 $green = (float)$sat['green'];
                 $blue = (float)$sat['blue'];
             } else {
-                // Native CLM remains visible when optional Natural Colour RGB is unavailable.
-                $red = 226.0;
-                $green = 232.0;
-                $blue = 240.0;
+                imagedestroy($source);
+                imagedestroy($target);
+                return null;
             }
             $color = imagecolorallocatealpha(
                 $target,
@@ -707,8 +706,8 @@ foreach ($locations as $locationId) {
     $recolourWork = [];
     $rainFailedByTime = [];
 
-    // PASS 1: download missing WMS rainfall and native cloud-mask tiles sequentially.
-    // Natural Colour RGB is optional and never blocks native cloud publication.
+    // PASS 1: download missing WMS rainfall, cloud masks and matching Natural Colour RGB.
+    // Cloud tiles are never published as flat-grey mask-only substitutes.
     foreach ($schedule['frames'] as $frame) {
         $time = (string)($frame['time'] ?? '');
         $date = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $time, new DateTimeZone('UTC'));
@@ -717,6 +716,9 @@ foreach ($locations as $locationId) {
         }
         $cloudObservationTime = (string)($frame['cloudObservationTime'] ?? $time);
         $naturalColourObservationTime = trim((string)($frame['naturalColourObservationTime'] ?? ''));
+        // If no separate RGB match exists, request Natural Colour at the
+        // cloud observation timestamp. Never publish a flat-grey mask.
+        if ($naturalColourObservationTime === '') $naturalColourObservationTime = $cloudObservationTime;
         $cloudObservationDate = DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $cloudObservationTime, new DateTimeZone('UTC'));
         $naturalColourObservationDate = $naturalColourObservationTime !== ''
             ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $naturalColourObservationTime, new DateTimeZone('UTC'))
@@ -776,7 +778,7 @@ foreach ($locations as $locationId) {
                         $cloudColourMarker = $path . '.cloud-colour-v16';
                         $cloudColourMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':product:' .
                             substr(hash('sha256', (string)($frame['cloudProductId'] ?? '')), 0, 12) .
-                            ($naturalColourObservationTime !== '' ? ':rgb:' . $naturalColourObservationTime : ':mask-only-v1');
+                            ':rgb:' . $naturalColourObservationTime;
                         $precipitationColourMarker = $path . '.precip-colour-v2';
                         $rainObservationTime = (string)($rainObservationTimeByFrame[$time] ?? '');
                         $expectedTilePixels = 1024;
@@ -893,9 +895,11 @@ foreach ($locations as $locationId) {
                                 $rawValid($satelliteRawPath, $expectedTilePixels) &&
                                 is_file($satelliteRawMarker) &&
                                 trim((string)@file_get_contents($satelliteRawMarker)) === 'rgb-v1:' . $naturalColourObservationTime;
-                            if ($variable === 'cloud_cover' && $naturalColourObservationTime !== '' && !$satelliteRawReady) {
+                            if ($variable === 'cloud_cover' && !$satelliteRawReady) {
                                 $satellitePng = $fetchCloudSatellitePng($naturalColourObservationTime, $z, $x, $y);
-                                if ($satellitePng !== null) {
+                                if ($satellitePng === null) {
+                                    throw new RuntimeException('Natural Colour RGB unavailable for cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '; preserving the previous complete cloud set.');
+                                }
                                 $satelliteTmp = $satelliteRawPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
                                 if (file_put_contents($satelliteTmp, $satellitePng, LOCK_EX) !== strlen($satellitePng) || !rename($satelliteTmp, $satelliteRawPath)) {
                                     @unlink($satelliteTmp);
@@ -908,9 +912,6 @@ foreach ($locations as $locationId) {
                                     @unlink($satelliteMarkerTmp);
                                     throw new RuntimeException('Could not publish Natural Colour RGB source timestamp marker.');
                                 }
-                                } else {
-                                    $cloudColourMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':product:' .
-                                        substr(hash('sha256', (string)($frame['cloudProductId'] ?? '')), 0, 12) . ':mask-only-v1';
                                 }
                             }
 
