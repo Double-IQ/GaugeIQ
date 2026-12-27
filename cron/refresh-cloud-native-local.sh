@@ -25,6 +25,12 @@ NEW_PRODUCT_PATHS=()
 log_stage_complete() {
   printf '[%s] [CLOUD] [OK] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG_FILE"
 }
+log_stage_start() {
+  printf '[%s] [CLOUD] [RUNNING] %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG_FILE"
+}
+log_section() {
+  printf '\n========== CLOUD | %s | %s ==========\n' "$1" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+}
 
 write_status() {
   [[ -n "$PHP_BIN" && -x "$PHP_BIN" ]] || return 0
@@ -240,6 +246,8 @@ if [[ "${#NEED_DOWNLOAD_IDS[@]}" -gt 0 ]]; then
   log_stage_complete "archive extraction"
 fi
 
+log_section "POST-DOWNLOAD PROCESSING"
+log_stage_start "preparing and validating selected NetCDF products"
 MANIFEST_INPUT="$WORK/final-products.tsv"
 : > "$MANIFEST_INPUT"
 READY_DIR="$WORK/ready"
@@ -261,6 +269,7 @@ for index in "${!SELECTED_IDS[@]}"; do
     [[ -n "$nc_path" && -s "$nc_path" ]] || fail "No NetCDF file was extracted for product $product_id."
     validation_dir="$WORK/validation-$product_end"
     STEP="native_validation"
+    log_stage_start "decoding cloud mask and generating map tiles for $frame_iso"
     "$DECODER" "$nc_path" "$TILE_LIST" "$validation_dir"
     test -s "$validation_dir/2/2/2.bin"
     log_stage_complete "native NetCDF decode and tile validation"
@@ -280,6 +289,7 @@ for index in "${!READY_FINAL_PATHS[@]}"; do
 done
 
 STEP="catalogue_publication"
+log_stage_start "publishing validated cloud catalogue"
 "$PHP_BIN" "$ROOT/tools/mtg-cloud/publish_cloud_catalogue.php" "$WORK/final-products.tsv" "$SELECTED_CADENCE"
 log_stage_complete "catalogue publication"
 PUBLISHED=1
