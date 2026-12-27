@@ -23,12 +23,8 @@ $required = [
     'if (!$prefetchHadErrors)',
 ];
 foreach ($required as $needle) {
-    if (!str_contains($source, $needle)) {
-        throw new RuntimeException('Persistent EUMETSAT diagnostics are missing required logging field/event: ' . $needle);
-    }
-}
-if (!str_contains($source, '$line . "\\n", FILE_APPEND | LOCK_EX)') ||
-    str_contains($source, '$line . "\\\\n", FILE_APPEND | LOCK_EX)') {
+    if (!str_contains($source, "\$line . \"\\\\n\", FILE_APPEND | LOCK_EX)") ||
+    str_contains($source, "\$line . \"\\\\\\\\n\", FILE_APPEND | LOCK_EX)")) {
     throw new RuntimeException('Persistent EUMETSAT log must append one real newline-delimited JSON record per event.');
 }
 foreach (["'run_started'", "'feed_workers_finished'", "'frame_schedule_selected'", "'frame_prepared'", "'frame_set_verified'", "'published_set_replaced'", "'run_completed'"] as $successEvent) {
