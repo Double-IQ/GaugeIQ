@@ -1,0 +1,66 @@
+<?php
+declare(strict_types=1);
+header('Cache-Control: no-cache, must-revalidate');
+?><!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101923">
+<title>Help Centre · GaugeIQ</title>
+<link rel="stylesheet" href="css/help-centre.css?v=1">
+<script defer src="js/help-centre.js?v=1"></script>
+</head>
+<body>
+<main class="help-shell">
+<header class="help-header">
+  <a class="help-brand" href="./" aria-label="Return to GaugeIQ dashboard"><span class="help-mark">G</span><span>GaugeIQ <small>HELP CENTRE</small></span></a>
+  <a class="back-link" href="./">← Back to dashboard</a>
+</header>
+<section class="help-hero">
+  <p class="eyebrow">GUIDANCE · EXPLAINERS · QUICK ANSWERS</p>
+  <h1>How can we help?</h1>
+  <p>Find your way around GaugeIQ, understand the weather displays and get more from your dashboard.</p>
+  <label class="search-wrap"><span aria-hidden="true">⌕</span><input id="helpSearch" type="search" placeholder="Search help articles…" autocomplete="off" aria-label="Search help articles"><kbd>/</kbd></label>
+  <p class="search-hint" id="searchCount" aria-live="polite">Browse the topics below or search by a word or phrase.</p>
+</section>
+<nav class="topic-nav" aria-label="Help topics">
+ <a href="#start">Getting started</a><a href="#dashboard">Dashboard</a><a href="#map">Satellite map</a><a href="#forecast">Forecast</a><a href="#analysis">Weather analysis</a><a href="#alerts">Alerts</a><a href="#locations">Locations</a><a href="#admin">Administration</a>
+</nav>
+<section class="help-content" id="helpArticles">
+ <section class="help-group" id="start"><div class="group-heading"><span>01</span><div><h2>Getting started</h2><p>Navigation and the basics of reading GaugeIQ.</p></div></div>
+  <article class="help-article" data-search="getting started dashboard home admin navigation menu"><button class="article-toggle" aria-expanded="true"><span>Finding your way around</span><b>−</b></button><div class="article-body"><p>The dashboard is the main GaugeIQ screen. It brings together current conditions, forecast information, the satellite observation map and weather-analysis panels.</p><p>Use <strong>Admin</strong> in the dashboard header to open administration tools. Use the <strong>Help Centre</strong> link whenever you need an explanation, then choose <strong>Back to dashboard</strong> to return.</p></div></article>
+  <article class="help-article" data-search="status unavailable stale delayed data timestamp observation update"><button class="article-toggle" aria-expanded="false"><span>Understanding timestamps and status</span><b>＋</b></button><div class="article-body" hidden><p>A timestamp tells you when the displayed observation or image frame applies to—not necessarily when you opened the page. A status indicator describes the state reported by that particular feed or service.</p><p>If a feed is marked delayed or unavailable, treat that layer as potentially out of date. Other dashboard panels may use separate sources and can continue working independently.</p></div></article>
+ </section>
+ <section class="help-group" id="dashboard"><div class="group-heading"><span>02</span><div><h2>Dashboard & current conditions</h2><p>What the main readings and cards are telling you.</p></div></div>
+  <article class="help-article" data-search="temperature feels like humidity dew point pressure wind rainfall cloud cover current conditions"><button class="article-toggle" aria-expanded="false"><span>Reading current conditions</span><b>＋</b></button><div class="article-body" hidden><p>Current-condition values summarise the latest stored observation for the selected monitoring location. Temperature is the measured air temperature; feels-like is an estimate of how the air may feel. Relative humidity describes how close the air is to saturation, while dew point is another way to express its moisture content.</p><p>Pressure is shown in hPa. Wind speed and direction describe the reported wind conditions. Rainfall and cloud-cover values are source- and time-period-specific; check their labels rather than assuming they describe the same interval.</p></div></article>
+  <article class="help-article" data-search="wind compass anemometer compact minimise card"><button class="article-toggle" aria-expanded="false"><span>Wind display and compact cards</span><b>＋</b></button><div class="article-body" hidden><p>Use the wind compass control on the wind card to switch its compass presentation. Cards with a compact/minimise control can be collapsed to make more room on the dashboard. These display controls do not change the underlying weather observations.</p></div></article>
+ </section>
+ <section class="help-group" id="map"><div class="group-heading"><span>03</span><div><h2>Satellite & weather map</h2><p>Explore imagery, overlays and the time represented by a frame.</p></div></div>
+  <article class="help-article" data-search="satellite map pan zoom clouds imagery map navigation"><button class="article-toggle" aria-expanded="false"><span>Moving around the satellite map</span><b>＋</b></button><div class="article-body" hidden><p>Drag the map to pan. Use the map zoom controls or pinch on a touch screen to change scale. The map is an observation view: imagery shows conditions captured by satellite, not a forecast of what will happen next.</p></div></article>
+  <article class="help-article" data-search="lightning toggle flashes detections precipitation rain overlay layer"><button class="article-toggle" aria-expanded="false"><span>Turning lightning and precipitation layers on or off</span><b>＋</b></button><div class="article-body" hidden><p>Use the <strong>Lightning</strong> and <strong>Precipitation</strong> controls on the map to show or hide those overlays. Each overlay can have its own availability and update state. If an overlay is unavailable, switching it on cannot create missing source data.</p><p>Lightning detections represent reported flashes within the displayed time window; they are not a prediction of future lightning. Precipitation imagery or estimates should be interpreted with the timestamp and any on-screen legend.</p></div></article>
+  <article class="help-article" data-search="frame timestamp displayed frame delay feed health prefetch status legend understanding layers data sources"><button class="article-toggle" aria-expanded="false"><span>Frame time, feed health and layer information</span><b>＋</b></button><div class="article-body" hidden><p>Check the displayed-frame timestamp to see which observation time is currently shown. Feed-delay and health indicators provide additional context about freshness and service state. A recent download or successful prefetch does not, by itself, guarantee that every layer contains a current observation.</p><p>Open <strong>Understanding the Layers</strong> and <strong>Credits &amp; Data Sources</strong> on the map for the explanations and attribution supplied by the application.</p></div></article>
+ </section>
+ <section class="help-group" id="forecast"><div class="group-heading"><span>04</span><div><h2>Forecasts</h2><p>Looking ahead beyond the latest observation.</p></div></div>
+  <article class="help-article" data-search="forecast seven day daily hourly temperature high low rain probability wind UV"><button class="article-toggle" aria-expanded="false"><span>Using the forecast</span><b>＋</b></button><div class="article-body" hidden><p>Open <a href="forecast.php">Forecast</a> for the extended forecast view. Daily summaries help compare conditions across days; hourly details show how conditions may change during a day.</p><p>Rain probability is the likelihood of measurable precipitation for the forecast period. It is not the expected rainfall amount. Read probability, amount and the time period together.</p></div></article>
+ </section>
+ <section class="help-group" id="analysis"><div class="group-heading"><span>05</span><div><h2>Weather analysis</h2><p>Trends, volatility and historical context.</p></div></div>
+  <article class="help-article" data-search="WVI weather volatility index conditions trend historical graphs 6h 24h 48h 7d 30d"><button class="article-toggle" aria-expanded="false"><span>WVI, Conditions Trend and history</span><b>＋</b></button><div class="article-body" hidden><p>The Weather Volatility Index (WVI) summarises how changeable conditions are according to GaugeIQ's configured calculation. Conditions Trend provides a separate view of recent weather behaviour. These are analysis aids, not official warnings.</p><p>Historical graphs offer selectable periods such as 6 hours, 24 hours, 48 hours, 7 days and 30 days where data is available. A chart can only show observations that have been collected and retained.</p></div></article>
+  <article class="help-article" data-search="moon lunar phase illumination age distance solar sunrise sunset tides high low wave marine model navigation"><button class="article-toggle" aria-expanded="false"><span>Moon, sun and tides</span><b>＋</b></button><div class="article-body" hidden><p>The Moon panel presents lunar phase and related astronomical information. Solar-window times describe the relevant daylight period for the selected location.</p><p>The tide panel presents predicted tide levels and high/low events. The wave visualisation is model-driven, not a live physical buoy measurement. Tide predictions and the marine display are informational and must not be used for navigation.</p></div></article>
+ </section>
+ <section class="help-group" id="alerts"><div class="group-heading"><span>06</span><div><h2>Alerts & notifications</h2><p>Configure the notifications available in GaugeIQ.</p></div></div>
+  <article class="help-article" data-search="alerts rules thresholds push notifications devices daily forecast ECMWF rainfall outlook"><button class="article-toggle" aria-expanded="false"><span>Managing alerts and notification devices</span><b>＋</b></button><div class="article-body" hidden><p>Open <a href="alerts.php">Alerts</a> to review the alert options available in your installation. Rules may include thresholds and comparison windows; read each rule's description before saving it.</p><p>Push notifications require a supported browser/device permission and an active subscription. Use the in-app device test where available. You can review or remove registered devices from the Alerts page.</p></div></article>
+ </section>
+ <section class="help-group" id="locations"><div class="group-heading"><span>07</span><div><h2>Locations & history</h2><p>Make sure you are looking at the right place.</p></div></div>
+  <article class="help-article" data-search="location switch second location coordinates device location GPS history"><button class="article-toggle" aria-expanded="false"><span>Changing or checking a monitoring location</span><b>＋</b></button><div class="article-body" hidden><p>If a second location is enabled, use the location selector on the dashboard to switch between configured locations. The displayed readings and location-specific history follow the selected location.</p><p>Administrators can review location names and coordinates in <a href="location-history.php">Location &amp; History</a>. Device-location access, when offered, requires your browser's permission. Check the saved coordinates if readings appear to be for the wrong area.</p></div></article>
+ </section>
+ <section class="help-group" id="admin"><div class="group-heading"><span>08</span><div><h2>Administration</h2><p>Tools for maintaining your GaugeIQ installation.</p></div></div>
+  <article class="help-article" data-search="admin climate monitor service status logs updates formula console appearance configuration"><button class="article-toggle" aria-expanded="false"><span>Where to find administration tools</span><b>＋</b></button><div class="article-body" hidden><p>Open <strong>Admin</strong> from the dashboard. Depending on your access level and installation, administration includes service status, alerts, location/history, software updates, system logs, Formula Console and weather-map appearance.</p><p>Some tools are restricted to authorised administrators. If you cannot open an administration page, sign in with an account that has the required access.</p></div></article>
+  <article class="help-article" data-search="map appearance theme projection interpolation smoothing opacity"><button class="article-toggle" aria-expanded="false"><span>Changing map appearance</span><b>＋</b></button><div class="article-body" hidden><p>Administrators can open <a href="weather-map/appearance.php">Weather Map Appearance</a> to review the available map theme, view, interpolation and layer-appearance settings. These options affect presentation; they do not change the underlying observation source.</p></div></article>
+ </section>
+ <div class="no-results" id="noResults" hidden><h2>No matching articles</h2><p>Try another search term, such as “lightning”, “forecast” or “location”.</p></div>
+</section>
+<footer class="help-footer"><span>GaugeIQ Help Centre</span><a href="./">Return to your dashboard →</a></footer>
+</main>
+</body>
+</html>
