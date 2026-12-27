@@ -23,7 +23,7 @@ PUBLISHED=0
 NEW_PRODUCT_PATHS=()
 
 log_stage_complete() {
-  printf '[%s] stage completed: %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG_FILE"
+  printf '[%s] [CLOUD] [OK] %s\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$1" >> "$LOG_FILE"
 }
 
 write_status() {
@@ -53,24 +53,15 @@ finish() {
   local exit_code=$?
   trap - EXIT
   if [[ "$STEP" == "lock_busy" && "$exit_code" -eq 0 ]]; then
-    write_status "skipped" "Another local MTG-FCI cloud refresh is already running."
-  elif [[ "$exit_code" -eq 0 && "$STEP" == "published" ]]; then
-    write_status "online" "$LAST_ERROR"
-  else
-    [[ -n "$LAST_ERROR" ]] || LAST_ERROR="Worker exited with code $exit_code."
-    write_status "failed" "$LAST_ERROR"
-    if [[ "$PUBLISHED" -eq 0 ]]; then
-      for path in "${NEW_PRODUCT_PATHS[@]}"; do [[ -z "$path" ]] || rm -f "$path"; done
-    fi
-  fi
-  if [[ "$STEP" == "lock_busy" && "$exit_code" -eq 0 ]]; then
     printf '\\n========== CLOUD | SKIPPED | %s =========\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
-    printf '[%s] process skipped: another refresh is already running.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+    printf '[%s] [CLOUD] [SKIPPED] another refresh is already running.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
   elif [[ "$exit_code" -eq 0 && "$STEP" == "published" ]]; then
-    printf '[%s] process completed successfully.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+    printf '\\n========== CLOUD | RUN COMPLETED | %s =========\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
+    printf '[%s] [CLOUD] [OK] process completed successfully.\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
   else
     {
-      printf '[%s] process failed at stage %s (exit code %s).\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$STEP" "$exit_code"
+      printf '\\n========== CLOUD | RUN FAILED | %s =========\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      printf '[%s] [CLOUD] [ERROR] failed at stage %s (exit code %s).\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$STEP" "$exit_code"
       cat "$LOG_CAPTURE"
     } >> "$LOG_FILE"
   fi
@@ -150,6 +141,7 @@ export PROJ_DATA="$NATIVE/proj-data"
 NOW="$(date -u '+%Y-%m-%dT%H:%M:%S')"
 START="$(date -u -d '6 hours ago' '+%Y-%m-%dT%H:%M:%S')"
 PRODUCT_LIST="$WORK/products.txt"
+printf '\\n========== CLOUD | RUN STARTED | %s =========\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
 printf '\\n========== CLOUD | RUN STARTED | %s =========\\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG_FILE"
 STEP="authentication"
 "$EUMDAC_BIN" auth
