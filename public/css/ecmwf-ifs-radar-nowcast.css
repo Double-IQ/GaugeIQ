@@ -38,3 +38,6 @@
 .ifs-map-attribution{position:absolute;right:8px;bottom:5px;z-index:3;padding:2px 4px;border-radius:3px;background:rgba(15,23,42,.72);font-size:8px;color:#e2e8f0;pointer-events:auto}
 
 .ifs-no-rain-label{fill:#e2e8f0;font-size:10px;font-weight:800;letter-spacing:.08em;paint-order:stroke;stroke:rgba(15,23,42,.9);stroke-width:3px;stroke-linejoin:round}
+
+/* Darken the real OSM geography without relying on a third-party tile API key. */
+.ifs-map-tiles img{filter:invert(1) hue-rotate(180deg) brightness(.68) contrast(.92) saturate(.72)}
