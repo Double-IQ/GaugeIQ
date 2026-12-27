@@ -14,7 +14,7 @@ $apiRequired = [
     'foreach ([3600, 1800] as $cadenceCandidate)',
     '$selectedCadenceSeconds = $cadenceCandidate;',
     "\$selectedCadenceLabel = \$cadenceCandidate === 3600 ? 'approximately-hourly' : 'approximately-30-minute';",
-    'ObservedRainfallMatcher::match($candidateSequence, $rgbCandidateEpochs, 600)',
+    "\$availableTimes = array_map('intval', array_keys(\$cloudTimestampSet))",
 ];
 foreach ($apiRequired as $fragment) {
     if (!str_contains($source, $fragment)) {
