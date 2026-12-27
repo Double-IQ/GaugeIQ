@@ -14,9 +14,14 @@ $requiredPrefetch = [
     "'] [RAIN] [OK] '",
     "'frame_schedule_selected'",
     "'rain-and-cloud-source-downloads_completed'",
+    'POST-DOWNLOAD PROCESSING STARTED',
+    '[RAIN] [POST-DOWNLOAD] starting local cloud and rainfall tile recolouring',
     "'tile_recolouring_completed'",
+    'starting cloud and precipitation tile verification',
     "'frame_tile_verification_completed'",
+    'all frame tiles verified; publishing complete frame set',
     "'published_frame_set'",
+    'POST-DOWNLOAD PROCESSING COMPLETED',
     'FILE_APPEND | LOCK_EX',
     "'feed_worker_failed'",
     "'tile_request_failed'",
@@ -40,6 +45,7 @@ foreach ($requiredPrefetch as $needle) {
 $workers = [
     'refresh-cloud-native-local.sh' => [
         'CLOUD | RUN STARTED',
+        'CLOUD | POST-DOWNLOAD PROCESSING',
         'CLOUD | RUN COMPLETED',
         'CLOUD | RUN FAILED',
         'authentication',
@@ -51,6 +57,7 @@ $workers = [
     ],
     'refresh-lightning-native-local.sh' => [
         'LIGHTNING | RUN STARTED',
+        'LIGHTNING | POST-DOWNLOAD PROCESSING',
         'LIGHTNING | RUN COMPLETED',
         'LIGHTNING | RUN FAILED',
         'authentication',
