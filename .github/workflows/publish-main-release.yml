@@ -13,6 +13,13 @@ on:
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch: {}
+  # GitHub App/API merges can suppress the main push event. A merged PR
+  # explicitly starts the regression suite so release does not wait for the fallback schedule.
+  pull_request:
+    types:
+      - closed
+    branches:
+      - main
 
 permissions:
   contents: write
@@ -26,7 +33,7 @@ jobs:
   # Scheduled/manual runs start the same full regression workflow used by
   # normal pushes. Publishing remains exclusively gated by its success.
   dispatch_regression:
-    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+    if: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && github.event.pull_request.merged == true) }}
     runs-on: ubuntu-latest
     steps:
       - name: Dispatch the full main regression suite
