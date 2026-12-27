@@ -994,7 +994,7 @@ foreach ($locations as $locationId) {
             $satelliteMarkerPath = (string)($work['satellite_raw_marker'] ?? '');
             if ($naturalColourTime !== '' && $satelliteMarkerPath !== '' &&
                 is_file($satelliteMarkerPath) &&
-                trim((string)@file_get_contents($satelliteMarkerPath)) === 'rgb-v1:' . $naturalColourTime) {
+                trim((string)@file_get_contents($satelliteMarkerPath)) === 'geocolour-v1:' . $naturalColourTime) {
                 $candidateSatellitePng = is_file($work['satellite_raw_path'])
                     ? file_get_contents($work['satellite_raw_path'])
                     : false;
