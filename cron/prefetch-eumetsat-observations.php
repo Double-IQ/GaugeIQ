@@ -1122,7 +1122,8 @@ foreach ($locations as $locationId) {
         $cloudSource = (string)$frameWork[$time]['cloudSource'];
         $cloudObservationTime = (string)$frameWork[$time]['cloudObservationTime'];
         $cloudProductId = (string)$frameWork[$time]['cloudProductId'];
-        $naturalColourObservationTime = (string)($frameWork[$time]['naturalColourObservationTime'] ?? '');
+        $naturalColourObservationTime = trim((string)($frameWork[$time]['naturalColourObservationTime'] ?? ''));
+        if ($naturalColourObservationTime === '') $naturalColourObservationTime = null;
         $naturalColourAgeMinutes = $frameWork[$time]['naturalColourAgeMinutes'];
         $previousMarkerMatches = is_array($previousMarker) &&
             ($previousMarker['time'] ?? '') === $time &&
@@ -1133,7 +1134,7 @@ foreach ($locations as $locationId) {
             ($previousMarker['cloudSource'] ?? '') === $cloudSource &&
             ($previousMarker['cloudObservationTime'] ?? '') === $cloudObservationTime &&
             ($previousMarker['cloudProductId'] ?? '') === $cloudProductId &&
-            ($previousMarker['naturalColourObservationTime'] ?? '') === $naturalColourObservationTime &&
+            ($previousMarker['naturalColourObservationTime'] ?? null) === $naturalColourObservationTime &&
             ($naturalColourAgeMinutes === null
                 ? ($previousMarker['naturalColourAgeMinutes'] ?? null) === null
                 : (int)($previousMarker['naturalColourAgeMinutes'] ?? -1) === $naturalColourAgeMinutes) &&
