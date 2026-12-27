@@ -108,7 +108,7 @@ register_shutdown_function(static function () use ($statusPath, $prefetchStarted
     }
 });
 // Build a cloud-only overlay from the EUMETSAT classification mask and
-// Natural Colour Enhanced RGB. Clear land and sea are both fully transparent;
+// MTG FCI GeoColour RGB. Clear land and sea are both fully transparent;
 // cloud pixels retain their real satellite RGB and share one opacity control.
 $recolourCloudMask = static function (string $png, ?string $satellitePng, int $z, int $tileX, int $tileY): ?string {
     if (!function_exists('imagecreatefromstring') || !function_exists('imagepng') ||
@@ -122,7 +122,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, int $z
     }
     $width = imagesx($source);
     $height = imagesy($source);
-    // Request Natural Colour Enhanced RGB at the same native 1024px
+    // Request MTG FCI GeoColour RGB at the same native 1024px
     // resolution as the cloud classification mask; do not upscale a 512px source.
     if ($satellite !== false && (imagesx($satellite) !== $width || imagesy($satellite) !== $height)) {
         $resampled = imagecreatetruecolor($width, $height);
@@ -147,7 +147,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, int $z
     imagesavealpha($target, true);
     $transparent = imagecolorallocatealpha($target, 0, 0, 0, 127);
     imagefill($target, 0, 0, $transparent);
-    // Preserve the Natural Colour RGB values exactly as supplied. No solar-position
+    // Preserve the MTG FCI GeoColour RGB values exactly as supplied. No solar-position
     // calculation or nighttime brightness lift is applied to cloud pixels.
     $world = 20037508.342789244;
     $tileCount = 1 << $z;
@@ -684,7 +684,7 @@ foreach ($locations as $locationId) {
     }
 
     // The strip counts tile positions, not individual PNG requests. A cloud tile's
-    // separate Natural Colour RGB request is part of that tile, not another tile.
+    // separate MTG FCI GeoColour request is part of that tile, not another tile.
     $downloadedTileRequests = 0;
     $downloadedBytes = 0;
     $totalDownloadRequests = 0;
@@ -706,7 +706,7 @@ foreach ($locations as $locationId) {
     $recolourWork = [];
     $rainFailedByTime = [];
 
-    // PASS 1: download missing WMS rainfall, cloud masks and matching Natural Colour RGB.
+    // PASS 1: download missing WMS rainfall, cloud masks and matching MTG FCI GeoColour RGB.
     // Cloud tiles are never published as flat-grey mask-only substitutes.
     foreach ($schedule['frames'] as $frame) {
         $time = (string)($frame['time'] ?? '');
