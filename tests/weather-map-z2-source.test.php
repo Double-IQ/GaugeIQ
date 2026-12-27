@@ -24,10 +24,14 @@ $basemapSource = $basemapStart !== false && $basemapEnd !== false
     ? substr($source, $basemapStart, $basemapEnd - $basemapStart)
     : '';
 $assert(
-    str_contains($basemapSource, 'tileSize: 256') &&
+    str_contains($basemapSource, 'SERVICE=WMS') &&
+    str_contains($basemapSource, 'LAYERS=s2cloudless_3857') &&
+    str_contains($basemapSource, 'WIDTH=512&HEIGHT=512') &&
+    str_contains($basemapSource, 'BBOX={bbox-epsg-3857}') &&
+    str_contains($basemapSource, 'tileSize: 512') &&
     str_contains($basemapSource, 'bounds: nextBounds') &&
     preg_match('/maxzoom:\\s*13/', $basemapSource) === 1,
-    'The EOx basemap must use native 256px tiles and retain its detailed zoom pyramid.'
+    'The EOx 2016 WMS basemap must request 512px images using each tile BBOX while retaining the exact selected region and detail zoom pyramid.'
 );
 $assert(
     substr_count($source, 'tileSize: 512') >= 2,
