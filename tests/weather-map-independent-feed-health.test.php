@@ -101,11 +101,11 @@ if (!str_contains($tileApi, "EUMETSAT WMS satellite imagery") ||
     throw new RuntimeException('Rain tile API must validate the restored satellite-image source, timestamp and tile dimensions.');
 }
 
-// Prepared observed PNGs are 1024x1024; MapLibre must use that native tile size.
+// The API serves the fixed z2 logical tile grid; retain 512px MapLibre tile metadata.
 if (substr_count($mapJs, 'tileSize: 512') !== 2 ||
     str_contains($mapJs, "tiles: [tileUrl.href + '&z={z}&x={x}&y={y}'],\n                                tileSize: 1024") ||
     str_contains($mapJs, "tiles: [urls[index] + '&z={z}&x={x}&y={y}'],\n                    tileSize: 1024")) {
-    throw new RuntimeException('Prepared cloud and rainfall raster sources must declare their actual 1024x1024 PNG tile size.');
+    throw new RuntimeException('Prepared cloud and rainfall raster sources must retain the 512px logical tile grid.');
 }
 
 if (!str_contains($health, "latest['mtg_fci:clm']") ||
