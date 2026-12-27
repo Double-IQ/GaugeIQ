@@ -29,6 +29,7 @@ foreach ($required as $needle) {
     }
 }
 if (str_contains($prefetch, 'msg_fes:rgb_naturalenhncd') ||
+    str_contains($prefetch, "'rgb-v1:'") ||
     str_contains($prefetch, ':mask-only-v1') ||
     str_contains($prefetch, '$red = 226.0') ||
     str_contains($prefetch, '$green = 232.0') ||
