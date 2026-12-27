@@ -49,7 +49,9 @@ if (!is_dir($logDirectory) && !@mkdir($logDirectory, 0750, true) && !is_dir($log
     throw new RuntimeException('Could not create EUMETSAT prefetch log directory.');
 }
 $prefetchLogPath = $logDirectory . '/eumetsat-prefetch.log';
-$writePrefetchLog = static function (string $event, array $context = []) use ($prefetchLogPath, $prefetchStartedAt): void {
+$prefetchHadErrors = false;
+$writePrefetchLog = static function (string $event, array $context = []) use ($prefetchLogPath, $prefetchStartedAt, &$prefetchHadErrors): void {
+    $prefetchHadErrors = true;
     $entry = [
         'timestamp' => gmdate('c'),
         'run_started_at' => $prefetchStartedAt,
@@ -1387,8 +1389,10 @@ $writePrefetchStatus([
     'diagnostics' => $prefetchDiagnostics,
     'progress' => $locationProgress,
 ]);
+if (!$prefetchHadErrors) {
 $successLine = json_encode([
     'timestamp' => gmdate('c'),
     'message' => 'EUMETSAT prefetch process completed successfully',
 ], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 @file_put_contents($prefetchLogPath, $successLine . "\n", FILE_APPEND | LOCK_EX);
+}
