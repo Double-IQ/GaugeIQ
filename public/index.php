@@ -1181,7 +1181,11 @@ if ($current && !empty($current['observed_at'])) {
         <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles" class="gaugeiq-map-feed-dots" role="group" aria-label="Cloud, rain and lightning feed status"></span><span id="weatherMapPrefetchLabel">Data: —</span></div>
     </section>
 
-    <section id="ecmwfIfsNowcast" class="ifs-nowcast-card" aria-labelledby="ecmwfIfsNowcastTitle">
+    <section id="ecmwfIfsNowcast" class="ifs-nowcast-card" aria-labelledby="ecmwfIfsNowcastTitle"
+             data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES, 'UTF-8') ?>"
+             data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
+             data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
+             data-location-id="<?= (int)$locationId ?>">
         <header class="ifs-nowcast-header">
             <div>
                 <span class="ifs-nowcast-kicker">G-IQ // NUMERICAL WEATHER PREDICTION</span>
