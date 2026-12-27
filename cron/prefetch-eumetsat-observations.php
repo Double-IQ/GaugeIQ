@@ -156,7 +156,7 @@ register_shutdown_function(static function () use ($statusPath, $prefetchStarted
     }
 });
 // Build a cloud-only overlay from the EUMETSAT classification mask and
-// MTG FCI GeoColour RGB. Clear land and sea are both fully transparent;
+// Natural Colour Enhanced RGB. Clear land and sea are both fully transparent;
 // cloud pixels retain their real satellite RGB and share one opacity control.
 $recolourCloudMask = static function (string $png, ?string $satellitePng, int $z, int $tileX, int $tileY): ?string {
     if (!function_exists('imagecreatefromstring') || !function_exists('imagepng') ||
@@ -170,7 +170,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, int $z
     }
     $width = imagesx($source);
     $height = imagesy($source);
-    // Request MTG FCI GeoColour RGB at the same native 1024px
+    // Request Natural Colour Enhanced RGB at the same native 1024px
     // resolution as the cloud classification mask; do not upscale a 512px source.
     if ($satellite !== false && (imagesx($satellite) !== $width || imagesy($satellite) !== $height)) {
         $resampled = imagecreatetruecolor($width, $height);
@@ -195,7 +195,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, int $z
     imagesavealpha($target, true);
     $transparent = imagecolorallocatealpha($target, 0, 0, 0, 127);
     imagefill($target, 0, 0, $transparent);
-    // Preserve the MTG FCI GeoColour RGB values exactly as supplied. No solar-position
+    // Preserve the Natural Colour Enhanced RGB values exactly as supplied. No solar-position
     // calculation or nighttime brightness lift is applied to cloud pixels.
     $world = 20037508.342789244;
     $tileCount = 1 << $z;
@@ -331,7 +331,7 @@ $fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$down
     return $last;
 };
 
-// Fetch MTG FCI GeoColour RGB on the exact same Web Mercator tile bounds
+// Fetch Natural Colour Enhanced RGB on the exact same Web Mercator tile bounds
 // as the cloud mask. A missing RGB tile is a preparation failure, never a fake mask.
 $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y) use ($fetchEumetsatPng): ?string {
     $world = 20037508.342789244;
@@ -344,7 +344,7 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
     $requestSize = 1024;
     $params = [
         'service' => 'WMS', 'version' => '1.3.0', 'request' => 'GetMap',
-        'layers' => 'mtg_fd:rgb_geocolour', 'styles' => '', 'format' => 'image/png',
+        'layers' => 'msg_fes:rgb_naturalenhncd', 'styles' => '', 'format' => 'image/png',
         'transparent' => 'true', 'width' => (string)$requestSize, 'height' => (string)$requestSize,
         'crs' => 'EPSG:3857',
         'bbox' => implode(',', array_map(static fn(float $v): string => sprintf('%.3f', $v), [$minX, $minY, $maxX, $maxY])),
@@ -766,7 +766,7 @@ foreach ($locations as $locationId) {
     $recolourWork = [];
     $rainFailedByTime = [];
 
-    // PASS 1: download missing WMS rainfall, cloud masks and matching MTG FCI GeoColour RGB.
+    // PASS 1: download missing WMS rainfall, cloud masks and matching Natural Colour Enhanced RGB.
     // Cloud tiles are never published as flat-grey mask-only substitutes.
     foreach ($schedule['frames'] as $frame) {
         $time = (string)($frame['time'] ?? '');
@@ -835,10 +835,10 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
                         $path = $directory . '/' . $y . '.png';
-                        $cloudColourMarker = $path . '.cloud-colour-v17';
+                        $cloudColourMarker = $path . '.cloud-colour-v18';
                         $cloudColourMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':product:' .
                             substr(hash('sha256', (string)($frame['cloudProductId'] ?? '')), 0, 12) .
-                            ':geocolour-v1:rgb:' . $naturalColourObservationTime;
+                            ':natural-colour-enhanced-v1:rgb:' . $naturalColourObservationTime;
                         $precipitationColourMarker = $path . '.precip-colour-v2';
                         $rainObservationTime = (string)($rainObservationTimeByFrame[$time] ?? '');
                         $expectedTilePixels = 1024;
@@ -954,19 +954,19 @@ foreach ($locations as $locationId) {
                             $satelliteRawReady = $naturalColourObservationTime !== '' &&
                                 $rawValid($satelliteRawPath, $expectedTilePixels) &&
                                 is_file($satelliteRawMarker) &&
-                                trim((string)@file_get_contents($satelliteRawMarker)) === 'geocolour-v1:' . $naturalColourObservationTime;
+                                trim((string)@file_get_contents($satelliteRawMarker)) === 'natural-colour-enhanced-v1:' . $naturalColourObservationTime;
                             if ($variable === 'cloud_cover' && !$satelliteRawReady) {
                                 $satellitePng = $fetchCloudSatellitePng($naturalColourObservationTime, $z, $x, $y);
                                 if ($satellitePng === null) {
-                                    throw new RuntimeException('MTG FCI GeoColour RGB unavailable for cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '; preserving the previous complete cloud set.');
+                                    throw new RuntimeException('Natural Colour Enhanced RGB unavailable for cloud tile ' . $time . ' ' . $z . '/' . $x . '/' . $y . '; preserving the previous complete cloud set.');
                                 }
                                 $satelliteTmp = $satelliteRawPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
                                 if (file_put_contents($satelliteTmp, $satellitePng, LOCK_EX) !== strlen($satellitePng) || !rename($satelliteTmp, $satelliteRawPath)) {
                                     @unlink($satelliteTmp);
-                                    throw new RuntimeException('Could not save raw MTG FCI GeoColour RGB tile.');
+                                    throw new RuntimeException('Could not save raw Natural Colour Enhanced RGB tile.');
                                 }
                                 $satelliteMarkerTmp = $satelliteRawMarker . '.' . bin2hex(random_bytes(5)) . '.tmp';
-                                $satelliteMarkerValue = 'geocolour-v1:' . $naturalColourObservationTime;
+                                $satelliteMarkerValue = 'natural-colour-enhanced-v1:' . $naturalColourObservationTime;
                                 if (file_put_contents($satelliteMarkerTmp, $satelliteMarkerValue, LOCK_EX) !== strlen($satelliteMarkerValue) ||
                                     !rename($satelliteMarkerTmp, $satelliteRawMarker)) {
                                     @unlink($satelliteMarkerTmp);
@@ -1074,7 +1074,7 @@ foreach ($locations as $locationId) {
             $satelliteMarkerPath = (string)($work['satellite_raw_marker'] ?? '');
             if ($naturalColourTime !== '' && $satelliteMarkerPath !== '' &&
                 is_file($satelliteMarkerPath) &&
-                trim((string)@file_get_contents($satelliteMarkerPath)) === 'geocolour-v1:' . $naturalColourTime) {
+                trim((string)@file_get_contents($satelliteMarkerPath)) === 'natural-colour-enhanced-v1:' . $naturalColourTime) {
                 $candidateSatellitePng = is_file($work['satellite_raw_path'])
                     ? file_get_contents($work['satellite_raw_path'])
                     : false;
@@ -1209,7 +1209,7 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        $cloudStyleVersion = $cloudSatelliteComplete ? 17 : 0;
+        $cloudStyleVersion = $cloudSatelliteComplete ? 18 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
         $rainObservationTime = $rainObservationTimeByFrame[$time] ?? null;
         $rainAgeMinutes = $rainAgeMinutesByFrame[$time] ?? null;
