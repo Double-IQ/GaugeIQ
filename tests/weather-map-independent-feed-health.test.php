@@ -84,13 +84,13 @@ if (str_contains($tileApi, 'msg_fes:clm') ||
     str_contains($tileApi, ".cloud-colour-v15") ||
     !str_contains($tileApi, ".cloud-colour-v16") ||
     !str_contains($tileApi, ".cloud-colour-v17") ||
-    !str_contains($tileApi, "geocolour-v1") ||
+    !str_contains($tileApi, ".cloud-colour-v18") ||
+    !str_contains($tileApi, "natural-colour-enhanced-v1") ||
     !str_contains($tileApi, "cloudStyleVersion") ||
-    !str_contains($prefetch, "'layers' => 'mtg_fd:rgb_geocolour'") ||
-    str_contains($prefetch, "msg_fes:rgb_naturalenhncd")) {
-    throw new RuntimeException('Cloud tile API must serve only prepared native MTG-FCI tiles with current product/RGB provenance.');
+    !str_contains($prefetch, "'layers' => 'msg_fes:rgb_naturalenhncd'") ||
+    str_contains($prefetch, "mtg_fd:rgb_geocolour")) {
+    throw new RuntimeException('Cloud tile API must serve prepared native MTG-FCI masks with Natural Colour Enhanced RGB provenance.');
 }
-
 if (!str_contains($frames, '$legacyCloudSet') ||
     !str_contains($frames, 'Legacy prepared cloud tiles') ||
     !str_contains($tileApi, '.cloud-colour-v14') ||

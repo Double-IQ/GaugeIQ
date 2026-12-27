@@ -19,7 +19,7 @@ $assert(
     str_contains($cloudRgbSource, '$requestSize = 1024;') &&
     str_contains($cloudRgbSource, '\'width\' => (string)$requestSize') &&
     str_contains($cloudRgbSource, '\'height\' => (string)$requestSize'),
-    'MTG FCI GeoColour RGB must be requested at native 1024px resolution, not upscaled from 512px.'
+    'Natural Colour Enhanced RGB must be requested at native 1024px resolution, not upscaled from 512px.'
 );
 $assert(
     str_contains($source, '$requestSize = 1024;') &&
@@ -35,7 +35,7 @@ $assert(
     'Rainfall must use independently matched EUMETSAT WMS imagery, not the retired H60B NetCDF decoder.'
 );
 $assert(
-    str_contains($source, ".cloud-colour-v17"),
+    str_contains($source, ".cloud-colour-v18"),
     'The cloud processing marker must invalidate previously cached 1024px cloud output tiles.'
 );
 $assert(
@@ -43,10 +43,10 @@ $assert(
     'Publication verification must validate both cloud and rainfall imagery at 1024px.'
 );
 $assert(
-    str_contains($source, "\$cloudColourMarker = \$path . '.cloud-colour-v17';") &&
+    str_contains($source, "\$cloudColourMarker = \$path . '.cloud-colour-v18';") &&
     str_contains($source, "\$cloudColourMarkerValue = 'fci-netcdf-v1:'") &&
-    str_contains($source, "\$satelliteMarkerValue = 'geocolour-v1:' . \$naturalColourObservationTime;") &&
-    str_contains($source, '$cloudStyleVersion = $cloudSatelliteComplete ? 17 : 0;') &&
+    str_contains($source, "\$satelliteMarkerValue = 'natural-colour-enhanced-v1:' . \$naturalColourObservationTime;") &&
+    str_contains($source, '$cloudStyleVersion = $cloudSatelliteComplete ? 18 : 0;') &&
     str_contains($source, "'cloudStyleVersion' => \$cloudStyleVersion"),
     'The native FCI cloud marker must invalidate stale tiles and publish style version 17.'
 );
