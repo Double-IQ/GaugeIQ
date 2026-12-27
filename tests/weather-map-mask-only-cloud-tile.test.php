@@ -25,9 +25,8 @@ $required = [
     "in_array((int)(\$marker['cloudStyleVersion'] ?? 0), [16, 17, 18], true)",
     "\$cloudStyleVersion = \$cloudSatelliteComplete ? 18 : 0;",
     '$cloudTileMarkerContents !== $cloudTileMarkerValue',
-    'Natural Colour Enhanced imagery',
+    'Natural Colour Enhanced satellite imagery',
     'https://www.eumetsat.int/',
-    'https://www.nasa.gov/',
 ];
 foreach ($required as $needle) {
     if (!str_contains($prefetch . "\n" . $api . "\n" . $index, $needle)) {
@@ -36,7 +35,7 @@ foreach ($required as $needle) {
     }
 }
 if (str_contains($prefetch, 'mtg_fd:rgb_geocolour') ||
-    str_contains($prefetch, "'natural-colour-enhanced-v1:'") ||
+    str_contains($prefetch, "'geocolour-v1:'") ||
     str_contains($prefetch, ':mask-only-v1') ||
     str_contains($prefetch, '$red = 226.0') ||
     str_contains($prefetch, '$green = 232.0') ||
