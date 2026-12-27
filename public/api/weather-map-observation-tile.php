@@ -109,20 +109,24 @@ try {
         if (!is_array($marker) || ($marker['time'] ?? '') !== $time) {
             observationTileFail(503, 'Prepared cloud tile marker is missing or invalid.');
         }
-        if ((int)($marker['cloudStyleVersion'] ?? 0) === 17 &&
+        if (in_array((int)($marker['cloudStyleVersion'] ?? 0), [16, 17], true) &&
             ($marker['cloudSource'] ?? '') === 'MTG-FCI CLM NetCDF') {
             if (trim($cloudProductId) === '' ||
                 !$cloudObservationDate instanceof DateTimeImmutable ||
-                $cloudObservationDate->format('Y-m-d\TH:i:s\Z') !== $cloudObservationTime) {
+                $cloudObservationDate->format('Y-m-d\\TH:i:s\\Z') !== $cloudObservationTime) {
                 observationTileFail(503, 'Native MTG-FCI cloud tile is not prepared with valid product provenance.');
             }
+            $cloudTileStyleVersion = (int)$marker['cloudStyleVersion'];
+            if ($cloudTileStyleVersion === 16) $cloudTileMarkerSuffix = '.cloud-colour-v16';
             $cloudTileMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':product:' .
                 substr(hash('sha256', $cloudProductId), 0, 12);
             if ($naturalColourObservationDate instanceof DateTimeImmutable &&
-                $naturalColourObservationDate->format('Y-m-d\TH:i:s\Z') === $naturalColourObservationTime &&
+                $naturalColourObservationDate->format('Y-m-d\\TH:i:s\\Z') === $naturalColourObservationTime &&
                 abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) <= 600 &&
                 (int)($marker['naturalColourAgeMinutes'] ?? -1) === (int)floor(abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) / 60)) {
-                $cloudTileMarkerValue .= ':geocolour-v1:rgb:' . $naturalColourObservationTime;
+                $cloudTileMarkerValue .= $cloudTileStyleVersion === 17
+                    ? ':geocolour-v1:rgb:' . $naturalColourObservationTime
+                    : ':rgb:' . $naturalColourObservationTime;
             }
         } elseif ((int)($marker['cloudStyleVersion'] ?? 0) === 14 &&
             !isset($marker['cloudSource'])) {
@@ -183,20 +187,24 @@ try {
             $naturalColourObservationDate = $naturalColourObservationTime !== ''
                 ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $naturalColourObservationTime, new DateTimeZone('UTC'))
                 : false;
+            $cloudTileStyleVersion = (int)($matchedFrame['cloudStyleVersion'] ?? 0);
             if (($matchedFrame['cloudSource'] ?? '') !== 'MTG-FCI CLM NetCDF' ||
-                (int)($matchedFrame['cloudStyleVersion'] ?? 0) !== 17 ||
+                !in_array($cloudTileStyleVersion, [16, 17], true) ||
                 trim($cloudProductId) === '' ||
                 !$cloudObservationDate instanceof DateTimeImmutable ||
-                $cloudObservationDate->format('Y-m-d\TH:i:s\Z') !== $cloudObservationTime) {
+                $cloudObservationDate->format('Y-m-d\\TH:i:s\\Z') !== $cloudObservationTime) {
                 observationTileFail(503, 'Native MTG-FCI cloud tile is not part of the requested published generation.');
             }
+            if ($cloudTileStyleVersion === 16) $cloudTileMarkerSuffix = '.cloud-colour-v16';
             $cloudTileMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':product:' .
                 substr(hash('sha256', $cloudProductId), 0, 12);
             if ($naturalColourObservationDate instanceof DateTimeImmutable &&
-                $naturalColourObservationDate->format('Y-m-d\\TH:i:s\\Z') === $naturalColourObservationTime &&
+                $naturalColourObservationDate->format('Y-m-d\\\\TH:i:s\\\\Z') === $naturalColourObservationTime &&
                 abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) <= 600 &&
                 (int)($matchedFrame['naturalColourAgeMinutes'] ?? -1) === (int)floor(abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) / 60)) {
-                $cloudTileMarkerValue .= ':geocolour-v1:rgb:' . $naturalColourObservationTime;
+                $cloudTileMarkerValue .= $cloudTileStyleVersion === 17
+                    ? ':geocolour-v1:rgb:' . $naturalColourObservationTime
+                    : ':rgb:' . $naturalColourObservationTime;
             }
         }
         if ($variable === 'precipitation') {
