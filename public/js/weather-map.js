@@ -399,11 +399,12 @@ protocolOptions.fileReaderConfig = {
             if (map.getSource(sourceId)) map.removeSource(sourceId);
             map.addSource('gaugeiq-satellite-basemap-2016', {
                 type: 'raster',
-                tiles: ['https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg'],
-                // Request detailed native imagery only inside the selected
-                // weather-coverage rectangle, not across the global tile grid.
+                // Request the same 2016 Sentinel-2 Cloudless mosaic through WMS.
+                // MapLibre supplies each 512-grid tile's exact EPSG:3857 BBOX;
+                // WIDTH/HEIGHT change pixel density, not geographic coverage.
+                tiles: ['https://tiles.maps.eox.at/wms?FORMAT=image%2Fjpeg&TRANSPARENT=FALSE&VERSION=1.1.1&SERVICE=WMS&REQUEST=GetMap&LAYERS=s2cloudless_3857&STYLES=&SRS=EPSG%3A3857&WIDTH=512&HEIGHT=512&BBOX={bbox-epsg-3857}'],
                 bounds: nextBounds,
-                tileSize: 256,
+                tileSize: 512,
                 maxzoom: 13,
                 attribution: 'EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 & 2017)'
             });
