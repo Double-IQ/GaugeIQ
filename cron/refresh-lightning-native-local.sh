@@ -6,7 +6,7 @@ LOG_DIR="$ROOT/storage/logs"
 LOG_FILE="$LOG_DIR/mtg-li-lightning.log"
 mkdir -p "$LOG_DIR"
 LOG_CAPTURE="$(mktemp "$LOG_DIR/.mtg-li-lightning.XXXXXX")"
-exec >"$LOG_CAPTURE" 2>&1
+exec >/dev/null 2>"$LOG_CAPTURE"
 ENV_FILE="$ROOT/config/observed-feeds.env"
 LOCK_FILE="$ROOT/storage/locks/lightning-refresh.lock"
 STATUS_FILE="$ROOT/storage/observed-feed-state/lightning-refresh.json"
