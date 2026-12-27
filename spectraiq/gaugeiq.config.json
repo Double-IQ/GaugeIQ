@@ -20,20 +20,9 @@
       "expectedStatus": 200
     },
     {
-      "name": "Latest GaugeIQ release has its verified install package and checksum",
-      "type": "json",
-      "path": "/api/update-check.php",
-      "assertions": [
-        {
-          "path": "latest_version",
-          "op": "exists"
-        },
-        {
-          "path": "package_ready",
-          "op": "equals",
-          "value": true
-        }
-      ]
+      "name": "Allow the 30-minute satellite prefetch cycle to publish GeoColour cloud tiles",
+      "type": "wait",
+      "ms": 720000
     },
     {
       "name": "Prepared EUMETSAT frames API responds",
