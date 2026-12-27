@@ -67,7 +67,7 @@ try {
         $marker = is_string($markerContents) ? json_decode($markerContents, true) : null;
         $candidateRainTime = is_array($marker) ? (string)($marker['precipitationObservationTime'] ?? '') : '';
         $candidateRainDate = $candidateRainTime !== ''
-            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $candidateRainTime, new DateTimeZone('UTC'))
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $candidateRainTime, new DateTimeZone('UTC'))
             : false;
         $rainOffsetSeconds = $candidateRainDate instanceof DateTimeImmutable
             ? abs($date->getTimestamp() - $candidateRainDate->getTimestamp())
@@ -81,7 +81,7 @@ try {
             ($marker['precipitationSource'] ?? null) !== 'EUMETSAT WMS satellite imagery' ||
             !(bool)($marker['precipitationAvailable'] ?? false) ||
             !($candidateRainDate instanceof DateTimeImmutable) ||
-            $candidateRainDate->format('Y-m-d\\TH:i:s\\Z') !== $candidateRainTime ||
+            $candidateRainDate->format('Y-m-d\TH:i:s\Z') !== $candidateRainTime ||
             $rainOffsetSeconds > 3600 ||
             (int)($marker['precipitationAgeMinutes'] ?? -1) !== $rainAgeMinutes) {
             observationTileFail(503, 'Satellite-image rainfall tile is not prepared for this cloud frame.');
@@ -100,10 +100,10 @@ try {
         $naturalColourObservationTime = is_array($marker) ? (string)($marker['naturalColourObservationTime'] ?? '') : '';
         $cloudProductId = is_array($marker) ? (string)($marker['cloudProductId'] ?? '') : '';
         $cloudObservationDate = $cloudObservationTime !== ''
-            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudObservationTime, new DateTimeZone('UTC'))
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $cloudObservationTime, new DateTimeZone('UTC'))
             : false;
         $naturalColourObservationDate = $naturalColourObservationTime !== ''
-            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $naturalColourObservationTime, new DateTimeZone('UTC'))
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $naturalColourObservationTime, new DateTimeZone('UTC'))
             : false;
         $naturalColourAgeMinutes = $naturalColourObservationDate instanceof DateTimeImmutable
             ? (int)floor(abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) / 60)
@@ -115,9 +115,9 @@ try {
             ($marker['cloudSource'] ?? '') === 'MTG-FCI CLM NetCDF') {
             if (trim($cloudProductId) === '' ||
                 !$cloudObservationDate instanceof DateTimeImmutable ||
-                $cloudObservationDate->format('Y-m-d\\TH:i:s\\Z') !== $cloudObservationTime ||
+                $cloudObservationDate->format('Y-m-d\TH:i:s\Z') !== $cloudObservationTime ||
                 !$naturalColourObservationDate instanceof DateTimeImmutable ||
-                $naturalColourObservationDate->format('Y-m-d\\TH:i:s\\Z') !== $naturalColourObservationTime ||
+                $naturalColourObservationDate->format('Y-m-d\TH:i:s\Z') !== $naturalColourObservationTime ||
                 abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) > 600 ||
                 (int)($marker['naturalColourAgeMinutes'] ?? -1) !== $naturalColourAgeMinutes) {
                 observationTileFail(503, 'Native MTG-FCI cloud tile is not prepared with valid product and RGB provenance.');
@@ -178,10 +178,10 @@ try {
             $naturalColourObservationTime = (string)($matchedFrame['naturalColourObservationTime'] ?? '');
             $cloudProductId = (string)($matchedFrame['cloudProductId'] ?? '');
             $cloudObservationDate = $cloudObservationTime !== ''
-                ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $cloudObservationTime, new DateTimeZone('UTC'))
+                ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $cloudObservationTime, new DateTimeZone('UTC'))
                 : false;
             $naturalColourObservationDate = $naturalColourObservationTime !== ''
-                ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $naturalColourObservationTime, new DateTimeZone('UTC'))
+                ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $naturalColourObservationTime, new DateTimeZone('UTC'))
                 : false;
             $naturalColourAgeMinutes = $naturalColourObservationDate instanceof DateTimeImmutable
                 ? (int)floor(abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) / 60)
@@ -190,9 +190,9 @@ try {
                 (int)($matchedFrame['cloudStyleVersion'] ?? 0) !== 16 ||
                 trim($cloudProductId) === '' ||
                 !$cloudObservationDate instanceof DateTimeImmutable ||
-                $cloudObservationDate->format('Y-m-d\\TH:i:s\\Z') !== $cloudObservationTime ||
+                $cloudObservationDate->format('Y-m-d\TH:i:s\Z') !== $cloudObservationTime ||
                 !$naturalColourObservationDate instanceof DateTimeImmutable ||
-                $naturalColourObservationDate->format('Y-m-d\\TH:i:s\\Z') !== $naturalColourObservationTime ||
+                $naturalColourObservationDate->format('Y-m-d\TH:i:s\Z') !== $naturalColourObservationTime ||
                 abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) > 600 ||
                 (int)($matchedFrame['naturalColourAgeMinutes'] ?? -1) !== $naturalColourAgeMinutes) {
                 observationTileFail(503, 'Native MTG-FCI cloud tile is not part of the requested published generation.');
@@ -203,7 +203,7 @@ try {
         if ($variable === 'precipitation') {
             $rainObservationTime = (string)($matchedFrame['precipitationObservationTime'] ?? '');
             $candidateRainDate = $rainObservationTime !== ''
-                ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $rainObservationTime, new DateTimeZone('UTC'))
+                ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $rainObservationTime, new DateTimeZone('UTC'))
                 : false;
             $rainOffsetSeconds = $candidateRainDate instanceof DateTimeImmutable
                 ? abs($date->getTimestamp() - $candidateRainDate->getTimestamp())
@@ -215,7 +215,7 @@ try {
                 ($matchedFrame['precipitationSource'] ?? null) !== 'EUMETSAT WMS satellite imagery' ||
                 !(bool)($matchedFrame['precipitationAvailable'] ?? false) ||
                 !($candidateRainDate instanceof DateTimeImmutable) ||
-                $candidateRainDate->format('Y-m-d\\TH:i:s\\Z') !== $rainObservationTime ||
+                $candidateRainDate->format('Y-m-d\TH:i:s\Z') !== $rainObservationTime ||
                 $rainOffsetSeconds > 3600 ||
                 (int)($matchedFrame['precipitationAgeMinutes'] ?? -1) !== $rainAgeMinutes) {
                 observationTileFail(503, 'Satellite-image rainfall tile is not prepared for this published animation frame.');
@@ -225,7 +225,7 @@ try {
 
     if ($variable === 'precipitation') {
         $rainDateForPath = $rainObservationTime !== ''
-            ? DateTimeImmutable::createFromFormat('!Y-m-d\\TH:i:s\\Z', $rainObservationTime, new DateTimeZone('UTC'))
+            ? DateTimeImmutable::createFromFormat('!Y-m-d\TH:i:s\Z', $rainObservationTime, new DateTimeZone('UTC'))
             : false;
         if (!$rainDateForPath instanceof DateTimeImmutable) {
             observationTileFail(503, 'Satellite-image rainfall observation timestamp is invalid.');
