@@ -61,11 +61,7 @@ $writePrefetchLog = static function (string $event, array $context = []) use ($p
         @file_put_contents($prefetchLogPath, $line . "\n", FILE_APPEND | LOCK_EX);
     }
 };
-$writePrefetchLog('run_started', [
-    'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
-    'locations' => $locations,
-    'cache_root' => $prefetchCacheRoot,
-]);
+
 
 // Start cloud and lightning acquisition concurrently. Each worker selects,
 // validates and publishes its own feed; one worker's failure cannot prevent
