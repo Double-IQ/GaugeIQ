@@ -1,25 +1,34 @@
 <?php
 declare(strict_types=1);
 
-// Regression guard: the cloud prefetcher writes this explicit suffix when
-// Natural Colour RGB is absent, including when an RGB timestamp was selected
-// but the optional RGB tile request failed. The read-only tile API must accept
-// the same provenance or every valid native cloud tile is rejected with 503.
+// Regression guard: native cloud tiles must retain Natural Colour RGB.
+// A mask-only placeholder changes daytime appearance and is not publishable.
+$prefetchPath = dirname(__DIR__) . '/cron/prefetch-eumetsat-observations.php';
 $apiPath = dirname(__DIR__) . '/public/api/weather-map-observation-tile.php';
+$prefetch = file_get_contents($prefetchPath);
 $api = file_get_contents($apiPath);
-if (!is_string($api)) {
-    fwrite(STDERR, "Could not read weather-map observation tile API.\n");
+if (!is_string($prefetch) || !is_string($api)) {
+    fwrite(STDERR, "Could not read native cloud rendering sources.\n");
     exit(1);
 }
 $required = [
-    "':mask-only-v1'",
-    "in_array(\$cloudTileMarkerContents, \$cloudTileMarkerValues, true)",
-    "preg_replace('/:rgb:.+$/', ':mask-only-v1', \$cloudTileMarkerValue)",
+    "if (\$naturalColourObservationTime === '') \$naturalColourObservationTime = \$cloudObservationTime;",
+    'Natural Colour RGB unavailable for cloud tile',
+    "':rgb:' . \$naturalColourObservationTime",
+    "str_contains(\$cloudTileMarkerValue, ':rgb:')",
+    '\$cloudTileMarkerContents !== \$cloudTileMarkerValue',
 ];
 foreach ($required as $needle) {
-    if (!str_contains($api, $needle)) {
-        fwrite(STDERR, "Missing mask-only cloud tile provenance handling: {$needle}\n");
+    if (!str_contains($prefetch . "\n" . $api, $needle)) {
+        fwrite(STDERR, "Missing RGB-only cloud rendering guard: {$needle}\n");
         exit(1);
     }
 }
-echo "Native mask-only cloud tile provenance regression passed.\n";
+if (str_contains($prefetch, ':mask-only-v1') ||
+    str_contains($prefetch, '$red = 226.0') ||
+    str_contains($prefetch, '$green = 232.0') ||
+    str_contains($prefetch, '$blue = 240.0')) {
+    fwrite(STDERR, "Flat-grey mask-only cloud fallback must not be published.\n");
+    exit(1);
+}
+echo "Natural Colour RGB cloud appearance regression passed.\n";
