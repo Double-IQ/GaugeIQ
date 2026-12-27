@@ -1387,3 +1387,8 @@ $writePrefetchStatus([
     'diagnostics' => $prefetchDiagnostics,
     'progress' => $locationProgress,
 ]);
+$successLine = json_encode([
+    'timestamp' => gmdate('c'),
+    'message' => 'process completed successfully',
+], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+@file_put_contents($prefetchLogPath, $successLine . "\n", FILE_APPEND | LOCK_EX);
