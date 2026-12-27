@@ -19,6 +19,8 @@ $required = [
     "str_contains(\$cloudTileMarkerValue, ':rgb:')",
     "'layers' => 'mtg_fd:rgb_geocolour'",
     "'.cloud-colour-v17'",
+    "'.cloud-colour-v16'",
+    "in_array((int)(\$marker['cloudStyleVersion'] ?? 0), [16, 17], true)",
     "\$cloudStyleVersion = \$cloudSatelliteComplete ? 17 : 0;",
     '$cloudTileMarkerContents !== $cloudTileMarkerValue',
 ];
