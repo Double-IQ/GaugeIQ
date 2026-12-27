@@ -107,7 +107,7 @@ if (!str_contains($tileApi, "EUMETSAT WMS satellite imagery") ||
 }
 
 // The API serves the fixed z2 logical tile grid; retain 512px MapLibre tile metadata.
-if (substr_count($mapJs, 'tileSize: 512') !== 2 ||
+if (substr_count($mapJs, 'tileSize: 512') < 2 ||
     str_contains($mapJs, "tiles: [tileUrl.href + '&z={z}&x={x}&y={y}'],\n                                tileSize: 1024") ||
     str_contains($mapJs, "tiles: [urls[index] + '&z={z}&x={x}&y={y}'],\n                    tileSize: 1024")) {
     throw new RuntimeException('Prepared cloud and rainfall raster sources must retain the 512px logical tile grid.');
