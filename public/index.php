@@ -1452,7 +1452,7 @@ if ($current && !empty($current['observed_at'])) {
         <div class="weather-map-credits-content" id="weatherMapCreditsContent">
             <div class="weather-map-inline-attribution" aria-label="Map, satellite and coastal data attribution">
                 <p><strong>Map imagery</strong><br><a href="https://cloudless.eox.at/" target="_blank" rel="noopener noreferrer">EOxCloudless by EOX IT Services GmbH</a> — contains modified Copernicus Sentinel data (2016–2017).</p>
-                <p><strong>Satellite observations</strong><br>Contains modified EUMETSAT Meteosat data (2026). <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">EUMETSAT</a>.</p>
+                <p><strong>Satellite observations</strong><br>Contains modified EUMETSAT Meteosat data (2026), including MTG GeoColour imagery. Credits: <a href="https://www.eumetsat.int/" target="_blank" rel="noopener noreferrer">EUMETSAT</a> and <a href="https://www.nasa.gov/" target="_blank" rel="noopener noreferrer">NASA</a>.</p>
                 <p><strong>Tide predictions</strong><br><span id="mthTideAttribution" class="tide-source-attribution">Attribution supplied with the selected tide-station data.</span></p>
                 <p><strong>Slack-water information</strong><br>Slack-water timing and related coastal information are provided by Slackwater.</p>
             </div>
