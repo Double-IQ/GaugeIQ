@@ -269,10 +269,12 @@ for index in "${!SELECTED_IDS[@]}"; do
     [[ -n "$nc_path" && -s "$nc_path" ]] || fail "No NetCDF file was extracted for product $product_id."
     validation_dir="$WORK/validation-$product_end"
     STEP="native_validation"
-    log_stage_start "decoding cloud mask and generating map tiles for $frame_iso"
+    log_stage_start "decoding product=$product_id frame=$frame_iso netcdf=$nc_path bytes=$(stat -c '%s' "$nc_path")"
     "$DECODER" "$nc_path" "$TILE_LIST" "$validation_dir"
     test -s "$validation_dir/2/2/2.bin"
-    log_stage_complete "native NetCDF decode and tile validation"
+    decoded_tile_count="$(find "$validation_dir" -type f -name '*.bin' | wc -l | tr -d ' ')"
+    decoded_bytes="$(du -sb "$validation_dir" | awk '{print $1}')"
+    log_stage_complete "decoded product=$product_id frame=$frame_iso tiles=$decoded_tile_count output_bytes=$decoded_bytes validation_tile=2/2/2.bin"
     staged_path="$READY_DIR/$(basename "$final_path")"
     cp "$nc_path" "$staged_path"
     test -s "$staged_path"
@@ -283,15 +285,17 @@ for index in "${!SELECTED_IDS[@]}"; do
 done
 
 STEP="staged_product_publication"
+log_stage_start "publishing validated NetCDF products count=${#READY_FINAL_PATHS[@]}"
 for index in "${!READY_FINAL_PATHS[@]}"; do
   mv "${READY_STAGED_PATHS[$index]}" "${READY_FINAL_PATHS[$index]}"
   NEW_PRODUCT_PATHS+=("${READY_FINAL_PATHS[$index]}")
 done
+log_stage_complete "published staged NetCDF product files count=${#READY_FINAL_PATHS[@]}"
 
 STEP="catalogue_publication"
-log_stage_start "publishing validated cloud catalogue"
+log_stage_start "publishing validated cloud catalogue products=${#SELECTED_IDS[@]} cadence_seconds=$SELECTED_CADENCE"
 "$PHP_BIN" "$ROOT/tools/mtg-cloud/publish_cloud_catalogue.php" "$WORK/final-products.tsv" "$SELECTED_CADENCE"
-log_stage_complete "catalogue publication"
+log_stage_complete "cloud catalogue published products=${#SELECTED_IDS[@]} cadence_seconds=$SELECTED_CADENCE"
 PUBLISHED=1
 STEP="published"
 LAST_ERROR="Published four MTG-FCI CLM NetCDF products at $SELECTED_CADENCE-second cadence."
