@@ -444,6 +444,10 @@ protocolOptions.fileReaderConfig = {
         let animationLayers = [];
         let animationFrames = [];
         let animationSequence = [];
+        // Keep the frame transition proportional to its playback interval.
+        const ANIMATION_FRAME_INTERVAL_MS = 700;
+        const ANIMATION_CROSSFADE_RATIO = 0.3;
+        const ANIMATION_CROSSFADE_MS = Math.round(ANIMATION_FRAME_INTERVAL_MS * ANIMATION_CROSSFADE_RATIO);
         let animationTimer = null;
         let animationPausedForMapInteraction = false;
         let animationToken = 0;
@@ -1170,25 +1174,26 @@ protocolOptions.fileReaderConfig = {
             frame.sourceIds = [];
         }
 
-        function showFrame(index) {
+        function showFrame(index, transitionDuration = 0, previousIndex = null) {
             const frame = selectedAnimationFrames()[index];
             if (!frame) return;
+            const previousFrame = previousIndex === null ? null : selectedAnimationFrames()[previousIndex];
             const blendIds = Array.isArray(frame.blendFrameIds) ? new Set(frame.blendFrameIds) : null;
             animationLayers.forEach(item => {
                 if (!map.getLayer(item.id)) return;
                 const visible = blendIds ? blendIds.has(item.frameId) : item.frameId === frame.id;
+                const fadingOut = Boolean(previousFrame && item.frameId === previousFrame.id && item.frameId !== frame.id);
                 item.currentOpacity = visible ? item.opacity * (blendIds ? 0.5 : 1) : 0;
-                // Switch only after the next frame's sources have loaded. Keep
-                // the opacity change instantaneous: MapLibre's timed raster fade
-                // blends two partially transparent weather rasters and can produce
-                // a visible brightness flash between observations. No synthetic
-                // weather frames or pixel interpolation are introduced.
+                // Fade the incoming and outgoing observed rasters together. All
+                // other frames remain hidden; no synthetic frames are generated.
+                const isCrossfadeLayer = transitionDuration > 0 && (visible || fadingOut);
                 map.setPaintProperty(item.id, 'raster-opacity-transition', {
-                    duration: 0,
+                    duration: isCrossfadeLayer ? transitionDuration : 0,
                     delay: 0
                 });
+                const targetOpacity = fadingOut ? 0 : item.currentOpacity;
                 map.setPaintProperty(item.id, 'raster-opacity',
-                    item.variable === 'precipitation' && !precipitationEnabled ? 0 : item.currentOpacity);
+                    item.variable === 'precipitation' && !precipitationEnabled ? 0 : targetOpacity);
             });
             updateFrameLabel(index);
         }
@@ -1237,13 +1242,14 @@ protocolOptions.fileReaderConfig = {
                     return;
                 }
 
-                // Switch directly between fully loaded observed frames. No opacity fade
-                // is applied, so the satellite imagery remains crisp at each step.
+                // Crossfade only after the incoming observed frame is fully loaded.
+                // The transition occupies 30% of the normal frame display interval.
+                const previousIndex = animationCurrentFrame;
                 animationCurrentFrame = nextIndex;
-                showFrame(animationCurrentFrame);
+                showFrame(animationCurrentFrame, ANIMATION_CROSSFADE_MS, previousIndex);
                 setStatus('');
 
-            }, 700);
+            }, ANIMATION_FRAME_INTERVAL_MS);
         }
 
         async function prepareAnimation(autoStart = true) {
