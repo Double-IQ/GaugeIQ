@@ -30,7 +30,7 @@ assertEcmwfRainAlert((int)$match['lead_hours'] === 1, 'ECMWF alert lead time was
 
 // A neighbouring grid point ~33 km east must respect the configured radius.
 $payload[24]['hourly']['precipitation'][0] = 0.0;
-$payload[27]['hourly']['precipitation'][0] = 1.2;
+$payload[25]['hourly']['precipitation'][0] = 1.2;
 assertEcmwfRainAlert(
     EcmwfRainfallAlertService::findRainfall($payload, 0.0, 0.0, 15) === null,
     'Rain outside the 15 km radius incorrectly triggered an alert.'
@@ -39,17 +39,27 @@ $nearby = EcmwfRainfallAlertService::findRainfall($payload, 0.0, 0.0, 50);
 assertEcmwfRainAlert($nearby !== null && $nearby['distance_km'] > 30, 'Rain inside the 50 km radius did not trigger.');
 
 // The display threshold is 0.2 mm; smaller traces must not alert.
-$payload[27]['hourly']['precipitation'][0] = 0.19;
+$payload[25]['hourly']['precipitation'][0] = 0.19;
 assertEcmwfRainAlert(
     EcmwfRainfallAlertService::findRainfall($payload, 0.0, 0.0, 50) === null,
     'Sub-threshold precipitation incorrectly triggered an alert.'
 );
 
 // Only the next two hours are eligible; a third-hour-only event is ignored.
-$payload[27]['hourly']['precipitation'] = [0.0, 0.0, 2.0];
+$payload[25]['hourly']['precipitation'] = [0.0, 0.0, 2.0];
 assertEcmwfRainAlert(
     EcmwfRainfallAlertService::findRainfall($payload, 0.0, 0.0, 50) === null,
     'Rain outside the two-hour alert window incorrectly triggered.'
+);
+
+$cooldownNow = time();
+assertEcmwfRainAlert(
+    EcmwfRainfallAlertService::cooldownRemainingSeconds(gmdate('c', $cooldownNow - 3600), $cooldownNow) === 7200,
+    'The three-hour ECMWF notification cooldown was not enforced.'
+);
+assertEcmwfRainAlert(
+    EcmwfRainfallAlertService::cooldownRemainingSeconds(gmdate('c', $cooldownNow - 10800), $cooldownNow) === 0,
+    'The ECMWF notification cooldown did not expire after three hours.'
 );
 
 $incompleteRejected = false;
