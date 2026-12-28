@@ -45,22 +45,29 @@ final class PressureService
             $settings[(string)$setting['key']] = (string)$setting['value'];
         }
 
-        // Admin's single configured location is authoritative. Older releases
-        // may have saved browser-selected coordinates in active_location_*;
-        // retain those only as a fallback when the configured value is absent.
-        $latitude = $settings['location_latitude']
-            ?? $settings['active_location_latitude']
-            ?? (string)$this->config['pressure']['latitude'];
-        $longitude = $settings['location_longitude']
-            ?? $settings['active_location_longitude']
-            ?? (string)$this->config['pressure']['longitude'];
+        return self::resolveLocationCoordinates($settings, $this->config);
+    }
 
-        if (trim($latitude) === '') {
-            $latitude = $settings['active_location_latitude'] ?? (string)$this->config['pressure']['latitude'];
-        }
-        if (trim($longitude) === '') {
-            $longitude = $settings['active_location_longitude'] ?? (string)$this->config['pressure']['longitude'];
-        }
+    /**
+     * Resolve the primary configured coordinates consistently for both the
+     * normal weather service and dashboard model overlays.
+     *
+     * Browser-selected active_location_* values are legacy fallbacks only;
+     * non-empty admin-configured location_* values always take precedence.
+     */
+    public static function resolveLocationCoordinates(array $settings, array $config): array
+    {
+        $configuredLatitude = trim((string)($settings['location_latitude'] ?? ''));
+        $configuredLongitude = trim((string)($settings['location_longitude'] ?? ''));
+        $activeLatitude = trim((string)($settings['active_location_latitude'] ?? ''));
+        $activeLongitude = trim((string)($settings['active_location_longitude'] ?? ''));
+
+        $latitude = $configuredLatitude !== ''
+            ? $configuredLatitude
+            : ($activeLatitude !== '' ? $activeLatitude : (string)($config['pressure']['latitude'] ?? ''));
+        $longitude = $configuredLongitude !== ''
+            ? $configuredLongitude
+            : ($activeLongitude !== '' ? $activeLongitude : (string)($config['pressure']['longitude'] ?? ''));
 
         return [$latitude, $longitude];
     }
