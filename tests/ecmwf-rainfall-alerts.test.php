@@ -81,4 +81,4 @@ assertEcmwfRainAlert(
     'The hourly monitor is not wired to evaluate ECMWF rainfall alerts.'
 );
 
-echo "ECMWF rainfall alert tests passed.\\n";
+echo "ECMWF rainfall alert tests passed.\n";
