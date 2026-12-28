@@ -229,7 +229,7 @@ foreach ($historyLocations as $historyLocation) {
         </div>
         <div class="location-coordinate-preview" data-coordinate-map data-latitude-id="location_latitude" data-longitude-id="location_longitude">
             <div class="location-coordinate-heading"><strong>Coordinates used by GaugeIQ</strong><output class="location-coordinate-value" aria-live="polite"></output></div>
-            <iframe title="Map showing the current location coordinates used by GaugeIQ" loading="lazy" referrerpolicy="no-referrer" allowfullscreen></iframe>
+            <iframe title="Map showing the current location coordinates used by GaugeIQ" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
         </div>
         <div class="location-actions">
             <button type="button" class="secondary" id="useCurrentLocation">Use device location</button>
@@ -259,7 +259,7 @@ foreach ($historyLocations as $historyLocation) {
         </div>
         <div class="location-coordinate-preview" data-coordinate-map data-latitude-id="second_location_latitude" data-longitude-id="second_location_longitude">
             <div class="location-coordinate-heading"><strong>Coordinates used by GaugeIQ</strong><output class="location-coordinate-value" aria-live="polite"></output></div>
-            <iframe title="Map showing the second monitoring location coordinates" loading="lazy" referrerpolicy="no-referrer" allowfullscreen></iframe>
+            <iframe title="Map showing the second monitoring location coordinates" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
         </div>
         <div class="location-actions"><button type="button" class="secondary" id="useSecondDeviceLocation">Use device location</button><button type="submit">Save second location</button></div>
         <p id="secondLocationHelp" class="alert-help muted"><?= $secondLocationEnabled ? 'Second location saved.' : 'No second location has been saved yet.' ?> Saving this location does not change your current location.</p>
