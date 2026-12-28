@@ -18,7 +18,7 @@
   const q=normalise(input.value.trim());
   let visible=0;
   articles.forEach(article=>{
-   const match=!q||normalise(article.innerText+' '+article.dataset.search).includes(q);
+   const match=!q||normalise(article.textContent+' '+article.dataset.search).includes(q);
    article.hidden=!match;
    if(match){visible++;if(q){const body=article.querySelector('.article-body');body.hidden=false;article.querySelector('button').setAttribute('aria-expanded','true');article.querySelector('b').textContent='−';}}
   });
