@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "name": "GaugeIQ live Help Centre browser verification and screenshots",
+  "baseUrl": "https://weather.bichet.co.za",
+  "timeoutMs": 20000,
+  "navigationTimeoutMs": 45000,
+  "failOnConsoleError": false,
+  "failOnPageError": true,
+  "failOnBadResponse": false,
+  "capture": {
+    "fullPage": true,
+    "onFailure": true,
+    "onSuccess": true
+  },
+  "checks": [
+    {
+      "name": "Dashboard responds",
+      "type": "http",
+      "path": "/",
+      "expectedStatus": 200
+    },
+    {
+      "name": "Dashboard Help link is beside Admin",
+      "type": "visible",
+      "selector": "a.menu-button[href=\"help.php\"]"
+    },
+    {
+      "name": "Open Help Centre from dashboard",
+      "type": "click",
+      "selector": "a.menu-button[href=\"help.php\"]"
+    },
+    {
+      "name": "Help Centre route is open",
+      "type": "url",
+      "contains": "/help.php"
+    },
+    {
+      "name": "Help Centre heading is present",
+      "type": "text",
+      "selector": ".help-hero h1",
+      "contains": "How can we help?"
+    },
+    {
+      "name": "Topic navigation is present",
+      "type": "visible",
+      "selector": ".topic-nav"
+    },
+    {
+      "name": "All main guide sections are present",
+      "type": "visible",
+      "selector": "#admin"
+    },
+    {
+      "name": "Search field is present",
+      "type": "visible",
+      "selector": "#helpSearch"
+    },
+    {
+      "name": "Search finds lightning guidance",
+      "type": "fill",
+      "selector": "#helpSearch",
+      "value": "lightning"
+    },
+    {
+      "name": "Lightning article is revealed by search",
+      "type": "visible",
+      "selector": "#map article[data-search*=\"lightning\"]"
+    },
+    {
+      "name": "Clear search for the complete guide capture",
+      "type": "fill",
+      "selector": "#helpSearch",
+      "value": ""
+    },
+    {
+      "name": "Getting started article can expand",
+      "type": "click",
+      "selector": "#start .article-toggle"
+    },
+    {
+      "name": "Expanded article content is visible",
+      "type": "visible",
+      "selector": "#start .article-body"
+    },
+    {
+      "name": "Capture complete Help Centre page",
+      "type": "screenshot"
+    }
+  ]
+}
