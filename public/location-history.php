@@ -178,6 +178,13 @@ foreach ($historyLocations as $historyLocation) {
 <meta name="theme-color" content="#111827">
 <link rel="stylesheet" href="css/app.css?v=20261031-silver-light-mode-v1">
 <link rel="stylesheet" href="css/alerts.css?v=20261029-notification-devices">
+<style>
+.location-coordinate-preview{margin:1rem 0 1.15rem;padding:0.85rem;border:1px solid var(--border,#d1d5db);border-radius:14px;background:var(--surface,#fff)}
+.location-coordinate-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.7rem}
+.location-coordinate-value{font-variant-numeric:tabular-nums;font-size:.9rem;color:var(--muted,#64748b)}
+.location-coordinate-preview iframe{display:block;width:100%;height:260px;border:0;border-radius:10px;background:#e5e7eb}
+@media(max-width:520px){.location-coordinate-preview{padding:.65rem}.location-coordinate-preview iframe{height:220px}}
+</style>
 <title>GaugeIQ — Location &amp; Historical Data</title>
 </head><body>
 <main class="shell admin-shell">
