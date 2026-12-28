@@ -36,7 +36,7 @@ if (str_contains($prefetch, 'refresh-cloud-native-local.sh') ||
     throw new RuntimeException('Cloud must use MSG WMS mask plus matching Natural Colour tiles; rain and native lightning remain independent.');
 }
 
-if (!str_contains($frames, "normalize-space(text())=\"' . \$layerName . '\"") ||
+if (!str_contains($frames, "foreach (['msg_fes:clm', 'msg_fes:rgb_naturalenhncd'] as \$layerName)") ||
     !str_contains($frames, "\$commonTimes = array_intersect_key(\$layerTimes[0], \$layerTimes[1])") ||
     !str_contains($frames, "ObservedRainfallMatcher::match(\$selectedTimestamps, \$rainCandidateEpochs, 3600)") ||
     str_contains($frames, 'MTG-FCI CLM NetCDF') ||
