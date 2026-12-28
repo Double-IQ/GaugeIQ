@@ -59,6 +59,36 @@ CREATE TABLE gaugeiq_pressure_readings (
 );
 SQL);
 
+// ECMWF/dashboard and the normal weather service must share one resolver.
+// A stale browser-selected coordinate must never override the admin location.
+[$resolvedLatitude, $resolvedLongitude] = PressureService::resolveLocationCoordinates(
+    [
+        'location_latitude' => '-33.9249',
+        'location_longitude' => '18.4241',
+        'active_location_latitude' => '-26.2041',
+        'active_location_longitude' => '28.0473',
+    ],
+    ['pressure' => ['latitude' => '-34.0', 'longitude' => '18.0']]
+);
+assertLocationTest($resolvedLatitude === '-33.9249' && $resolvedLongitude === '18.4241', 'Configured location coordinates were overridden by stale active-location coordinates.');
+
+// Empty configured values must fall back to active coordinates, then to config.
+[$fallbackLatitude, $fallbackLongitude] = PressureService::resolveLocationCoordinates(
+    [
+        'location_latitude' => '',
+        'location_longitude' => '',
+        'active_location_latitude' => '-26.2041',
+        'active_location_longitude' => '28.0473',
+    ],
+    ['pressure' => ['latitude' => '-34.0', 'longitude' => '18.0']]
+);
+assertLocationTest($fallbackLatitude === '-26.2041' && $fallbackLongitude === '28.0473', 'Empty configured coordinates did not fall back to active coordinates.');
+[$configLatitude, $configLongitude] = PressureService::resolveLocationCoordinates(
+    ['location_latitude' => '', 'location_longitude' => ''],
+    ['pressure' => ['latitude' => '-34.0', 'longitude' => '18.0']]
+);
+assertLocationTest($configLatitude === '-34.0' && $configLongitude === '18.0', 'Missing saved coordinates did not fall back to configured defaults.');
+
 $locationOne = new AlertRuleService($pdo, new DateTimeZone('Africa/Johannesburg'), 1);
 $locationTwo = new AlertRuleService($pdo, new DateTimeZone('Africa/Johannesburg'), 2);
 
