@@ -129,6 +129,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 saveGaugeSetting($pdo, 'location_name', $name);
                 saveGaugeSetting($pdo, 'location_latitude', $newLatitude);
                 saveGaugeSetting($pdo, 'location_longitude', $newLongitude);
+                // Keep the dashboard's active-location coordinates aligned with
+                // the configured primary location. The ECMWF radar card and
+                // PressureService intentionally resolve the active pair first.
+                saveGaugeSetting($pdo, 'active_location_name', $name);
+                saveGaugeSetting($pdo, 'active_location_latitude', $newLatitude);
+                saveGaugeSetting($pdo, 'active_location_longitude', $newLongitude);
                 header('Location: location-history.php?saved=1');
             }
             exit;
