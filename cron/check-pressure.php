@@ -383,7 +383,7 @@ foreach ($monitorLocationIds as $locationId) {
             (new EcmwfRainfallAlertService($pdo, $config))->evaluateLocation($locationId);
         } catch (Throwable $ecmwfAlertError) {
             error_log('GaugeIQ ECMWF rainfall alert failed for ' . $locationName . ': ' . $ecmwfAlertError->getMessage());
-            fwrite(STDERR, "ECMWF rainfall alert check failed for {$locationName}: " . $ecmwfAlertError->getMessage() . "\\n");
+            fwrite(STDERR, "ECMWF rainfall alert check failed for {$locationName}: " . $ecmwfAlertError->getMessage() . "\n");
         }
 
         $lookbackHours = max(1, min(168, (int)getGaugeIqSetting($pdo, gaugeIqLocationSettingKey('alert_lookback_hours', $locationId), '3')));
