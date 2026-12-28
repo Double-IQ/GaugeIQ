@@ -140,7 +140,7 @@ jobs:
           await import('node:fs/promises').then(({writeFile}) => writeFile('spectraiq-evidence/screenshots.json', JSON.stringify(report, null, 2)));
           console.log(report);
           JS
-          cp spectraiq-evidence/browser/final-page.png public/images/help-centre/help-centre-spectraiq.png
+          if [ -f spectraiq-evidence/browser/final-page.png ]; then cp spectraiq-evidence/browser/final-page.png public/images/help-centre/help-centre-spectraiq.png; fi
       - name: Commit captured screenshots to the Help Centre
         if: ${{ always() && (github.event.inputs.profile || 'help-centre') == 'help-centre' }}
         run: |
