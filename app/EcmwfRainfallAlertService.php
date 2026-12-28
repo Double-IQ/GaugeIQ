@@ -49,17 +49,11 @@ final class EcmwfRainfallAlertService
             }
 
             $lastAlert = $this->setting('ecmwf_rainfall_alert_last_alert_at' . $suffix, '');
-            if ($lastAlert !== '') {
-                try {
-                    $lastAlertTimestamp = (new DateTimeImmutable($lastAlert))->getTimestamp();
-                    if (time() - $lastAlertTimestamp < self::COOLDOWN_SECONDS) {
-                        $remainingMinutes = (int)ceil((self::COOLDOWN_SECONDS - (time() - $lastAlertTimestamp)) / 60);
-                        $this->saveSetting('ecmwf_rainfall_alert_last_status' . $suffix, 'Rain detected within ' . $radius . ' km; notification cooldown active for ' . $remainingMinutes . ' more minute(s).');
-                        return;
-                    }
-                } catch (Throwable) {
-                    // An invalid old timestamp must not block a valid alert.
-                }
+            $cooldownRemaining = self::cooldownRemainingSeconds($lastAlert);
+            if ($cooldownRemaining > 0) {
+                $remainingMinutes = (int)ceil($cooldownRemaining / 60);
+                $this->saveSetting('ecmwf_rainfall_alert_last_status' . $suffix, 'Rain detected within ' . $radius . ' km; notification cooldown active for ' . $remainingMinutes . ' more minute(s).');
+                return;
             }
 
             $locationName = $locationId === 2
@@ -90,6 +84,19 @@ final class EcmwfRainfallAlertService
             $this->saveSetting('ecmwf_rainfall_alert_last_status' . $suffix, 'ECMWF rainfall check failed; the next scheduled monitor will retry.');
             throw $error;
         }
+    }
+
+    public static function cooldownRemainingSeconds(string $lastAlertAt, ?int $now = null): int
+    {
+        if ($lastAlertAt === '') {
+            return 0;
+        }
+        try {
+            $lastTimestamp = (new DateTimeImmutable($lastAlertAt))->getTimestamp();
+        } catch (Throwable) {
+            return 0;
+        }
+        return max(0, self::COOLDOWN_SECONDS - (($now ?? time()) - $lastTimestamp));
     }
 
     /**
