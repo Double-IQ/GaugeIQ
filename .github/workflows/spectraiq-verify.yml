@@ -1,6 +1,11 @@
 name: SpectraIQ GaugeIQ on-demand verification
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/spectraiq-verify.yml'
+      - 'spectraiq/gaugeiq-help-centre.config.json'
   workflow_dispatch:
     inputs:
       profile:
@@ -13,7 +18,7 @@ on:
           - help-centre
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: spectraiq-gaugeiq-on-demand
@@ -27,6 +32,8 @@ jobs:
     steps:
       - name: Check out GaugeIQ
         uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
       - name: Check out SpectraIQ runner
         uses: actions/checkout@v4
         with:
@@ -44,7 +51,7 @@ jobs:
         working-directory: .spectraiq
         run: npx playwright install --with-deps chromium
       - name: Capture production diagnostics (satellite profile only; never block browser testing)
-        if: ${{ inputs.profile == 'satellite' }}
+        if: ${{ (github.event.inputs.profile || 'help-centre') == 'satellite' }}
         id: diagnostics
         env:
           BASE_URL: https://weather.bichet.co.za
@@ -69,53 +76,65 @@ jobs:
           probe hsaf_ftp_test "$BASE_URL/hsaf-ftp-test.php"
           PAGE="$(cat dashboard.body 2>/dev/null)"
           SCRIPT_PATH="$(grep -o 'src="[^"]*weather-map[.]js[^"]*"' <<< "$PAGE" | head -n 1 | sed 's/^src="//; s/"$//')"
-          if [ -n "$SCRIPT_PATH" ]; then
-            probe weather_map_js "$BASE_URL/${SCRIPT_PATH#/}"
-          else
-            printf 'Map JavaScript reference not found in dashboard HTML.\n' > weather_map_js.meta
-          fi
-          python - <<'PY'
-          import json
-          from pathlib import Path
-          names = ["dashboard", "release_check", "satellite_frames", "prefetch_status", "lightning", "hsaf_ftp_test", "weather_map_js"]
-          lines = ["# GaugeIQ production preflight diagnostics", "", "These checks are observational only. Their failure never prevents SpectraIQ from opening the live site.", ""]
-          summary = {}
-          for name in names:
-              meta = Path(f"{name}.meta").read_text(errors="replace") if Path(f"{name}.meta").exists() else "No diagnostic result was produced."
-              body_path = Path(f"{name}.body")
-              body = body_path.read_text(errors="replace") if body_path.exists() else ""
-              try:
-                  payload = json.loads(body) if body else None
-              except Exception:
-                  payload = None
-              status = next((line.split("=",1)[1] for line in meta.splitlines() if line.startswith("http_status=")), "not-probed")
-              summary[name] = {"http_status": status, "metadata": meta.strip(), "json": payload}
-              lines += [f"## {name.replace('_',' ').title()}", f"- HTTP status: {status}", f"- Probe details: {meta.strip()}"]
-              if payload is not None:
-                  lines += ["- JSON response:", "```json", json.dumps(payload, indent=2)[:12000], "```"]
-              elif body:
-                  lines += ["- Response body (first 4 KB):", "```", body[:4000], "```"]
-              lines.append("")
-          Path("summary.json").write_text(json.dumps(summary, indent=2))
-          Path("summary.md").write_text("\n".join(lines) + "\n")
-          print("\n".join(lines))
-          PY
+          if [ -n "$SCRIPT_PATH" ]; then probe weather_map_js "$BASE_URL/${SCRIPT_PATH#/}"; else printf 'Map JavaScript reference not found.\n' > weather_map_js.meta; fi
           cd ../..
       - name: Run SpectraIQ against the selected live GaugeIQ area
         if: always()
         env:
-          PROFILE: ${{ inputs.profile }}
+          PROFILE: ${{ github.event.inputs.profile || 'help-centre' }}
         run: |
           CONFIG="spectraiq/gaugeiq.config.json"
-          if [ "$PROFILE" = "help-centre" ]; then
-            CONFIG="spectraiq/gaugeiq-help-centre.config.json"
-          fi
+          if [ "$PROFILE" = "help-centre" ]; then CONFIG="spectraiq/gaugeiq-help-centre.config.json"; fi
           node .spectraiq/src/cli.mjs --config "$CONFIG" --output spectraiq-evidence/browser
+      - name: Capture live application screens for the illustrated guide
+        if: ${{ always() && (github.event.inputs.profile || 'help-centre') == 'help-centre' }}
+        run: |
+          mkdir -p public/images/help-centre
+          node --input-type=module <<'JS'
+          import { chromium } from './.spectraiq/node_modules/playwright/index.mjs';
+          import { mkdir } from 'node:fs/promises';
+          const base = 'https://weather.bichet.co.za';
+          const browser = await chromium.launch({ headless: true });
+          const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
+          const pages = [
+            ['dashboard', '/'],
+            ['forecast', '/forecast.php'],
+            ['alerts', '/alerts.php'],
+            ['locations-history', '/location-history.php'],
+            ['help-centre', '/help.php']
+          ];
+          const report = [];
+          for (const [name, path] of pages) {
+            try {
+              const response = await page.goto(base + path, { waitUntil: 'domcontentloaded', timeout: 45000 });
+              await page.waitForTimeout(1800);
+              const status = response?.status() ?? 0;
+              report.push({ name, path, status });
+              if (status >= 200 && status < 400) {
+                await page.screenshot({ path: `public/images/help-centre/${name}.png`, fullPage: true, animations: 'disabled' });
+              }
+            } catch (error) { report.push({ name, path, error: error.message }); }
+          }
+          await browser.close();
+          await import('node:fs/promises').then(({writeFile}) => writeFile('spectraiq-evidence/screenshots.json', JSON.stringify(report, null, 2)));
+          console.log(report);
+          JS
+          cp spectraiq-evidence/browser/final-page.png public/images/help-centre/help-centre-spectraiq.png
+      - name: Commit captured screenshots to the Help Centre
+        if: ${{ always() && (github.event.inputs.profile || 'help-centre') == 'help-centre' }}
+        run: |
+          if compgen -G 'public/images/help-centre/*.png' > /dev/null; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add public/images/help-centre/*.png
+            git diff --cached --quiet || git commit -m "docs: add live GaugeIQ Help Centre screenshots"
+            git push
+          fi
       - name: Publish screenshots and diagnostic reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: gaugeiq-spectraiq-${{ inputs.profile }}-evidence-${{ github.run_id }}
+          name: gaugeiq-spectraiq-${{ github.event.inputs.profile || 'help-centre' }}-evidence-${{ github.run_id }}
           path: spectraiq-evidence/
           if-no-files-found: warn
           retention-days: 14
