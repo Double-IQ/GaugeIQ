@@ -104,7 +104,7 @@
 
         const states = [cloud, rain];
         const ageMinutes = [
-            Date.parse(String(latest['mtg_fci:clm'] || '')),
+            Date.parse(String(latest['msg_fes:clm'] || '')),
             Date.parse(String(latest['msg_fes:h60b'] || ''))
         ].filter(Number.isFinite).map(timestamp => Math.max(0, (now - timestamp) / 60000));
         const worstAge = ageMinutes.length ? Math.max(...ageMinutes) : NaN;
