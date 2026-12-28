@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Ensure the existing prefetch cron runs cloud and lightning acquisition independently. */
+/** Ensure WMS cloud acquisition and the native lightning worker remain independent. */
 $root = dirname(__DIR__);
 $prefetchPath = $root . '/cron/prefetch-eumetsat-observations.php';
 $pressurePath = $root . '/cron/check-pressure.php';
@@ -32,9 +32,11 @@ $frames = $stripComments($framesPath);
 
 if (!str_contains($prefetch, 'ObservedFeedWorkerRunner::runMany') ||
     !str_contains($prefetch, "refresh-lightning-native-local.sh") ||
-    !str_contains($prefetch, "refresh-cloud-native-local.sh") ||
+    !str_contains($prefetch, "'msg_fes:clm'") ||
+    !str_contains($prefetch, "'msg_fes:rgb_naturalenhncd'") ||
+    str_contains($prefetch, "refresh-cloud-native-local.sh") ||
     str_contains($prefetch, 'ObservedFeedWorkerRunner::run(')) {
-    throw new RuntimeException('The existing satellite prefetch cron must start independent cloud and lightning workers concurrently.');
+    throw new RuntimeException('The satellite prefetch cron must fetch WMS cloud tiles directly and run lightning as an independent native worker.');
 }
 if (str_contains($prefetch, '$workerScheduleTimes') ||
     str_contains($prefetch, 'GAUGEIQ_OBSERVATION_FRAME_TIMES')) {
@@ -54,4 +56,4 @@ if (str_contains($prefetch, "\$_GET['selected_times'] =") ||
 if (!str_contains($frames, 'ObservedRainfallMatcher::match($selectedTimestamps, $rainCandidateEpochs, 3600)')) {
     throw new RuntimeException('The frames API must match optional rain imagery independently within one hour of cloud frames.');
 }
-echo "PASS: cloud and lightning acquisition are independently scheduled and rainfall cannot block either worker.\n";
+echo "PASS: WMS cloud tiles and native lightning remain independent; rainfall matching cannot block the lightning worker.\n";
