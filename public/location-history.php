@@ -178,6 +178,13 @@ foreach ($historyLocations as $historyLocation) {
 <meta name="theme-color" content="#111827">
 <link rel="stylesheet" href="css/app.css?v=20261031-silver-light-mode-v1">
 <link rel="stylesheet" href="css/alerts.css?v=20261029-notification-devices">
+<style>
+.location-coordinate-preview{margin:1rem 0 1.15rem;padding:0.85rem;border:1px solid var(--border,#d1d5db);border-radius:14px;background:var(--surface,#fff)}
+.location-coordinate-heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.7rem}
+.location-coordinate-value{font-variant-numeric:tabular-nums;font-size:.9rem;color:var(--muted,#64748b)}
+.location-coordinate-preview iframe{display:block;width:100%;height:260px;border:0;border-radius:10px;background:#e5e7eb}
+@media(max-width:520px){.location-coordinate-preview{padding:.65rem}.location-coordinate-preview iframe{height:220px}}
+</style>
 <title>GaugeIQ — Location &amp; Historical Data</title>
 </head><body>
 <main class="shell admin-shell">
@@ -220,6 +227,10 @@ foreach ($historyLocations as $historyLocation) {
                 <input id="location_longitude" name="location_longitude" type="number" min="-180" max="180" step="0.000001" value="<?= h($locationLongitude) ?>" required>
             </div>
         </div>
+        <div class="location-coordinate-preview" data-coordinate-map data-latitude-id="location_latitude" data-longitude-id="location_longitude">
+            <div class="location-coordinate-heading"><strong>Coordinates used by GaugeIQ</strong><output class="location-coordinate-value" aria-live="polite"></output></div>
+            <iframe title="Map showing the current location coordinates used by GaugeIQ" loading="lazy" referrerpolicy="no-referrer" allowfullscreen></iframe>
+        </div>
         <div class="location-actions">
             <button type="button" class="secondary" id="useCurrentLocation">Use device location</button>
             <button type="submit">Save location</button>
@@ -245,6 +256,10 @@ foreach ($historyLocations as $historyLocation) {
             <div class="full"><label for="second_location_name">Location name</label><input id="second_location_name" name="location_name" type="text" maxlength="120" value="<?= h($secondLocationName) ?>" placeholder="Holiday home" required></div>
             <div><label for="second_location_latitude">Latitude</label><input id="second_location_latitude" name="location_latitude" type="number" min="-90" max="90" step="0.000001" value="<?= h($secondLocationLatitude) ?>" required></div>
             <div><label for="second_location_longitude">Longitude</label><input id="second_location_longitude" name="location_longitude" type="number" min="-180" max="180" step="0.000001" value="<?= h($secondLocationLongitude) ?>" required></div>
+        </div>
+        <div class="location-coordinate-preview" data-coordinate-map data-latitude-id="second_location_latitude" data-longitude-id="second_location_longitude">
+            <div class="location-coordinate-heading"><strong>Coordinates used by GaugeIQ</strong><output class="location-coordinate-value" aria-live="polite"></output></div>
+            <iframe title="Map showing the second monitoring location coordinates" loading="lazy" referrerpolicy="no-referrer" allowfullscreen></iframe>
         </div>
         <div class="location-actions"><button type="button" class="secondary" id="useSecondDeviceLocation">Use device location</button><button type="submit">Save second location</button></div>
         <p id="secondLocationHelp" class="alert-help muted"><?= $secondLocationEnabled ? 'Second location saved.' : 'No second location has been saved yet.' ?> Saving this location does not change your current location.</p>
