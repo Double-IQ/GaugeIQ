@@ -140,8 +140,8 @@ final class EcmwfRainfallAlertService
         if (count($points) !== self::GRID_SIZE * self::GRID_SIZE || count($grid) !== self::GRID_SIZE * self::GRID_SIZE) {
             throw new RuntimeException('ECMWF IFS returned an incomplete 7 × 7 forecast grid.');
         }
-        $hourStart = intdiv($now->getTimestamp(), 3600) * 3600;
-        $latestAllowed = $hourStart + 7200;
+        $earliestAllowed = $now->getTimestamp();
+        $latestAllowed = $earliestAllowed + 7200;
         $best = null;
         foreach ($points as $index => $point) {
             $distance = self::distanceKm($latitude, $longitude, $grid[$index]['latitude'], $grid[$index]['longitude']);
@@ -159,7 +159,7 @@ final class EcmwfRainfallAlertService
                     continue;
                 }
                 $timestamp = $time->getTimestamp();
-                if ($timestamp < $hourStart || $timestamp > $latestAllowed || (float)$amount < self::RAIN_THRESHOLD_MM) continue;
+                if ($timestamp < $earliestAllowed || $timestamp > $latestAllowed || (float)$amount < self::RAIN_THRESHOLD_MM) continue;
                 if ($best === null || (float)$amount > $best['precipitation'] ||
                     ((float)$amount === $best['precipitation'] && $timestamp < $best['time']->getTimestamp())) {
                     $best = [
