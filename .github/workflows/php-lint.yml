@@ -38,7 +38,7 @@ jobs:
         run: find app public cron bin database api -type f -name '*.php' -print0 | xargs -0 -n1 php -l
 
       - name: Check observed-feed worker shell syntax
-        run: bash -n cron/refresh-cloud-native-local.sh cron/refresh-lightning-native-local.sh
+        run: bash -n cron/refresh-lightning-native-local.sh
 
       - name: Check production browser smoke test syntax
         run: node --check tests/production-weather-smoke.mjs
@@ -54,12 +54,8 @@ jobs:
         run: php -l tests/eumetsat-rainfall-tile-renderer.test.php && php tests/eumetsat-rainfall-tile-renderer.test.php
       - name: Run cached EUMETSAT rainfall fallback tile-set tests
         run: php -l app/EumetsatRainfallTileSet.php && php -l tests/eumetsat-rainfall-tile-set.test.php && php tests/eumetsat-rainfall-tile-set.test.php
-      - name: Run native FCI cloud mask PNG renderer tests
-        run: php -l app/EumetsatCloudTileRenderer.php && php -l tests/eumetsat-cloud-tile-renderer.test.php && php tests/eumetsat-cloud-tile-renderer.test.php
-      - name: Run MTG FCI GeoColour cloud tile provenance regression test
+      - name: Run MSG WMS cloud-mask and RGB tile regression tests
         run: php -l tests/weather-map-mask-only-cloud-tile.test.php && php tests/weather-map-mask-only-cloud-tile.test.php
-      - name: Run MTG-FCI cloud catalogue publication tests
-        run: php -l tools/mtg-cloud/publish_cloud_catalogue.php && php -l tests/mtg-fci-cloud-catalogue.test.php && php tests/mtg-fci-cloud-catalogue.test.php
       - name: Run independent cloud and rainfall timestamp matching tests
         run: php -l tests/observed-rainfall-matcher.test.php && php tests/observed-rainfall-matcher.test.php
       - name: Run independent satellite feed health tests
@@ -94,7 +90,7 @@ jobs:
         run: php -l app/WeatherMapLightningFilter.php && php -l tests/weather-map-lightning-filter.test.php && php tests/weather-map-lightning-filter.test.php
 
       - name: Check Admin JavaScript syntax
-        run: node --check public/js/admin.js
+        run: node --check public/js/admin.js && node --check public/js/admin-eumetsat-health.js
       - name: Check Help Centre JavaScript syntax
         run: node --check public/js/help-centre.js
       - name: Check dashboard JavaScript syntax
