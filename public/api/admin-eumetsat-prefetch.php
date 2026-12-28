@@ -50,7 +50,7 @@ if ($method === 'GET') {
     }
     $observedFeedsDirectory = $storage . '/observed-feed-state';
     $state['observed_feeds'] = [];
-    foreach (['cloud' => 'cloud-refresh.json', 'lightning' => 'lightning-refresh.json'] as $feed => $filename) {
+    foreach (['lightning' => 'lightning-refresh.json'] as $feed => $filename) {
         $feedPath = $observedFeedsDirectory . '/' . $filename;
         $feedStatus = is_file($feedPath) ? json_decode((string)@file_get_contents($feedPath), true) : null;
         $state['observed_feeds'][$feed] = is_array($feedStatus) ? $feedStatus : ['status' => 'idle'];

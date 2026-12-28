@@ -175,7 +175,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
                 <p class="eumetsat-health-summary" id="eumetsatHealthSummary">Checking the latest independent cloud and precipitation observations.</p>
                 <div class="eumetsat-health-feeds">
                     <div class="eumetsat-health-feed">
-                        <span class="eumetsat-health-feed-name">MTG-FCI cloud mask (NetCDF)</span>
+                        <span class="eumetsat-health-feed-name">EUMETSAT WMS cloud mask (MSG)</span>
                         <strong class="eumetsat-health-feed-state is-checking" id="eumetsatCloudState">Checking…</strong>
                         <small id="eumetsatCloudTime">Latest observation —</small>
                     </div>
@@ -185,18 +185,13 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
                         <small id="eumetsatRainTime">Latest observation —</small>
                     </div>
                     <div class="eumetsat-health-feed">
-                        <span class="eumetsat-health-feed-name">MTG-FCI acquisition worker</span>
-                        <strong class="eumetsat-health-feed-state is-checking" id="eumetsatCloudWorkerState">Checking…</strong>
-                        <small id="eumetsatCloudWorkerMessage">Worker status unavailable</small>
-                    </div>
-                    <div class="eumetsat-health-feed">
                         <span class="eumetsat-health-feed-name">MTG-LI lightning worker</span>
                         <strong class="eumetsat-health-feed-state is-checking" id="eumetsatLightningWorkerState">Checking…</strong>
                         <small id="eumetsatLightningWorkerMessage">Worker status unavailable</small>
                     </div>
                 </div>
                 <div class="eumetsat-health-links">
-                    <span>Cloud and precipitation freshness are measured independently from their source catalogues.</span>
+                    <span>Cloud mask and Natural Colour RGB timestamps must match; precipitation freshness is independent.</span>
                     <a href="https://vmasif.eumetsat.int/ossi/" target="_blank" rel="noopener noreferrer">Official service status</a>
                     <a href="https://masif.eumetsat.int/uns/" target="_blank" rel="noopener noreferrer">Service alerts</a>
                 </div>

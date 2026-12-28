@@ -23,11 +23,13 @@ foreach ($apiRequired as $fragment) {
 }
 $cronSource = file_get_contents(dirname(__DIR__) . '/cron/prefetch-eumetsat-observations.php');
 if (!is_string($cronSource) ||
-    !str_contains($cronSource, "refresh-cloud-native-local.sh") ||
+    !str_contains($cronSource, "'msg_fes:clm'") ||
+    !str_contains($cronSource, "'msg_fes:rgb_naturalenhncd'") ||
+    str_contains($cronSource, "refresh-cloud-native-local.sh") ||
     !str_contains($cronSource, "refresh-lightning-native-local.sh") ||
     str_contains($cronSource, '$workerScheduleCadence') ||
     str_contains($cronSource, '$workerScheduleTimes')) {
-    throw new RuntimeException('Cloud and lightning workers must run independently of each other and of the selected map cadence.');
+    throw new RuntimeException('WMS cloud selection and the native lightning worker must remain independent of the selected map cadence.');
 }
 $rainRequired = [
     "ObservedRainfallMatcher::match(\$selectedTimestamps, \$rainCandidateEpochs, 3600)",
