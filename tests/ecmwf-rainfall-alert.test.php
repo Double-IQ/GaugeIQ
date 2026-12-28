@@ -32,6 +32,11 @@ assertEcmwfRainAlert(
 $nearby = EcmwfRainfallAlertService::findRainfallMatch($points, $grid, $latitude, $longitude, 50, $now);
 assertEcmwfRainAlert($nearby !== null && abs($nearby['precipitation'] - 0.6) < 0.001, 'Rain inside the selected radius must be detected.');
 assertEcmwfRainAlert($nearby['time']->format('Y-m-d H:i') === '2026-12-28 21:00', 'The alert must identify the forecast hour.');
+$points[17]['hourly']['precipitation'][0] = 1.0;
+assertEcmwfRainAlert(
+    EcmwfRainfallAlertService::findRainfallMatch($points, $grid, $latitude, $longitude, 50, $now)['time']->format('H:i') === '21:00',
+    'An already-started forecast hour must not trigger a future rainfall alert.'
+);
 
 $points[17]['hourly']['precipitation'][1] = 0.19;
 assertEcmwfRainAlert(
