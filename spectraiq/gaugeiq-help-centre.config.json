@@ -75,7 +75,7 @@
     {
       "name": "Getting started article can expand",
       "type": "click",
-      "selector": "#start .article-toggle"
+      "selector": "#start article:nth-of-type(2) .article-toggle"
     },
     {
       "name": "Expanded article content is visible",
