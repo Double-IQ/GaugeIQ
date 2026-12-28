@@ -77,6 +77,27 @@ jobs:
           PAGE="$(cat dashboard.body 2>/dev/null)"
           SCRIPT_PATH="$(grep -o 'src="[^"]*weather-map[.]js[^"]*"' <<< "$PAGE" | head -n 1 | sed 's/^src="//; s/"$//')"
           if [ -n "$SCRIPT_PATH" ]; then probe weather_map_js "$BASE_URL/${SCRIPT_PATH#/}"; else printf 'Map JavaScript reference not found.\n' > weather_map_js.meta; fi
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          names = ["dashboard", "release_check", "satellite_frames", "prefetch_status", "lightning", "hsaf_ftp_test", "weather_map_js"]
+          summary = {}
+          lines = ["# GaugeIQ production preflight diagnostics", "", "Observational only; these checks do not block the browser verification.", ""]
+          for name in names:
+              meta = Path(f"{name}.meta").read_text(errors="replace") if Path(f"{name}.meta").exists() else "No diagnostic result."
+              body_path = Path(f"{name}.body")
+              body = body_path.read_text(errors="replace") if body_path.exists() else ""
+              try: payload = json.loads(body) if body else None
+              except Exception: payload = None
+              status = next((line.split("=",1)[1] for line in meta.splitlines() if line.startswith("http_status=")), "not-probed")
+              summary[name] = {"http_status": status, "metadata": meta.strip(), "json": payload}
+              lines += [f"## {name.replace('_',' ').title()}", f"- HTTP status: {status}", f"- Details: {meta.strip()}"]
+              if payload is not None: lines += ["```json", json.dumps(payload, indent=2)[:12000], "```"]
+              elif body: lines += ["```", body[:4000], "```"]
+              lines.append("")
+          Path("summary.json").write_text(json.dumps(summary, indent=2))
+          Path("summary.md").write_text("\\n".join(lines) + "\\n")
+          PY
           cd ../..
       - name: Run SpectraIQ against the selected live GaugeIQ area
         if: always()
