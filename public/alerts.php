@@ -269,6 +269,7 @@ $ecmwfRainfallAlertRadius = (int)(gaugeSetting($pdo, 'ecmwf_rainfall_alert_radiu
 if (!in_array($ecmwfRainfallAlertRadius, [15, 50, 100], true)) $ecmwfRainfallAlertRadius = 50;
 $ecmwfRainfallAlertLastStatus = gaugeSetting($pdo, 'ecmwf_rainfall_alert_last_status' . $locationSuffix, '') ?? '';
 $ecmwfRainfallAlertLastError = gaugeSetting($pdo, 'ecmwf_rainfall_alert_last_error' . $locationSuffix, '') ?? '';
+$ecmwfRainfallAlertLastCheckedAt = gaugeSetting($pdo, 'ecmwf_rainfall_alert_last_checked_at' . $locationSuffix, '') ?? '';
 $stabilityAlertThresholdValue = gaugeSetting($pdo, 'stability_alert_threshold' . $locationSuffix, '') ?? '';
 $stabilityAlertThreshold = $stabilityAlertThresholdValue !== '' && is_numeric($stabilityAlertThresholdValue) ? 10.0 - (float)$stabilityAlertThresholdValue : null;
 $notificationDevices = $pdo->query('SELECT id, created_at, updated_at, user_agent, last_seen_at, last_push_at, last_push_status, last_push_error FROM gaugeiq_push_subscriptions ORDER BY id DESC')->fetchAll(PDO::FETCH_ASSOC);
@@ -523,6 +524,9 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
             </div>
             <button type="submit">Save rainfall outlook alert</button>
             <p class="alert-help muted">GaugeIQ checks the latest two-hour ECMWF outlook with its hourly scheduled monitor. To avoid repeated notifications for the same passing system, alerts have a three-hour cooldown. This is model guidance, not live radar.</p>
+            <?php if ($ecmwfRainfallAlertLastCheckedAt !== ''): ?>
+                <p class="daily-forecast-last-status">Last ECMWF check: <?= h($ecmwfRainfallAlertLastCheckedAt) ?></p>
+            <?php endif; ?>
             <?php if ($ecmwfRainfallAlertLastStatus !== ''): ?>
                 <p class="daily-forecast-last-status" role="status"><?= h($ecmwfRainfallAlertLastStatus) ?></p>
             <?php endif; ?>
