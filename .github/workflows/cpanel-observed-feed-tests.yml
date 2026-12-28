@@ -1,5 +1,5 @@
-name: cPanel observed-feed worker tests
-# PR verification: validate the independently acquired MTG-LI worker, archive handling, and release packaging.
+name: cPanel observed-feed tests
+# PR verification: validate MSG WMS cloud tiles, the independent MTG-LI worker, and release packaging.
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -9,11 +9,6 @@ on:
   pull_request:
     paths:
       - "cron/refresh-lightning-native-local.sh"
-      - "cron/refresh-cloud-native-local.sh"
-      - "tools/mtg-cloud/publish_cloud_catalogue.php"
-      - "tools/mtg-cloud/select_cloud_sequence.sh"
-      - "tools/mtg-cloud/tests/test_select_cloud_sequence.sh"
-      - "tests/mtg-fci-cloud-catalogue.test.php"
       - "cron/check-pressure.php"
       - "cron/prefetch-eumetsat-observations.php"
       - "app/ObservedFeedWorkerRunner.php"
@@ -21,9 +16,9 @@ on:
       - "tests/observed-feed-cron-wiring.test.php"
       - "tests/no-double-escaped-newline-logs.test.php"
       - "tests/weather-map-independent-feed-health.test.php"
-      - "app/EumetsatCloudTileRenderer.php"
-      - "tests/eumetsat-cloud-tile-renderer.test.php"
       - "public/api/weather-map-frames.php"
+      - "public/api/weather-map-observation-tile.php"
+      - "tests/weather-map-mask-only-cloud-tile.test.php"
       - "public/js/admin-eumetsat-health.js"
       - "public/api/admin-eumetsat-prefetch.php"
       - "public/admin.php"
@@ -63,10 +58,6 @@ jobs:
         run: |
           python -m py_compile tools/mtg-lightning/refresh_lightning_local.py
           bash -n cron/refresh-lightning-native-local.sh
-          bash -n cron/refresh-cloud-native-local.sh
-          bash -n tools/mtg-cloud/select_cloud_sequence.sh
-          bash -n tools/mtg-cloud/tests/test_select_cloud_sequence.sh
-          bash tools/mtg-cloud/tests/test_select_cloud_sequence.sh
           bash -n tools/observed-feeds/test-lightning-native-cron.sh
           bash tools/observed-feeds/test-lightning-native-cron.sh
           bash -n tools/observed-feeds/check-cpanel-runtime.sh
@@ -91,12 +82,8 @@ jobs:
           php tests/no-double-escaped-newline-logs.test.php
           php -l tests/weather-map-independent-feed-health.test.php
           php tests/weather-map-independent-feed-health.test.php
-          php -l app/EumetsatCloudTileRenderer.php
-          php -l tests/eumetsat-cloud-tile-renderer.test.php
-          php tests/eumetsat-cloud-tile-renderer.test.php
-          php -l tools/mtg-cloud/publish_cloud_catalogue.php
-          php -l tests/mtg-fci-cloud-catalogue.test.php
-          php tests/mtg-fci-cloud-catalogue.test.php
+          php -l tests/weather-map-mask-only-cloud-tile.test.php
+          php tests/weather-map-mask-only-cloud-tile.test.php
           php -l tools/mtg-lightning/extract_product_archives.php
           php -l tools/mtg-lightning/publish_local.php
           php -l tests/mtg-li-native-worker.test.php
@@ -127,4 +114,4 @@ jobs:
           test -f "$PACKAGE/tools/mtg-lightning/publish_local.php"
           test -f "$PACKAGE/tools/mtg-lightning/native/linux-x86_64/verify-runtime.sh"
           test -x "$PACKAGE/tools/mtg-lightning/native/linux-x86_64/bin/decode_lightning"
-          echo "PASS: cPanel diagnostics and both observed-feed workers are present in the release package."
+          echo "PASS: cPanel diagnostics, native lightning worker and WMS cloud tile pipeline are present in the release package."
