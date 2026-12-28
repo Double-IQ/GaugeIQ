@@ -6,6 +6,7 @@ $config = require __DIR__ . '/../config/local.php';
 require __DIR__ . '/../app/Database.php';
 require __DIR__ . '/../app/PressureService.php';
 require __DIR__ . '/../app/PushService.php';
+require __DIR__ . '/../app/EcmwfRainfallAlertService.php';
 require __DIR__ . '/../app/Schema.php';
 require __DIR__ . '/../app/AlertRuleService.php';
 require __DIR__ . '/../app/WeatherMapCacheService.php';
@@ -18,7 +19,7 @@ $pdo = $db->pdo();
 migrateDatabase($pdo);
 
  // Remove settings and snapshots left by retired rainfall radar/nowcast engines.
-$pdo->exec("DELETE FROM gaugeiq_settings WHERE `key` LIKE 'weather_map_rainfall_nowcast%' OR `key` LIKE 'ecmwf_rainfall_alert_%' OR `key` LIKE 'h60b_rain_intelligence%' OR `key` IN ('rain_confirmation', 'rain_confirmation_location_2')");
+$pdo->exec("DELETE FROM gaugeiq_settings WHERE `key` LIKE 'weather_map_rainfall_nowcast%' OR `key` LIKE 'h60b_rain_intelligence%' OR `key` IN ('rain_confirmation', 'rain_confirmation_location_2')");
 
 // Generate the complete Moon & Tide snapshot on the same hourly server
 // schedule as GaugeIQ's weather data. A failed refresh leaves the previous
@@ -373,6 +374,25 @@ foreach ($monitorLocationIds as $locationId) {
         setGaugeIqStatus($pdo, 'monitor_last_error' . $statusSuffix, '');
 
         evaluateDailyForecastAlert($pdo, $config, $current, $locationId);
+
+        // ECMWF rainfall outlook notifications use the same 7 × 7 IFS grid,
+        // selected coordinates and 0.2 mm/h threshold as the dashboard radar.
+        // A forecast or push failure is isolated from pressure monitoring.
+        try {
+            $ecmwfAlert = (new EcmwfRainfallAlertService($pdo, $config, $locationId))->evaluate();
+            if (($ecmwfAlert['status'] ?? '') !== 'disabled') {
+                printf("ECMWF rainfall alert for %s: %s.\\n", $locationName, (string)($ecmwfAlert['status'] ?? 'unknown'));
+            }
+        } catch (Throwable $ecmwfAlertError) {
+            $ecmwfErrorKey = gaugeIqLocationSettingKey('ecmwf_rainfall_alert_last_error', $locationId);
+            try {
+                setGaugeIqStatus($pdo, $ecmwfErrorKey, $ecmwfAlertError->getMessage());
+            } catch (Throwable) {
+                // Alert diagnostics must not block the ordinary monitor.
+            }
+            error_log('GaugeIQ ECMWF rainfall alert failed for ' . $locationName . ': ' . $ecmwfAlertError->getMessage());
+            fwrite(STDERR, "ECMWF rainfall alert failed for {$locationName} (pressure monitoring continues): " . $ecmwfAlertError->getMessage() . "\\n");
+        }
 
         $lookbackHours = max(1, min(168, (int)getGaugeIqSetting($pdo, gaugeIqLocationSettingKey('alert_lookback_hours', $locationId), '3')));
         $baseline = null;
