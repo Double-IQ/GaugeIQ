@@ -55,5 +55,8 @@ $monitor = file_get_contents(__DIR__ . '/../cron/check-pressure.php');
 assertEcmwfRainAlert(is_string($monitor) && str_contains($monitor, 'EcmwfRainfallAlertService'), 'The hourly monitor must load the ECMWF rainfall alert service.');
 assertEcmwfRainAlert(!str_contains($monitor, "OR `key` LIKE 'ecmwf_rainfall_alert_%'"), 'The monitor cleanup must preserve ECMWF rainfall alert settings.');
 assertEcmwfRainAlert(str_contains($monitor, '->evaluate()'), 'The hourly monitor must evaluate ECMWF rainfall alerts.');
+$alertCall = strpos($monitor, '// ECMWF rainfall outlook notifications');
+$weatherFetch = strpos($monitor, '$current = $service->fetchCurrent();');
+assertEcmwfRainAlert($alertCall !== false && $weatherFetch !== false && $alertCall < $weatherFetch, 'ECMWF alerts must still run if the separate standard weather fetch fails.');
 
 echo 'ECMWF rainfall alert tests passed.' . PHP_EOL;
