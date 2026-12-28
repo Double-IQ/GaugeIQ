@@ -159,6 +159,11 @@
         layer.className = 'ifs-map-tiles';
         layer.setAttribute('aria-hidden', 'true');
         const zoom = 7;
+        // Match the OSM Web-Mercator tile scale to the ECMWF grid spacing.
+        // The forecast grid is 0.3° apart in latitude and longitude-adjusted
+        // longitude; its local map spacing therefore varies with latitude.
+        const latitudeScale = Math.max(0.2, Math.cos(latitude * Math.PI / 180));
+        layer.style.setProperty('--ifs-map-scale', String(2 * latitudeScale));
         const count = 2 ** zoom;
         const latRad = Math.max(-85.0511, Math.min(85.0511, latitude)) * Math.PI / 180;
         const worldX = (longitude + 180) / 360 * count * 256;
