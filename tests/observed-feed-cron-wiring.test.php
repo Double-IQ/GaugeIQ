@@ -1,7 +1,7 @@
 <?php
 declare(strict_types=1);
 
-/** Ensure the existing prefetch cron runs cloud and lightning acquisition independently. */
+/** Ensure WMS cloud tiles and native lightning remain independent in the existing prefetch cron. */
 $root = dirname(__DIR__);
 $prefetchPath = $root . '/cron/prefetch-eumetsat-observations.php';
 $pressurePath = $root . '/cron/check-pressure.php';
@@ -32,9 +32,12 @@ $frames = $stripComments($framesPath);
 
 if (!str_contains($prefetch, 'ObservedFeedWorkerRunner::runMany') ||
     !str_contains($prefetch, "refresh-lightning-native-local.sh") ||
-    !str_contains($prefetch, "refresh-cloud-native-local.sh") ||
-    str_contains($prefetch, 'ObservedFeedWorkerRunner::run(')) {
-    throw new RuntimeException('The existing satellite prefetch cron must start independent cloud and lightning workers concurrently.');
+    str_contains($prefetch, "refresh-cloud-native-local.sh") ||
+    str_contains($prefetch, 'ObservedFeedWorkerRunner::run(') ||
+    !str_contains($prefetch, "'msg_fes:clm'") ||
+    !str_contains($prefetch, "'msg_fes:rgb_naturalenhncd'") ||
+    str_contains($prefetch, 'decode_fci_cloud')) {
+    throw new RuntimeException('The existing prefetch cron must fetch cloud mask/RGB from WMS and run only the independent native lightning worker.');
 }
 if (str_contains($prefetch, '$workerScheduleTimes') ||
     str_contains($prefetch, 'GAUGEIQ_OBSERVATION_FRAME_TIMES')) {
@@ -51,7 +54,9 @@ if (str_contains($prefetch, "\$_GET['selected_times'] =") ||
     preg_match('/if\\s*\\(!\\$rainServerTimelineValid\\)\\s*\\{[^}]*\\breturn\\b/s', $prefetch) === 1) {
     throw new RuntimeException('Cloud-frame scheduling must not depend on a home rain-server selected-times manifest.');
 }
-if (!str_contains($frames, 'ObservedRainfallMatcher::match($selectedTimestamps, $rainCandidateEpochs, 3600)')) {
-    throw new RuntimeException('The frames API must match optional rain imagery independently within one hour of cloud frames.');
+if (!str_contains($frames, "foreach (['msg_fes:clm', 'msg_fes:rgb_naturalenhncd'] as \$layerName)") ||
+    !str_contains($frames, '$commonTimes = array_intersect_key($layerTimes[0], $layerTimes[1])') ||
+    !str_contains($frames, 'ObservedRainfallMatcher::match($selectedTimestamps, $rainCandidateEpochs, 3600)')) {
+    throw new RuntimeException('Cloud timestamps must be common to WMS mask/RGB, while optional rainfall is matched independently within one hour.');
 }
-echo "PASS: cloud and lightning acquisition are independently scheduled and rainfall cannot block either worker.\n";
+echo "PASS: WMS cloud tiles, native lightning and optional rainfall remain independent.\n";
