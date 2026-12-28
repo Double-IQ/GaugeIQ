@@ -61,15 +61,17 @@ if ($locationId === 2) {
     $dashboardTimezone = gaugeIqDashboardSetting($pdo, 'location_timezone_location_2') ?? $dashboardTimezone;
     try { new DateTimeZone($dashboardTimezone); } catch (Throwable) { $dashboardTimezone = (string)($config['app']['timezone'] ?? 'UTC'); }
 } else {
-    $dashboardLatitude = $storedCoordinates['active_location_latitude']
-        ?? $storedCoordinates['location_latitude']
-        ?? $dashboardLatitude;
-    $dashboardLongitude = $storedCoordinates['active_location_longitude']
-        ?? $storedCoordinates['location_longitude']
-        ?? $dashboardLongitude;
-    $locationName = $storedCoordinates['active_location_name']
-        ?? $storedCoordinates['location_name']
-        ?? $locationName;
+    // Use the exact same coordinate resolver as PressureService so the
+    // ECMWF nowcast, dashboard and normal weather feed cannot split locations.
+    [$dashboardLatitude, $dashboardLongitude] = PressureService::resolveLocationCoordinates(
+        $storedCoordinates,
+        $config
+    );
+    $configuredLocationName = trim((string)($storedCoordinates['location_name'] ?? ''));
+    $activeLocationName = trim((string)($storedCoordinates['active_location_name'] ?? ''));
+    $locationName = $configuredLocationName !== ''
+        ? $configuredLocationName
+        : ($activeLocationName !== '' ? $activeLocationName : $locationName);
     $dashboardTimezone = gaugeIqDashboardSetting($pdo, 'location_timezone')
         ?? $storedCoordinates['active_location_timezone']
         ?? $dashboardTimezone;
