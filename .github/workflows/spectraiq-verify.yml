@@ -1,8 +1,6 @@
 name: SpectraIQ GaugeIQ on-demand verification
 
 on:
-  schedule:
-    - cron: '*/5 * * * *'
   push:
     branches: [main]
     paths:
@@ -150,14 +148,6 @@ jobs:
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add public/images/help-centre/*.png
-            python - <<'PY'
-          from pathlib import Path
-          p = Path('.github/workflows/spectraiq-verify.yml')
-          text = p.read_text()
-          text = text.replace("  schedule:\n    - cron: '*/5 * * * *'\n", '')
-          p.write_text(text)
-          PY
-            git add .github/workflows/spectraiq-verify.yml
             git diff --cached --quiet || git commit -m "docs: add live GaugeIQ Help Centre screenshots"
             git push
           fi
