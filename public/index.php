@@ -69,9 +69,9 @@ if ($locationId === 2) {
     );
     $configuredLocationName = trim((string)($storedCoordinates['location_name'] ?? ''));
     $activeLocationName = trim((string)($storedCoordinates['active_location_name'] ?? ''));
-    $locationName = $configuredLocationName !== ''
-        ? $configuredLocationName
-        : ($activeLocationName !== '' ? $activeLocationName : $locationName);
+    $locationName = $activeLocationName !== ''
+        ? $activeLocationName
+        : ($configuredLocationName !== '' ? $configuredLocationName : $locationName);
     $dashboardTimezone = gaugeIqDashboardSetting($pdo, 'location_timezone')
         ?? $storedCoordinates['active_location_timezone']
         ?? $dashboardTimezone;

@@ -59,8 +59,8 @@ CREATE TABLE gaugeiq_pressure_readings (
 );
 SQL);
 
-// ECMWF/dashboard and the normal weather service must share one resolver.
-// A stale browser-selected coordinate must never override the admin location.
+// The selected dashboard location must drive both the normal weather
+// service and the dashboard model overlays, even when older admin values exist.
 [$resolvedLatitude, $resolvedLongitude] = PressureService::resolveLocationCoordinates(
     [
         'location_latitude' => '-33.9249',
@@ -70,19 +70,33 @@ SQL);
     ],
     ['pressure' => ['latitude' => '-34.0', 'longitude' => '18.0']]
 );
-assertLocationTest($resolvedLatitude === '-33.9249' && $resolvedLongitude === '18.4241', 'Configured location coordinates were overridden by stale active-location coordinates.');
+assertLocationTest($resolvedLatitude === '-26.2041' && $resolvedLongitude === '28.0473', 'The selected dashboard location did not take precedence over older configured coordinates.');
 
-// Empty configured values must fall back to active coordinates, then to config.
-[$fallbackLatitude, $fallbackLongitude] = PressureService::resolveLocationCoordinates(
+// An incomplete active pair must not be combined with a coordinate from
+// another location; fall back to the complete configured pair instead.
+[$configuredLatitude, $configuredLongitude] = PressureService::resolveLocationCoordinates(
     [
-        'location_latitude' => '',
-        'location_longitude' => '',
+        'location_latitude' => '-33.9249',
+        'location_longitude' => '18.4241',
         'active_location_latitude' => '-26.2041',
-        'active_location_longitude' => '28.0473',
+        'active_location_longitude' => '',
     ],
     ['pressure' => ['latitude' => '-34.0', 'longitude' => '18.0']]
 );
-assertLocationTest($fallbackLatitude === '-26.2041' && $fallbackLongitude === '28.0473', 'Empty configured coordinates did not fall back to active coordinates.');
+assertLocationTest($configuredLatitude === '-33.9249' && $configuredLongitude === '18.4241', 'An incomplete active location produced mixed coordinates.');
+
+// If no complete active pair exists, use the configured pair; if neither
+// saved pair is complete, use the application defaults.
+[$fallbackLatitude, $fallbackLongitude] = PressureService::resolveLocationCoordinates(
+    [
+        'location_latitude' => '-33.9249',
+        'location_longitude' => '18.4241',
+        'active_location_latitude' => '',
+        'active_location_longitude' => '',
+    ],
+    ['pressure' => ['latitude' => '-34.0', 'longitude' => '18.0']]
+);
+assertLocationTest($fallbackLatitude === '-33.9249' && $fallbackLongitude === '18.4241', 'Configured coordinates were not used when no active location was saved.');
 [$configLatitude, $configLongitude] = PressureService::resolveLocationCoordinates(
     ['location_latitude' => '', 'location_longitude' => ''],
     ['pressure' => ['latitude' => '-34.0', 'longitude' => '18.0']]
