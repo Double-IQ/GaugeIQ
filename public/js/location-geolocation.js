@@ -101,4 +101,41 @@
 
   bind('useCurrentLocation', 'location_latitude', 'location_longitude', 'locationHelp');
   bind('useSecondDeviceLocation', 'second_location_latitude', 'second_location_longitude', 'secondLocationHelp');
+
+  // Keep the admin map previews and coordinate readouts synchronized with
+  // the exact values that will be saved and used by GaugeIQ.
+  document.querySelectorAll('[data-coordinate-map]').forEach((preview) => {
+    const latitudeInput = document.getElementById(preview.dataset.latitudeId);
+    const longitudeInput = document.getElementById(preview.dataset.longitudeId);
+    const map = preview.querySelector('iframe');
+    const output = preview.querySelector('.location-coordinate-value');
+    if (!latitudeInput || !longitudeInput || !map || !output) return;
+
+    const updatePreview = () => {
+      const latitude = Number(latitudeInput.value);
+      const longitude = Number(longitudeInput.value);
+      if (!latitudeInput.value.trim() || !longitudeInput.value.trim() ||
+          !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+          Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
+        output.textContent = 'Enter valid latitude and longitude to display the map.';
+        map.removeAttribute('src');
+        return;
+      }
+
+      output.textContent = latitude.toFixed(6) + ', ' + longitude.toFixed(6);
+      const delta = 0.015;
+      const west = (longitude - delta).toFixed(6);
+      const south = (latitude - delta).toFixed(6);
+      const east = (longitude + delta).toFixed(6);
+      const north = (latitude + delta).toFixed(6);
+      const source = 'https://www.openstreetmap.org/export/embed.html?bbox=' +
+        encodeURIComponent(west + ',' + south + ',' + east + ',' + north) +
+        '&layer=mapnik&marker=' + encodeURIComponent(latitude + ',' + longitude);
+      if (map.src !== source) map.src = source;
+    };
+
+    latitudeInput.addEventListener('input', updatePreview);
+    longitudeInput.addEventListener('input', updatePreview);
+    updatePreview();
+  });
 })();
