@@ -6,9 +6,9 @@ This document records the visible pages and controls confirmed in the current `m
 
 ## Entry points and pages
 
-| Help Centre | `/help.php` | Searchable, expandable user-guide articles linked from the dashboard header |
 | Area | Current route | Verified visible purpose |
 |---|---|---|
+| Help Centre | `/help.php` | Searchable, expandable user-guide articles linked from the dashboard header |
 | Main dashboard | `/` (`public/index.php`) | Current conditions, weather dashboard cards, satellite map, Moon & Tide, volatility/conditions and history |
 | Forecast | `/forecast.php` | Seven-day and hourly forecast detail |
 | Alerts | `/alerts.php` | Alert rules, comparison window, WVI threshold, push-device testing/removal, daily forecast alerts and ECMWF rainfall outlook alerts |
