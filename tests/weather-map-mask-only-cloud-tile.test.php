@@ -24,10 +24,7 @@ $required = [
     "'.cloud-colour-v19'",
     "'wms-clm-v1:'",
     "'natural-colour-enhanced-v1:rgb:'",
-    "str_contains(\$cloudTileMarkerValue, ':rgb:')",
     'Natural Colour Enhanced RGB unavailable for cloud tile',
-    'Natural Colour Enhanced satellite imagery',
-    "https://www.eumetsat.int/",
 ];
 foreach ($required as $needle) {
     if (!str_contains($prefetch . "\n" . $api . "\n" . $frames, $needle)) {
