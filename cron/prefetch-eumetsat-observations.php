@@ -82,13 +82,11 @@ $writePrefetchSection = static function (string $section) use ($prefetchLogPath)
     @file_put_contents($prefetchLogPath, $line, FILE_APPEND | LOCK_EX);
 };
 
-// Start cloud and lightning acquisition concurrently. Each worker selects,
-// validates and publishes its own feed; one worker's failure cannot prevent
-// the other from starting or completing.
+// Lightning remains an independent native feed. Cloud observations are now
+// discovered and fetched directly from the two matching EUMETSAT WMS tile layers.
 putenv('GAUGEIQ_WEATHER_MAP_CACHE=' . $cacheBase);
 $workerResults = ObservedFeedWorkerRunner::runMany(dirname(__DIR__), [
     ['script' => __DIR__ . '/refresh-lightning-native-local.sh', 'label' => 'MTG-LI lightning'],
-    ['script' => __DIR__ . '/refresh-cloud-native-local.sh', 'label' => 'MTG-FCI cloud'],
 ]);
 foreach ($workerResults as $workerLabel => $workerSucceeded) {
     if (!$workerSucceeded) $writePrefetchLog('feed_worker_failed', ['worker' => $workerLabel]);
@@ -533,7 +531,7 @@ foreach ($locations as $locationId) {
         'diagnostics' => $prefetchDiagnostics,
     ]);
     printf(
-        "EUMETSAT catalogue Location %s: MTG-FCI cloud latest %s; precipitation latest %s; latest common %s (%s min old).\n",
+        "EUMETSAT catalogue Location %s: WMS cloud latest %s; precipitation latest %s; latest common %s (%s min old).\n",
         $locationId,
         (string)($latestByLayer['mtg_fci:clm'] ?? 'unknown'),
         (string)($latestByLayer['msg_fes:h60b'] ?? 'unknown'),
@@ -689,7 +687,7 @@ foreach ($locations as $locationId) {
                 (!$naturalColourObservationDate instanceof DateTimeImmutable ||
                  $naturalColourObservationDate->format('Y-m-d\TH:i:s\Z') !== $naturalColourObservationTime ||
                  abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) > 600))) {
-            throw new RuntimeException('Selected MTG-FCI cloud frame has invalid cloud observation metadata.');
+            throw new RuntimeException('Selected WMS cloud frame has invalid mask/RGB observation metadata.');
         }
         $frameWork[$time] = [
             'date' => $date,
