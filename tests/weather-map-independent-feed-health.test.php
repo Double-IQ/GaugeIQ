@@ -39,7 +39,8 @@ if (str_contains($prefetch, 'refresh-cloud-native-local.sh') ||
 if (!str_contains($frames, "foreach (['msg_fes:clm', 'msg_fes:rgb_naturalenhncd'] as \$layerName)") ||
     !str_contains($frames, "\$commonTimes = array_intersect_key(\$layerTimes[0], \$layerTimes[1])") ||
     !str_contains($frames, "ObservedRainfallMatcher::match(\$selectedTimestamps, \$rainCandidateEpochs, 3600)") ||
-    str_contains($frames, 'MTG-FCI CLM NetCDF') ||
+    !str_contains($frames, "\$wmsCloudSet") ||
+    !str_contains($frames, "\$nativeCloudSet") ||
     str_contains($frames, "cloud/latest.json")) {
     throw new RuntimeException('Cloud timestamps must come from the common MSG WMS mask/RGB catalogue, with rain matched separately.');
 }
