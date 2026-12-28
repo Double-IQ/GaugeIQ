@@ -95,6 +95,8 @@ jobs:
 
       - name: Check Admin JavaScript syntax
         run: node --check public/js/admin.js
+      - name: Check Help Centre JavaScript syntax
+        run: node --check public/js/help-centre.js
       - name: Check dashboard JavaScript syntax
         run: node --check public/js/app.js && node --check public/js/openmeteo-history.js && node --check public/js/location-compass.js
 
