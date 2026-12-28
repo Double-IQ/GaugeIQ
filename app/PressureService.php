@@ -52,8 +52,9 @@ final class PressureService
      * Resolve the primary configured coordinates consistently for both the
      * normal weather service and dashboard model overlays.
      *
-     * Browser-selected active_location_* values are legacy fallbacks only;
-     * non-empty admin-configured location_* values always take precedence.
+     * The currently selected dashboard location is authoritative when its
+     * latitude and longitude are both present. Admin-configured coordinates
+     * are the fallback, followed by the application defaults.
      */
     public static function resolveLocationCoordinates(array $settings, array $config): array
     {
@@ -62,14 +63,18 @@ final class PressureService
         $activeLatitude = trim((string)($settings['active_location_latitude'] ?? ''));
         $activeLongitude = trim((string)($settings['active_location_longitude'] ?? ''));
 
-        $latitude = $configuredLatitude !== ''
-            ? $configuredLatitude
-            : ($activeLatitude !== '' ? $activeLatitude : (string)($config['pressure']['latitude'] ?? ''));
-        $longitude = $configuredLongitude !== ''
-            ? $configuredLongitude
-            : ($activeLongitude !== '' ? $activeLongitude : (string)($config['pressure']['longitude'] ?? ''));
+        // Never mix latitude/longitude from different saved locations.
+        if ($activeLatitude !== '' && $activeLongitude !== '') {
+            return [$activeLatitude, $activeLongitude];
+        }
+        if ($configuredLatitude !== '' && $configuredLongitude !== '') {
+            return [$configuredLatitude, $configuredLongitude];
+        }
 
-        return [$latitude, $longitude];
+        return [
+            (string)($config['pressure']['latitude'] ?? ''),
+            (string)($config['pressure']['longitude'] ?? ''),
+        ];
     }
 
     public function fetchCurrent(): array
