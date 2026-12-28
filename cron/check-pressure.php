@@ -381,7 +381,7 @@ foreach ($monitorLocationIds as $locationId) {
         try {
             $ecmwfAlert = (new EcmwfRainfallAlertService($pdo, $config, $locationId))->evaluate();
             if (($ecmwfAlert['status'] ?? '') !== 'disabled') {
-                printf("ECMWF rainfall alert for %s: %s.\\n", $locationName, (string)($ecmwfAlert['status'] ?? 'unknown'));
+                printf("ECMWF rainfall alert for %s: %s.\n", $locationName, (string)($ecmwfAlert['status'] ?? 'unknown'));
             }
         } catch (Throwable $ecmwfAlertError) {
             $ecmwfErrorKey = gaugeIqLocationSettingKey('ecmwf_rainfall_alert_last_error', $locationId);
@@ -391,7 +391,7 @@ foreach ($monitorLocationIds as $locationId) {
                 // Alert diagnostics must not block the ordinary monitor.
             }
             error_log('GaugeIQ ECMWF rainfall alert failed for ' . $locationName . ': ' . $ecmwfAlertError->getMessage());
-            fwrite(STDERR, "ECMWF rainfall alert failed for {$locationName} (pressure monitoring continues): " . $ecmwfAlertError->getMessage() . "\\n");
+            fwrite(STDERR, "ECMWF rainfall alert failed for {$locationName} (pressure monitoring continues): " . $ecmwfAlertError->getMessage() . "\n");
         }
 
         $lookbackHours = max(1, min(168, (int)getGaugeIqSetting($pdo, gaugeIqLocationSettingKey('alert_lookback_hours', $locationId), '3')));
