@@ -47,7 +47,7 @@ if (!str_contains($frames, "foreach (['msg_fes:clm', 'msg_fes:rgb_naturalenhncd'
 
 if (!str_contains($tileApi, "EUMETSAT WMS cloud mask") ||
     !str_contains($tileApi, "wms-clm-v1:") ||
-    !str_contains($tileApi, "cloudStyleVersion'] ?? 0) !== 19") ||
+    !str_contains($tileApi, "$" . "cloudTileStyleVersion === 19") ||
     !str_contains($tileApi, "natural-colour-enhanced-v1:rgb:") ||
     !str_contains($tileApi, "'.cloud-colour-v18'")) {
     throw new RuntimeException('Cloud tile serving must validate the WMS mask/RGB provenance and the restored cache generation.');
