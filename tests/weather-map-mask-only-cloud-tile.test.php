@@ -23,7 +23,7 @@ $required = [
     "\$cloudStyleVersion = \$cloudSatelliteComplete ? 19 : 0;",
     "'.cloud-colour-v19'",
     "'wms-clm-v1:'",
-    "'natural-colour-enhanced-v1:rgb:'",
+    'natural-colour-enhanced-v1:rgb:',
     'Natural Colour Enhanced RGB unavailable for cloud tile',
 ];
 foreach ($required as $needle) {
