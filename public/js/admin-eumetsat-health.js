@@ -16,8 +16,6 @@
     const rainState = el('eumetsatRainState');
     const cloudTime = el('eumetsatCloudTime');
     const rainTime = el('eumetsatRainTime');
-    const cloudWorkerState = el('eumetsatCloudWorkerState');
-    const cloudWorkerMessage = el('eumetsatCloudWorkerMessage');
     const lightningWorkerState = el('eumetsatLightningWorkerState');
     const lightningWorkerMessage = el('eumetsatLightningWorkerMessage');
 
@@ -91,12 +89,11 @@
 
     const render = (schedule, workerStatus) => {
         const workers = workerStatus?.observed_feeds || {};
-        renderWorker(workers.cloud, cloudWorkerState, cloudWorkerMessage);
         renderWorker(workers.lightning, lightningWorkerState, lightningWorkerMessage);
         const diagnostics = schedule?.diagnostics || {};
         const latest = diagnostics.latestByLayer || {};
         const now = Date.now();
-        const cloud = renderFeed(latest['mtg_fci:clm'], cloudState, cloudTime, now);
+        const cloud = renderFeed(latest['msg_fes:clm'], cloudState, cloudTime, now);
         const rain = renderFeed(latest['msg_fes:h60b'], rainState, rainTime, now);
         const checkedAt = Date.parse(String(diagnostics.catalogueCheckedAt || ''));
         checked.textContent = Number.isFinite(checkedAt)
@@ -143,7 +140,6 @@
         rainState.className = 'eumetsat-health-feed-state is-unavailable';
         rainTime.textContent = 'Latest observation unavailable';
         checked.textContent = 'Catalogue check failed';
-        renderWorker({status: 'failed', message: 'Admin worker status request failed.'}, cloudWorkerState, cloudWorkerMessage);
         renderWorker({status: 'failed', message: 'Admin worker status request failed.'}, lightningWorkerState, lightningWorkerMessage);
     };
 
