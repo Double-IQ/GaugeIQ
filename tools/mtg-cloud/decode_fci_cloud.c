@@ -228,40 +228,56 @@ int main(int argc, char **argv) {
         double west = -WEB_MERCATOR_HALF_WORLD + (double)tile_x * tile_span;
         double north = WEB_MERCATOR_HALF_WORLD - (double)tile_y * tile_span;
         for (int py = 0; py < TILE_SIZE; py++) {
-            double mercator_y = north - ((double)py + 0.5) * tile_span / TILE_SIZE;
             for (int px = 0; px < TILE_SIZE; px++) {
-                double mercator_x = west + ((double)px + 0.5) * tile_span / TILE_SIZE;
-                proj_errno_reset(transform);
-                PJ_COORD projected = proj_trans(transform, PJ_FWD, proj_coord(mercator_x, mercator_y, 0.0, 0.0));
-                if (proj_errno(transform) != 0 || !isfinite(projected.xy.x) || !isfinite(projected.xy.y)) {
-                    mask[(size_t)py * TILE_SIZE + (size_t)px] = 0;
-                    continue;
+                // The 5568x5568 FCI classification grid is substantially finer
+                // than a 1024px Web-Mercator output tile at zoom 2. A single
+                // nearest-neighbour lookup aliases that grid and creates
+                // speckled transparent holes along cloud boundaries. Sample a
+                // 3x3 regular grid across each output pixel and use the
+                // majority processed classification instead. This preserves
+                // the published tile dimensions and source imagery resolution.
+                unsigned int clear_votes = 0;
+                unsigned int cloud_votes = 0;
+                for (int sample_y = 0; sample_y < 3; sample_y++) {
+                    double mercator_y = north -
+                        ((double)py + ((double)sample_y + 0.5) / 3.0) * tile_span / TILE_SIZE;
+                    for (int sample_x = 0; sample_x < 3; sample_x++) {
+                        double mercator_x = west +
+                            ((double)px + ((double)sample_x + 0.5) / 3.0) * tile_span / TILE_SIZE;
+                        proj_errno_reset(transform);
+                        PJ_COORD projected = proj_trans(transform, PJ_FWD,
+                            proj_coord(mercator_x, mercator_y, 0.0, 0.0));
+                        if (proj_errno(transform) != 0 ||
+                            !isfinite(projected.xy.x) || !isfinite(projected.xy.y)) {
+                            continue;
+                        }
+                        double scan_x = projected.xy.x / height;
+                        double scan_y = projected.xy.y / height;
+                        double raw_x = (scan_x - x_offset) / x_scale;
+                        double raw_y = (scan_y - y_offset) / y_scale;
+                        long column = lround(raw_x) - 1;
+                        long row = lround(raw_y) - 1;
+                        if (row < 0 || column < 0 ||
+                            (size_t)row >= rows || (size_t)column >= columns) {
+                            continue;
+                        }
+                        size_t source_index = (size_t)row * columns + (size_t)column;
+                        unsigned int state = cloud[source_index];
+                        unsigned int quality_state = quality[source_index];
+                        // Quality 2 (restoral) and 3 (sunlight) are processed
+                        // classifications. Only quality 0 is unprocessed.
+                        if (quality_state == 0) continue;
+                        if (state == 1) clear_votes++;
+                        else if (state == 2 || state == 3) cloud_votes++;
+                    }
                 }
-                double scan_x = projected.xy.x / height;
-                double scan_y = projected.xy.y / height;
-                double raw_x = (scan_x - x_offset) / x_scale;
-                double raw_y = (scan_y - y_offset) / y_scale;
-                long column = lround(raw_x) - 1;
-                long row = lround(raw_y) - 1;
-                if (row < 0 || column < 0 || (size_t)row >= rows || (size_t)column >= columns) {
-                    mask[(size_t)py * TILE_SIZE + (size_t)px] = 0;
-                    continue;
-                }
-                size_t source_index = (size_t)row * columns + (size_t)column;
-                unsigned int state = cloud[source_index];
-                unsigned int quality_state = quality[source_index];
-                // Quality 2 (restoral) and 3 (sunlight) are still processed
-                // classifications. Hiding them removes valid cloud regions,
-                // especially around illumination transitions. Only state 0
-                // means the pixel was not processed and must be transparent.
-                if (quality_state == 0) {
-                    mask[(size_t)py * TILE_SIZE + (size_t)px] = 0;
-                } else if (state == 1) {
-                    mask[(size_t)py * TILE_SIZE + (size_t)px] = 1;
-                } else if (state == 2 || state == 3) {
-                    mask[(size_t)py * TILE_SIZE + (size_t)px] = 2;
+                size_t output_index = (size_t)py * TILE_SIZE + (size_t)px;
+                if (clear_votes == 0 && cloud_votes == 0) {
+                    mask[output_index] = 0;
                 } else {
-                    mask[(size_t)py * TILE_SIZE + (size_t)px] = 0;
+                    // Resolve ties toward cloud so narrow cloud bands are not
+                    // erased by an equal number of clear/contaminated samples.
+                    mask[output_index] = cloud_votes >= clear_votes ? 2 : 1;
                 }
             }
         }
