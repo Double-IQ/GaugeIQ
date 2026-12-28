@@ -82,13 +82,11 @@ $writePrefetchSection = static function (string $section) use ($prefetchLogPath)
     @file_put_contents($prefetchLogPath, $line, FILE_APPEND | LOCK_EX);
 };
 
-// Start cloud and lightning acquisition concurrently. Each worker selects,
-// validates and publishes its own feed; one worker's failure cannot prevent
-// the other from starting or completing.
+// Lightning remains an independent native feed. Cloud observations are now
+// discovered and fetched directly from the two matching EUMETSAT WMS tile layers.
 putenv('GAUGEIQ_WEATHER_MAP_CACHE=' . $cacheBase);
 $workerResults = ObservedFeedWorkerRunner::runMany(dirname(__DIR__), [
     ['script' => __DIR__ . '/refresh-lightning-native-local.sh', 'label' => 'MTG-LI lightning'],
-    ['script' => __DIR__ . '/refresh-cloud-native-local.sh', 'label' => 'MTG-FCI cloud'],
 ]);
 foreach ($workerResults as $workerLabel => $workerSucceeded) {
     if (!$workerSucceeded) $writePrefetchLog('feed_worker_failed', ['worker' => $workerLabel]);
@@ -533,9 +531,9 @@ foreach ($locations as $locationId) {
         'diagnostics' => $prefetchDiagnostics,
     ]);
     printf(
-        "EUMETSAT catalogue Location %s: MTG-FCI cloud latest %s; precipitation latest %s; latest common %s (%s min old).\n",
+        "EUMETSAT catalogue Location %s: WMS cloud latest %s; precipitation latest %s; latest common %s (%s min old).\n",
         $locationId,
-        (string)($latestByLayer['mtg_fci:clm'] ?? 'unknown'),
+        (string)($latestByLayer['msg_fes:clm'] ?? 'unknown'),
         (string)($latestByLayer['msg_fes:h60b'] ?? 'unknown'),
         (string)($diagnostics['latestCommon'] ?? 'unknown'),
         (string)($diagnostics['latestCommonAgeMinutes'] ?? 'unknown')
@@ -612,105 +610,6 @@ foreach ($locations as $locationId) {
         'maximumTilesForSelectedObservedFrames' => $tilesPerFramePerLayer * 2 * count($schedule['frames']),
     ];
 
-    // Decode the native MTG-FCI CLM NetCDF product once per frame and region.
-    // The generated mask PNGs are temporary sources for the existing cloud/RGB
-    // recolouring pipeline; no WMS cloud-mask request is made.
-    $cloudNativeRoot = dirname(__DIR__) . '/tools/mtg-cloud/native/linux-x86_64';
-    $cloudDecoder = $cloudNativeRoot . '/bin/decode_fci_cloud';
-    if (!is_file($cloudDecoder)) throw new RuntimeException('Packaged native MTG-FCI cloud decoder is missing.');
-    if (!is_executable($cloudDecoder) && !@chmod($cloudDecoder, 0755)) {
-        throw new RuntimeException('Native MTG-FCI cloud decoder is not executable.');
-    }
-    if (!is_file($cloudNativeRoot . '/proj-data/proj.db')) {
-        throw new RuntimeException('Native MTG-FCI cloud PROJ database is missing.');
-    }
-    $previousLdLibraryPath = (string)(getenv('LD_LIBRARY_PATH') ?: '');
-    $cloudLdLibraryPath = $cloudNativeRoot . '/lib' . ($previousLdLibraryPath !== '' ? ':' . $previousLdLibraryPath : '');
-    putenv('LD_LIBRARY_PATH=' . $cloudLdLibraryPath);
-    putenv('PROJ_LIB=' . $cloudNativeRoot . '/proj-data');
-    putenv('PROJ_DATA=' . $cloudNativeRoot . '/proj-data');
-
-    $nativeCloudTempRoot = rtrim(sys_get_temp_dir(), '/') . '/gaugeiq-fci-cloud-' . bin2hex(random_bytes(6));
-    if (!mkdir($nativeCloudTempRoot, 0700, true) && !is_dir($nativeCloudTempRoot)) {
-        throw new RuntimeException('Could not create temporary MTG-FCI cloud decode directory.');
-    }
-    $nativeCloudCleanupRoot = $nativeCloudTempRoot;
-    register_shutdown_function(static function () use ($nativeCloudCleanupRoot): void {
-        if (!is_dir($nativeCloudCleanupRoot)) return;
-        $iterator = new RecursiveIteratorIterator(
-            new RecursiveDirectoryIterator($nativeCloudCleanupRoot, FilesystemIterator::SKIP_DOTS),
-            RecursiveIteratorIterator::CHILD_FIRST
-        );
-        foreach ($iterator as $entry) {
-            if ($entry->isDir()) @rmdir($entry->getPathname());
-            else @unlink($entry->getPathname());
-        }
-        @rmdir($nativeCloudCleanupRoot);
-    });
-
-    $nativeCloudMaskPathsByFrame = [];
-    foreach ($schedule['frames'] as $nativeFrame) {
-        $nativeTime = (string)($nativeFrame['time'] ?? '');
-        $nativeProductPath = (string)($nativeFrame['cloudProductPath'] ?? '');
-        if ($nativeTime === '' || $nativeProductPath === '' || !is_file($nativeProductPath) || filesize($nativeProductPath) < 1) {
-            throw new RuntimeException('Selected MTG-FCI frame is missing its validated NetCDF product.');
-        }
-        $frameTempRoot = $nativeCloudTempRoot . '/' . preg_replace('/[^0-9]/', '', $nativeTime);
-        $tileListPath = $frameTempRoot . '/tiles.txt';
-        $nativeOutputRoot = $frameTempRoot . '/mask';
-        if (!mkdir($frameTempRoot, 0700, true) && !is_dir($frameTempRoot)) {
-            throw new RuntimeException('Could not create per-frame native cloud staging directory.');
-        }
-        $tileList = fopen($tileListPath, 'wb');
-        if ($tileList === false) throw new RuntimeException('Could not create native cloud tile list.');
-        foreach ($tileCoverage as $coverage) {
-            $zoom = (int)$coverage['zoom'];
-            for ($tileX = (int)$coverage['xMin']; $tileX <= (int)$coverage['xMax']; $tileX++) {
-                for ($tileY = (int)$coverage['yMin']; $tileY <= (int)$coverage['yMax']; $tileY++) {
-                    fwrite($tileList, $zoom . ' ' . $tileX . ' ' . $tileY . PHP_EOL);
-                }
-            }
-        }
-        fclose($tileList);
-
-        $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-        $process = proc_open([$cloudDecoder, $nativeProductPath, $tileListPath, $nativeOutputRoot], $descriptors, $pipes, dirname(__DIR__));
-        if (!is_resource($process)) throw new RuntimeException('Could not start native MTG-FCI cloud decoder.');
-        fclose($pipes[0]);
-        $decoderOutput = stream_get_contents($pipes[1]);
-        fclose($pipes[1]);
-        $decoderError = stream_get_contents($pipes[2]);
-        fclose($pipes[2]);
-        $decoderExitCode = proc_close($process);
-        if ($decoderExitCode !== 0) {
-            throw new RuntimeException('Native MTG-FCI cloud decoder failed for ' . $nativeTime . ': ' . trim((string)$decoderError));
-        }
-
-        $nativeCloudMaskPathsByFrame[$nativeTime] = [];
-        foreach ($tileCoverage as $coverage) {
-            $zoom = (int)$coverage['zoom'];
-            for ($tileX = (int)$coverage['xMin']; $tileX <= (int)$coverage['xMax']; $tileX++) {
-                for ($tileY = (int)$coverage['yMin']; $tileY <= (int)$coverage['yMax']; $tileY++) {
-                    $tileKey = $zoom . '/' . $tileX . '/' . $tileY;
-                    $maskPath = $nativeOutputRoot . '/' . $zoom . '/' . $tileX . '/' . $tileY . '.bin';
-                    $maskBytes = is_file($maskPath) ? file_get_contents($maskPath) : false;
-                    if (!is_string($maskBytes)) throw new RuntimeException('Native MTG-FCI cloud mask tile is missing: ' . $tileKey);
-                    $maskPng = EumetsatCloudTileRenderer::maskToPng($maskBytes);
-                    if (!is_string($maskPng)) throw new RuntimeException('Native MTG-FCI cloud mask PNG conversion failed: ' . $tileKey);
-                    $pngDirectory = $frameTempRoot . '/png/' . $zoom . '/' . $tileX;
-                    if (!is_dir($pngDirectory) && !mkdir($pngDirectory, 0700, true) && !is_dir($pngDirectory)) {
-                        throw new RuntimeException('Could not create native cloud PNG staging directory.');
-                    }
-                    $pngPath = $pngDirectory . '/' . $tileY . '.png';
-                    if (file_put_contents($pngPath, $maskPng, LOCK_EX) !== strlen($maskPng)) {
-                        throw new RuntimeException('Could not save native MTG-FCI cloud mask PNG.');
-                    }
-                    $nativeCloudMaskPathsByFrame[$nativeTime][$tileKey] = $pngPath;
-                }
-            }
-        }
-        printf("Native MTG-FCI cloud mask decoded for %s: %s", $nativeTime, trim((string)$decoderOutput) . PHP_EOL);
-    }
     $writePrefetchStatus([
         'status' => 'running', 'started_at' => $prefetchStartedAt,
         'run_type' => PHP_SAPI === 'cli' ? 'scheduled' : 'manual',
@@ -788,22 +687,22 @@ foreach ($locations as $locationId) {
                 (!$naturalColourObservationDate instanceof DateTimeImmutable ||
                  $naturalColourObservationDate->format('Y-m-d\TH:i:s\Z') !== $naturalColourObservationTime ||
                  abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) > 600))) {
-            throw new RuntimeException('Selected MTG-FCI cloud frame has invalid cloud observation metadata.');
+            throw new RuntimeException('Selected WMS cloud frame has invalid mask/RGB observation metadata.');
         }
         $frameWork[$time] = [
             'date' => $date,
             'content_changed' => false,
             'cloud_satellite_complete' => true,
-            'cloudSource' => 'MTG-FCI CLM NetCDF',
+            'cloudSource' => 'EUMETSAT WMS cloud mask',
             'cloudObservationTime' => $cloudObservationTime,
-            'cloudProductId' => (string)($frame['cloudProductId'] ?? ''),
+            'cloudProductId' => '',
             'naturalColourObservationTime' => $naturalColourObservationTime !== '' ? $naturalColourObservationTime : null,
             'naturalColourAgeMinutes' => $naturalColourObservationDate instanceof DateTimeImmutable
                 ? (int)floor(abs($date->getTimestamp() - $naturalColourObservationDate->getTimestamp()) / 60)
                 : null,
         ];
 
-        foreach (['precipitation' => 'msg_fes:h60b', 'cloud_cover' => null] as $variable => $layer) {
+        foreach (['precipitation' => 'msg_fes:h60b', 'cloud_cover' => 'msg_fes:clm'] as $variable => $layer) {
             if ($variable === 'precipitation' && !is_string($rainObservationTimeByFrame[$time] ?? null)) continue;
             foreach ($tileCoverage as $coverage) {
                 $z = (int)$coverage['zoom'];
@@ -835,9 +734,8 @@ foreach ($locations as $locationId) {
                             throw new RuntimeException('Could not create EUMETSAT tile cache directory.');
                         }
                         $path = $directory . '/' . $y . '.png';
-                        $cloudColourMarker = $path . '.cloud-colour-v18';
-                        $cloudColourMarkerValue = 'fci-netcdf-v1:' . $cloudObservationTime . ':product:' .
-                            substr(hash('sha256', (string)($frame['cloudProductId'] ?? '')), 0, 12) .
+                        $cloudColourMarker = $path . '.cloud-colour-v19';
+                        $cloudColourMarkerValue = 'wms-clm-v1:' . $cloudObservationTime .
                             ':natural-colour-enhanced-v1:rgb:' . $naturalColourObservationTime;
                         $precipitationColourMarker = $path . '.precip-colour-v2';
                         $rainObservationTime = (string)($rainObservationTimeByFrame[$time] ?? '');
@@ -871,23 +769,20 @@ foreach ($locations as $locationId) {
                                 return is_array($size) && (int)$size[0] === $pixels && (int)$size[1] === $pixels;
                             };
 
+                            if ($variable === 'cloud_cover') {
+                                // Do not reuse a raw mask produced by the superseded FCI NetCDF path.
+                                // Its dimensions can be valid while its source is no longer the WMS CLM layer.
+                                $rawSourceMarker = $rawPath . '.time';
+                                $rawSourceReady = $rawValid($rawPath, $expectedTilePixels) &&
+                                    is_file($rawSourceMarker) &&
+                                    trim((string)@file_get_contents($rawSourceMarker)) === 'wms-clm-v1:' . $cloudObservationTime;
+                                if (!$rawSourceReady) {
+                                    @unlink($rawPath);
+                                    @unlink($rawSourceMarker);
+                                }
+                            }
+
                             if (!$rawValid($rawPath, $expectedTilePixels)) {
-                                if ($variable === 'cloud_cover') {
-                                    $tileKey = $z . '/' . $x . '/' . $y;
-                                    $nativeMaskPath = $nativeCloudMaskPathsByFrame[$time][$tileKey] ?? null;
-                                    $rawPng = is_string($nativeMaskPath) && is_file($nativeMaskPath)
-                                        ? file_get_contents($nativeMaskPath)
-                                        : false;
-                                    if (!is_string($nativeMaskPath) || !is_file($nativeMaskPath) ||
-                                        !is_string($rawPng) || !$rawValid($nativeMaskPath, $expectedTilePixels)) {
-                                        throw new RuntimeException('Native MTG-FCI cloud mask PNG is missing or invalid for ' . $time . ' ' . $tileKey . '.');
-                                    }
-                                    $rawTmp = $rawPath . '.' . bin2hex(random_bytes(5)) . '.tmp';
-                                    if (file_put_contents($rawTmp, $rawPng, LOCK_EX) !== strlen($rawPng) || !rename($rawTmp, $rawPath)) {
-                                        @unlink($rawTmp);
-                                        throw new RuntimeException('Could not stage native MTG-FCI cloud mask PNG.');
-                                    }
-                                } else {
                                 $world = 20037508.342789244;
                                 $span = (2.0 * $world) / $count;
                                 $minX = -$world + $x * $span;
@@ -946,7 +841,17 @@ foreach ($locations as $locationId) {
                                     }
                                     throw new RuntimeException('Could not save raw EUMETSAT source tile.');
                                 }
-                                if ($variable === 'precipitation') $rainTileStatsByFrame[$time]['fetched']++;
+                                if ($variable === 'precipitation') {
+                                    $rainTileStatsByFrame[$time]['fetched']++;
+                                } else {
+                                    $rawSourceMarker = $rawPath . '.time';
+                                    $rawSourceMarkerTmp = $rawSourceMarker . '.' . bin2hex(random_bytes(5)) . '.tmp';
+                                    $rawSourceMarkerValue = 'wms-clm-v1:' . $cloudObservationTime;
+                                    if (file_put_contents($rawSourceMarkerTmp, $rawSourceMarkerValue, LOCK_EX) !== strlen($rawSourceMarkerValue) ||
+                                        !rename($rawSourceMarkerTmp, $rawSourceMarker)) {
+                                        @unlink($rawSourceMarkerTmp);
+                                        throw new RuntimeException('Could not publish WMS cloud-mask source timestamp marker.');
+                                    }
                                 }
                             }
 
@@ -1121,10 +1026,11 @@ foreach ($locations as $locationId) {
             if (file_put_contents($cloudMarkerTmp, $cloudMarkerValue, LOCK_EX) !== strlen($cloudMarkerValue) ||
                 !rename($cloudMarkerTmp, $cloudMarkerPath)) {
                 @unlink($cloudMarkerTmp);
-                throw new RuntimeException('Could not atomically publish native FCI cloud tile provenance.');
+                throw new RuntimeException('Could not atomically publish WMS cloud tile provenance.');
             }
         }
         @unlink($work['raw_path']);
+        @unlink($work['raw_path'] . '.time');
         @unlink($work['satellite_raw_path']);
         if (isset($work['satellite_raw_marker'])) @unlink($work['satellite_raw_marker']);
         $locationProgress['frame'] = $time;
@@ -1209,7 +1115,7 @@ foreach ($locations as $locationId) {
         $locationProgress['stage'] = 'publishing frame';
         $locationProgress['frame'] = $time;
         $publishTileProgress();
-        $cloudStyleVersion = $cloudSatelliteComplete ? 18 : 0;
+        $cloudStyleVersion = $cloudSatelliteComplete ? 19 : 0;
         $previousMarker = $previousFrameMarkers[$time] ?? null;
         $rainObservationTime = $rainObservationTimeByFrame[$time] ?? null;
         $rainAgeMinutes = $rainAgeMinutesByFrame[$time] ?? null;
@@ -1316,9 +1222,9 @@ foreach ($locations as $locationId) {
             ($verifiedData['bounds'] ?? null) !== $bounds ||
             (int)($verifiedData['minZoom'] ?? 0) !== 2 ||
             (int)($verifiedData['maxZoom'] ?? 0) !== 2 ||
-            ($verifiedData['cloudSource'] ?? '') !== 'MTG-FCI CLM NetCDF' ||
+            ($verifiedData['cloudSource'] ?? '') !== 'EUMETSAT WMS cloud mask' ||
+            (int)($verifiedData['cloudStyleVersion'] ?? 0) !== 19 ||
             trim((string)($verifiedData['cloudObservationTime'] ?? '')) === '' ||
-            trim((string)($verifiedData['cloudProductId'] ?? '')) === '' ||
             (($verifiedData['naturalColourObservationTime'] ?? null) !== null &&
                 trim((string)$verifiedData['naturalColourObservationTime']) === '') ||
             ($verifiedData['rainfallSource'] ?? '') !== 'EUMETSAT WMS satellite imagery' ||
@@ -1372,7 +1278,7 @@ foreach ($locations as $locationId) {
         'maxZoom' => 2,
         'cadence' => $scheduleCadence,
         'expectedFrameCount' => $expectedFrameCount,
-        'cloudSource' => 'MTG-FCI CLM NetCDF',
+        'cloudSource' => 'EUMETSAT WMS cloud mask',
         'rainfallSource' => 'EUMETSAT WMS satellite imagery',
         'rainfallThresholdMmPerHour' => 0.2,
         'frames' => $verifiedEndpointFrames,

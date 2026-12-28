@@ -47,21 +47,6 @@ foreach ($requiredPrefetch as $needle) {
 }
 
 $workers = [
-    'refresh-cloud-native-local.sh' => [
-        'CLOUD | RUN STARTED',
-        'log_section "POST-DOWNLOAD PROCESSING"',
-        'CLOUD | RUN COMPLETED',
-        'CLOUD | RUN FAILED',
-        'authentication',
-        'product search',
-        'product download',
-        'archive extraction',
-        'decoding product=$product_id frame=$frame_iso netcdf=$nc_path',
-        'decoded_tile_count=',
-        'output_bytes=',
-        'cloud catalogue published products=',
-        'cloud catalogue published products=',
-    ],
     'refresh-lightning-native-local.sh' => [
         'LIGHTNING | RUN STARTED',
         'log_section "POST-DOWNLOAD PROCESSING"',

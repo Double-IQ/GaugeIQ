@@ -33,7 +33,7 @@ assertRetiredRadar(is_file($root . '/.github/workflows/production-satellite-view
 assertRetiredRadar(!str_contains($productionWorkflow, 'h60b-rain-intelligence') && !str_contains($productionWorkflow, 'ECMWF IFS Rain Radar'), 'Production verification must no longer depend on the retired Rain Radar backend.');
 assertRetiredRadar(!str_contains($admin, 'H60BRainIntelligence') && !str_contains($admin, 'h60b_rain_intelligence') && !str_contains($admin, 'h60bRefreshTitle') && !str_contains($admin, 'check-h60b.php'), 'Admin must not expose the deleted H60B Rain Radar refresh panel.');
 assertRetiredRadar(str_contains($admin, 'Precipitation (satellite imagery)'), 'Admin must retain the independent satellite-image precipitation feed-health indicator.');
-assertRetiredRadar(str_contains($admin, 'Cloud and precipitation freshness are measured independently') && !str_contains($admin, 'eumetsatSharedAge'), 'Admin must report cloud and rainfall freshness independently without a shared timestamp indicator.');
+assertRetiredRadar(str_contains($admin, 'Cloud mask and Natural Colour RGB timestamps must match; precipitation freshness is independent.') && !str_contains($admin, 'eumetsatSharedAge'), 'Admin must report cloud and rainfall freshness independently without a shared timestamp indicator.');
 assertRetiredRadar(!str_contains($monitor, 'H60BRainAnalysisService') && !str_contains($monitor, 'h60bRefreshLock'), 'The general monitor must not refresh retired H60B radar snapshots.');
 $prefetch = file_get_contents($root . '/cron/prefetch-eumetsat-observations.php');
 assertRetiredRadar(is_string($prefetch) &&
