@@ -769,6 +769,19 @@ foreach ($locations as $locationId) {
                                 return is_array($size) && (int)$size[0] === $pixels && (int)$size[1] === $pixels;
                             };
 
+                            if ($variable === 'cloud_cover') {
+                                // Do not reuse a raw mask produced by the superseded FCI NetCDF path.
+                                // Its dimensions can be valid while its source is no longer the WMS CLM layer.
+                                $rawSourceMarker = $rawPath . '.time';
+                                $rawSourceReady = $rawValid($rawPath, $expectedTilePixels) &&
+                                    is_file($rawSourceMarker) &&
+                                    trim((string)@file_get_contents($rawSourceMarker)) === 'wms-clm-v1:' . $cloudObservationTime;
+                                if (!$rawSourceReady) {
+                                    @unlink($rawPath);
+                                    @unlink($rawSourceMarker);
+                                }
+                            }
+
                             if (!$rawValid($rawPath, $expectedTilePixels)) {
                                 $world = 20037508.342789244;
                                 $span = (2.0 * $world) / $count;
@@ -828,7 +841,18 @@ foreach ($locations as $locationId) {
                                     }
                                     throw new RuntimeException('Could not save raw EUMETSAT source tile.');
                                 }
-                                if ($variable === 'precipitation') $rainTileStatsByFrame[$time]['fetched']++;
+                                if ($variable === 'precipitation') {
+                                    $rainTileStatsByFrame[$time]['fetched']++;
+                                } else {
+                                    $rawSourceMarker = $rawPath . '.time';
+                                    $rawSourceMarkerTmp = $rawSourceMarker . '.' . bin2hex(random_bytes(5)) . '.tmp';
+                                    $rawSourceMarkerValue = 'wms-clm-v1:' . $cloudObservationTime;
+                                    if (file_put_contents($rawSourceMarkerTmp, $rawSourceMarkerValue, LOCK_EX) !== strlen($rawSourceMarkerValue) ||
+                                        !rename($rawSourceMarkerTmp, $rawSourceMarker)) {
+                                        @unlink($rawSourceMarkerTmp);
+                                        throw new RuntimeException('Could not publish WMS cloud-mask source timestamp marker.');
+                                    }
+                                }
                             }
 
                             $satelliteRawMarker = $satelliteRawPath . '.time';
