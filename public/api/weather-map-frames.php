@@ -47,9 +47,8 @@ try {
         // provenance is optional metadata and can never suppress cloud frames.
         $wmsCloudSet = is_array($publishedSet) &&
             ($publishedSet['cloudSource'] ?? '') === 'EUMETSAT WMS cloud mask';
-        // Until the first complete native FCI set is published, keep the
-        // previously published cloud tiles visible as a cloud-only transition
-        // fallback. They are never refreshed from the old WMS cloud source.
+        // Retain legacy prepared tiles only when no source provenance was recorded;
+        // new cloud frames must carry the matching WMS mask/RGB source markers.
         $legacyCloudSet = is_array($publishedSet) && !array_key_exists('cloudSource', $publishedSet);
         $wmsRainSet = is_array($publishedSet) &&
             ($publishedSet['rainfallSource'] ?? '') === 'EUMETSAT WMS satellite imagery' &&
@@ -422,9 +421,8 @@ try {
         error_log('GaugeIQ optional rainfall catalogue check failed: ' . $rainCatalogueError->getMessage());
     }
 
-    // Native MTG-FCI CLM timestamps are authoritative for cloud frames.
-    // GeoColour RGB is fetched during tile preparation, not catalogue selection.
-    // Missing RGB must preserve the previous complete set without blocking CLM discovery.
+    // Matching MSG cloud-mask and Natural Colour WMS timestamps are authoritative.
+    // Both tile sources are required before a new complete cloud frame is published.
     $availableTimes = array_map('intval', array_keys($cloudTimestampSet));
     sort($availableTimes, SORT_NUMERIC);
     if ($availableTimes === []) {
@@ -439,7 +437,7 @@ try {
         static fn(int $timestamp): bool => $timestamp <= $nowTimestamp
     ));
     if ($eligibleTimes === []) {
-        throw new RuntimeException('MTG-FCI cloud products have no completed observations available.');
+        throw new RuntimeException('EUMETSAT WMS cloud tiles have no completed observations available.');
     }
     $latestObservation = max($eligibleTimes);
     $commonLatestTimestamp = gmdate('Y-m-d\TH:i:s\Z', $latestObservation);
