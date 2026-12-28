@@ -1026,10 +1026,11 @@ foreach ($locations as $locationId) {
             if (file_put_contents($cloudMarkerTmp, $cloudMarkerValue, LOCK_EX) !== strlen($cloudMarkerValue) ||
                 !rename($cloudMarkerTmp, $cloudMarkerPath)) {
                 @unlink($cloudMarkerTmp);
-                throw new RuntimeException('Could not atomically publish native FCI cloud tile provenance.');
+                throw new RuntimeException('Could not atomically publish WMS cloud tile provenance.');
             }
         }
         @unlink($work['raw_path']);
+        @unlink($work['raw_path'] . '.time');
         @unlink($work['satellite_raw_path']);
         if (isset($work['satellite_raw_marker'])) @unlink($work['satellite_raw_marker']);
         $locationProgress['frame'] = $time;
