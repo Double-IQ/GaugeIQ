@@ -6,6 +6,7 @@ This document records the visible pages and controls confirmed in the current `m
 
 ## Entry points and pages
 
+| Help Centre | `/help.php` | Searchable, expandable user-guide articles linked from the dashboard header |
 | Area | Current route | Verified visible purpose |
 |---|---|---|
 | Main dashboard | `/` (`public/index.php`) | Current conditions, weather dashboard cards, satellite map, Moon & Tide, volatility/conditions and history |
