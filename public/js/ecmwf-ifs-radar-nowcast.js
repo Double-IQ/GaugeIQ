@@ -159,21 +159,19 @@
         layer.className = 'ifs-map-tiles';
         layer.setAttribute('aria-hidden', 'true');
         const zoom = 7;
-        // Tile coordinates use a 360px reference canvas; scale them to the map's
-        // actual rendered dimensions so tile placement and transform centre agree.
+        // Match GaugeIQ's main satellite map: the 2016 Sentinel-2 Cloudless
+        // mosaic served by EOX through WMS (same source, projection and attribution).
         const mapWidth = map.clientWidth || 360;
         const mapHeight = map.clientHeight || mapWidth;
         const baseScaleX = mapWidth / 360;
         const baseScaleY = mapHeight / 360;
-        // Match the OSM tile pixel spacing to the 0.3-degree forecast grid.
-        // The grid's longitude spacing is widened by 1/cos(latitude), while
-        // Web Mercator stretches both tile axes by the same factor. Therefore
-        // the tile layer scale must be 2*cos(latitude) on both axes.
         const latitudeScale = Math.max(0.2, Math.cos(latitude * Math.PI / 180));
         const mapScale = String(2 * latitudeScale);
         layer.style.setProperty('--ifs-map-scale-x', mapScale);
         layer.style.setProperty('--ifs-map-scale-y', mapScale);
         const count = 2 ** zoom;
+        const earthRadius = 6378137;
+        const halfWorld = Math.PI * earthRadius;
         const latRad = Math.max(-85.0511, Math.min(85.0511, latitude)) * Math.PI / 180;
         const worldX = (longitude + 180) / 360 * count * 256;
         const worldY = (1 - Math.asinh(Math.tan(latRad)) / Math.PI) / 2 * count * 256;
@@ -183,12 +181,17 @@
             if (y < 0 || y >= count) continue;
             for (let x = tileX - 1; x <= tileX + 1; x++) {
                 const wrappedX = (x % count + count) % count;
+                const minX = (wrappedX / count) * 2 * halfWorld - halfWorld;
+                const maxX = ((wrappedX + 1) / count) * 2 * halfWorld - halfWorld;
+                const maxY = halfWorld - (y / count) * 2 * halfWorld;
+                const minY = halfWorld - ((y + 1) / count) * 2 * halfWorld;
+                const bbox = [minX, minY, maxX, maxY].join(',');
                 const tile = document.createElement('img');
                 tile.alt = '';
                 tile.loading = 'eager';
                 tile.decoding = 'async';
                 tile.referrerPolicy = 'no-referrer';
-                tile.src = 'https://tile.openstreetmap.org/' + zoom + '/' + wrappedX + '/' + y + '.png';
+                tile.src = 'https://tiles.maps.eox.at/wms?FORMAT=image%2Fjpeg&TRANSPARENT=FALSE&VERSION=1.1.1&SERVICE=WMS&REQUEST=GetMap&LAYERS=s2cloudless_3857&STYLES=&SRS=EPSG%3A3857&WIDTH=512&HEIGHT=512&BBOX=' + encodeURIComponent(bbox);
                 tile.style.width = (256 * baseScaleX) + 'px';
                 tile.style.height = (256 * baseScaleY) + 'px';
                 tile.style.left = (x * 256 - worldX + 180) * baseScaleX + 'px';
@@ -198,10 +201,10 @@
         }
         const attribution = document.createElement('a');
         attribution.className = 'ifs-map-attribution';
-        attribution.href = 'https://www.openstreetmap.org/copyright';
+        attribution.href = 'https://cloudless.eox.at/';
         attribution.target = '_blank';
         attribution.rel = 'noopener noreferrer';
-        attribution.textContent = '© OpenStreetMap contributors';
+        attribution.textContent = 'EOX · Sentinel-2 Cloudless';
         layer.append(attribution);
         return layer;
     }
