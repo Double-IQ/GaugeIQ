@@ -292,6 +292,7 @@ if ($current && !empty($current['observed_at'])) {
 <link rel="stylesheet" href="css/wave-buoy.css?v=20261210-interactive">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-gl.css">
 <script type="module" src="js/weather-map.js?v=<?= htmlspecialchars($weatherMapJsVersion, ENT_QUOTES, 'UTF-8') ?>"></script>
+<script type="module" src="js/three-d-rain-forecast.js?v=<?= (int)(filemtime(__DIR__ . '/js/three-d-rain-forecast.js') ?: time()) ?>"></script>
 <script defer src="js/ecmwf-ifs-radar-nowcast.js?v=<?= (int)(filemtime(__DIR__ . '/js/ecmwf-ifs-radar-nowcast.js') ?: time()) ?>"></script>
 <script type="module" src="js/wind-anemometer.js?v=20261213-rotor-042"></script>
 <script defer src="js/weather-map-prefetch-summary.js?v=20261216-phone-download-meter"></script>
@@ -1215,7 +1216,12 @@ if ($current && !empty($current['observed_at'])) {
         <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles" class="gaugeiq-map-feed-dots" role="group" aria-label="Cloud, rain and lightning feed status"></span><span id="weatherMapPrefetchLabel">Data: —</span></div>
     </section>
 
-    <section id="threeDRainForecastCard" class="three-d-rain-forecast-card card gaugeiq-dashboard-card-shell" aria-labelledby="threeDRainForecastTitle">
+    <section id="threeDRainForecastCard" class="three-d-rain-forecast-card card gaugeiq-dashboard-card-shell"
+             aria-labelledby="threeDRainForecastTitle"
+             data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES, 'UTF-8') ?>"
+             data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
+             data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
+             data-location-id="<?= (int)$locationId ?>">
         <div class="three-d-rain-forecast-art" aria-hidden="true">
             <span class="three-d-rain-forecast-contour three-d-rain-forecast-contour-one"></span>
             <span class="three-d-rain-forecast-contour three-d-rain-forecast-contour-two"></span>
@@ -1228,12 +1234,27 @@ if ($current && !empty($current['observed_at'])) {
         <div class="three-d-rain-forecast-copy">
             <span class="three-d-rain-forecast-kicker">G-IQ // TERRAIN RADAR</span>
             <h2 id="threeDRainForecastTitle">3D Rain Forecast</h2>
-            <p>Explore GaugeIQ's Copernicus satellite imagery and existing precipitation observations on an elevated 3D terrain surface.</p>
-            <div class="three-d-rain-forecast-status" role="status">
+            <p>Explore the existing Copernicus satellite imagery and published rain observations over real 3D terrain.</p>
+            <div class="three-d-rain-forecast-status" id="threeDRainForecastStatus" role="status" aria-live="polite" data-state="idle">
                 <span aria-hidden="true"></span>
-                3D TERRAIN VIEW · IN DEVELOPMENT
+                3D TERRAIN · READY
             </div>
-            <p class="three-d-rain-forecast-note">The current satellite and radar map above remains unchanged while the 3D view is developed.</p>
+            <div class="three-d-rain-forecast-actions">
+                <button type="button" class="three-d-rain-forecast-open" id="threeDRainForecastOpen" aria-expanded="false" aria-controls="threeDRainForecastMap">OPEN 3D VIEW</button>
+                <span id="threeDRainForecastTimestamp" class="three-d-rain-forecast-timestamp">OBSERVATION · WAITING</span>
+            </div>
+        </div>
+        <div class="three-d-rain-forecast-map-wrap" id="threeDRainForecastMap" hidden>
+            <div class="three-d-rain-forecast-map-toolbar">
+                <button type="button" id="threeDRainForecastRainToggle" aria-pressed="true">RAIN · ON</button>
+                <button type="button" id="threeDRainForecastPlayToggle" aria-pressed="true">PAUSE</button>
+                <label for="threeDRainForecastPitch">TILT <strong id="threeDRainForecastPitchValue">58°</strong></label>
+                <input id="threeDRainForecastPitch" type="range" min="25" max="78" value="58" step="1">
+                <button type="button" id="threeDRainForecastReset">RESET VIEW</button>
+                <button type="button" id="threeDRainForecastClose">CLOSE</button>
+            </div>
+            <div class="three-d-rain-forecast-map-canvas" role="region" aria-label="Three-dimensional Copernicus satellite and rainfall map"></div>
+            <p class="three-d-rain-forecast-attribution">Copernicus Sentinel-2 Cloudless imagery · EUMETSAT observed cloud and precipitation frames · Terrain elevation by Mapzen / AWS Open Data. Terrain elevation is a visualization base, not a storm-height measurement.</p>
         </div>
     </section>
 
