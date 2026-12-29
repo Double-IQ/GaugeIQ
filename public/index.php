@@ -794,7 +794,7 @@ if ($current && !empty($current['observed_at'])) {
         $climateBar['historyCount'] = $valueCount;
         if ($climateBar['historyKey'] === 'dew_point_c' && $valueCount >= 2) {
             // Map the 15.5°C colour boundary into this sparkline's value scale.
-            $dewPointThresholdPosition = (15.5 - $minValue) / $range;
+            $dewPointThresholdPosition = (15.5 - $graphMin) / $range;
             $climateBar['dewPointThresholdOffset'] = max(0.0, min(1.0, $dewPointThresholdPosition));
             $climateBar['dewPointAllBlue'] = max($values) < 15.5;
             $climateBar['dewPointAllOrange'] = min($values) >= 15.5;
