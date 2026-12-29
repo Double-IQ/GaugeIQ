@@ -131,7 +131,7 @@
         for (let py = 0; py < 360; py++) {
             for (let px = 0; px < 360; px++) {
                 const dx = px - 180, dy = py - 180;
-                if (dx * dx + dy * dy > 164 * 164) continue;
+                if (dx * dx + dy * dy > 123 * 123) continue;
                 const gx = (px - origin) / cellSpacing;
                 const gy = (py - origin) / cellSpacing;
                 if (gx < 0 || gy < 0 || gx > 6 || gy > 6) continue;
@@ -220,8 +220,8 @@
         if (!landBase) landBase = drawLandBase();
         map.append(landBase);
         const svg = make('svg', { viewBox: '0 0 360 360', role: 'img', 'aria-label': 'ECMWF IFS model precipitation forecast around ' + locationName });
-        svg.append(make('circle', { cx: 180, cy: 180, r: 164, class: 'ifs-range-ring' }));
-        [41, 82, 123, 164].forEach((radius, index) => {
+        svg.append(make('circle', { cx: 180, cy: 180, r: 123, class: 'ifs-range-ring' }));
+        [41, 82, 123].forEach((radius, index) => {
             svg.append(make('circle', { cx: 180, cy: 180, r: radius, class: 'ifs-range-ring' }));
             const label = make('text', { x: 185, y: 180 - radius + 13, class: 'ifs-range-label' });
             label.textContent = (index + 1) * 25 + ' km';
