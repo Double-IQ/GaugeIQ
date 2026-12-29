@@ -7839,3 +7839,39 @@ body.gaugeiq-menu-open{overflow:hidden}
   .three-d-rain-forecast-copy>p{font-size:12px}
   .three-d-rain-forecast-status{font-size:9px}
 }
+
+/* Interactive 3D Rain Forecast map */
+.three-d-rain-forecast-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:13px}
+.three-d-rain-forecast-open,.three-d-rain-forecast-map-toolbar button{
+  min-height:38px;padding:0 14px;border:1px solid rgba(103,211,239,.48);border-radius:9px;
+  background:linear-gradient(135deg,#0b789f,#075276);color:#f2fbff;
+  font:inherit;font-size:11px;font-weight:850;letter-spacing:.07em;cursor:pointer;
+}
+.three-d-rain-forecast-open:hover,.three-d-rain-forecast-map-toolbar button:hover{filter:brightness(1.13)}
+.three-d-rain-forecast-timestamp{color:#9bbbd0;font-size:10px;font-weight:750;letter-spacing:.04em}
+.three-d-rain-forecast-status[data-state="error"]{color:#ffb7b7}
+.three-d-rain-forecast-status[data-state="warning"]{color:#ffdb8b}
+.three-d-rain-forecast-status[data-state="ready"]{color:#8be6c0}
+.three-d-rain-forecast-status[data-state="error"] span{background:#f87171;box-shadow:0 0 9px rgba(248,113,113,.55)}
+.three-d-rain-forecast-map-wrap{grid-column:1/-1;min-width:0;border-top:1px solid rgba(148,190,220,.2);background:#061426}
+.three-d-rain-forecast-map-wrap[hidden]{display:none}
+.three-d-rain-forecast-map-toolbar{
+  display:flex;align-items:center;gap:9px;flex-wrap:wrap;padding:10px 12px;
+  background:rgba(6,22,42,.96);border-bottom:1px solid rgba(148,190,220,.17)
+}
+.three-d-rain-forecast-map-toolbar button{min-height:33px;padding:0 10px;font-size:10px}
+.three-d-rain-forecast-map-toolbar button[aria-pressed="false"]{background:#172a3d;border-color:rgba(148,163,184,.3);color:#bdcbd8}
+.three-d-rain-forecast-map-toolbar label{color:#a9c3d5;font-size:10px;font-weight:800;letter-spacing:.08em}
+.three-d-rain-forecast-map-toolbar label strong{color:#e7f8ff;font-variant-numeric:tabular-nums}
+.three-d-rain-forecast-map-toolbar input[type="range"]{width:min(150px,26vw);accent-color:#43c6e6}
+.three-d-rain-forecast-map-canvas{position:relative;width:100%;height:clamp(330px,62vw,620px);background:#091a2d;overflow:hidden}
+.three-d-rain-forecast-map-canvas .maplibregl-map{position:absolute;inset:0;width:100%;height:100%}
+.three-d-rain-forecast-attribution{margin:0;padding:8px 12px;color:#91aabd;font-size:10px;line-height:1.45;background:#07172a}
+.three-d-rain-forecast-card.is-expanded{grid-template-columns:minmax(112px,.34fr) minmax(0,1fr)}
+@media(max-width:560px){
+  .three-d-rain-forecast-map-toolbar{gap:7px;padding:9px}
+  .three-d-rain-forecast-map-toolbar button{padding:0 8px;font-size:9px}
+  .three-d-rain-forecast-map-toolbar input[type="range"]{width:85px}
+  .three-d-rain-forecast-map-canvas{height:62vh;min-height:340px;max-height:560px}
+  .three-d-rain-forecast-timestamp{width:100%}
+}
