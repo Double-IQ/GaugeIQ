@@ -249,8 +249,9 @@ $fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$down
     // EUMETSAT's WMS occasionally returns a short-lived 503 while serving
     // otherwise healthy observations. Give that transient upstream failure a
     // longer recovery window instead of abandoning the entire four-frame set.
-    $retryDelays = [1, 2, 4, 8, 12];
-    for ($attempt = 1; $attempt <= 6; $attempt++) {
+    $retryDelays = [1, 2, 4];
+    // Three retries after the initial request: four attempts total.
+    for ($attempt = 1; $attempt <= 4; $attempt++) {
         $ch = curl_init($url);
         if ($ch === false) {
             $last['error'] = 'Could not initialize EUMETSAT tile request.';
@@ -300,7 +301,7 @@ $fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$down
             return $last;
         }
         $retryableResponse = in_array($status, $retryableStatuses, true) || ($status === 200 && !$valid);
-        if (!$retryableResponse || $attempt >= 6) {
+        if (!$retryableResponse || $attempt >= 4) {
             break;
         }
         $retryDelay = null;
@@ -349,7 +350,7 @@ $fetchCloudSatellitePng = static function (string $time, int $z, int $x, int $y)
         'time' => $time,
     ];
     $url = 'https://view.eumetsat.int/geoserver/ows?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986);
-    $result = $fetchEumetsatPng($url);
+    $result = $fetchEumetsatPng($url, 120);
     return is_string($result['png'] ?? null) ? $result['png'] : null;
 };
 
