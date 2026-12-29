@@ -1184,37 +1184,6 @@ if ($current && !empty($current['observed_at'])) {
         <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles" class="gaugeiq-map-feed-dots" role="group" aria-label="Cloud, rain and lightning feed status"></span><span id="weatherMapPrefetchLabel">Data: —</span></div>
     </section>
 
-    <section id="ecmwfIfsNowcast" class="ifs-nowcast-card" aria-labelledby="ecmwfIfsNowcastTitle"
-             data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES, 'UTF-8') ?>"
-             data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
-             data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
-             data-location-id="<?= (int)$locationId ?>">
-        <header class="ifs-nowcast-header">
-            <div>
-                <span class="ifs-nowcast-kicker">G-IQ // NUMERICAL WEATHER PREDICTION</span>
-                <strong class="ifs-nowcast-title" id="ecmwfIfsNowcastTitle">Radar Nowcast</strong>
-                <span class="ifs-nowcast-subtitle">ECMWF IFS HRES · MODEL FORECAST</span>
-            </div>
-            <div class="ifs-nowcast-status" data-ifs-status role="status" aria-live="polite">WAITING FOR MODEL</div>
-        </header>
-        <div class="ifs-nowcast-model-run" data-ifs-model-run>MODEL INITIALISATION · —</div>
-        <div class="ifs-nowcast-layout">
-            <div class="ifs-nowcast-map-wrap">
-                <div class="ifs-nowcast-map" data-ifs-map aria-label="ECMWF IFS forecast map"></div>
-                <div class="ifs-nowcast-map-note">MODELLED PRECIPITATION · <?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></div>
-            </div>
-            <div class="ifs-nowcast-metrics" aria-label="Forecast estimates">
-                <div class="ifs-metric"><span class="ifs-metric-label">Rain arrival</span><strong class="ifs-metric-value" data-ifs-arrival>—</strong></div>
-                <div class="ifs-metric"><span class="ifs-metric-label">Peak hourly rain</span><strong class="ifs-metric-value" data-ifs-peak>—</strong></div>
-                <div class="ifs-metric"><span class="ifs-metric-label">Rain probability</span><strong class="ifs-metric-value" data-ifs-probability>—</strong></div>
-                <div class="ifs-metric"><span class="ifs-metric-label">Clearing estimate</span><strong class="ifs-metric-value" data-ifs-clearing>—</strong></div>
-                <div class="ifs-metric" style="grid-column:1/-1"><span class="ifs-metric-label">Storm motion</span><strong class="ifs-metric-value" data-ifs-motion>—</strong></div>
-            </div>
-        </div>
-        <div class="ifs-nowcast-timeline" data-ifs-timeline aria-label="Forecast timeline"></div>
-        <div class="ifs-nowcast-disclaimer">Forecast projection, not live radar or an observed satellite image. Precipitation, probability and motion estimates are derived from ECMWF IFS model output and may change with each model run. No observed-feed fallback is used.</div>
-    </section>
-
     <section class="weather-map-credits-card weather-map-layer-guide-card" aria-labelledby="weatherMapLayersTitle">
         <div class="weather-map-credits-heading">
             <span class="weather-map-credits-kicker">SATELLITE OBSERVATION GUIDE</span>
@@ -1268,7 +1237,39 @@ if ($current && !empty($current['observed_at'])) {
         data-timezone="<?= htmlspecialchars($dashboardTimezone, ENT_QUOTES, 'UTF-8') ?>"
         data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
         data-location-id="<?= (int)$locationId ?>">
-        <section class="moon-tide-hud-card card gaugeiq-dashboard-card-shell" id="moonHudCard" aria-labelledby="moonTideTitle">
+    
+    <section id="ecmwfIfsNowcast" class="ifs-nowcast-card" aria-labelledby="ecmwfIfsNowcastTitle"
+             data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES, 'UTF-8') ?>"
+             data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
+             data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
+             data-location-id="<?= (int)$locationId ?>">
+        <header class="ifs-nowcast-header">
+            <div>
+                <span class="ifs-nowcast-kicker">G-IQ // NUMERICAL WEATHER PREDICTION</span>
+                <strong class="ifs-nowcast-title" id="ecmwfIfsNowcastTitle">Radar Nowcast</strong>
+                <span class="ifs-nowcast-subtitle">ECMWF IFS HRES · MODEL FORECAST</span>
+            </div>
+            <div class="ifs-nowcast-status" data-ifs-status role="status" aria-live="polite">WAITING FOR MODEL</div>
+        </header>
+        <div class="ifs-nowcast-model-run" data-ifs-model-run>MODEL INITIALISATION · —</div>
+        <div class="ifs-nowcast-layout">
+            <div class="ifs-nowcast-map-wrap">
+                <div class="ifs-nowcast-map" data-ifs-map aria-label="ECMWF IFS forecast map"></div>
+                <div class="ifs-nowcast-map-note">MODELLED PRECIPITATION · <?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></div>
+            </div>
+            <div class="ifs-nowcast-metrics" aria-label="Forecast estimates">
+                <div class="ifs-metric"><span class="ifs-metric-label">Rain arrival</span><strong class="ifs-metric-value" data-ifs-arrival>—</strong></div>
+                <div class="ifs-metric"><span class="ifs-metric-label">Peak hourly rain</span><strong class="ifs-metric-value" data-ifs-peak>—</strong></div>
+                <div class="ifs-metric"><span class="ifs-metric-label">Rain probability</span><strong class="ifs-metric-value" data-ifs-probability>—</strong></div>
+                <div class="ifs-metric"><span class="ifs-metric-label">Clearing estimate</span><strong class="ifs-metric-value" data-ifs-clearing>—</strong></div>
+                <div class="ifs-metric" style="grid-column:1/-1"><span class="ifs-metric-label">Storm motion</span><strong class="ifs-metric-value" data-ifs-motion>—</strong></div>
+            </div>
+        </div>
+        <div class="ifs-nowcast-timeline" data-ifs-timeline aria-label="Forecast timeline"></div>
+        <div class="ifs-nowcast-disclaimer">Forecast projection, not live radar or an observed satellite image. Precipitation, probability and motion estimates are derived from ECMWF IFS model output and may change with each model run. No observed-feed fallback is used.</div>
+    </section>
+
+    <section class="moon-tide-hud-card card gaugeiq-dashboard-card-shell" id="moonHudCard" aria-labelledby="moonTideTitle">
         <div class="mth-header">
             <div><p class="mth-kicker">LUNAR TELEMETRY</p><h2 id="moonTideTitle">MOON</h2><p class="mth-subtitle">LUNAR TELEMETRY <span>·</span> <span data-mth-location><?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></span></p></div>
             <span class="gaugeiq-weather-map-server-status is-online">ONLINE</span>
