@@ -778,7 +778,7 @@ if ($current && !empty($current['observed_at'])) {
             $graphMin = (float)$climateBar['graphMin'];
             $graphMax = (float)$climateBar['graphMax'];
             $range = max(0.0001, $graphMax - $graphMin);
-            $historyWindowSeconds = 21600;
+            $historyWindowSeconds = 25200;
             foreach ($values as $pointIndex => $pointValue) {
                 $pointTime = $valueTimes[$pointIndex] ?: $climateHistoryEnd;
                 $x = max(0.0, min(100.0, ($pointTime - ($climateHistoryEnd - $historyWindowSeconds)) / $historyWindowSeconds * 100));
