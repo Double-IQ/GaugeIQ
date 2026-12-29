@@ -159,14 +159,15 @@
         layer.className = 'ifs-map-tiles';
         layer.setAttribute('aria-hidden', 'true');
         const zoom = 7;
-        // Match the basemap's Web-Mercator pixels independently on each axis.
-        // Longitude is widened by 1/cos(latitude) when building the forecast grid,
-        // so its east-west spacing is 0.3° at the equator. Web-Mercator's
-        // north-south spacing is stretched by sec(latitude), however. A uniform
-        // scale cannot align both axes: x needs 2x and y needs 2*cos(latitude).
+        // The forecast grid widens longitude spacing by 1/cos(latitude).
+        // In Web Mercator, both axes are stretched by the same sec(latitude)
+        // factor at the selected latitude. The tile layer therefore needs the
+        // same 2*cos(latitude) correction on both axes to align geography with
+        // the equally spaced forecast cells.
         const latitudeScale = Math.max(0.2, Math.cos(latitude * Math.PI / 180));
-        layer.style.setProperty('--ifs-map-scale-x', '2');
-        layer.style.setProperty('--ifs-map-scale-y', String(2 * latitudeScale));
+        const mapScale = String(2 * latitudeScale);
+        layer.style.setProperty('--ifs-map-scale-x', mapScale);
+        layer.style.setProperty('--ifs-map-scale-y', mapScale);
         const count = 2 ** zoom;
         const latRad = Math.max(-85.0511, Math.min(85.0511, latitude)) * Math.PI / 180;
         const worldX = (longitude + 180) / 360 * count * 256;
