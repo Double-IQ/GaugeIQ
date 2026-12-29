@@ -371,7 +371,7 @@ protocolOptions.fileReaderConfig = {
             projection: { name: 'mercator' },
             zoom: savedMapZoom,
             minZoom: 2,
-            maxZoom: 2,
+            maxZoom: 4,
             maxBounds: [
                 [weatherRegionBounds[0], weatherRegionBounds[1]],
                 [weatherRegionBounds[2], weatherRegionBounds[3]]
