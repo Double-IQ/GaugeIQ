@@ -2,7 +2,8 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
 
 (() => {
     const card = document.getElementById('threeDRainForecastCard');
-    const mapElement = document.getElementById('threeDRainForecastMap');
+    const mapWrap = document.getElementById('threeDRainForecastMap');
+    const mapElement = mapWrap?.querySelector('.three-d-rain-forecast-map-canvas');
     const openButton = document.getElementById('threeDRainForecastOpen');
     const closeButton = document.getElementById('threeDRainForecastClose');
     const status = document.getElementById('threeDRainForecastStatus');
@@ -12,7 +13,7 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
     const rainToggle = document.getElementById('threeDRainForecastRainToggle');
     const playToggle = document.getElementById('threeDRainForecastPlayToggle');
     const resetButton = document.getElementById('threeDRainForecastReset');
-    if (!card || !mapElement || !openButton || !status) return;
+    if (!card || !mapWrap || !mapElement || !openButton || !status) return;
 
     const locationId = String(card.dataset.locationId || document.body?.dataset.locationId || '1');
     const latitude = Number(card.dataset.latitude);
@@ -204,7 +205,7 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
                 pitch: 58,
                 bearing: -18,
                 maxPitch: 78,
-                attributionControl: true,
+                attributionControl: false,
                 cooperativeGestures: true,
                 canvasContextAttributes: { antialias: true }
             });
@@ -283,7 +284,7 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
     };
 
     const openView = async () => {
-        mapElement.hidden = false;
+        mapWrap.hidden = false;
         card.classList.add('is-expanded');
         openButton.setAttribute('aria-expanded', 'true');
         openButton.textContent = '3D VIEW OPEN';
@@ -291,7 +292,7 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
         if (state.map) window.requestAnimationFrame(() => state.map.resize());
     };
     const closeView = () => {
-        mapElement.hidden = true;
+        mapWrap.hidden = true;
         card.classList.remove('is-expanded');
         openButton.setAttribute('aria-expanded', 'false');
         openButton.textContent = 'OPEN 3D VIEW';
@@ -327,6 +328,6 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
         });
     });
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible' && !mapElement.hidden) refreshFrames();
+        if (document.visibilityState === 'visible' && !mapWrap.hidden) refreshFrames();
     });
 })();
