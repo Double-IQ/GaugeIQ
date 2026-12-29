@@ -1215,6 +1215,28 @@ if ($current && !empty($current['observed_at'])) {
         <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles" class="gaugeiq-map-feed-dots" role="group" aria-label="Cloud, rain and lightning feed status"></span><span id="weatherMapPrefetchLabel">Data: —</span></div>
     </section>
 
+    <section id="threeDRainForecastCard" class="three-d-rain-forecast-card card gaugeiq-dashboard-card-shell" aria-labelledby="threeDRainForecastTitle">
+        <div class="three-d-rain-forecast-art" aria-hidden="true">
+            <span class="three-d-rain-forecast-contour three-d-rain-forecast-contour-one"></span>
+            <span class="three-d-rain-forecast-contour three-d-rain-forecast-contour-two"></span>
+            <span class="three-d-rain-forecast-contour three-d-rain-forecast-contour-three"></span>
+            <span class="three-d-rain-forecast-rain"></span>
+            <span class="three-d-rain-forecast-rain"></span>
+            <span class="three-d-rain-forecast-rain"></span>
+            <span class="three-d-rain-forecast-label">3D</span>
+        </div>
+        <div class="three-d-rain-forecast-copy">
+            <span class="three-d-rain-forecast-kicker">G-IQ // TERRAIN RADAR</span>
+            <h2 id="threeDRainForecastTitle">3D Rain Forecast</h2>
+            <p>Explore GaugeIQ's Copernicus satellite imagery and existing precipitation observations on an elevated 3D terrain surface.</p>
+            <div class="three-d-rain-forecast-status" role="status">
+                <span aria-hidden="true"></span>
+                3D TERRAIN VIEW · IN DEVELOPMENT
+            </div>
+            <p class="three-d-rain-forecast-note">The current satellite and radar map above remains unchanged while the 3D view is developed.</p>
+        </div>
+    </section>
+
     <section class="weather-map-credits-card weather-map-layer-guide-card" aria-labelledby="weatherMapLayersTitle">
         <div class="weather-map-credits-heading">
             <span class="weather-map-credits-kicker">SATELLITE OBSERVATION GUIDE</span>
