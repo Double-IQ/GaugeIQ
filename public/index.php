@@ -920,6 +920,9 @@ if ($current && !empty($current['observed_at'])) {
                                     <linearGradient id="dewPointZoneArea" x1="0" y1="22" x2="0" y2="4" gradientUnits="userSpaceOnUse"><?= $dewAreaStops ?></linearGradient>
                                 </defs>
                             <?php endif; ?>
+                            <?php foreach ([6, 12, 18] as $gridlineY): ?>
+                                <line class="climate-sparkline-gridline" x1="0" y1="<?= $gridlineY ?>" x2="100" y2="<?= $gridlineY ?>"></line>
+                            <?php endforeach; ?>
                             <?php foreach ($climateHourMarkers as $hourMarkerX): ?>
                                 <line class="climate-sparkline-hour-marker" x1="<?= number_format($hourMarkerX, 3, '.', '') ?>" y1="0" x2="<?= number_format($hourMarkerX, 3, '.', '') ?>" y2="23.5"></line>
                             <?php endforeach; ?>
