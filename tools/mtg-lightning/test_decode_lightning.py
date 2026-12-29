@@ -78,6 +78,17 @@ def test_decoder_uses_body_chunk_and_reads_source_coverage(tmp_path):
     assert start == "2026-12-18T11:50:00Z"
     assert end == "2026-12-18T12:10:00Z"
 
+def test_source_coverage_accepts_iso8601_metadata(tmp_path):
+    body = tmp_path / "iso-BODY.nc"
+    make_sample(body)
+    with Dataset(body, "a") as root:
+        root.time_coverage_start = "2026-12-18T11:50:00Z"
+        root.time_coverage_end = "2026-12-18T12:10:00Z"
+    assert source_coverage([body]) == (
+        "2026-12-18T11:50:00Z",
+        "2026-12-18T12:10:00Z",
+    )
+
 
 def test_decoder_excludes_flashes_outside_operational_map_envelope(tmp_path):
     source = tmp_path / "outside-region-BODY.nc"

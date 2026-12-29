@@ -26,8 +26,8 @@ def test_native_decoder_matches_python_reference(tmp_path):
     make_sample(body)
     from netCDF4 import Dataset
     with Dataset(body, "a") as root:
-        root.time_coverage_start = "20261218115000"
-        root.time_coverage_end = "20261218120000"
+        root.time_coverage_start = "2026-12-18T11:50:00Z"
+        root.time_coverage_end = "2026-12-18T12:00:00Z"
         radiance = root.createVariable("radiance", "f4", ("flashes",), fill_value=-9999)
         radiance[:] = [1.25, 2.5, -9999, 3.75, 4.5]
 
