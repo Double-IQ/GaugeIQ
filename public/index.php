@@ -702,14 +702,14 @@ if ($current && !empty($current['observed_at'])) {
         ? max(0.0, min(1.0, ((float)$current['pressure_hpa'] - $pressureLow) / $pressureRange))
         : 0.0;
     $climateBars = [
-        $makeClimateBar('Air pressure', $current ? (float)$current['pressure_hpa'] : 0.0, $current ? number_format((float)$current['pressure_hpa'], 1) : '—', $pressureBarRatio, 5.0, $current ? $change : null, 1) + ['kind' => 'air-pressure', 'historyKey' => 'pressure_hpa'],
-        $makeClimateBar('Dew point', $dewPointC, $current ? number_format($dewPointC, 1) . '°C' : '—', $dewBarRatio, 25.0, $dewDelta, 1) + ['historyKey' => 'dew_point_c'],
-        $makeClimateBar('Dew point gap', $dewPointGapC, $current ? number_format($dewPointGapC, 1) . '°C' : '—', $dewPointGapRatio, 5.0, $dewPointGapDelta, 1) + ['historyKey' => 'dew_point_gap_c'],
-        $makeClimateBar('Humidity', $humidityPercent, $current ? number_format($humidityPercent, 0) . '%' : '—', $humidityBarRatio, 100.0, $humidityDelta) + ['historyKey' => 'humidity_percent'],
-        $makeClimateBar('Cloud cover', $cloudCoverPercent, $current ? number_format($cloudCoverPercent, 0) . '%' : '—', $cloudBarRatio, 100.0, $cloudDelta) + ['historyKey' => 'cloud_cover_percent'],
+        $makeClimateBar('Air pressure', $current ? (float)$current['pressure_hpa'] : 0.0, $current ? number_format((float)$current['pressure_hpa'], 1) : '—', $pressureBarRatio, 5.0, $current ? $change : null, 1) + ['kind' => 'air-pressure', 'historyKey' => 'pressure_hpa', 'graphMin' => $pressureLow, 'graphMax' => $pressureLow + $pressureRange],
+        $makeClimateBar('Dew point', $dewPointC, $current ? number_format($dewPointC, 1) . '°C' : '—', $dewBarRatio, 25.0, $dewDelta, 1) + ['historyKey' => 'dew_point_c', 'graphMin' => 0.0, 'graphMax' => 25.0],
+        $makeClimateBar('Dew point gap', $dewPointGapC, $current ? number_format($dewPointGapC, 1) . '°C' : '—', $dewPointGapRatio, 5.0, $dewPointGapDelta, 1) + ['historyKey' => 'dew_point_gap_c', 'graphMin' => 0.0, 'graphMax' => 5.0],
+        $makeClimateBar('Humidity', $humidityPercent, $current ? number_format($humidityPercent, 0) . '%' : '—', $humidityBarRatio, 100.0, $humidityDelta) + ['historyKey' => 'humidity_percent', 'graphMin' => 0.0, 'graphMax' => 100.0],
+        $makeClimateBar('Cloud cover', $cloudCoverPercent, $current ? number_format($cloudCoverPercent, 0) . '%' : '—', $cloudBarRatio, 100.0, $cloudDelta) + ['historyKey' => 'cloud_cover_percent', 'graphMin' => 0.0, 'graphMax' => 100.0],
     ];
     if ($current && ($rainfall24hMm > 0.0 || ($rainDelta !== null && abs($rainDelta) > 0.0))) {
-        $climateBars[] = $makeClimateBar('Rainfall (24h)', $rainfall24hMm, number_format($rainfall24hMm, 2) . ' mm', $rainBarRatio, 10.0, $rainDelta, 2) + ['kind' => 'current-rain', 'historyKey' => 'rainfall_mm'];
+        $climateBars[] = $makeClimateBar('Rainfall (24h)', $rainfall24hMm, number_format($rainfall24hMm, 2) . ' mm', $rainBarRatio, 10.0, $rainDelta, 2) + ['kind' => 'current-rain', 'historyKey' => 'rainfall_mm', 'graphMin' => 0.0, 'graphMax' => 10.0];
     }
 
     // Draw compact 6-hour sparklines from readings already stored in the database.
@@ -773,14 +773,16 @@ if ($current && !empty($current['observed_at'])) {
         $points = [];
         $valueCount = count($values);
         if ($valueCount >= 2) {
-            $fixedDewGapScale = $climateBar['historyKey'] === 'dew_point_gap_c';
-            $minValue = $fixedDewGapScale ? 0.0 : min($values);
-            $range = $fixedDewGapScale ? 5.0 : max(0.0001, max($values) - $minValue);
+            // Use the exact same fixed value range as the adjacent mobile gauge.
+            // This keeps the graph's vertical position meaningful against the gauge arc.
+            $graphMin = (float)$climateBar['graphMin'];
+            $graphMax = (float)$climateBar['graphMax'];
+            $range = max(0.0001, $graphMax - $graphMin);
             $historyWindowSeconds = 21600;
             foreach ($values as $pointIndex => $pointValue) {
                 $pointTime = $valueTimes[$pointIndex] ?: $climateHistoryEnd;
                 $x = max(0.0, min(100.0, ($pointTime - ($climateHistoryEnd - $historyWindowSeconds)) / $historyWindowSeconds * 100));
-                $normalisedValue = ($pointValue - $minValue) / $range;
+                $normalisedValue = ($pointValue - $graphMin) / $range;
                 $y = 22 - (max(0.0, min(1.0, $normalisedValue)) * 18);
                 $points[] = number_format($x, 2, '.', '') . ',' . number_format($y, 2, '.', '');
             }
@@ -920,8 +922,9 @@ if ($current && !empty($current['observed_at'])) {
                                     <linearGradient id="dewPointZoneArea" x1="0" y1="22" x2="0" y2="4" gradientUnits="userSpaceOnUse"><?= $dewAreaStops ?></linearGradient>
                                 </defs>
                             <?php endif; ?>
-                            <?php foreach ([6, 12, 18] as $gridlineY): ?>
-                                <line class="climate-sparkline-gridline" x1="0" y1="<?= $gridlineY ?>" x2="100" y2="<?= $gridlineY ?>"></line>
+                            <?php foreach ([0.25, 0.5, 0.75] as $gridlineRatio): ?>
+                                <?php $gridlineY = 22 - ($gridlineRatio * 18); ?>
+                                <line class="climate-sparkline-gridline" x1="0" y1="<?= number_format($gridlineY, 2, '.', '') ?>" x2="100" y2="<?= number_format($gridlineY, 2, '.', '') ?>"></line>
                             <?php endforeach; ?>
                             <?php foreach ($climateHourMarkers as $hourMarkerX): ?>
                                 <line class="climate-sparkline-hour-marker" x1="<?= number_format($hourMarkerX, 3, '.', '') ?>" y1="0" x2="<?= number_format($hourMarkerX, 3, '.', '') ?>" y2="23.5"></line>
