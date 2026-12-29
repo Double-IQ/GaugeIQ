@@ -300,7 +300,7 @@ import * as maplibregl from 'https://unpkg.com/maplibre-gl@6.10.0/dist/maplibre-
     };
 
     openButton.addEventListener('click', () => {
-        if (mapElement.hidden) openView();
+        if (mapWrap.hidden) openView();
         else closeView();
     });
     if (closeButton) closeButton.addEventListener('click', closeView);
