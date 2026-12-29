@@ -159,12 +159,14 @@
         layer.className = 'ifs-map-tiles';
         layer.setAttribute('aria-hidden', 'true');
         const zoom = 7;
-        // Forecast grid cells are equal ground-distance steps: longitude
-        // spacing is widened by 1/cos(latitude). Web Mercator already applies
-        // the matching 1/cos(latitude) vertical stretch, so the tile layer
-        // needs one uniform 2x scale at every latitude.
-        layer.style.setProperty('--ifs-map-scale-x', '2');
-        layer.style.setProperty('--ifs-map-scale-y', '2');
+        // Match the OSM tile pixel spacing to the 0.3-degree forecast grid.
+        // The grid's longitude spacing is widened by 1/cos(latitude), while
+        // Web Mercator stretches both tile axes by the same factor. Therefore
+        // the tile layer scale must be 2*cos(latitude) on both axes.
+        const latitudeScale = Math.max(0.2, Math.cos(latitude * Math.PI / 180));
+        const mapScale = String(2 * latitudeScale);
+        layer.style.setProperty('--ifs-map-scale-x', mapScale);
+        layer.style.setProperty('--ifs-map-scale-y', mapScale);
         const count = 2 ** zoom;
         const latRad = Math.max(-85.0511, Math.min(85.0511, latitude)) * Math.PI / 180;
         const worldX = (longitude + 180) / 360 * count * 256;
