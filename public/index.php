@@ -583,11 +583,6 @@ if ($current && !empty($current['observed_at'])) {
 
 
     <a class="card forecast-preview-card" href="forecast.php?location=<?= $locationId ?>" aria-label="Open the detailed seven-day weather forecast">
-        <div class="section-heading forecast-preview-heading" style="text-align: left; justify-content: flex-start;">
-            <div>
-                <p class="label">A quick look at the days ahead</p>
-            </div>
-        </div>
         <div class="forecast-days forecast-preview-days">
             <?php foreach ($forecastPreviewDays as $forecastDay):
                 $previewDate = new DateTimeImmutable((string)$forecastDay['date'], new DateTimeZone($dashboardTimezone));
