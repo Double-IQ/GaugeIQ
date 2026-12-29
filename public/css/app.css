@@ -7743,19 +7743,36 @@ body.gaugeiq-menu-open{overflow:hidden}
 }
 
 
-/* Atmospheric Monitor mobile: place the gauge at the far right, beneath the
-   one-hour change figure; centre its readout directly below. Keep graph in place. */
+/* Atmospheric Monitor mobile: keep the gauge at the far right beneath the
+   one-hour change figure, with its readout centred below. Add vertical room and
+   let the history graph stretch through the full expanded gauge area. */
 @media(max-width:760px){
+  .climate-gauge-card .climate-bar-row{
+    grid-template-rows:18px 12px 44px 18px;
+  }
   .climate-gauge-card .climate-mobile-gauge{
     grid-column:3;
-    grid-row:2;
+    grid-row:3;
     transform:none;
   }
   .climate-gauge-card .climate-bar-value{
     grid-column:3;
-    grid-row:3;
+    grid-row:4;
     align-self:center;
     justify-self:center;
     transform:none;
+  }
+  .climate-gauge-card .climate-bar-sparkline,
+  .climate-gauge-card .climate-bar-sparkline-unavailable{
+    grid-column:1;
+    grid-row:2 / span 3;
+    align-self:stretch;
+    height:100%;
+    min-height:0;
+  }
+}
+@media(max-width:420px){
+  .climate-gauge-card .climate-bar-row{
+    grid-template-rows:17px 10px 42px 17px;
   }
 }
