@@ -243,7 +243,7 @@ $recolourCloudMask = static function (string $png, ?string $satellitePng, int $z
     return is_string($result) && substr($result, 0, 8) === "\x89PNG\r\n\x1a\n" ? $result : null;
 };
 
-$fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$downloadedTileRequests, &$downloadedBytes): array {
+$fetchEumetsatPng = static function (string $url, int $timeout = 45) use (&$downloadedTileRequests, &$downloadedBytes, $writePrefetchLog): array {
     $last = ['png' => null, 'status' => 0, 'type' => '', 'error' => '', 'attempts' => 0];
     $retryableStatuses = [0, 408, 425, 429, 500, 502, 503, 504];
     // EUMETSAT's WMS occasionally returns a short-lived 503 while serving
