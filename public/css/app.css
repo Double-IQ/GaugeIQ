@@ -7741,3 +7741,27 @@ body.gaugeiq-menu-open{overflow:hidden}
   border-color:rgba(148,163,184,.4)!important;
   background:#102b68!important;
 }
+
+
+/* Atmospheric Monitor: subtly lower and right-align the mobile dial/readout;
+   keep the trend graph fixed and align the readout with its bottom edge. */
+@media(max-width:760px){
+  .climate-gauge-card .climate-mobile-gauge{
+    transform:translate(6px,5px);
+  }
+  .climate-gauge-card .climate-bar-value{
+    grid-column:2;
+    grid-row:4;
+    align-self:end;
+    justify-self:center;
+    transform:translateX(6px);
+  }
+}
+@media(max-width:420px){
+  .climate-gauge-card .climate-mobile-gauge{
+    transform:translate(5px,4px);
+  }
+  .climate-gauge-card .climate-bar-value{
+    transform:translateX(5px);
+  }
+}
