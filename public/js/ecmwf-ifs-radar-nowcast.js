@@ -157,7 +157,7 @@
         const layer = document.createElement('div');
         layer.className = 'ifs-map-tiles';
         layer.setAttribute('aria-hidden', 'true');
-        const zoom = 7;
+        const zoom = 8;
         // Match GaugeIQ's main satellite map: the 2016 Sentinel-2 Cloudless
         // mosaic served by EOX through WMS (same source, projection and attribution).
         const mapWidth = map.clientWidth || 360;
