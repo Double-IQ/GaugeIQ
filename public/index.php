@@ -77,6 +77,25 @@ if ($locationId === 2) {
         ?? $dashboardTimezone;
     try { new DateTimeZone($dashboardTimezone); } catch (Throwable) { $dashboardTimezone = (string)($config['app']['timezone'] ?? 'UTC'); }
 }
+// The ECMWF radar must use the exact primary/secondary coordinates shown in Admin > Location & history.
+// Do not let a separately stored active dashboard/device location move the model map away from Admin.
+if ($locationId === 2) {
+    $ecmwfLatitude = $storedCoordinates['second_location_latitude'] ?? '';
+    $ecmwfLongitude = $storedCoordinates['second_location_longitude'] ?? '';
+    $ecmwfLocationName = $storedCoordinates['second_location_name'] ?? 'Location 2';
+} else {
+    $ecmwfLatitude = trim((string)($storedCoordinates['location_latitude'] ?? ''));
+    $ecmwfLongitude = trim((string)($storedCoordinates['location_longitude'] ?? ''));
+    $ecmwfLocationName = trim((string)($storedCoordinates['location_name'] ?? ''));
+    if ($ecmwfLatitude === '' || $ecmwfLongitude === '') {
+        $ecmwfLatitude = (string)($config['pressure']['latitude'] ?? '');
+        $ecmwfLongitude = (string)($config['pressure']['longitude'] ?? '');
+    }
+    if ($ecmwfLocationName === '') {
+        $ecmwfLocationName = (string)($config['pressure']['location_name'] ?? 'Location 1');
+    }
+}
+
 $dashboardLatitudeFloat = is_numeric($dashboardLatitude) ? (float)$dashboardLatitude : 0.0;
 $dashboardLongitudeFloat = is_numeric($dashboardLongitude) ? (float)$dashboardLongitude : 0.0;
 $dashboardTimezone = 'Africa/Johannesburg';
@@ -1239,9 +1258,9 @@ if ($current && !empty($current['observed_at'])) {
         data-location-id="<?= (int)$locationId ?>">
     
     <section id="ecmwfIfsNowcast" class="ifs-nowcast-card" aria-labelledby="ecmwfIfsNowcastTitle"
-             data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES, 'UTF-8') ?>"
-             data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
-             data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
+             data-latitude="<?= htmlspecialchars($ecmwfLatitude, ENT_QUOTES, 'UTF-8') ?>"
+             data-longitude="<?= htmlspecialchars($ecmwfLongitude, ENT_QUOTES, 'UTF-8') ?>"
+             data-location-name="<?= htmlspecialchars($ecmwfLocationName, ENT_QUOTES, 'UTF-8') ?>"
              data-location-id="<?= (int)$locationId ?>">
         <header class="ifs-nowcast-header">
             <div>
