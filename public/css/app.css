@@ -6025,10 +6025,10 @@ body.gaugeiq-menu-open{overflow:hidden}
 .climate-gauge-card .climate-graph-selector{align-self:flex-start;margin-left:auto}
 @media(max-width:760px){
 .climate-gauge-card{padding:14px}
-.climate-gauge-card .climate-bar-row{grid-template-columns:minmax(0,1fr) minmax(88px,108px) 40px;grid-template-rows:18px 44px 18px;column-gap:10px;row-gap:0;padding:8px}
+.climate-gauge-card .climate-bar-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(88px,108px);grid-template-rows:18px 44px 18px;column-gap:10px;row-gap:0;padding:8px}
 .climate-gauge-card .climate-bar-label{grid-column:1 / -1;grid-row:1;align-self:end;justify-self:stretch;width:100%;margin:0;text-align:left!important}
-.climate-gauge-card .climate-bar-value{grid-column:2;grid-row:3;align-self:center;justify-self:center;padding:0;font-size:12px;text-align:center}
-.climate-gauge-card .climate-mobile-gauge{display:block;grid-column:2;grid-row:2;width:100%;height:44px;align-self:center;overflow:visible}
+.climate-gauge-card .climate-bar-value{grid-column:3;grid-row:3;align-self:center;justify-self:center;padding:0;font-size:12px;text-align:center}
+.climate-gauge-card .climate-mobile-gauge{display:block;grid-column:3;grid-row:2;width:100%;height:44px;align-self:center;overflow:visible}
 .climate-gauge-card .climate-mobile-gauge-track{fill:none;stroke:rgba(156,182,213,.22);stroke-width:10;stroke-linecap:round}
 .climate-gauge-card .climate-mobile-gauge-value{fill:none;stroke:#35c4eb;stroke-width:10;stroke-linecap:round;filter:drop-shadow(0 0 2px rgba(53,196,235,.2))}
 .climate-gauge-card .climate-mobile-gauge-ticks line{stroke:rgba(156,182,213,.65);stroke-width:.8;stroke-linecap:round}
@@ -6041,7 +6041,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 }
 @media(max-width:420px){
 .climate-gauge-card{padding:12px}
-.climate-gauge-card .climate-bar-row{grid-template-columns:minmax(0,1fr) minmax(82px,96px) 36px;grid-template-rows:17px 42px 17px;column-gap:8px;padding:7px}
+.climate-gauge-card .climate-bar-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(82px,96px);grid-template-rows:17px 42px 17px;column-gap:8px;padding:7px}
 .climate-gauge-card .climate-mobile-gauge{height:42px}
 .climate-gauge-card .climate-bar-sparkline,.climate-gauge-card .climate-bar-sparkline-unavailable{height:100%}
 }
@@ -7743,25 +7743,19 @@ body.gaugeiq-menu-open{overflow:hidden}
 }
 
 
-/* Atmospheric Monitor mobile: move the dial and readout together down/right.
-   Keep the history graph fixed; anchor the readout to the graph's bottom edge. */
+/* Atmospheric Monitor mobile: place the gauge at the far right, beneath the
+   one-hour change figure; centre its readout directly below. Keep graph in place. */
 @media(max-width:760px){
   .climate-gauge-card .climate-mobile-gauge{
-    transform:translate(10px,9px);
+    grid-column:3;
+    grid-row:2;
+    transform:none;
   }
   .climate-gauge-card .climate-bar-value{
-    grid-column:2;
-    grid-row:2 / span 3;
-    align-self:end;
+    grid-column:3;
+    grid-row:3;
+    align-self:center;
     justify-self:center;
-    transform:translate(10px,9px);
-  }
-}
-@media(max-width:420px){
-  .climate-gauge-card .climate-mobile-gauge{
-    transform:translate(8px,8px);
-  }
-  .climate-gauge-card .climate-bar-value{
-    transform:translate(8px,8px);
+    transform:none;
   }
 }
