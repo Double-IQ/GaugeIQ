@@ -748,7 +748,7 @@ if ($current && !empty($current['observed_at'])) {
     $climateHourMarkers = [];
     if ($climateHistoryEnd !== false) {
         $historyWindowSeconds = 25200;
-        $firstHourBoundary = (int)(ceil(($climateHistoryEnd - $historyWindowSeconds) / 3600) * 3600);
+        $firstHourBoundary = ((int)floor(($climateHistoryEnd - $historyWindowSeconds) / 3600) * 3600) + 3600;
         for ($hourBoundary = $firstHourBoundary; $hourBoundary <= $climateHistoryEnd; $hourBoundary += 3600) {
             $climateHourMarkers[] = max(0.0, min(100.0, (($hourBoundary - ($climateHistoryEnd - $historyWindowSeconds)) / $historyWindowSeconds) * 100));
         }
