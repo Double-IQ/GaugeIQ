@@ -712,7 +712,7 @@ if ($current && !empty($current['observed_at'])) {
         $climateBars[] = $makeClimateBar('Rainfall (24h)', $rainfall24hMm, number_format($rainfall24hMm, 2) . ' mm', $rainBarRatio, 10.0, $rainDelta, 2) + ['kind' => 'current-rain', 'historyKey' => 'rainfall_mm', 'graphMin' => 0.0, 'graphMax' => 10.0];
     }
 
-    // Draw compact 7-hour sparklines from readings already stored in the database.
+    // Draw compact 6-hour sparklines from readings already stored in the database.
     $climateHistory = [];
     try {
         if ($locationId > 0) {
@@ -726,7 +726,7 @@ if ($current && !empty($current['observed_at'])) {
             $climateLatestStmt->execute($climateLatestParams);
             $climateHistoryEnd = strtotime((string)($climateLatestStmt->fetchColumn() ?: ''));
             if ($climateHistoryEnd !== false) {
-                $climateHistoryStart = date('Y-m-d\\TH:i:s', $climateHistoryEnd - 25200);
+                $climateHistoryStart = date('Y-m-d\\TH:i:s', $climateHistoryEnd - 21600);
                 $climateHistoryEndText = date('Y-m-d\\TH:i:s', $climateHistoryEnd);
                 $climateHistorySql = "SELECT pressure_hpa, temperature_c, dew_point_c, humidity_percent, cloud_cover_percent, rainfall_mm, wind_speed_kmh, observed_at
                                       FROM gaugeiq_pressure_readings
@@ -747,8 +747,8 @@ if ($current && !empty($current['observed_at'])) {
     }
     $climateHourMarkers = [];
     if ($climateHistoryEnd !== false) {
-        $historyWindowSeconds = 25200;
-        $firstHourBoundary = (int)(ceil(($climateHistoryEnd - $historyWindowSeconds) / 3600) * 3600);
+        $historyWindowSeconds = 21600;
+        $firstHourBoundary = $climateHistoryEnd - $historyWindowSeconds;
         for ($hourBoundary = $firstHourBoundary; $hourBoundary <= $climateHistoryEnd; $hourBoundary += 3600) {
             $climateHourMarkers[] = max(0.0, min(100.0, (($hourBoundary - ($climateHistoryEnd - $historyWindowSeconds)) / $historyWindowSeconds) * 100));
         }
@@ -778,7 +778,7 @@ if ($current && !empty($current['observed_at'])) {
             $graphMin = (float)$climateBar['graphMin'];
             $graphMax = (float)$climateBar['graphMax'];
             $range = max(0.0001, $graphMax - $graphMin);
-            $historyWindowSeconds = 25200;
+            $historyWindowSeconds = 21600;
             foreach ($values as $pointIndex => $pointValue) {
                 $pointTime = $valueTimes[$pointIndex] ?: $climateHistoryEnd;
                 $x = max(0.0, min(100.0, ($pointTime - ($climateHistoryEnd - $historyWindowSeconds)) / $historyWindowSeconds * 100));
@@ -901,7 +901,7 @@ if ($current && !empty($current['observed_at'])) {
                     <strong class="climate-bar-change <?= $deltaClass ?>"><?= htmlspecialchars($bar['deltaDisplay'], ENT_QUOTES) ?></strong>
                     <strong class="climate-bar-value"><?= htmlspecialchars($bar['display'], ENT_QUOTES) ?></strong>
                     <?php if ($bar['sparkline'] !== ''): ?>
-                        <svg class="climate-bar-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="<?= htmlspecialchars($bar['label'] . ' trend over the last 7 hours, based on ' . $bar['historyCount'] . ' stored readings', ENT_QUOTES) ?>">
+                        <svg class="climate-bar-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="<?= htmlspecialchars($bar['label'] . ' trend over the last 6 hours, based on ' . $bar['historyCount'] . ' stored readings', ENT_QUOTES) ?>">
                             <?php if (($bar['historyKey'] ?? '') === 'dew_point_c'): ?>
                                 <defs>
                                     <?php
