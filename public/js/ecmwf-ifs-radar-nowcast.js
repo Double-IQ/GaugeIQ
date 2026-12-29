@@ -119,8 +119,7 @@
         const cellSpacing = 54.6;
         const origin = 180 - 3 * cellSpacing;
         const colour = amount => {
-            if (amount < 0.01) return [0, 0, 0, 0];
-            if (amount < 0.2) return [55, 170, 255, 150];
+            if (amount < THRESHOLD_MM) return [0, 0, 0, 0];
             if (amount < 1) return [20, 105, 255, 190];
             if (amount < 2) return [0, 215, 255, 205];
             if (amount < 4) return [20, 220, 115, 215];
@@ -229,7 +228,7 @@
             svg.append(label);
         });
         map.append(drawRainField(frame));
-        if (!frame.points.some(point => (point.precipitation || 0) >= 0.01)) {
+        if (!frame.points.some(point => (point.precipitation || 0) >= THRESHOLD_MM)) {
             const noRain = make('text', { x: 180, y: 215, class: 'ifs-no-rain-label', 'text-anchor': 'middle' });
             noRain.textContent = 'NO MODELLED RAIN';
             svg.append(noRain);
