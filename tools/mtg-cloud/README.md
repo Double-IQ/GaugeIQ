@@ -11,7 +11,7 @@ The actual NetCDF4 product schema has been inspected using the authenticated EUM
 ## Native tools
 
 - `inspect_fci_clm.c` prints NetCDF dimensions, attributes, enum definitions and categorical value counts. It is a validation utility.
-- `decode_fci_cloud.c` reads the native enum grids and geostationary projection, maps requested Web Mercator tiles back to source pixels, and emits one byte per 1024×1024 pixel:
+- `decode_fci_cloud.c` reads the native enum grids and geostationary projection, maps requested Web Mercator tiles back to source pixels, and emits one byte per 1024×1024 pixel. Each output pixel uses a 3×3 sub-pixel majority sample of the finer FCI grid to reduce nearest-neighbour aliasing and speckled gaps without changing tile dimensions or source resolution:
   - `0`: invalid, not processed, or non-cloud class.
   - `1`: cloud-free pixel with any processed quality state (1–3).
   - `2`: cloud-contaminated or cloud-opaque pixel with any processed quality state (1–3).
