@@ -159,6 +159,12 @@
         layer.className = 'ifs-map-tiles';
         layer.setAttribute('aria-hidden', 'true');
         const zoom = 7;
+        // Tile coordinates use a 360px reference canvas; scale them to the map's
+        // actual rendered dimensions so tile placement and transform centre agree.
+        const mapWidth = map.clientWidth || 360;
+        const mapHeight = map.clientHeight || mapWidth;
+        const baseScaleX = mapWidth / 360;
+        const baseScaleY = mapHeight / 360;
         // Match the OSM tile pixel spacing to the 0.3-degree forecast grid.
         // The grid's longitude spacing is widened by 1/cos(latitude), while
         // Web Mercator stretches both tile axes by the same factor. Therefore
@@ -183,8 +189,10 @@
                 tile.decoding = 'async';
                 tile.referrerPolicy = 'no-referrer';
                 tile.src = 'https://tile.openstreetmap.org/' + zoom + '/' + wrappedX + '/' + y + '.png';
-                tile.style.left = (x * 256 - worldX + 180) + 'px';
-                tile.style.top = (y * 256 - worldY + 180) + 'px';
+                tile.style.width = (256 * baseScaleX) + 'px';
+                tile.style.height = (256 * baseScaleY) + 'px';
+                tile.style.left = (x * 256 - worldX + 180) * baseScaleX + 'px';
+                tile.style.top = (y * 256 - worldY + 180) * baseScaleY + 'px';
                 layer.append(tile);
             }
         }
