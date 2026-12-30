@@ -1317,7 +1317,7 @@ if ($current && !empty($current['observed_at'])) {
         <footer class="mth-footer ifs-nowcast-footer">
             <span>G-IQ // RADAR-01</span>
             <button type="button" class="mth-compact-toggle" id="ifsNowcastCompactToggle" aria-expanded="true" aria-controls="ifsNowcastContent" aria-label="Minimise radar forecast" title="Minimise radar forecast"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
-            <span class="ifs-nowcast-model-run-footer" data-ifs-model-run>MODEL INITIALISATION · —</span>
+            <span class="ifs-nowcast-model-run-footer" data-ifs-model-run>Last Run : —</span>
         </footer>
     </section>
 
