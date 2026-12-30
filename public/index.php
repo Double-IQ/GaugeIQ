@@ -1202,7 +1202,7 @@ if ($current && !empty($current['observed_at'])) {
     <section id="weatherMapView" class="weather-map-dashboard-card card gaugeiq-dashboard-card-shell" aria-labelledby="interactiveWeatherMapsTitle">
         <header class="gaugeiq-weather-map-toolbar">
             <div class="gaugeiq-weather-map-heading">
-                <span class="gaugeiq-weather-map-kicker">G-IQ // METEOROLOGY</span>
+                <span class="gaugeiq-weather-map-kicker">METEOROLOGY</span>
                 <strong id="interactiveWeatherMapsTitle">Satellite</strong>
                 <span class="gaugeiq-weather-map-subtitle">LIVE OBSERVATION</span>
             </div>
