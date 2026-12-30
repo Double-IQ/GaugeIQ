@@ -45,3 +45,13 @@
 
 /* Darken the real OSM geography without relying on a third-party tile API key. */
 .ifs-map-tiles img{filter:none}
+
+/* Interactive zoom and pan for the ECMWF radar viewport. */
+.ifs-nowcast-map{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.ifs-nowcast-map:active{cursor:grabbing}
+.ifs-map-scene{position:absolute;inset:0;width:100%;height:100%;transform-origin:50% 50%;will-change:transform;border-radius:50%;overflow:hidden;clip-path:circle(50%);-webkit-clip-path:circle(50%)}
+.ifs-map-zoom-controls{position:absolute;z-index:6;top:10px;right:10px;display:flex;align-items:center;gap:4px;padding:4px;border:1px solid rgba(148,163,184,.35);border-radius:9px;background:rgba(10,18,32,.86);backdrop-filter:blur(8px)}
+.ifs-map-zoom-controls button{min-width:28px;height:28px;padding:0 6px;border:1px solid rgba(148,163,184,.35);border-radius:6px;background:rgba(148,163,184,.12);color:#f8fafc;font:700 16px/1 inherit;cursor:pointer}
+.ifs-map-zoom-controls button[data-ifs-zoom-reset]{font-size:9px;letter-spacing:.04em}
+.ifs-map-zoom-controls span{min-width:34px;text-align:center;color:#cbd5e1;font-size:9px;font-weight:800}
+.ifs-nowcast-map-note{z-index:5;pointer-events:none}
