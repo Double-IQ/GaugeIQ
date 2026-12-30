@@ -55,3 +55,6 @@
 .ifs-map-zoom-controls button[data-ifs-zoom-reset]{font-size:9px;letter-spacing:.04em}
 .ifs-map-zoom-controls span{min-width:34px;text-align:center;color:#cbd5e1;font-size:9px;font-weight:800}
 .ifs-nowcast-map-note{z-index:5;pointer-events:none}
+
+/* Subtle perimeter border around the circular radar map. */
+.ifs-nowcast-map::after{content:"";position:absolute;inset:0;z-index:4;border:1px solid rgba(203,213,225,.58);border-radius:50%;pointer-events:none;box-sizing:border-box}
