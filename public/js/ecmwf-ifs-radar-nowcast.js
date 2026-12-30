@@ -24,6 +24,75 @@
     let animationStartedAt = 0;
     let lastAnimationPaint = 0;
     let landBase = null;
+    let mapScene = null;
+    let zoom = 1, panX = 0, panY = 0;
+    const pointers = new Map();
+    let pinchStart = null;
+
+    function applyMapTransform() {
+        if (!mapScene) return;
+        mapScene.style.transform = 'translate(' + panX + 'px,' + panY + 'px) scale(' + zoom + ')';
+        const level = card.querySelector('[data-ifs-zoom-level]');
+        if (level) level.textContent = Math.round(zoom * 100) + '%';
+    }
+
+    function bindMapControls() {
+        const wrap = map.closest('.ifs-nowcast-map-wrap');
+        if (!wrap || wrap.dataset.zoomBound) return;
+        wrap.dataset.zoomBound = '1';
+        const changeZoom = delta => {
+            const next = Math.max(1, Math.min(4, zoom + delta));
+            const ratio = next / zoom;
+            const rect = map.getBoundingClientRect();
+            const cx = rect.width / 2, cy = rect.height / 2;
+            panX = cx - (cx - panX) * ratio;
+            panY = cy - (cy - panY) * ratio;
+            zoom = next;
+            applyMapTransform();
+        };
+        wrap.querySelector('[data-ifs-zoom-in]')?.addEventListener('click', () => changeZoom(0.5));
+        wrap.querySelector('[data-ifs-zoom-out]')?.addEventListener('click', () => changeZoom(-0.5));
+        wrap.querySelector('[data-ifs-zoom-reset]')?.addEventListener('click', () => {
+            zoom = 1; panX = 0; panY = 0; applyMapTransform();
+        });
+        map.addEventListener('wheel', event => {
+            event.preventDefault();
+            changeZoom(event.deltaY < 0 ? 0.25 : -0.25);
+        }, {passive:false});
+        map.addEventListener('pointerdown', event => {
+            if (event.pointerType === 'mouse' && event.button !== 0) return;
+            map.setPointerCapture(event.pointerId);
+            pointers.set(event.pointerId, {x:event.clientX,y:event.clientY});
+            if (pointers.size === 2) {
+                const pts = Array.from(pointers.values());
+                pinchStart = {distance:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),zoom:zoom};
+            }
+        });
+        map.addEventListener('pointermove', event => {
+            if (!pointers.has(event.pointerId)) return;
+            const previous = pointers.get(event.pointerId);
+            pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+            if (pointers.size >= 2) {
+                const pts = Array.from(pointers.values());
+                const distance = Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+                if (pinchStart && pinchStart.distance > 0) {
+                    const next = Math.max(1,Math.min(4,pinchStart.zoom*distance/pinchStart.distance));
+                    const ratio = next/zoom;
+                    const rect = map.getBoundingClientRect();
+                    const cx = (pts[0].x+pts[1].x)/2-rect.left;
+                    const cy = (pts[0].y+pts[1].y)/2-rect.top;
+                    panX = cx-(cx-panX)*ratio; panY = cy-(cy-panY)*ratio;
+                    zoom = next; applyMapTransform();
+                }
+            } else {
+                panX += event.clientX-previous.x; panY += event.clientY-previous.y; applyMapTransform();
+            }
+        });
+        const end = event => { pointers.delete(event.pointerId); if (pointers.size < 2) pinchStart = null; };
+        map.addEventListener('pointerup',end);
+        map.addEventListener('pointercancel',end);
+        map.addEventListener('lostpointercapture',end);
+    }
 
     const safe = value => Number.isFinite(Number(value)) ? Number(value) : null;
     const fmtTime = value => value ? new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(value) : '—';
@@ -219,8 +288,10 @@
             return node;
         };
         map.replaceChildren();
+        mapScene = document.createElement('div');
+        mapScene.className = 'ifs-map-scene';
         if (!landBase) landBase = drawLandBase();
-        map.append(landBase);
+        mapScene.append(landBase);
         const svg = make('svg', { viewBox: '0 0 360 360', role: 'img', 'aria-label': 'ECMWF IFS model precipitation forecast around ' + locationName });
         svg.append(make('circle', { cx: 180, cy: 180, r: 123, class: 'ifs-range-ring' }));
         [41, 82, 123].forEach((radius, index) => {
@@ -229,7 +300,7 @@
             label.textContent = (index + 1) * 25 + ' km';
             svg.append(label);
         });
-        map.append(drawRainField(frame));
+        mapScene.append(drawRainField(frame));
         if (!frame.points.some(point => (point.precipitation || 0) >= THRESHOLD_MM)) {
             const noRain = make('text', { x: 180, y: 215, class: 'ifs-no-rain-label', 'text-anchor': 'middle' });
             noRain.textContent = 'NO MODELLED RAIN';
@@ -260,7 +331,10 @@
                 svg.append(make('path', { d: 'M ' + (x2 - 5) + ' ' + (y2 - 2) + ' L ' + x2 + ' ' + y2 + ' L ' + (x2 - 2) + ' ' + (y2 + 5), class: 'ifs-wind-arrow' }));
             }
         }
-        map.append(svg);
+        mapScene.append(svg);
+        map.append(mapScene);
+        applyMapTransform();
+        bindMapControls();
     }
 
     function rainCentroid(hour) {
