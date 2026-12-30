@@ -1298,7 +1298,7 @@ if ($current && !empty($current['observed_at'])) {
                     <button type="button" data-ifs-zoom-in aria-label="Zoom in">+</button>
                     <button type="button" data-ifs-zoom-out aria-label="Zoom out">−</button>
                     <button type="button" data-ifs-zoom-reset aria-label="Reset zoom">RESET</button>
-                    <span data-ifs-zoom-level aria-live="polite">100%</span>
+                    <span data-ifs-zoom-level aria-live="polite">Z9</span>
                 </div>
                 <div class="ifs-nowcast-map-note">MODELLED PRECIPITATION · <?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></div>
             </div>
