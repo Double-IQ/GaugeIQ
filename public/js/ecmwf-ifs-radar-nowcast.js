@@ -185,7 +185,7 @@
         status.textContent = 'ONLINE';
         status.className = 'gaugeiq-weather-map-server-status is-online';
         status.dataset.state = 'ready';
-        card.querySelector('[data-ifs-model-run]').textContent = 'MODEL INITIALISATION · ' + fmtTime(new Date(referenceTimes[0] + 'Z'));
+        card.querySelector('[data-ifs-model-run]').textContent = 'Last Run : ' + fmtTime(new Date(referenceTimes[0] + 'Z'));
     }
 
     function centrePoint(hour) {
