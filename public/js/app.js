@@ -1883,6 +1883,7 @@ bindPersistentCompactToggle('windCardCompactToggle', '.wind-gauge-card', 'windCa
 bindPersistentCompactToggle('moonCompactToggle', '#moonHudCard', 'moonCardContent', 'gaugeiq.moon.minimized', 'moon card content');
 bindPersistentCompactToggle('tideCompactToggle', '#tideHud', 'tideCardContent', 'gaugeiq.tide.minimized', 'tide card content');
 bindPersistentCompactToggle('conditionsTrendCompactToggle', '.conditions-trend-card', 'conditionsTrendCardContent', 'gaugeiq.conditionsTrend.minimized', 'Conditions Trend content');
+bindPersistentCompactToggle('ifsNowcastCompactToggle', '#ecmwfIfsNowcast', 'ifsNowcastContent', 'gaugeiq.radarForecast.minimized', 'radar forecast');
 
 const historyToggle = document.getElementById('historyToggle');
 const historyContent = document.getElementById('historyContent');
