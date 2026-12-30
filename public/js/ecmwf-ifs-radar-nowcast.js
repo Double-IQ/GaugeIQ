@@ -44,7 +44,8 @@
         if (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) {
             throw new Error('The selected location coordinates are unavailable.');
         }
-        status.textContent = 'CONNECTING TO ECMWF IFS…';
+        status.textContent = 'CHECKING';
+        status.className = 'gaugeiq-weather-map-server-status is-checking';
         status.dataset.state = 'loading';
         const coords = buildCoordinates();
         const params = new URLSearchParams({
@@ -86,7 +87,8 @@
         render();
         animationStartedAt = 0;
         window.requestAnimationFrame(animate);
-        status.textContent = 'ECMWF IFS · SMOOTH MODEL PROJECTION · ' + fmtTime(new Date());
+        status.textContent = 'ONLINE';
+        status.className = 'gaugeiq-weather-map-server-status is-online';
         status.dataset.state = 'ready';
         card.querySelector('[data-ifs-model-run]').textContent = 'MODEL INITIALISATION · ' + fmtTime(new Date(referenceTimes[0] + 'Z'));
     }
@@ -349,7 +351,8 @@
     }
 
     loadForecast().catch(error => {
-        status.textContent = 'IFS FORECAST UNAVAILABLE';
+        status.textContent = 'OFFLINE';
+        status.className = 'gaugeiq-weather-map-server-status is-offline';
         status.dataset.state = 'error';
         map.textContent = error.message + ' No satellite or observed-feed fallback is used.';
         [arrival, peak, probability, clearing, motion].forEach(node => { node.textContent = 'Unavailable'; });
