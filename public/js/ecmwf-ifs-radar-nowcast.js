@@ -269,12 +269,43 @@
                 tile.loading = 'eager';
                 tile.decoding = 'async';
                 tile.referrerPolicy = 'no-referrer';
-                tile.src = 'https://tiles.maps.eox.at/wms?FORMAT=image%2Fjpeg&TRANSPARENT=FALSE&VERSION=1.1.1&SERVICE=WMS&REQUEST=GetMap&LAYERS=s2cloudless_3857&STYLES=&SRS=EPSG%3A3857&WIDTH=512&HEIGHT=512&BBOX=' + encodeURIComponent(bbox);
+                const tileUrl = 'https://tiles.maps.eox.at/wms?FORMAT=image%2Fjpeg&TRANSPARENT=FALSE&VERSION=1.1.1&SERVICE=WMS&REQUEST=GetMap&LAYERS=s2cloudless_3857&STYLES=&SRS=EPSG%3A3857&WIDTH=512&HEIGHT=512&BBOX=' + encodeURIComponent(bbox);
+                let tileAttempt = 0;
+                let tileSettled = false;
+                let tileRetryTimer = null;
+                const loadTile = () => {
+                    tileAttempt++;
+                    tileSettled = false;
+                    tile.style.visibility = 'visible';
+                    tile.src = tileAttempt === 1 ? tileUrl : tileUrl + '&gq_retry=' + tileAttempt;
+                    clearTimeout(tileRetryTimer);
+                    tileRetryTimer = setTimeout(retryTile, 12000);
+                };
+                const retryTile = () => {
+                    if (tileSettled) return;
+                    clearTimeout(tileRetryTimer);
+                    if (tileAttempt >= 4) {
+                        tileSettled = true;
+                        tile.style.visibility = 'hidden';
+                        return;
+                    }
+                    const delay = [500, 1500, 3500][tileAttempt - 1];
+                    tileRetryTimer = setTimeout(() => {
+                        if (layer.isConnected && !tileSettled) loadTile();
+                    }, delay);
+                };
+                tile.addEventListener('load', () => {
+                    tileSettled = true;
+                    clearTimeout(tileRetryTimer);
+                    tile.style.visibility = 'visible';
+                });
+                tile.addEventListener('error', retryTile);
                 tile.style.width = (256 * tileScale) + 'px';
                 tile.style.height = (256 * tileScale) + 'px';
                 tile.style.left = ((x * 256 - mapCenterX + 180) * tileScale) + 'px';
                 tile.style.top = ((y * 256 - mapCenterY + 180) * tileScale) + 'px';
                 layer.append(tile);
+                loadTile();
             }
         }
         const attribution = document.createElement('a');
