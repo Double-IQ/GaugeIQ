@@ -252,6 +252,7 @@
         layer.className = 'ifs-map-tiles';
         layer.setAttribute('aria-hidden', 'true');
         const count = 2 ** tileZoom;
+        const tileScale = (map.clientWidth || 360) / 360;
         const tileX = Math.floor(mapCenterX / 256);
         const tileY = Math.floor(mapCenterY / 256);
         for (let y = tileY - 2; y <= tileY + 2; y++) {
@@ -269,8 +270,10 @@
                 tile.decoding = 'async';
                 tile.referrerPolicy = 'no-referrer';
                 tile.src = 'https://tiles.maps.eox.at/wms?FORMAT=image%2Fjpeg&TRANSPARENT=FALSE&VERSION=1.1.1&SERVICE=WMS&REQUEST=GetMap&LAYERS=s2cloudless_3857&STYLES=&SRS=EPSG%3A3857&WIDTH=512&HEIGHT=512&BBOX=' + encodeURIComponent(bbox);
-                tile.style.left = (x * 256 - mapCenterX + 180) + 'px';
-                tile.style.top = (y * 256 - mapCenterY + 180) + 'px';
+                tile.style.width = (256 * tileScale) + 'px';
+                tile.style.height = (256 * tileScale) + 'px';
+                tile.style.left = ((x * 256 - mapCenterX + 180) * tileScale) + 'px';
+                tile.style.top = ((y * 256 - mapCenterY + 180) * tileScale) + 'px';
                 layer.append(tile);
             }
         }
