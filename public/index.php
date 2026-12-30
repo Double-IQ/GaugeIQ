@@ -747,9 +747,9 @@ if ($current && !empty($current['observed_at'])) {
     }
     $climateHourMarkers = [];
     if ($climateHistoryEnd !== false) {
-        // Seven positions (1–7) create six equal one-hour spans, starting at zero.
-        for ($hourPosition = 0; $hourPosition <= 6; $hourPosition++) {
-            $climateHourMarkers[] = ($hourPosition / 6) * 100;
+        // Seven actual reading positions (1–7) form six equal one-hour spans.
+        for ($hourPosition = 1; $hourPosition <= 7; $hourPosition++) {
+            $climateHourMarkers[] = (($hourPosition - 1) / 6) * 100;
         }
     }
     foreach ($climateBars as &$climateBar) {
@@ -974,7 +974,14 @@ if ($current && !empty($current['observed_at'])) {
                 </svg>
                 <strong class="climate-bar-change" id="climateWviChange">—</strong>
                 <strong class="climate-bar-value" id="climateWviValue">—</strong>
-                <svg class="climate-bar-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="WVI trend over the last 24 hours">
+                <svg class="climate-bar-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="WVI trend over the last 6 hours, based on up to 7 hourly scores">
+                    <?php foreach ([0.25, 0.5, 0.75] as $gridlineRatio): ?>
+                        <?php $gridlineY = 22 - ($gridlineRatio * 18); ?>
+                        <line class="climate-sparkline-gridline" x1="0" y1="<?= number_format($gridlineY, 2, '.', '') ?>" x2="100" y2="<?= number_format($gridlineY, 2, '.', '') ?>"></line>
+                    <?php endforeach; ?>
+                    <?php foreach ($climateHourMarkers as $hourMarkerX): ?>
+                        <line class="climate-sparkline-hour-marker" x1="<?= number_format($hourMarkerX, 3, '.', '') ?>" y1="0" x2="<?= number_format($hourMarkerX, 3, '.', '') ?>" y2="23.5"></line>
+                    <?php endforeach; ?>
                     <polygon class="climate-sparkline-area" id="climateWviArea" points=""></polygon>
                     <line class="climate-sparkline-baseline" x1="0" y1="23.5" x2="100" y2="23.5"></line>
                     <line class="climate-sparkline-current-guide" id="climateWviGuide" x1="100" y1="4" x2="100" y2="23.5"></line>
