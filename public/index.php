@@ -1283,7 +1283,7 @@ if ($current && !empty($current['observed_at'])) {
              data-location-id="<?= (int)$locationId ?>">
         <header class="ifs-nowcast-header">
             <div>
-                <span class="ifs-nowcast-kicker">G-IQ // NUMERICAL WEATHER PREDICTION</span>
+                <span class="ifs-nowcast-kicker">PRECIPITATION</span>
                 <strong class="ifs-nowcast-title" id="ecmwfIfsNowcastTitle">Radar Nowcast</strong>
                 <span class="ifs-nowcast-subtitle">ECMWF IFS HRES · MODEL FORECAST</span>
             </div>
