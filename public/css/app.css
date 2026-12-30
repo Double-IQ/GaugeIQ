@@ -7803,6 +7803,7 @@ body.gaugeiq-menu-open{overflow:hidden}
   transform-origin:center;
   filter:saturate(1.035) contrast(1.025);
 }
+#map.gaugeiq-weather-map-canvas .maplibregl-control-container{z-index:10}
 #map.gaugeiq-weather-map-canvas::before,
 #map.gaugeiq-weather-map-canvas::after{
   content:"";
