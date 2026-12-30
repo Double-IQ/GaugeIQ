@@ -757,7 +757,6 @@ if ($current && !empty($current['observed_at'])) {
     }
     foreach ($climateBars as &$climateBar) {
         $values = [];
-        $valueTimes = [];
         foreach ($climateHistory as $historyRow) {
             if ($climateBar['historyKey'] === 'dew_point_gap_c') {
                 $historyValue = is_numeric($historyRow['temperature_c'] ?? null)
@@ -769,7 +768,6 @@ if ($current && !empty($current['observed_at'])) {
             }
             if (is_numeric($historyValue)) {
                 $values[] = (float)$historyValue;
-                $valueTimes[] = strtotime((string)($historyRow['observed_at'] ?? ''));
             }
         }
         $points = [];
@@ -780,7 +778,6 @@ if ($current && !empty($current['observed_at'])) {
             $graphMin = (float)$climateBar['graphMin'];
             $graphMax = (float)$climateBar['graphMax'];
             $range = max(0.0001, $graphMax - $graphMin);
-            $historyWindowSeconds = 21600;
             foreach ($values as $pointIndex => $pointValue) {
                 // Seven chronological readings occupy positions 1–7, leaving
                 // exactly six equal spans between the first and last reading.
