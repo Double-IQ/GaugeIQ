@@ -463,7 +463,6 @@ protocolOptions.fileReaderConfig = {
 
         // MTG-LI detections are an independent overlay and health channel.
         const lightningToggle = document.getElementById('weatherMapLightningToggle');
-        const lightningHealth = document.getElementById('weatherMapLightningHealth');
         const precipitationToggle = document.getElementById('weatherMapPrecipitationToggle');
         const precipitationStorageKey = 'gaugeiqPrecipitationLayerEnabled';
         let precipitationEnabled = true;
@@ -483,13 +482,6 @@ protocolOptions.fileReaderConfig = {
 
         function updateLightningHealth(state, detail = '') {
             updateMapFeedDot('lightning', state, detail || ('Observed lightning feed ' + state));
-            if (!lightningHealth) return;
-            lightningHealth.classList.remove('is-checking', 'is-online', 'is-delay', 'is-offline');
-            lightningHealth.classList.add('is-' + state);
-            lightningHealth.textContent = state === 'online' ? 'FEED · ONLINE'
-                : state === 'delay' ? 'FEED · DELAY'
-                : state === 'offline' ? 'FEED · OFFLINE' : 'FEED · CHECKING';
-            lightningHealth.title = detail || ('Observed lightning feed ' + state);
         }
 
         function applyLightningVisibility() {
