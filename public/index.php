@@ -637,6 +637,47 @@ if ($current && !empty($current['observed_at'])) {
         <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles" class="gaugeiq-map-feed-dots" role="group" aria-label="Cloud, rain and lightning feed status"></span><span id="weatherMapPrefetchLabel">Data: —</span></div>
     </section>
 
+    <section class="weather-map-credits-card weather-map-layer-guide-card" aria-labelledby="weatherMapLayersTitle">
+        <div class="weather-map-credits-heading">
+            <span class="weather-map-credits-kicker">SATELLITE OBSERVATION GUIDE</span>
+            <h2 class="weather-map-credits-title" id="weatherMapLayersTitle">Understanding the Layers</h2>
+        </div>
+        <div class="weather-map-credits-content" id="weatherMapLayersContent">
+        <div class="weather-map-legend-panel" aria-label="Map colour scales">
+            <div class="weather-map-legend weather-map-lightning-legend">
+                <div class="weather-map-legend-title"><span>⚡</span> OBSERVED LIGHTNING <small>AGE · NEWEST TO OLDEST</small></div>
+                <div class="weather-map-legend-items">
+                    <span><i class="lightning-age-0"></i>0–5 min</span>
+                    <span><i class="lightning-age-1"></i>5–10 min</span>
+                    <span><i class="lightning-age-2"></i>10–20 min</span>
+                    <span><i class="lightning-age-3"></i>20–60 min</span>
+                </div>
+                <div class="weather-map-legend-note">All strikes fade with age · nearly transparent at 60 min</div>
+            </div>
+            <div class="weather-map-legend weather-map-precip-legend">
+                <div class="weather-map-legend-title"><span>🌧</span> SATELLITE PRECIPITATION <small>ESTIMATED INTENSITY</small></div>
+                <div class="weather-map-precip-gradient" aria-hidden="true"></div>
+                <div class="weather-map-legend-items weather-map-precip-labels">
+                    <span>Light</span><span>Moderate</span><span>Heavy</span><span>Very heavy</span><span>Extreme</span>
+                </div>
+            </div>
+        </div>
+            <div class="weather-map-inline-attribution">
+                <p><strong>Cloud layer</strong><br>Shows observed cloud cover captured by the Meteosat satellite. It is an image of atmospheric conditions as detected at the observation time, not a forecast of where clouds will move.</p>
+                <p><strong>Precipitation layer</strong><br>Shows satellite-derived precipitation estimates. The H60B product uses measurements from the satellite's sensors and a retrieval algorithm to estimate rainfall rate. It is not a direct rain-gauge measurement, and estimates can be uncertain—especially over coastlines, beneath thick cloud, or where the product quality is low.</p>
+                <p><strong>How the satellite view works</strong><br>GaugeIQ retrieves available observation imagery, prepares map tiles for the selected area and displays the timestamped frames in sequence. Each frame represents a real observation; missing observations are not interpolated. Feed delay can occur while the satellite product is processed and published. Cloud appearance and estimated precipitation are separate products and should not be interpreted as the same measurement.</p>
+                <p>Forecast projection, precipitation, probability and motion estimates are derived from a weather model and output may change with each model run.</p>
+            </div>
+        </div>
+        <footer class="mth-footer weather-map-card-footer">
+            <span>G-IQ // SAT-01</span>
+            <button type="button" class="mth-compact-toggle weather-map-compact-toggle" id="weatherMapLayersToggle" aria-expanded="true" aria-controls="weatherMapLayersContent" aria-label="Minimise Understanding the Layers" title="Minimise Understanding the Layers"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
+            <span>OBSERVATION GUIDE</span>
+        </footer>
+    </section>
+
+
+
 
 
 
@@ -1224,44 +1265,7 @@ if ($current && !empty($current['observed_at'])) {
         </article>
     </section>
 
-    <section class="weather-map-credits-card weather-map-layer-guide-card" aria-labelledby="weatherMapLayersTitle">
-        <div class="weather-map-credits-heading">
-            <span class="weather-map-credits-kicker">SATELLITE OBSERVATION GUIDE</span>
-            <h2 class="weather-map-credits-title" id="weatherMapLayersTitle">Understanding the Layers</h2>
-        </div>
-        <div class="weather-map-credits-content" id="weatherMapLayersContent">
-        <div class="weather-map-legend-panel" aria-label="Map colour scales">
-            <div class="weather-map-legend weather-map-lightning-legend">
-                <div class="weather-map-legend-title"><span>⚡</span> OBSERVED LIGHTNING <small>AGE · NEWEST TO OLDEST</small></div>
-                <div class="weather-map-legend-items">
-                    <span><i class="lightning-age-0"></i>0–5 min</span>
-                    <span><i class="lightning-age-1"></i>5–10 min</span>
-                    <span><i class="lightning-age-2"></i>10–20 min</span>
-                    <span><i class="lightning-age-3"></i>20–60 min</span>
-                </div>
-                <div class="weather-map-legend-note">All strikes fade with age · nearly transparent at 60 min</div>
-            </div>
-            <div class="weather-map-legend weather-map-precip-legend">
-                <div class="weather-map-legend-title"><span>🌧</span> SATELLITE PRECIPITATION <small>ESTIMATED INTENSITY</small></div>
-                <div class="weather-map-precip-gradient" aria-hidden="true"></div>
-                <div class="weather-map-legend-items weather-map-precip-labels">
-                    <span>Light</span><span>Moderate</span><span>Heavy</span><span>Very heavy</span><span>Extreme</span>
-                </div>
-            </div>
-        </div>
-            <div class="weather-map-inline-attribution">
-                <p><strong>Cloud layer</strong><br>Shows observed cloud cover captured by the Meteosat satellite. It is an image of atmospheric conditions as detected at the observation time, not a forecast of where clouds will move.</p>
-                <p><strong>Precipitation layer</strong><br>Shows satellite-derived precipitation estimates. The H60B product uses measurements from the satellite's sensors and a retrieval algorithm to estimate rainfall rate. It is not a direct rain-gauge measurement, and estimates can be uncertain—especially over coastlines, beneath thick cloud, or where the product quality is low.</p>
-                <p><strong>How the satellite view works</strong><br>GaugeIQ retrieves available observation imagery, prepares map tiles for the selected area and displays the timestamped frames in sequence. Each frame represents a real observation; missing observations are not interpolated. Feed delay can occur while the satellite product is processed and published. Cloud appearance and estimated precipitation are separate products and should not be interpreted as the same measurement.</p>
-                <p>Forecast projection, precipitation, probability and motion estimates are derived from a weather model and output may change with each model run.</p>
-            </div>
-        </div>
-        <footer class="mth-footer weather-map-card-footer">
-            <span>G-IQ // SAT-01</span>
-            <button type="button" class="mth-compact-toggle weather-map-compact-toggle" id="weatherMapLayersToggle" aria-expanded="true" aria-controls="weatherMapLayersContent" aria-label="Minimise Understanding the Layers" title="Minimise Understanding the Layers"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
-            <span>OBSERVATION GUIDE</span>
-        </footer>
-    </section>
+    
 
 
 
