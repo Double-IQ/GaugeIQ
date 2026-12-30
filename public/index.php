@@ -1281,6 +1281,7 @@ if ($current && !empty($current['observed_at'])) {
              data-longitude="<?= htmlspecialchars($ecmwfLongitude, ENT_QUOTES, 'UTF-8') ?>"
              data-location-name="<?= htmlspecialchars($ecmwfLocationName, ENT_QUOTES, 'UTF-8') ?>"
              data-location-id="<?= (int)$locationId ?>">
+        <div id="ifsNowcastContent">
         <header class="ifs-nowcast-header">
             <div>
                 <span class="ifs-nowcast-kicker">PRECIPITATION</span>
@@ -1311,6 +1312,12 @@ if ($current && !empty($current['observed_at'])) {
         </div>
         <div class="ifs-nowcast-timeline" data-ifs-timeline aria-label="Forecast timeline"></div>
         <div class="ifs-nowcast-disclaimer">Forecast projection, not live radar or an observed satellite image. Precipitation, probability and motion estimates are derived from ECMWF IFS model output and may change with each model run. No observed-feed fallback is used.</div>
+        </div>
+        <footer class="mth-footer ifs-nowcast-footer">
+            <span>G-IQ // RADAR-01</span>
+            <button type="button" class="mth-compact-toggle" id="ifsNowcastCompactToggle" aria-expanded="true" aria-controls="ifsNowcastContent" aria-label="Minimise radar forecast" title="Minimise radar forecast"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
+            <span>PRECIPITATION FORECAST</span>
+        </footer>
     </section>
 
     <section class="moon-tide-hud-card card gaugeiq-dashboard-card-shell" id="moonHudCard" aria-labelledby="moonTideTitle">
