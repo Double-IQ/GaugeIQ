@@ -1292,7 +1292,13 @@ if ($current && !empty($current['observed_at'])) {
         <div class="ifs-nowcast-model-run" data-ifs-model-run>MODEL INITIALISATION · —</div>
         <div class="ifs-nowcast-layout">
             <div class="ifs-nowcast-map-wrap">
-                <div class="ifs-nowcast-map" data-ifs-map aria-label="ECMWF IFS forecast map"></div>
+                <div class="ifs-nowcast-map" data-ifs-map aria-label="ECMWF IFS forecast map. Pinch or scroll to zoom and drag to move."></div>
+                <div class="ifs-map-zoom-controls" role="group" aria-label="Radar zoom controls">
+                    <button type="button" data-ifs-zoom-in aria-label="Zoom in">+</button>
+                    <button type="button" data-ifs-zoom-out aria-label="Zoom out">−</button>
+                    <button type="button" data-ifs-zoom-reset aria-label="Reset zoom">RESET</button>
+                    <span data-ifs-zoom-level aria-live="polite">100%</span>
+                </div>
                 <div class="ifs-nowcast-map-note">MODELLED PRECIPITATION · <?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></div>
             </div>
             <div class="ifs-nowcast-metrics" aria-label="Forecast estimates">
