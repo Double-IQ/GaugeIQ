@@ -477,12 +477,16 @@
             return !best || amount > best.amount ? { frame, amount } : best;
         }, null);
         timeline.replaceChildren();
+        const hasSignificantPeak = Boolean(peakFrame && peakFrame.amount >= THRESHOLD_MM);
+        timeline.hidden = !hasSignificantPeak;
+        if (!hasSignificantPeak) return;
+
         const label = document.createElement('span');
         label.className = 'ifs-peak-label';
-        label.textContent = peakFrame && peakFrame.amount >= THRESHOLD_MM ? 'EXPECTED RAIN PEAK · ' + fmtTime(peakFrame.frame.time) : 'NO SIGNIFICANT RAIN PEAK IN FORECAST WINDOW';
+        label.textContent = 'EXPECTED RAIN PEAK · ' + fmtTime(peakFrame.frame.time);
         const amount = document.createElement('strong');
         amount.className = 'ifs-peak-amount';
-        amount.textContent = peakFrame && peakFrame.amount >= THRESHOLD_MM ? peakFrame.amount.toFixed(1) + ' mm/h modelled maximum' : 'Below ' + THRESHOLD_MM.toFixed(1) + ' mm/h threshold';
+        amount.textContent = peakFrame.amount.toFixed(1) + ' mm/h modelled maximum';
         timeline.append(label, amount);
     }
 
