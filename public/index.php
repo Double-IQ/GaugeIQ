@@ -726,7 +726,10 @@ if ($current && !empty($current['observed_at'])) {
             $climateLatestStmt->execute($climateLatestParams);
             $climateHistoryEnd = strtotime((string)($climateLatestStmt->fetchColumn() ?: ''));
             if ($climateHistoryEnd !== false) {
-                $climateHistoryStart = date('Y-m-d\\TH:i:s', $climateHistoryEnd - 21600);
+                // Fetch enough history to select seven real hourly observations.
+                // Seven readings form six intervals; do not lose the oldest point
+                // when the latest observation is offset from the clock hour.
+                $climateHistoryStart = date('Y-m-d\\TH:i:s', $climateHistoryEnd - 25200);
                 $climateHistoryEndText = date('Y-m-d\\TH:i:s', $climateHistoryEnd);
                 $climateHistorySql = "SELECT pressure_hpa, temperature_c, dew_point_c, humidity_percent, cloud_cover_percent, rainfall_mm, wind_speed_kmh, observed_at
                                       FROM gaugeiq_pressure_readings
@@ -736,10 +739,10 @@ if ($current && !empty($current['observed_at'])) {
                     $climateHistorySql .= ' AND created_at >= ?';
                     $climateHistoryParams[] = $activeLocationChangedAt;
                 }
-                $climateHistorySql .= ' ORDER BY observed_at ASC, id ASC';
+                $climateHistorySql .= ' ORDER BY observed_at DESC, id DESC LIMIT 7';
                 $climateHistoryStmt = $pdo->prepare($climateHistorySql);
                 $climateHistoryStmt->execute($climateHistoryParams);
-                $climateHistory = $climateHistoryStmt->fetchAll();
+                $climateHistory = array_reverse($climateHistoryStmt->fetchAll());
             }
         }
     } catch (Throwable $e) {
@@ -779,8 +782,9 @@ if ($current && !empty($current['observed_at'])) {
             $range = max(0.0001, $graphMax - $graphMin);
             $historyWindowSeconds = 21600;
             foreach ($values as $pointIndex => $pointValue) {
-                $pointTime = $valueTimes[$pointIndex] ?: $climateHistoryEnd;
-                $x = max(0.0, min(100.0, ($pointTime - ($climateHistoryEnd - $historyWindowSeconds)) / $historyWindowSeconds * 100));
+                // Seven chronological readings occupy positions 1–7, leaving
+                // exactly six equal spans between the first and last reading.
+                $x = $valueCount > 1 ? ($pointIndex / ($valueCount - 1)) * 100 : 0.0;
                 $normalisedValue = ($pointValue - $graphMin) / $range;
                 $y = 22 - (max(0.0, min(1.0, $normalisedValue)) * 18);
                 $points[] = number_format($x, 2, '.', '') . ',' . number_format($y, 2, '.', '');
