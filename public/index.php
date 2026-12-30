@@ -1253,7 +1253,7 @@ if ($current && !empty($current['observed_at'])) {
                 <p><strong>Cloud layer</strong><br>Shows observed cloud cover captured by the Meteosat satellite. It is an image of atmospheric conditions as detected at the observation time, not a forecast of where clouds will move.</p>
                 <p><strong>Precipitation layer</strong><br>Shows satellite-derived precipitation estimates. The H60B product uses measurements from the satellite's sensors and a retrieval algorithm to estimate rainfall rate. It is not a direct rain-gauge measurement, and estimates can be uncertain—especially over coastlines, beneath thick cloud, or where the product quality is low.</p>
                 <p><strong>How the satellite view works</strong><br>GaugeIQ retrieves available observation imagery, prepares map tiles for the selected area and displays the timestamped frames in sequence. Each frame represents a real observation; missing observations are not interpolated. Feed delay can occur while the satellite product is processed and published. Cloud appearance and estimated precipitation are separate products and should not be interpreted as the same measurement.</p>
-                <p><strong>Reading the rainfall estimate</strong><br>Precipitation colours represent estimated intensity, not guaranteed rainfall at the ground. Compare the layer with local recorded rainfall and forecast guidance before drawing conclusions. A single pixel or frame is not enough to confirm rainfall at a location.</p>
+                <p>Forecast projection, precipitation, probability and motion estimates are derived from a weather model and output may change with each model run.</p>
             </div>
         </div>
         <footer class="mth-footer weather-map-card-footer">
