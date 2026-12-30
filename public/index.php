@@ -614,6 +614,31 @@ if ($current && !empty($current['observed_at'])) {
     </a>
 
 
+    <section id="weatherMapView" class="weather-map-dashboard-card card gaugeiq-dashboard-card-shell" aria-labelledby="interactiveWeatherMapsTitle">
+        <header class="gaugeiq-weather-map-toolbar">
+            <div class="gaugeiq-weather-map-heading">
+                <span class="gaugeiq-weather-map-kicker">METEOROLOGY</span>
+                <strong id="interactiveWeatherMapsTitle">Satellite</strong>
+                <span class="gaugeiq-weather-map-subtitle">LIVE OBSERVATION</span>
+            </div>
+            <div class="gaugeiq-weather-map-server-status is-loading" id="map-server-status" role="status" aria-live="polite">LOADING…</div>
+            <div class="gaugeiq-weather-map-controls">
+                <button type="button" class="gaugeiq-weather-map-action gaugeiq-lightning-toggle" id="weatherMapLightningToggle" aria-pressed="false" aria-label="Show observed lightning detections">⚡ LIGHTNING </button>
+                <button type="button" class="gaugeiq-weather-map-action gaugeiq-precipitation-toggle" id="weatherMapPrecipitationToggle" aria-pressed="true" aria-label="Hide satellite precipitation layer">🌧 PRECIP </button>
+            </div>
+        </header>
+        <div class="weather-map-prefetch-strip data-usage-footer weather-map-frame-info" data-usage-section="weather-map"><span id="weatherMapFeedDelay">FEED DELAY · —</span><span id="weatherMapDisplayedFrame">FRAME · —</span></div>
+        <div id="map" class="gaugeiq-weather-map-canvas"
+             data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES, 'UTF-8') ?>"
+             data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
+             data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
+             data-location-id="<?= $locationId ?>">
+        </div>
+        <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles" class="gaugeiq-map-feed-dots" role="group" aria-label="Cloud, rain and lightning feed status"></span><span id="weatherMapPrefetchLabel">Data: —</span></div>
+    </section>
+
+
+
 
         
 
@@ -1197,29 +1222,6 @@ if ($current && !empty($current['observed_at'])) {
             </div>
             <div class="mth-footer wind-card-footer"><span>G-IQ // WIND-01</span><button type="button" class="mth-compact-toggle" id="windCardCompactToggle" aria-expanded="true" aria-controls="windCardContent" aria-label="Minimise wind telemetry" title="Minimise wind telemetry"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>WIND TELEMETRY</span></div>
         </article>
-    </section>
-
-    <section id="weatherMapView" class="weather-map-dashboard-card card gaugeiq-dashboard-card-shell" aria-labelledby="interactiveWeatherMapsTitle">
-        <header class="gaugeiq-weather-map-toolbar">
-            <div class="gaugeiq-weather-map-heading">
-                <span class="gaugeiq-weather-map-kicker">METEOROLOGY</span>
-                <strong id="interactiveWeatherMapsTitle">Satellite</strong>
-                <span class="gaugeiq-weather-map-subtitle">LIVE OBSERVATION</span>
-            </div>
-            <div class="gaugeiq-weather-map-server-status is-loading" id="map-server-status" role="status" aria-live="polite">LOADING…</div>
-            <div class="gaugeiq-weather-map-controls">
-                <button type="button" class="gaugeiq-weather-map-action gaugeiq-lightning-toggle" id="weatherMapLightningToggle" aria-pressed="false" aria-label="Show observed lightning detections">⚡ LIGHTNING </button>
-                <button type="button" class="gaugeiq-weather-map-action gaugeiq-precipitation-toggle" id="weatherMapPrecipitationToggle" aria-pressed="true" aria-label="Hide satellite precipitation layer">🌧 PRECIP </button>
-            </div>
-        </header>
-        <div class="weather-map-prefetch-strip data-usage-footer weather-map-frame-info" data-usage-section="weather-map"><span id="weatherMapFeedDelay">FEED DELAY · —</span><span id="weatherMapDisplayedFrame">FRAME · —</span></div>
-        <div id="map" class="gaugeiq-weather-map-canvas"
-             data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES, 'UTF-8') ?>"
-             data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
-             data-location-name="<?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?>"
-             data-location-id="<?= $locationId ?>">
-        </div>
-        <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles" class="gaugeiq-map-feed-dots" role="group" aria-label="Cloud, rain and lightning feed status"></span><span id="weatherMapPrefetchLabel">Data: —</span></div>
     </section>
 
     <section class="weather-map-credits-card weather-map-layer-guide-card" aria-labelledby="weatherMapLayersTitle">
