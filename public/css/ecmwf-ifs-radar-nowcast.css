@@ -21,10 +21,7 @@
 .ifs-wind-arrow{fill:none;stroke:#e2e8f0;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ifs-nowcast-map-note{position:absolute;bottom:9px;left:12px;right:12px;text-align:center;font-size:9px;color:#aeb9c8;letter-spacing:.05em}
 .ifs-nowcast-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;align-content:center}
-.ifs-nowcast-metrics.is-no-rain{grid-template-columns:1fr}
-.ifs-nowcast-metrics.is-no-rain .ifs-metric:not(:last-child){display:none}
-.ifs-nowcast-metrics.is-no-rain .ifs-metric:last-child{text-align:center}
-.ifs-nowcast-metrics.is-no-rain .ifs-metric:last-child .ifs-metric-value{display:none}
+.ifs-nowcast-metrics.is-no-rain{display:none}
 .ifs-metric{padding:11px 12px;border:1px solid var(--border,#374151);border-radius:11px;background:rgba(148,163,184,.05);min-width:0}
 .ifs-metric-label{display:block;font-size:9px;letter-spacing:.09em;color:var(--muted,#9ca3af);font-weight:800;text-transform:uppercase}
 .ifs-metric-value{display:block;font-size:17px;font-weight:800;margin-top:5px;overflow-wrap:anywhere}
