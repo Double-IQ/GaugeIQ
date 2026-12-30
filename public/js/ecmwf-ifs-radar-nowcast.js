@@ -326,9 +326,13 @@
             Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, String(value)));
             return node;
         };
-        map.replaceChildren();
-        mapScene = document.createElement('div');
-        mapScene.className = 'ifs-map-scene';
+        // Keep the map scene and satellite tile images mounted between animation
+        // frames. Replacing the whole map every 100ms can interrupt image loading.
+        if (!mapScene) {
+            mapScene = document.createElement('div');
+            mapScene.className = 'ifs-map-scene';
+            map.append(mapScene);
+        }
         // Keep tiles, rainfall canvas and SVG in one fixed 360px geographic
         // coordinate space, then scale the complete scene to the responsive
         // circular viewport. This avoids per-tile rounding/layout drift.
@@ -344,7 +348,11 @@
             transformOrigin: 'center center'
         });
         if (!landBase) landBase = drawLandBase();
-        mapScene.append(landBase);
+        const existingTiles = mapScene.querySelector('.ifs-map-tiles');
+        if (existingTiles !== landBase) {
+            if (existingTiles) existingTiles.replaceWith(landBase);
+            else mapScene.prepend(landBase);
+        }
         const svg = make('svg', { viewBox: '0 0 360 360', role: 'img', 'aria-label': 'ECMWF IFS model precipitation forecast around ' + locationName });
         svg.append(make('circle', { cx: 180, cy: 180, r: 123, class: 'ifs-range-ring' }));
         const rangeScale = 2 ** (tileZoom - BASE_TILE_ZOOM);
@@ -355,7 +363,10 @@
             label.textContent = (index + 1) * 25 + ' km';
             svg.append(label);
         });
-        mapScene.append(drawRainField(frame));
+        const rainCanvas = drawRainField(frame);
+        const existingRainCanvas = mapScene.querySelector('canvas');
+        if (existingRainCanvas) existingRainCanvas.replaceWith(rainCanvas);
+        else mapScene.append(rainCanvas);
         if (!frame.points.some(point => (point.precipitation || 0) >= THRESHOLD_MM)) {
             const noRain = make('text', { x: 180, y: 215, class: 'ifs-no-rain-label', 'text-anchor': 'middle' });
             noRain.textContent = 'NO MODELLED RAIN';
@@ -388,8 +399,9 @@
                 svg.append(make('path', { d: 'M ' + (x2 - 5) + ' ' + (y2 - 2) + ' L ' + x2 + ' ' + y2 + ' L ' + (x2 - 2) + ' ' + (y2 + 5), class: 'ifs-wind-arrow' }));
             }
         }
-        mapScene.append(svg);
-        map.append(mapScene);
+        const existingSvg = mapScene.querySelector('svg');
+        if (existingSvg) existingSvg.replaceWith(svg);
+        else mapScene.append(svg);
         const zoomLabel = card.querySelector('[data-ifs-zoom-level]');
         if (zoomLabel) zoomLabel.textContent = 'Z' + tileZoom;
         bindMapControls();
