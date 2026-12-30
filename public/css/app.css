@@ -7672,7 +7672,7 @@ body.gaugeiq-menu-open{overflow:hidden}
 
 /* Three unlabeled observed-feed status dots replace the Tiles counter at bottom-left. */
 #weatherMapPrefetchTiles.gaugeiq-map-feed-dots{position:static;display:flex;align-items:center;justify-content:flex-start;gap:7px;min-width:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:none}
-.gaugeiq-map-feed-dot{display:block;width:9px;height:9px;flex:0 0 9px;border-radius:50%;background:#8996a3;box-shadow:0 0 0 2px rgba(255,255,255,.08)}
+.gaugeiq-map-feed-dot{display:block;width:4px;height:4px;flex:0 0 4px;border-radius:50%;background:#8996a3;box-shadow:0 0 0 1px rgba(255,255,255,.08)}
 .gaugeiq-map-feed-dot.is-online{background:#20d477;box-shadow:0 0 8px rgba(32,212,119,.7)}
 .gaugeiq-map-feed-dot.is-delay{background:#f5a623;box-shadow:0 0 8px rgba(245,166,35,.65)}
 .gaugeiq-map-feed-dot.is-offline{background:#f04444;box-shadow:0 0 8px rgba(240,68,68,.6)}
