@@ -1287,7 +1287,7 @@ if ($current && !empty($current['observed_at'])) {
                 <strong class="ifs-nowcast-title" id="ecmwfIfsNowcastTitle">RADAR</strong>
                 <span class="ifs-nowcast-subtitle">FORECAST</span>
             </div>
-            <div class="ifs-nowcast-status" data-ifs-status role="status" aria-live="polite">WAITING FOR MODEL</div>
+            <div class="gaugeiq-weather-map-server-status is-checking" data-ifs-status role="status" aria-live="polite">CHECKING</div>
         </header>
         <div class="ifs-nowcast-model-run" data-ifs-model-run>MODEL INITIALISATION · —</div>
         <div class="ifs-nowcast-layout">
