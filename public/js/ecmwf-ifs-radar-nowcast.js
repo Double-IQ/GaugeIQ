@@ -223,13 +223,14 @@
             if (amount < 20) return [245,45,55,240];
             return [220,55,230,238];
         };
+        const screenLongitudes = Array.from({length:360}, (_,px) => unproject(mapCenterX + px - 180, mapCenterY).longitude);
+        const screenLatitudes = Array.from({length:360}, (_,py) => unproject(mapCenterX, mapCenterY + py - 180).latitude);
         for (let py=0; py<360; py++) {
             for (let px=0; px<360; px++) {
                 const dx=px-180, dy=py-180;
                 if (dx*dx+dy*dy > 123*123) continue;
-                const geo=unproject(mapCenterX + px - 180, mapCenterY + py - 180);
-                const gx=(geo.longitude-longitude)/(GRID_STEP/Math.max(0.2,Math.cos(latitude*Math.PI/180)))+3;
-                const gy=(latitude-geo.latitude)/GRID_STEP+3;
+                const gx=(screenLongitudes[px]-longitude)/(GRID_STEP/Math.max(0.2,Math.cos(latitude*Math.PI/180)))+3;
+                const gy=(latitude-screenLatitudes[py])/GRID_STEP+3;
                 if (gx<0 || gy<0 || gx>6 || gy>6) continue;
                 const x0=Math.min(5,Math.floor(gx)), y0=Math.min(5,Math.floor(gy));
                 const fx=gx-x0, fy=gy-y0;
@@ -299,7 +300,9 @@
         mapScene.append(landBase);
         const svg = make('svg', { viewBox: '0 0 360 360', role: 'img', 'aria-label': 'ECMWF IFS model precipitation forecast around ' + locationName });
         svg.append(make('circle', { cx: 180, cy: 180, r: 123, class: 'ifs-range-ring' }));
-        [41, 82, 123].forEach((radius, index) => {
+        const rangeScale = 2 ** (tileZoom - BASE_TILE_ZOOM);
+        [41, 82, 123].forEach((baseRadius, index) => {
+            const radius = baseRadius * rangeScale;
             svg.append(make('circle', { cx: 180, cy: 180, r: radius, class: 'ifs-range-ring' }));
             const label = make('text', { x: 185, y: 180 - radius + 13, class: 'ifs-range-label' });
             label.textContent = (index + 1) * 25 + ' km';
@@ -319,10 +322,12 @@
             const dy = nextRain.y - currentRain.y;
             const length = Math.hypot(dx, dy);
             if (length > 0.08) {
-                const x1 = 180 + (currentRain.x - 3) * 54.6;
-                const y1 = 180 + (currentRain.y - 3) * 54.6;
-                const x2 = x1 + dx / length * 34;
-                const y2 = y1 + dy / length * 34;
+                const currentGeo = project(latitude + (currentRain.y - 3) * GRID_STEP, longitude + (currentRain.x - 3) * GRID_STEP / Math.max(0.2, Math.cos(latitude * Math.PI / 180)));
+                const nextGeo = project(latitude + (nextRain.y - 3) * GRID_STEP, longitude + (nextRain.x - 3) * GRID_STEP / Math.max(0.2, Math.cos(latitude * Math.PI / 180)));
+                const x1 = currentGeo.x - mapCenterX + 180;
+                const y1 = currentGeo.y - mapCenterY + 180;
+                const x2 = nextGeo.x - mapCenterX + 180;
+                const y2 = nextGeo.y - mapCenterY + 180;
                 svg.append(make('line', { x1, y1, x2, y2, class: 'ifs-wind-vector' }));
                 svg.append(make('path', { d: 'M ' + (x2 - 5) + ' ' + (y2 - 2) + ' L ' + x2 + ' ' + y2 + ' L ' + (x2 - 2) + ' ' + (y2 + 5), class: 'ifs-wind-arrow' }));
             }
