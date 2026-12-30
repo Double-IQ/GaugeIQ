@@ -252,7 +252,6 @@
         layer.className = 'ifs-map-tiles';
         layer.setAttribute('aria-hidden', 'true');
         const count = 2 ** tileZoom;
-        const tileScale = (map.clientWidth || 360) / 360;
         const tileX = Math.floor(mapCenterX / 256);
         const tileY = Math.floor(mapCenterY / 256);
         for (let y = tileY - 2; y <= tileY + 2; y++) {
@@ -300,10 +299,10 @@
                     tile.style.visibility = 'visible';
                 });
                 tile.addEventListener('error', retryTile);
-                tile.style.width = (256 * tileScale) + 'px';
-                tile.style.height = (256 * tileScale) + 'px';
-                tile.style.left = ((x * 256 - mapCenterX + 180) * tileScale) + 'px';
-                tile.style.top = ((y * 256 - mapCenterY + 180) * tileScale) + 'px';
+                tile.style.width = '256px';
+                tile.style.height = '256px';
+                tile.style.left = (x * 256 - mapCenterX + 180) + 'px';
+                tile.style.top = (y * 256 - mapCenterY + 180) + 'px';
                 layer.append(tile);
                 loadTile();
             }
@@ -330,6 +329,20 @@
         map.replaceChildren();
         mapScene = document.createElement('div');
         mapScene.className = 'ifs-map-scene';
+        // Keep tiles, rainfall canvas and SVG in one fixed 360px geographic
+        // coordinate space, then scale the complete scene to the responsive
+        // circular viewport. This avoids per-tile rounding/layout drift.
+        const mapScale = (map.clientWidth || 360) / 360;
+        Object.assign(mapScene.style, {
+            width: '360px',
+            height: '360px',
+            left: '50%',
+            top: '50%',
+            right: 'auto',
+            bottom: 'auto',
+            transform: 'translate(-50%, -50%) scale(' + mapScale + ')',
+            transformOrigin: 'center center'
+        });
         if (!landBase) landBase = drawLandBase();
         mapScene.append(landBase);
         const svg = make('svg', { viewBox: '0 0 360 360', role: 'img', 'aria-label': 'ECMWF IFS model precipitation forecast around ' + locationName });
