@@ -1447,72 +1447,28 @@ function updateAtmosphericWvi(result, readings, referenceTime) {
     const validReadings = Array.isArray(readings) ? readings : [];
     const points = [];
     if (Number.isFinite(referenceTime)) {
-        for (let hoursAgo = 24; hoursAgo >= 0; hoursAgo--) {
+        // Match the Atmospheric Monitor's six-hour graph: seven hourly WVI
+        // readings (positions 1–7) create exactly six one-hour spans.
+        for (let hourPosition = 1; hourPosition <= 7; hourPosition += 1) {
+            const hoursAgo = 7 - hourPosition;
             const sampleTime = referenceTime - hoursAgo * 3600000;
             const windowReadings = validReadingsForWvi(validReadings, sampleTime);
             const historicalScore = weatherChangeScore(windowReadings).score;
             if (!Number.isFinite(historicalScore)) continue;
-            const x = ((24 - hoursAgo) / 24) * 100;
+            const x = ((hourPosition - 1) / 6) * 100;
             const y = 22 - (Math.max(0, Math.min(10, historicalScore)) / 10) * 18;
             points.push(x.toFixed(2) + ',' + y.toFixed(2));
         }
     }
 
-    const line = points.join(' ');
-    graphLine.setAttribute('points', line);
-    graphArea.setAttribute('points', points.length >= 2 ? '0,23.5 ' + line + ' 100,23.5' : '');
+    // Use the same cyan line, subtle fill, grid and endpoint styling as the
+    // other Atmospheric Monitor sparklines. WVI's threshold colours remain on
+    // its numeric gauge, not on this shared trend graph.
+    graphLine.style.removeProperty('stroke');
+    graphArea.style.removeProperty('fill');
+    graphLine.setAttribute('points', points.join(' '));
+    graphArea.setAttribute('points', points.length >= 2 ? '0,23.5 ' + points.join(' ') + ' 100,23.5' : '');
 
-    // Colour each part of the WVI history graph by its own score:
-    // below 6 is blue; 6 and above is orange.
-    const svgNamespace = 'http://www.w3.org/2000/svg';
-    let graphDefs = graphSvgOrCreateDefs(graphLine, svgNamespace);
-    let graphGradient = graphDefs.querySelector('#wviScoreThresholdGradient');
-    if (!graphGradient) {
-        graphGradient = document.createElementNS(svgNamespace, 'linearGradient');
-        graphGradient.setAttribute('id', 'wviScoreThresholdGradient');
-        graphGradient.setAttribute('gradientUnits', 'userSpaceOnUse');
-        graphGradient.setAttribute('x1', '0');
-        graphGradient.setAttribute('x2', '0');
-        graphGradient.setAttribute('y1', '22');
-        graphGradient.setAttribute('y2', '4');
-        [
-            ['0', '#35c4eb'], ['0.5999', '#35c4eb'],
-            ['0.6001', '#ffc184'], ['1', '#ffc184']
-        ].forEach(([offset, colour]) => {
-            const stop = document.createElementNS(svgNamespace, 'stop');
-            stop.setAttribute('offset', offset);
-            stop.setAttribute('stop-color', colour);
-            graphGradient.appendChild(stop);
-        });
-        graphDefs.appendChild(graphGradient);
-    }
-    graphLine.style.setProperty('stroke', 'url(#wviScoreThresholdGradient)', 'important');
-
-    // Keep the area fill translucent; the line gradient above stays fully opaque.
-    let graphFillGradient = graphDefs.querySelector('#wviScoreThresholdFill');
-    if (!graphFillGradient) {
-        graphFillGradient = document.createElementNS(svgNamespace, 'linearGradient');
-        graphFillGradient.setAttribute('id', 'wviScoreThresholdFill');
-        graphFillGradient.setAttribute('gradientUnits', 'userSpaceOnUse');
-        graphFillGradient.setAttribute('x1', '0');
-        graphFillGradient.setAttribute('x2', '0');
-        graphFillGradient.setAttribute('y1', '22');
-        graphFillGradient.setAttribute('y2', '4');
-        [
-            ['0', '#35c4eb', '0.015'],
-            ['0.5999', '#35c4eb', '0.09'],
-            ['0.6001', '#ffc184', '0.09'],
-            ['1', '#ffc184', '0.09']
-        ].forEach(([offset, colour, opacity]) => {
-            const stop = document.createElementNS(svgNamespace, 'stop');
-            stop.setAttribute('offset', offset);
-            stop.setAttribute('stop-color', colour);
-            stop.setAttribute('stop-opacity', opacity);
-            graphFillGradient.appendChild(stop);
-        });
-        graphDefs.appendChild(graphFillGradient);
-    }
-    graphArea.style.setProperty('fill', 'url(#wviScoreThresholdFill)', 'important');
     if (points.length) {
         const [startX, startY] = points[0].split(',');
         const [endX, endY] = points[points.length - 1].split(',');
@@ -1531,8 +1487,8 @@ function updateAtmosphericWvi(result, readings, referenceTime) {
     const graphSvg = graphLine.closest('svg');
     if (graphSvg) {
         graphSvg.setAttribute('aria-label', points.length >= 2
-            ? 'WVI trend over the last 24 hours, based on ' + points.length + ' three-hour rolling scores'
-            : 'WVI trend unavailable: insufficient historical readings');
+            ? 'WVI trend over the last 6 hours, based on ' + points.length + ' hourly scores'
+            : 'WVI trend unavailable: insufficient hourly historical readings');
     }
     if (gauge) gauge.setAttribute('aria-label', score === null
         ? 'Weather Volatility Index gauge unavailable'
