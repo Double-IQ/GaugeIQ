@@ -58,3 +58,7 @@
 
 /* Subtle perimeter border around the circular radar map. */
 .ifs-nowcast-map::after{content:"";position:absolute;inset:0;z-index:4;border:1px solid rgba(203,213,225,.58);border-radius:50%;pointer-events:none;box-sizing:border-box}
+
+/* Keep the live ECMWF model initialisation timestamp in the radar card footer. */
+.ifs-nowcast-footer .ifs-nowcast-model-run-footer{display:block;min-width:0;text-align:right;white-space:normal;font-size:8px;line-height:1.35;letter-spacing:.06em;color:var(--muted,#9ca3af)}
+@media(max-width:380px){.ifs-nowcast-footer .ifs-nowcast-model-run-footer{font-size:6px;letter-spacing:.025em}}
