@@ -1369,16 +1369,6 @@ function validReadingsForWvi(readings, windowEnd) {
     });
 }
 
-function graphSvgOrCreateDefs(graphLine, svgNamespace) {
-    const svg = graphLine.closest('svg');
-    let defs = svg ? svg.querySelector('defs') : null;
-    if (svg && !defs) {
-        defs = document.createElementNS(svgNamespace, 'defs');
-        svg.insertBefore(defs, svg.firstChild);
-    }
-    return defs;
-}
-
 function updateAtmosphericWvi(result, readings, referenceTime) {
     const valueElement = document.getElementById('climateWviValue');
     const changeElement = document.getElementById('climateWviChange');
