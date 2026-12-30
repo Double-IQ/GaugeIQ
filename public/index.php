@@ -1300,7 +1300,6 @@ if ($current && !empty($current['observed_at'])) {
                     <button type="button" data-ifs-zoom-reset aria-label="Reset zoom">RESET</button>
                     <span data-ifs-zoom-level aria-live="polite">Z9</span>
                 </div>
-                <div class="ifs-nowcast-map-note">MODELLED PRECIPITATION · <?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></div>
             </div>
             <div class="ifs-nowcast-metrics" aria-label="Forecast estimates">
                 <div class="ifs-metric"><span class="ifs-metric-label">Rain arrival</span><strong class="ifs-metric-value" data-ifs-arrival>—</strong></div>
