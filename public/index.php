@@ -1290,7 +1290,7 @@ if ($current && !empty($current['observed_at'])) {
             </div>
             <div class="gaugeiq-weather-map-server-status is-checking" data-ifs-status role="status" aria-live="polite">CHECKING</div>
         </header>
-        <div class="ifs-nowcast-model-run" data-ifs-model-run>MODEL INITIALISATION · —</div>
+        
         <div class="ifs-nowcast-layout">
             <div class="ifs-nowcast-map-wrap">
                 <div class="ifs-nowcast-map" data-ifs-map aria-label="ECMWF IFS forecast map. Pinch or scroll to zoom and drag to move."></div>
@@ -1316,7 +1316,7 @@ if ($current && !empty($current['observed_at'])) {
         <footer class="mth-footer ifs-nowcast-footer">
             <span>G-IQ // RADAR-01</span>
             <button type="button" class="mth-compact-toggle" id="ifsNowcastCompactToggle" aria-expanded="true" aria-controls="ifsNowcastContent" aria-label="Minimise radar forecast" title="Minimise radar forecast"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
-            <span>PRECIPITATION FORECAST</span>
+            <span class="ifs-nowcast-model-run-footer" data-ifs-model-run>MODEL INITIALISATION · —</span>
         </footer>
     </section>
 
