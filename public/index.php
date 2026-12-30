@@ -1285,7 +1285,7 @@ if ($current && !empty($current['observed_at'])) {
             <div>
                 <span class="ifs-nowcast-kicker">PRECIPITATION</span>
                 <strong class="ifs-nowcast-title" id="ecmwfIfsNowcastTitle">RADAR</strong>
-                <span class="ifs-nowcast-subtitle">ECMWF IFS HRES · MODEL FORECAST</span>
+                <span class="ifs-nowcast-subtitle">FORECAST</span>
             </div>
             <div class="ifs-nowcast-status" data-ifs-status role="status" aria-live="polite">WAITING FOR MODEL</div>
         </header>
