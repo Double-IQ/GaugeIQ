@@ -1312,7 +1312,7 @@ if ($current && !empty($current['observed_at'])) {
             </div>
         </div>
         <div class="ifs-nowcast-timeline" data-ifs-timeline aria-label="Forecast timeline"></div>
-        <div class="ifs-nowcast-disclaimer">Forecast projection, not live radar or an observed satellite image. Precipitation, probability and motion estimates are derived from ECMWF IFS model output and may change with each model run. No observed-feed fallback is used.</div>
+        <div class="ifs-nowcast-disclaimer">Forecast projection, precipitation, probability and motion estimates are derived from a weather model and output may change with each model run.</div>
         </div>
         <footer class="mth-footer ifs-nowcast-footer">
             <span>G-IQ // RADAR-01</span>
