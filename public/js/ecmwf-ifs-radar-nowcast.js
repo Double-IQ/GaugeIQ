@@ -25,73 +25,99 @@
     let lastAnimationPaint = 0;
     let landBase = null;
     let mapScene = null;
-    let zoom = 1, panX = 0, panY = 0;
+    const BASE_TILE_ZOOM = 9;
+    const MIN_TILE_ZOOM = 7;
+    const MAX_TILE_ZOOM = 14;
+    let tileZoom = BASE_TILE_ZOOM;
+    let mapCenterX = null, mapCenterY = null;
+    let currentPosition = 0;
     const pointers = new Map();
     let pinchStart = null;
 
-    function applyMapTransform() {
-        if (!mapScene) return;
-        mapScene.style.transform = 'translate(' + panX + 'px,' + panY + 'px) scale(' + zoom + ')';
-        const level = card.querySelector('[data-ifs-zoom-level]');
-        if (level) level.textContent = Math.round(zoom * 100) + '%';
+    function worldSize(level = tileZoom) { return 256 * (2 ** level); }
+    function project(latitudeValue, longitudeValue, level = tileZoom) {
+        const size = worldSize(level);
+        const lat = Math.max(-85.05112878, Math.min(85.05112878, latitudeValue)) * Math.PI / 180;
+        return {
+            x: (longitudeValue + 180) / 360 * size,
+            y: (1 - Math.asinh(Math.tan(lat)) / Math.PI) / 2 * size
+        };
     }
-
+    function unproject(x, y, level = tileZoom) {
+        const size = worldSize(level);
+        const longitudeValue = x / size * 360 - 180;
+        const n = Math.PI - 2 * Math.PI * y / size;
+        return { latitude: 180 / Math.PI * Math.atan(Math.sinh(n)), longitude: longitudeValue };
+    }
+    function ensureMapCentre() {
+        if (mapCenterX !== null && mapCenterY !== null) return;
+        const centre = project(latitude, longitude);
+        mapCenterX = centre.x;
+        mapCenterY = centre.y;
+    }
+    function refreshMapView() {
+        ensureMapCentre();
+        landBase = drawLandBase();
+        renderMap(currentPosition);
+    }
     function bindMapControls() {
         const wrap = map.closest('.ifs-nowcast-map-wrap');
         if (!wrap || wrap.dataset.zoomBound) return;
         wrap.dataset.zoomBound = '1';
         const changeZoom = delta => {
-            const next = Math.max(1, Math.min(4, zoom + delta));
-            const ratio = next / zoom;
-            const rect = map.getBoundingClientRect();
-            const cx = rect.width / 2, cy = rect.height / 2;
-            panX = cx - (cx - panX) * ratio;
-            panY = cy - (cy - panY) * ratio;
-            zoom = next;
-            applyMapTransform();
+            const next = Math.max(MIN_TILE_ZOOM, Math.min(MAX_TILE_ZOOM, tileZoom + delta));
+            if (next === tileZoom) return;
+            const factor = 2 ** (next - tileZoom);
+            mapCenterX *= factor;
+            mapCenterY *= factor;
+            tileZoom = next;
+            refreshMapView();
         };
-        wrap.querySelector('[data-ifs-zoom-in]')?.addEventListener('click', () => changeZoom(0.5));
-        wrap.querySelector('[data-ifs-zoom-out]')?.addEventListener('click', () => changeZoom(-0.5));
+        wrap.querySelector('[data-ifs-zoom-in]')?.addEventListener('click', () => changeZoom(1));
+        wrap.querySelector('[data-ifs-zoom-out]')?.addEventListener('click', () => changeZoom(-1));
         wrap.querySelector('[data-ifs-zoom-reset]')?.addEventListener('click', () => {
-            zoom = 1; panX = 0; panY = 0; applyMapTransform();
+            tileZoom = BASE_TILE_ZOOM;
+            const centre = project(latitude, longitude);
+            mapCenterX = centre.x; mapCenterY = centre.y;
+            refreshMapView();
         });
         map.addEventListener('wheel', event => {
             event.preventDefault();
-            changeZoom(event.deltaY < 0 ? 0.25 : -0.25);
-        }, {passive:false});
+            changeZoom(event.deltaY < 0 ? 1 : -1);
+        }, { passive:false });
         map.addEventListener('pointerdown', event => {
             if (event.pointerType === 'mouse' && event.button !== 0) return;
             map.setPointerCapture(event.pointerId);
-            pointers.set(event.pointerId, {x:event.clientX,y:event.clientY});
+            pointers.set(event.pointerId, { x:event.clientX, y:event.clientY });
             if (pointers.size === 2) {
                 const pts = Array.from(pointers.values());
-                pinchStart = {distance:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),zoom:zoom};
+                pinchStart = { distance:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y), zoom:tileZoom };
             }
         });
         map.addEventListener('pointermove', event => {
             if (!pointers.has(event.pointerId)) return;
             const previous = pointers.get(event.pointerId);
-            pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
-            if (pointers.size >= 2) {
+            pointers.set(event.pointerId, { x:event.clientX, y:event.clientY });
+            if (pointers.size >= 2 && pinchStart && pinchStart.distance > 0) {
                 const pts = Array.from(pointers.values());
                 const distance = Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
-                if (pinchStart && pinchStart.distance > 0) {
-                    const next = Math.max(1,Math.min(4,pinchStart.zoom*distance/pinchStart.distance));
-                    const ratio = next/zoom;
-                    const rect = map.getBoundingClientRect();
-                    const cx = (pts[0].x+pts[1].x)/2-rect.left;
-                    const cy = (pts[0].y+pts[1].y)/2-rect.top;
-                    panX = cx-(cx-panX)*ratio; panY = cy-(cy-panY)*ratio;
-                    zoom = next; applyMapTransform();
+                const next = Math.max(MIN_TILE_ZOOM, Math.min(MAX_TILE_ZOOM, Math.round(pinchStart.zoom + Math.log2(distance / pinchStart.distance))));
+                if (next !== tileZoom) {
+                    const factor = 2 ** (next - tileZoom);
+                    mapCenterX *= factor; mapCenterY *= factor; tileZoom = next;
                 }
-            } else {
-                panX += event.clientX-previous.x; panY += event.clientY-previous.y; applyMapTransform();
+                refreshMapView();
+            } else if (pointers.size === 1) {
+                ensureMapCentre();
+                mapCenterX -= event.clientX - previous.x;
+                mapCenterY -= event.clientY - previous.y;
+                refreshMapView();
             }
         });
         const end = event => { pointers.delete(event.pointerId); if (pointers.size < 2) pinchStart = null; };
-        map.addEventListener('pointerup',end);
-        map.addEventListener('pointercancel',end);
-        map.addEventListener('lostpointercapture',end);
+        map.addEventListener('pointerup', end);
+        map.addEventListener('pointercancel', end);
+        map.addEventListener('lostpointercapture', end);
     }
 
     const safe = value => Number.isFinite(Number(value)) ? Number(value) : null;
@@ -179,82 +205,62 @@
 
 
     function drawRainField(frame) {
+        ensureMapCentre();
         const canvas = document.createElement('canvas');
         canvas.className = 'ifs-rain-field';
-        canvas.width = 360;
-        canvas.height = 360;
+        canvas.width = 360; canvas.height = 360;
         canvas.setAttribute('aria-hidden', 'true');
-        const context = canvas.getContext('2d', { alpha: true });
+        const context = canvas.getContext('2d', { alpha:true });
         const image = context.createImageData(360, 360);
         const pixels = image.data;
-        const cellSpacing = 54.6;
-        const origin = 180 - 3 * cellSpacing;
         const colour = amount => {
-            if (amount < THRESHOLD_MM) return [0, 0, 0, 0];
-            if (amount < 1) return [20, 105, 255, 190];
-            if (amount < 2) return [0, 215, 255, 205];
-            if (amount < 4) return [20, 220, 115, 215];
-            if (amount < 8) return [250, 225, 35, 225];
-            if (amount < 12) return [255, 135, 25, 235];
-            if (amount < 20) return [245, 45, 55, 240];
-            return [220, 55, 230, 238];
+            if (amount < THRESHOLD_MM) return [0,0,0,0];
+            if (amount < 1) return [20,105,255,190];
+            if (amount < 2) return [0,215,255,205];
+            if (amount < 4) return [20,220,115,215];
+            if (amount < 8) return [250,225,35,225];
+            if (amount < 12) return [255,135,25,235];
+            if (amount < 20) return [245,45,55,240];
+            return [220,55,230,238];
         };
-        for (let py = 0; py < 360; py++) {
-            for (let px = 0; px < 360; px++) {
-                const dx = px - 180, dy = py - 180;
-                if (dx * dx + dy * dy > 123 * 123) continue;
-                const gx = (px - origin) / cellSpacing;
-                const gy = (py - origin) / cellSpacing;
-                if (gx < 0 || gy < 0 || gx > 6 || gy > 6) continue;
-                const x0 = Math.min(5, Math.floor(gx)), y0 = Math.min(5, Math.floor(gy));
-                const fx = gx - x0, fy = gy - y0;
-                const at = (x, y) => Math.max(0, frame.points[y * GRID_SIZE + x].precipitation || 0);
-                const top = at(x0, y0) * (1 - fx) + at(x0 + 1, y0) * fx;
-                const bottom = at(x0, y0 + 1) * (1 - fx) + at(x0 + 1, y0 + 1) * fx;
-                const amount = top * (1 - fy) + bottom * fy;
-                const rgba = colour(amount);
-                const offset = (py * 360 + px) * 4;
-                pixels[offset] = rgba[0];
-                pixels[offset + 1] = rgba[1];
-                pixels[offset + 2] = rgba[2];
-                pixels[offset + 3] = rgba[3];
+        for (let py=0; py<360; py++) {
+            for (let px=0; px<360; px++) {
+                const dx=px-180, dy=py-180;
+                if (dx*dx+dy*dy > 123*123) continue;
+                const geo=unproject(mapCenterX + px - 180, mapCenterY + py - 180);
+                const gx=(geo.longitude-longitude)/(GRID_STEP/Math.max(0.2,Math.cos(latitude*Math.PI/180)))+3;
+                const gy=(latitude-geo.latitude)/GRID_STEP+3;
+                if (gx<0 || gy<0 || gx>6 || gy>6) continue;
+                const x0=Math.min(5,Math.floor(gx)), y0=Math.min(5,Math.floor(gy));
+                const fx=gx-x0, fy=gy-y0;
+                const at=(x,y)=>Math.max(0,frame.points[y*GRID_SIZE+x].precipitation || 0);
+                const top=at(x0,y0)*(1-fx)+at(x0+1,y0)*fx;
+                const bottom=at(x0,y0+1)*(1-fx)+at(x0+1,y0+1)*fx;
+                const rgba=colour(top*(1-fy)+bottom*fy);
+                const offset=(py*360+px)*4;
+                pixels[offset]=rgba[0]; pixels[offset+1]=rgba[1]; pixels[offset+2]=rgba[2]; pixels[offset+3]=rgba[3];
             }
         }
-        context.putImageData(image, 0, 0);
+        context.putImageData(image,0,0);
         return canvas;
     }
 
     function drawLandBase() {
+        ensureMapCentre();
         const layer = document.createElement('div');
         layer.className = 'ifs-map-tiles';
         layer.setAttribute('aria-hidden', 'true');
-        const zoom = 9;
-        // Match GaugeIQ's main satellite map: the 2016 Sentinel-2 Cloudless
-        // mosaic served by EOX through WMS (same source, projection and attribution).
-        const mapWidth = map.clientWidth || 360;
-        const mapHeight = map.clientHeight || mapWidth;
-        const baseScaleX = mapWidth / 360;
-        const baseScaleY = mapHeight / 360;
-        const latitudeScale = Math.max(0.2, Math.cos(latitude * Math.PI / 180));
-        const mapScale = String(2 * latitudeScale);
-        layer.style.setProperty('--ifs-map-scale-x', mapScale);
-        layer.style.setProperty('--ifs-map-scale-y', mapScale);
-        const count = 2 ** zoom;
-        const earthRadius = 6378137;
-        const halfWorld = Math.PI * earthRadius;
-        const latRad = Math.max(-85.0511, Math.min(85.0511, latitude)) * Math.PI / 180;
-        const worldX = (longitude + 180) / 360 * count * 256;
-        const worldY = (1 - Math.asinh(Math.tan(latRad)) / Math.PI) / 2 * count * 256;
-        const tileX = Math.floor(worldX / 256);
-        const tileY = Math.floor(worldY / 256);
-        for (let y = tileY - 1; y <= tileY + 1; y++) {
+        const count = 2 ** tileZoom;
+        const tileX = Math.floor(mapCenterX / 256);
+        const tileY = Math.floor(mapCenterY / 256);
+        for (let y = tileY - 2; y <= tileY + 2; y++) {
             if (y < 0 || y >= count) continue;
-            for (let x = tileX - 1; x <= tileX + 1; x++) {
+            for (let x = tileX - 2; x <= tileX + 2; x++) {
                 const wrappedX = (x % count + count) % count;
-                const minX = (wrappedX / count) * 2 * halfWorld - halfWorld;
-                const maxX = ((wrappedX + 1) / count) * 2 * halfWorld - halfWorld;
-                const maxY = halfWorld - (y / count) * 2 * halfWorld;
-                const minY = halfWorld - ((y + 1) / count) * 2 * halfWorld;
+                const minX = (wrappedX / count) * 2 * Math.PI * 6378137 - Math.PI * 6378137;
+                const maxX = ((wrappedX + 1) / count) * 2 * Math.PI * 6378137 - Math.PI * 6378137;
+                const maxY = Math.PI * 6378137 - (y / count) * 2 * Math.PI * 6378137;
+                const minY = Math.PI * 6378137 - ((y + 1) / count) * 2 * Math.PI * 6378137;
                 const bbox = [minX, minY, maxX, maxY].join(',');
                 const tile = document.createElement('img');
                 tile.alt = '';
@@ -262,10 +268,8 @@
                 tile.decoding = 'async';
                 tile.referrerPolicy = 'no-referrer';
                 tile.src = 'https://tiles.maps.eox.at/wms?FORMAT=image%2Fjpeg&TRANSPARENT=FALSE&VERSION=1.1.1&SERVICE=WMS&REQUEST=GetMap&LAYERS=s2cloudless_3857&STYLES=&SRS=EPSG%3A3857&WIDTH=512&HEIGHT=512&BBOX=' + encodeURIComponent(bbox);
-                tile.style.width = (256 * baseScaleX) + 'px';
-                tile.style.height = (256 * baseScaleY) + 'px';
-                tile.style.left = (x * 256 - worldX + 180) * baseScaleX + 'px';
-                tile.style.top = (y * 256 - worldY + 180) * baseScaleY + 'px';
+                tile.style.left = (x * 256 - mapCenterX + 180) + 'px';
+                tile.style.top = (y * 256 - mapCenterY + 180) + 'px';
                 layer.append(tile);
             }
         }
@@ -280,6 +284,7 @@
     }
 
     function renderMap(position) {
+        currentPosition = position;
         const frame = interpolatedFrame(position);
         const ns = 'http://www.w3.org/2000/svg';
         const make = (tag, attrs) => {
@@ -333,7 +338,8 @@
         }
         mapScene.append(svg);
         map.append(mapScene);
-        applyMapTransform();
+        const zoomLabel = card.querySelector('[data-ifs-zoom-level]');
+        if (zoomLabel) zoomLabel.textContent = 'Z' + tileZoom;
         bindMapControls();
     }
 
