@@ -26,8 +26,8 @@
     let landBase = null;
     let mapScene = null;
     const BASE_TILE_ZOOM = 9;
-    const MIN_TILE_ZOOM = 7;
-    const MAX_TILE_ZOOM = 14;
+    const MIN_TILE_ZOOM = 9;
+    const MAX_TILE_ZOOM = 12;
     let tileZoom = BASE_TILE_ZOOM;
     let mapCenterX = null, mapCenterY = null;
     let currentPosition = 0;
