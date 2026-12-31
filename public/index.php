@@ -777,7 +777,7 @@ if ($current && !empty($current['observed_at'])) {
         $climateBars[] = $makeClimateBar('Rainfall (24h)', $rainfall24hMm, number_format($rainfall24hMm, 2) . ' mm', $rainBarRatio, 10.0, $rainDelta, 2) + ['kind' => 'current-rain', 'historyKey' => 'rainfall_mm', 'graphMin' => 0.0, 'graphMax' => 10.0];
     }
 
-    // Draw compact 6-hour sparklines from readings already stored in the database.
+    // Draw compact 12-hour sparklines from readings already stored in the database.
     $climateHistory = [];
     try {
         if ($locationId > 0) {
@@ -791,10 +791,10 @@ if ($current && !empty($current['observed_at'])) {
             $climateLatestStmt->execute($climateLatestParams);
             $climateHistoryEnd = strtotime((string)($climateLatestStmt->fetchColumn() ?: ''));
             if ($climateHistoryEnd !== false) {
-                // Fetch enough history to select seven real hourly observations.
-                // Seven readings form six intervals; do not lose the oldest point
+                // Fetch enough history to select thirteen real hourly observations.
+                // Thirteen readings form twelve intervals; do not lose the oldest point
                 // when the latest observation is offset from the clock hour.
-                $climateHistoryStart = date('Y-m-d\\TH:i:s', $climateHistoryEnd - 25200);
+                $climateHistoryStart = date('Y-m-d\\TH:i:s', $climateHistoryEnd - 46800);
                 $climateHistoryEndText = date('Y-m-d\\TH:i:s', $climateHistoryEnd);
                 $climateHistorySql = "SELECT pressure_hpa, temperature_c, dew_point_c, humidity_percent, cloud_cover_percent, rainfall_mm, wind_speed_kmh, observed_at
                                       FROM gaugeiq_pressure_readings
@@ -804,7 +804,7 @@ if ($current && !empty($current['observed_at'])) {
                     $climateHistorySql .= ' AND created_at >= ?';
                     $climateHistoryParams[] = $activeLocationChangedAt;
                 }
-                $climateHistorySql .= ' ORDER BY observed_at DESC, id DESC LIMIT 7';
+                $climateHistorySql .= ' ORDER BY observed_at DESC, id DESC LIMIT 13';
                 $climateHistoryStmt = $pdo->prepare($climateHistorySql);
                 $climateHistoryStmt->execute($climateHistoryParams);
                 $climateHistory = array_reverse($climateHistoryStmt->fetchAll());
@@ -815,9 +815,9 @@ if ($current && !empty($current['observed_at'])) {
     }
     $climateHourMarkers = [];
     if ($climateHistoryEnd !== false) {
-        // Seven actual reading positions (1–7) form six equal one-hour spans.
-        for ($hourPosition = 1; $hourPosition <= 7; $hourPosition++) {
-            $climateHourMarkers[] = (($hourPosition - 1) / 6) * 100;
+        // Thirteen actual reading positions (1–13) form twelve equal one-hour spans.
+        for ($hourPosition = 1; $hourPosition <= 13; $hourPosition++) {
+            $climateHourMarkers[] = (($hourPosition - 1) / 12) * 100;
         }
     }
     foreach ($climateBars as &$climateBar) {
@@ -844,8 +844,8 @@ if ($current && !empty($current['observed_at'])) {
             $graphMax = (float)$climateBar['graphMax'];
             $range = max(0.0001, $graphMax - $graphMin);
             foreach ($values as $pointIndex => $pointValue) {
-                // Seven chronological readings occupy positions 1–7, leaving
-                // exactly six equal spans between the first and last reading.
+                // Thirteen chronological readings occupy positions 1–13, leaving
+                // exactly twelve equal spans between the first and last reading.
                 $x = $valueCount > 1 ? ($pointIndex / ($valueCount - 1)) * 100 : 0.0;
                 $normalisedValue = ($pointValue - $graphMin) / $range;
                 $y = 22 - (max(0.0, min(1.0, $normalisedValue)) * 18);
@@ -966,7 +966,7 @@ if ($current && !empty($current['observed_at'])) {
                     <strong class="climate-bar-change <?= $deltaClass ?>"><?= htmlspecialchars($bar['deltaDisplay'], ENT_QUOTES) ?></strong>
                     <strong class="climate-bar-value"><?= htmlspecialchars($bar['display'], ENT_QUOTES) ?></strong>
                     <?php if ($bar['sparkline'] !== ''): ?>
-                        <svg class="climate-bar-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="<?= htmlspecialchars($bar['label'] . ' trend over the last 6 hours, based on ' . $bar['historyCount'] . ' stored readings', ENT_QUOTES) ?>">
+                        <svg class="climate-bar-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="<?= htmlspecialchars($bar['label'] . ' trend over the last 12 hours, based on ' . $bar['historyCount'] . ' stored readings', ENT_QUOTES) ?>">
                             <?php if (($bar['historyKey'] ?? '') === 'dew_point_c'): ?>
                                 <defs>
                                     <?php
@@ -1040,7 +1040,7 @@ if ($current && !empty($current['observed_at'])) {
                 </svg>
                 <strong class="climate-bar-change" id="climateWviChange">—</strong>
                 <strong class="climate-bar-value" id="climateWviValue">—</strong>
-                <svg class="climate-bar-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="WVI trend over the last 6 hours, based on up to 7 hourly scores">
+                <svg class="climate-bar-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="WVI trend over the last 12 hours, based on up to 13 hourly scores">
                     <?php foreach ([0.25, 0.5, 0.75] as $gridlineRatio): ?>
                         <?php $gridlineY = 22 - ($gridlineRatio * 18); ?>
                         <line class="climate-sparkline-gridline" x1="0" y1="<?= number_format($gridlineY, 2, '.', '') ?>" x2="100" y2="<?= number_format($gridlineY, 2, '.', '') ?>"></line>
