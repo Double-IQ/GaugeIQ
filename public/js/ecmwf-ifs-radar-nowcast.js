@@ -134,7 +134,49 @@
 
     const safe = value => Number.isFinite(Number(value)) ? Number(value) : null;
     const fmtTime = value => value ? new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(value) : '—';
+    const fmtModelRunTime = value => value ? new Intl.DateTimeFormat(undefined, {
+        day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    }).format(value) : '—';
     const fmtAmount = value => value === null ? '—' : value.toFixed(1) + ' mm';
+
+    async function updateLastModelRun() {
+        const footer = card.querySelector('[data-ifs-model-run]');
+        if (!footer) return;
+        const cacheKey = 'gaugeiq_ecmwf_ifs_model_run_v1';
+        const cacheTtlMs = 10 * 60 * 1000;
+        try {
+            let metadata = null;
+            try {
+                const cached = JSON.parse(localStorage.getItem(cacheKey) || 'null');
+                if (cached && Number.isFinite(cached.timestamp) && Date.now() - cached.checkedAt < cacheTtlMs) {
+                    metadata = cached;
+                }
+            } catch (_) {}
+            if (!metadata) {
+                const response = await fetch('https://api.open-meteo.com/data/ecmwf_ifs/static/meta.json', {
+                    method: 'GET',
+                    mode: 'cors',
+                    credentials: 'omit',
+                    cache: 'no-store',
+                    headers: { Accept: 'application/json' }
+                });
+                if (!response.ok) throw new Error('ECMWF model metadata returned HTTP ' + response.status + '.');
+                const payload = await response.json();
+                const timestamp = Number(payload.last_run_initialisation_time);
+                if (!Number.isFinite(timestamp) || timestamp <= 0) {
+                    throw new Error('ECMWF model initialisation time is missing from metadata.');
+                }
+                metadata = { timestamp, checkedAt: Date.now() };
+                try { localStorage.setItem(cacheKey, JSON.stringify(metadata)); } catch (_) {}
+            }
+            footer.textContent = 'Last Run : ' + fmtModelRunTime(new Date(metadata.timestamp * 1000));
+            footer.title = 'ECMWF IFS model initialisation time (local time)';
+        } catch (error) {
+            footer.textContent = 'Last Run : unavailable';
+            footer.title = 'The actual ECMWF model run time could not be retrieved.';
+            console.warn('GaugeIQ ECMWF model run metadata unavailable:', error);
+        }
+    }
 
     function buildCoordinates() {
         const lats = [], lons = [];
@@ -197,7 +239,7 @@
         status.textContent = 'ONLINE';
         status.className = 'gaugeiq-weather-map-server-status is-online';
         status.dataset.state = 'ready';
-        card.querySelector('[data-ifs-model-run]').textContent = 'Last Run : ' + fmtTime(new Date(referenceTimes[0] + 'Z'));
+        updateLastModelRun();
     }
 
     function centrePoint(hour) {
