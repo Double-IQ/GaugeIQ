@@ -1437,15 +1437,15 @@ function updateAtmosphericWvi(result, readings, referenceTime) {
     const validReadings = Array.isArray(readings) ? readings : [];
     const points = [];
     if (Number.isFinite(referenceTime)) {
-        // Match the Atmospheric Monitor's six-hour graph: seven hourly WVI
-        // readings (positions 1–7) create exactly six one-hour spans.
-        for (let hourPosition = 1; hourPosition <= 7; hourPosition += 1) {
-            const hoursAgo = 7 - hourPosition;
+        // Match the Atmospheric Monitor's twelve-hour graph: thirteen hourly WVI
+        // readings (positions 1–13) create exactly twelve one-hour spans.
+        for (let hourPosition = 1; hourPosition <= 13; hourPosition += 1) {
+            const hoursAgo = 13 - hourPosition;
             const sampleTime = referenceTime - hoursAgo * 3600000;
             const windowReadings = validReadingsForWvi(validReadings, sampleTime);
             const historicalScore = weatherChangeScore(windowReadings).score;
             if (!Number.isFinite(historicalScore)) continue;
-            const x = ((hourPosition - 1) / 6) * 100;
+            const x = ((hourPosition - 1) / 12) * 100;
             const y = 22 - (Math.max(0, Math.min(10, historicalScore)) / 10) * 18;
             points.push(x.toFixed(2) + ',' + y.toFixed(2));
         }
