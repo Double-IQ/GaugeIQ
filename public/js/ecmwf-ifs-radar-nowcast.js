@@ -20,6 +20,18 @@
     const GRID_SIZE = 7;
     const GRID_STEP = 0.3;
     const THRESHOLD_MM = 0.2;
+    // This exact backend radius is rendered from the selected location's admin alert preference.
+    const ALERT_ZONE_RADIUS_KM = Math.max(0, Number(card.dataset.alertRadiusKm ?? 33.4));
+    const zonePoints = forecasts => forecasts.points.filter(point => {
+        const pointLatitude = latitude + (point.y - 3) * GRID_STEP;
+        const pointLongitude = longitude + (point.x - 3) * GRID_STEP / Math.max(0.2, Math.cos(latitude * Math.PI / 180));
+        const toRadians = degrees => degrees * Math.PI / 180;
+        const dLat = toRadians(pointLatitude - latitude);
+        const dLon = toRadians(pointLongitude - longitude);
+        const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRadians(latitude)) * Math.cos(toRadians(pointLatitude)) * Math.sin(dLon / 2) ** 2;
+        const distanceKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return distanceKm <= ALERT_ZONE_RADIUS_KM + 0.05;
+    });
     let forecasts = [];
     let animationStartedAt = 0;
     let lastAnimationPaint = 0;
@@ -411,7 +423,7 @@
         const frame = forecasts[hour];
         if (!frame) return null;
         let weight = 0, x = 0, y = 0;
-        frame.points.forEach(point => {
+        zonePoints(frame).forEach(point => {
             const amount = Math.max(0, point.precipitation || 0);
             if (amount >= THRESHOLD_MM) {
                 weight += amount;
@@ -425,7 +437,7 @@
     function rainCentroidAt(position) {
         const frame = interpolatedFrame(position);
         let weight = 0, x = 0, y = 0;
-        frame.points.forEach(point => {
+        zonePoints(frame).forEach(point => {
             const amount = Math.max(0, point.precipitation || 0);
             if (amount >= THRESHOLD_MM) { weight += amount; x += point.x * amount; y += point.y * amount; }
         });
@@ -447,27 +459,33 @@
     }
 
     function renderMetrics() {
-        const centre = forecasts.map((frame, i) => ({ time: frame.time, ...centrePoint(i) }));
+        const zoneFrames = forecasts.map(frame => ({ ...frame, points: zonePoints(frame) }));
         const metrics = card.querySelector('.ifs-nowcast-metrics');
-        const noRainForecast = forecasts.length > 0 && forecasts.every(frame =>
+        const noRainForecast = zoneFrames.length > 0 && zoneFrames.every(frame =>
             frame.points.every(point => point.precipitation !== null && point.precipitation < THRESHOLD_MM)
         );
         metrics.classList.toggle('is-no-rain', noRainForecast);
         metrics.hidden = noRainForecast;
-        const wet = centre.filter(item => (item.precipitation || 0) >= THRESHOLD_MM);
-        const firstWet = centre.findIndex(item => (item.precipitation || 0) >= THRESHOLD_MM);
-        const peakItem = centre.reduce((best, item) => (item.precipitation || 0) > (best.precipitation || 0) ? item : best, centre[0]);
-        const lastWet = wet.length ? centre.indexOf(wet[wet.length - 1]) : -1;
+        if (noRainForecast) return;
+        const firstWet = zoneFrames.findIndex(frame => frame.points.some(point => (point.precipitation || 0) >= THRESHOLD_MM));
+        const peakItem = zoneFrames.reduce((best, frame, index) => {
+            const amount = Math.max(0, ...frame.points.map(point => point.precipitation || 0));
+            return !best || amount > best.amount ? { amount, index } : best;
+        }, null);
+        const lastWet = zoneFrames.reduce((last, frame, index) =>
+            frame.points.some(point => (point.precipitation || 0) >= THRESHOLD_MM) ? index : last, -1);
+        const currentZone = zoneFrames[0].points;
+        const probabilities = currentZone.map(point => point.probability).filter(value => value !== null);
         arrival.textContent = firstWet < 0 ? 'None in 3h' : firstWet === 0 ? 'Now / ongoing' : 'About ' + firstWet + 'h';
-        peak.textContent = fmtAmount(peakItem.precipitation);
-        probability.textContent = centre[0].probability === null ? 'Unavailable' : Math.round(centre[0].probability) + '%';
+        peak.textContent = fmtAmount(peakItem ? peakItem.amount : null);
+        probability.textContent = probabilities.length ? Math.round(Math.max(...probabilities)) + '%' : 'Unavailable';
         clearing.textContent = lastWet < 0 || lastWet === 3 ? 'Not within 3h' : 'About ' + (lastWet + 1) + 'h';
         motion.textContent = deriveMotion();
     }
 
     function renderTimeline() {
         const peakFrame = forecasts.reduce((best, frame) => {
-            const amount = Math.max(...frame.points.map(point => point.precipitation || 0));
+            const amount = Math.max(0, ...zonePoints(frame).map(point => point.precipitation || 0));
             return !best || amount > best.amount ? { frame, amount } : best;
         }, null);
         timeline.replaceChildren();
