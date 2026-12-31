@@ -867,195 +867,7 @@ if ($current && !empty($current['observed_at'])) {
     }
     unset($climateBar);
     ?>
-    <section class="card climate-gauge-card" aria-labelledby="climateGaugeTitle">
-        <div class="section-heading climate-monitor-heading">
-            <div>
-                <p class="label" id="climateGaugeTitle">Atmospheric Monitor</p>
-                <div class="wind-hud-subtitle">Environmental Telemetry</div>
-            </div>
-            <details class="climate-graph-selector">
-                <summary aria-label="Choose Atmospheric Monitor graphs">Graphs <span aria-hidden="true">⌄</span></summary>
-                <div class="climate-graph-selector-menu" aria-label="Choose graphs to display">
-                    <label><input type="checkbox" data-climate-graph-option="pressure_hpa" checked> Air pressure</label>
-                    <label><input type="checkbox" data-climate-graph-option="dew_point_c" checked> Dew point</label>
-                    <label><input type="checkbox" data-climate-graph-option="dew_point_gap_c" checked> Dew point gap</label>
-                    <label><input type="checkbox" data-climate-graph-option="humidity_percent" checked> Humidity</label>
-                    <label><input type="checkbox" data-climate-graph-option="cloud_cover_percent" checked> Cloud cover</label>
-                    <label><input type="checkbox" data-climate-graph-option="rainfall_mm" checked> Rainfall (24h)</label>
-                    <label><input type="checkbox" data-climate-graph-option="wvi"> WVI</label>
-                </div>
-            </details>
-        </div>
-        <div class="climate-bars" aria-label="Current environmental conditions and one-hour changes">
-            <?php foreach ($climateBars as $bar):
-                // Use CSS classes rather than inline styles so the bars also render under
-                // a Content Security Policy that blocks inline style attributes.
-                // A compact segmented gauge keeps the current reading and its trend visually connected.
-                $segmentCount = 60;
-                $fillSegments = (int)round(min(1.0, max(0.0, (float)$bar['ratio'])) * $segmentCount);
-                $changeSegments = min($fillSegments, (int)round(min(1.0, max(0.0, (float)$bar['deltaRatio'])) * $segmentCount));
-                $changeStartSegment = $fillSegments - $changeSegments;
-                $gaugeRatio = min(1.0, max(0.0, (float)$bar['ratio']));
-                // Extend the mobile instrument sweep beyond a semicircle so it
-                // follows the broader, open-bottom arc used by the GaugeIQ logo.
-                $gaugeStartAngle = deg2rad(200);
-                $gaugeSweepAngle = deg2rad(220);
-                $gaugeAngle = $gaugeStartAngle - ($gaugeSweepAngle * $gaugeRatio);
-                $gaugeEndX = 50 + (46 * cos($gaugeAngle));
-                $gaugeEndY = 48 - (46 * sin($gaugeAngle));
-                $needleEndX = 50 + (36 * cos($gaugeAngle));
-                $needleEndY = 48 - (36 * sin($gaugeAngle));
-                $needleBaseX = 50;
-                $needleBaseY = 48;
-                $needleHalfWidth = 3.9;
-                $needlePerpX = $needleHalfWidth * sin($gaugeAngle);
-                $needlePerpY = $needleHalfWidth * cos($gaugeAngle);
-                $needlePath = 'M ' . number_format($needleBaseX + $needlePerpX, 2, '.', '') . ' ' . number_format($needleBaseY + $needlePerpY, 2, '.', '') .
-                    ' L ' . number_format($needleEndX, 2, '.', '') . ' ' . number_format($needleEndY, 2, '.', '') .
-                    ' L ' . number_format($needleBaseX - $needlePerpX, 2, '.', '') . ' ' . number_format($needleBaseY - $needlePerpY, 2, '.', '') . ' Z';
-                $mobileGaugePath = 'M ' . number_format(50 + (46 * cos($gaugeStartAngle)), 2, '.', '') . ' ' . number_format(48 - (46 * sin($gaugeStartAngle)), 2, '.', '') .
-                    ' A 46 46 0 ' . (($gaugeSweepAngle * $gaugeRatio) > M_PI ? '1' : '0') . ' 1 ' . number_format($gaugeEndX, 2, '.', '') . ' ' . number_format($gaugeEndY, 2, '.', '');
-                $deltaClass = $bar['delta'] === null ? 'unavailable' : ($bar['delta'] > 0 ? 'rise' : ($bar['delta'] < 0 ? 'fall' : 'steady'));
-                // A pressure drop of 0.8 hPa or more over the last hour is the
-                // threshold for switching the pressure graph and change indicator to orange.
-                $pressureFalling = ($bar['kind'] ?? '') === 'air-pressure'
-                    && $bar['delta'] !== null
-                    && (float)$bar['delta'] < 0;
-                $pressureDropWarning = ($bar['kind'] ?? '') === 'air-pressure'
-                    && $bar['delta'] !== null
-                    && (float)$bar['delta'] <= -0.8;
-                $dewPointGapWarning = ($bar['historyKey'] ?? '') === 'dew_point_gap_c'
-                    && (float)$bar['value'] <= 3.0;
-            ?>
-                <div class="climate-bar-row<?= isset($bar['kind']) ? ' climate-bar-' . htmlspecialchars($bar['kind'], ENT_QUOTES) : '' ?><?= $pressureDropWarning ? ' pressure-drop-warning' : '' ?><?= $pressureFalling ? ' pressure-falling' : '' ?><?= $dewPointGapWarning ? ' dew-point-gap-warning' : '' ?>" data-climate-graph="<?= htmlspecialchars((string)$bar['historyKey'], ENT_QUOTES) ?>">
-                    <div class="climate-bar-label"><?= htmlspecialchars($bar['label'], ENT_QUOTES) ?></div>
-                    <div class="climate-segment-track" role="img" aria-label="<?= htmlspecialchars($bar['label'] . ': ' . $bar['display'] . ', one-hour change ' . $bar['deltaDisplay'], ENT_QUOTES) ?>">
-                        <?php for ($segment = 0; $segment < $segmentCount; $segment++):
-                            $segmentClass = $segment >= $fillSegments
-                                ? ''
-                                : ($segment === $segmentCount - 1
-                                    ? 'warning-zone'
-                                    : ($segment >= $changeStartSegment ? 'change' : 'active'));
-                        ?>
-                            <span class="climate-segment<?= $segmentClass !== '' ? ' ' . $segmentClass : '' ?>"></span>
-                        <?php endfor; ?>
-                    </div>
-                    <svg class="climate-mobile-gauge" viewBox="0 0 100 68" preserveAspectRatio="xMidYMid meet" role="img" aria-label="<?= htmlspecialchars($bar['label'] . ': ' . $bar['display'], ENT_QUOTES) ?>">
-                        <path class="climate-mobile-gauge-track" d="M 6.71 63.74 A 46 46 0 1 1 93.29 63.74"></path>
-                        <path class="climate-mobile-gauge-value" d="<?= htmlspecialchars($mobileGaugePath, ENT_QUOTES) ?>"></path>
-                        <g class="climate-mobile-gauge-ticks" aria-hidden="true">
-                            <?php for ($tickIndex = 0; $tickIndex <= 12; $tickIndex++):
-                                $tickAngle = $gaugeStartAngle - (($tickIndex / 12) * $gaugeSweepAngle);
-                                $tickIsMajor = $tickIndex % 3 === 0;
-                                $tickInnerRadius = $tickIsMajor ? 36.8 : 39.8;
-                                $tickOuterRadius = 43.2;
-                                $tickX1 = 50 + ($tickInnerRadius * cos($tickAngle));
-                                $tickY1 = 48 - ($tickInnerRadius * sin($tickAngle));
-                                $tickX2 = 50 + ($tickOuterRadius * cos($tickAngle));
-                                $tickY2 = 48 - ($tickOuterRadius * sin($tickAngle));
-                            ?>
-                                <line class="<?= $tickIsMajor ? 'major' : 'minor' ?>"
-                                      x1="<?= number_format($tickX1, 2, '.', '') ?>" y1="<?= number_format($tickY1, 2, '.', '') ?>"
-                                      x2="<?= number_format($tickX2, 2, '.', '') ?>" y2="<?= number_format($tickY2, 2, '.', '') ?>"></line>
-                            <?php endfor; ?>
-                        </g>
-                        <path class="climate-mobile-gauge-needle" d="<?= htmlspecialchars($needlePath, ENT_QUOTES) ?>"></path>
-                        <circle class="climate-mobile-gauge-endpoint" cx="<?= number_format($gaugeEndX, 2, '.', '') ?>" cy="<?= number_format($gaugeEndY, 2, '.', '') ?>" r="2"></circle>
-                        <circle class="climate-mobile-gauge-pivot" cx="50" cy="48" r="6.2"></circle>
-                    </svg>
-                    <strong class="climate-bar-change <?= $deltaClass ?>"><?= htmlspecialchars($bar['deltaDisplay'], ENT_QUOTES) ?></strong>
-                    <strong class="climate-bar-value"><?= htmlspecialchars($bar['display'], ENT_QUOTES) ?></strong>
-                    <?php if ($bar['sparkline'] !== ''): ?>
-                        <svg class="climate-bar-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="<?= htmlspecialchars($bar['label'] . ' trend over the last 12 hours, based on ' . $bar['historyCount'] . ' stored readings', ENT_QUOTES) ?>">
-                            <?php if (($bar['historyKey'] ?? '') === 'dew_point_c'): ?>
-                                <defs>
-                                    <?php
-                                    $dewOffset = (float)($bar['dewPointThresholdOffset'] ?? 0.5);
-                                    $dewBoundary = number_format($dewOffset * 100, 4, '.', '') . '%';
-                                    $dewLineStops = ($bar['dewPointAllBlue'] ?? false)
-                                        ? '<stop offset="0%" stop-color="#35c4eb"/><stop offset="100%" stop-color="#35c4eb"/>'
-                                        : (($bar['dewPointAllOrange'] ?? false)
-                                            ? '<stop offset="0%" stop-color="#ffc184"/><stop offset="100%" stop-color="#ffc184"/>'
-                                            : '<stop offset="' . $dewBoundary . '" stop-color="#35c4eb"/><stop offset="' . $dewBoundary . '" stop-color="#ffc184"/>');
-                                    $dewAreaStops = ($bar['dewPointAllBlue'] ?? false)
-                                        ? '<stop offset="0%" stop-color="#35c4eb" stop-opacity=".09"/><stop offset="100%" stop-color="#35c4eb" stop-opacity=".09"/>'
-                                        : (($bar['dewPointAllOrange'] ?? false)
-                                            ? '<stop offset="0%" stop-color="#ffc184" stop-opacity=".09"/><stop offset="100%" stop-color="#ffc184" stop-opacity=".09"/>'
-                                            : '<stop offset="' . $dewBoundary . '" stop-color="#35c4eb" stop-opacity=".09"/><stop offset="' . $dewBoundary . '" stop-color="#ffc184" stop-opacity=".09"/>');
-                                    ?>
-                                    <linearGradient id="dewPointZoneLine" x1="0" y1="22" x2="0" y2="4" gradientUnits="userSpaceOnUse"><?= $dewLineStops ?></linearGradient>
-                                    <linearGradient id="dewPointZoneArea" x1="0" y1="22" x2="0" y2="4" gradientUnits="userSpaceOnUse"><?= $dewAreaStops ?></linearGradient>
-                                </defs>
-                            <?php endif; ?>
-                            <?php foreach ([6, 12, 18] as $gridlineY): ?>
-                                <line class="climate-sparkline-gridline" x1="0" y1="<?= number_format($gridlineY, 2, '.', '') ?>" x2="100" y2="<?= number_format($gridlineY, 2, '.', '') ?>"></line>
-                            <?php endforeach; ?>
-                            <?php foreach ($climateHourMarkers as $hourMarkerX): ?>
-                                <line class="climate-sparkline-hour-marker" x1="<?= number_format($hourMarkerX, 3, '.', '') ?>" y1="0" x2="<?= number_format($hourMarkerX, 3, '.', '') ?>" y2="23.5"></line>
-                            <?php endforeach; ?>
-                            <polygon class="climate-sparkline-area" points="<?= htmlspecialchars($bar['sparklineArea'], ENT_QUOTES) ?>"<?= ($bar['historyKey'] ?? '') === 'dew_point_c' ? ' style="fill:url(#dewPointZoneArea)"' : '' ?>></polygon>
-                            <line class="climate-sparkline-baseline" x1="0" y1="23.5" x2="100" y2="23.5"></line>
-                            <?php if (is_array($bar['sparklineEndpoint'])): ?>
-                                <line class="climate-sparkline-current-guide" x1="<?= htmlspecialchars($bar['sparklineEndpoint'][0], ENT_QUOTES) ?>" y1="<?= htmlspecialchars($bar['sparklineEndpoint'][1], ENT_QUOTES) ?>" x2="<?= htmlspecialchars($bar['sparklineEndpoint'][0], ENT_QUOTES) ?>" y2="23.5"></line>
-                            <?php endif; ?>
-                            <polyline points="<?= htmlspecialchars($bar['sparkline'], ENT_QUOTES) ?>"<?= ($bar['historyKey'] ?? '') === 'dew_point_c' ? ' style="stroke:url(#dewPointZoneLine)"' : '' ?>></polyline>
-                            <?php if (is_array($bar['sparklineStartpoint'])): ?>
-                                <circle class="climate-sparkline-startpoint" cx="<?= htmlspecialchars($bar['sparklineStartpoint'][0], ENT_QUOTES) ?>" cy="<?= htmlspecialchars($bar['sparklineStartpoint'][1], ENT_QUOTES) ?>" r="1"></circle>
-                            <?php endif; ?>
-                            <?php if (is_array($bar['sparklineEndpoint'])): ?>
-                                <circle class="climate-sparkline-endpoint" cx="<?= htmlspecialchars($bar['sparklineEndpoint'][0], ENT_QUOTES) ?>" cy="<?= htmlspecialchars($bar['sparklineEndpoint'][1], ENT_QUOTES) ?>" r="1.6"></circle>
-                            <?php endif; ?>
-                        </svg>
-                    <?php else: ?>
-                        <div class="climate-bar-sparkline-unavailable">24-hour trend unavailable</div>
-                    <?php endif; ?>
-                </div>
-            <?php endforeach; ?>
-            <div class="climate-bar-row climate-bar-wvi" data-climate-graph="wvi">
-                <div class="climate-bar-label">Weather Volatility Index</div>
-                <div class="climate-segment-track" role="img" aria-label="Weather Volatility Index segmented gauge"><?php for ($segment = 0; $segment < 60; $segment++): ?><span class="climate-segment"></span><?php endfor; ?></div>
-                <svg class="climate-mobile-gauge" viewBox="0 0 100 68" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Weather Volatility Index gauge">
-                    <path class="climate-mobile-gauge-track" d="M 6.71 63.74 A 46 46 0 1 1 93.29 63.74"></path>
-                    <path class="climate-mobile-gauge-value" id="climateWviGaugeValue" d="M 4 48"></path>
-                    <g class="climate-mobile-gauge-ticks" aria-hidden="true">
-                        <?php for ($tickIndex = 0; $tickIndex <= 12; $tickIndex++):
-                            $tickAngle = deg2rad(200) - (($tickIndex / 12) * deg2rad(220));
-                            $tickIsMajor = $tickIndex % 3 === 0;
-                            $tickInnerRadius = $tickIsMajor ? 36.8 : 39.8;
-                            $tickOuterRadius = 43.2;
-                            $tickX1 = 50 + ($tickInnerRadius * cos($tickAngle));
-                            $tickY1 = 48 - ($tickInnerRadius * sin($tickAngle));
-                            $tickX2 = 50 + ($tickOuterRadius * cos($tickAngle));
-                            $tickY2 = 48 - ($tickOuterRadius * sin($tickAngle));
-                        ?>
-                            <line class="<?= $tickIsMajor ? 'major' : 'minor' ?>"
-                                  x1="<?= number_format($tickX1, 2, '.', '') ?>" y1="<?= number_format($tickY1, 2, '.', '') ?>"
-                                  x2="<?= number_format($tickX2, 2, '.', '') ?>" y2="<?= number_format($tickY2, 2, '.', '') ?>"></line>
-                        <?php endfor; ?>
-                    </g>
-                    <path class="climate-mobile-gauge-needle" id="climateWviNeedle" d="M 50 48 L 50 12"></path>
-                    <circle class="climate-mobile-gauge-endpoint" id="climateWviEndpoint" cx="4" cy="48" r="2"></circle>
-                    <circle class="climate-mobile-gauge-pivot" cx="50" cy="48" r="6.2"></circle>
-                </svg>
-                <strong class="climate-bar-change" id="climateWviChange">—</strong>
-                <strong class="climate-bar-value" id="climateWviValue">—</strong>
-                <svg class="climate-bar-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="WVI trend over the last 12 hours, based on up to 13 hourly scores">
-                    <?php foreach ([6, 12, 18] as $gridlineY): ?>
-                        <line class="climate-sparkline-gridline" x1="0" y1="<?= number_format($gridlineY, 2, '.', '') ?>" x2="100" y2="<?= number_format($gridlineY, 2, '.', '') ?>"></line>
-                    <?php endforeach; ?>
-                    <?php foreach ($climateHourMarkers as $hourMarkerX): ?>
-                        <line class="climate-sparkline-hour-marker" x1="<?= number_format($hourMarkerX, 3, '.', '') ?>" y1="0" x2="<?= number_format($hourMarkerX, 3, '.', '') ?>" y2="23.5"></line>
-                    <?php endforeach; ?>
-                    <polygon class="climate-sparkline-area" id="climateWviArea" points=""></polygon>
-                    <line class="climate-sparkline-baseline" x1="0" y1="23.5" x2="100" y2="23.5"></line>
-                    <line class="climate-sparkline-current-guide" id="climateWviGuide" x1="100" y1="4" x2="100" y2="23.5"></line>
-                    <polyline id="climateWviLine" points=""></polyline>
-                    <circle class="climate-sparkline-startpoint" id="climateWviStart" cx="0" cy="22" r="0"></circle>
-                    <circle class="climate-sparkline-endpoint" id="climateWviEnd" cx="100" cy="22" r="0"></circle>
-                </svg>
-            </div>
-        </div>
-    </section>
+
 
 
 
@@ -1321,6 +1133,196 @@ if ($current && !empty($current['observed_at'])) {
             <button type="button" class="mth-compact-toggle" id="ifsNowcastCompactToggle" aria-expanded="true" aria-controls="ifsNowcastContent" aria-label="Minimise radar forecast" title="Minimise radar forecast"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
             <span class="ifs-nowcast-model-run-footer" data-ifs-model-run>Last Run : —</span>
         </footer>
+    </section>
+
+    <section class="card climate-gauge-card" aria-labelledby="climateGaugeTitle">
+        <div class="section-heading climate-monitor-heading">
+            <div>
+                <p class="label" id="climateGaugeTitle">Atmospheric Monitor</p>
+                <div class="wind-hud-subtitle">Environmental Telemetry</div>
+            </div>
+            <details class="climate-graph-selector">
+                <summary aria-label="Choose Atmospheric Monitor graphs">Graphs <span aria-hidden="true">⌄</span></summary>
+                <div class="climate-graph-selector-menu" aria-label="Choose graphs to display">
+                    <label><input type="checkbox" data-climate-graph-option="pressure_hpa" checked> Air pressure</label>
+                    <label><input type="checkbox" data-climate-graph-option="dew_point_c" checked> Dew point</label>
+                    <label><input type="checkbox" data-climate-graph-option="dew_point_gap_c" checked> Dew point gap</label>
+                    <label><input type="checkbox" data-climate-graph-option="humidity_percent" checked> Humidity</label>
+                    <label><input type="checkbox" data-climate-graph-option="cloud_cover_percent" checked> Cloud cover</label>
+                    <label><input type="checkbox" data-climate-graph-option="rainfall_mm" checked> Rainfall (24h)</label>
+                    <label><input type="checkbox" data-climate-graph-option="wvi"> WVI</label>
+                </div>
+            </details>
+        </div>
+        <div class="climate-bars" aria-label="Current environmental conditions and one-hour changes">
+            <?php foreach ($climateBars as $bar):
+                // Use CSS classes rather than inline styles so the bars also render under
+                // a Content Security Policy that blocks inline style attributes.
+                // A compact segmented gauge keeps the current reading and its trend visually connected.
+                $segmentCount = 60;
+                $fillSegments = (int)round(min(1.0, max(0.0, (float)$bar['ratio'])) * $segmentCount);
+                $changeSegments = min($fillSegments, (int)round(min(1.0, max(0.0, (float)$bar['deltaRatio'])) * $segmentCount));
+                $changeStartSegment = $fillSegments - $changeSegments;
+                $gaugeRatio = min(1.0, max(0.0, (float)$bar['ratio']));
+                // Extend the mobile instrument sweep beyond a semicircle so it
+                // follows the broader, open-bottom arc used by the GaugeIQ logo.
+                $gaugeStartAngle = deg2rad(200);
+                $gaugeSweepAngle = deg2rad(220);
+                $gaugeAngle = $gaugeStartAngle - ($gaugeSweepAngle * $gaugeRatio);
+                $gaugeEndX = 50 + (46 * cos($gaugeAngle));
+                $gaugeEndY = 48 - (46 * sin($gaugeAngle));
+                $needleEndX = 50 + (36 * cos($gaugeAngle));
+                $needleEndY = 48 - (36 * sin($gaugeAngle));
+                $needleBaseX = 50;
+                $needleBaseY = 48;
+                $needleHalfWidth = 3.9;
+                $needlePerpX = $needleHalfWidth * sin($gaugeAngle);
+                $needlePerpY = $needleHalfWidth * cos($gaugeAngle);
+                $needlePath = 'M ' . number_format($needleBaseX + $needlePerpX, 2, '.', '') . ' ' . number_format($needleBaseY + $needlePerpY, 2, '.', '') .
+                    ' L ' . number_format($needleEndX, 2, '.', '') . ' ' . number_format($needleEndY, 2, '.', '') .
+                    ' L ' . number_format($needleBaseX - $needlePerpX, 2, '.', '') . ' ' . number_format($needleBaseY - $needlePerpY, 2, '.', '') . ' Z';
+                $mobileGaugePath = 'M ' . number_format(50 + (46 * cos($gaugeStartAngle)), 2, '.', '') . ' ' . number_format(48 - (46 * sin($gaugeStartAngle)), 2, '.', '') .
+                    ' A 46 46 0 ' . (($gaugeSweepAngle * $gaugeRatio) > M_PI ? '1' : '0') . ' 1 ' . number_format($gaugeEndX, 2, '.', '') . ' ' . number_format($gaugeEndY, 2, '.', '');
+                $deltaClass = $bar['delta'] === null ? 'unavailable' : ($bar['delta'] > 0 ? 'rise' : ($bar['delta'] < 0 ? 'fall' : 'steady'));
+                // A pressure drop of 0.8 hPa or more over the last hour is the
+                // threshold for switching the pressure graph and change indicator to orange.
+                $pressureFalling = ($bar['kind'] ?? '') === 'air-pressure'
+                    && $bar['delta'] !== null
+                    && (float)$bar['delta'] < 0;
+                $pressureDropWarning = ($bar['kind'] ?? '') === 'air-pressure'
+                    && $bar['delta'] !== null
+                    && (float)$bar['delta'] <= -0.8;
+                $dewPointGapWarning = ($bar['historyKey'] ?? '') === 'dew_point_gap_c'
+                    && (float)$bar['value'] <= 3.0;
+            ?>
+                <div class="climate-bar-row<?= isset($bar['kind']) ? ' climate-bar-' . htmlspecialchars($bar['kind'], ENT_QUOTES) : '' ?><?= $pressureDropWarning ? ' pressure-drop-warning' : '' ?><?= $pressureFalling ? ' pressure-falling' : '' ?><?= $dewPointGapWarning ? ' dew-point-gap-warning' : '' ?>" data-climate-graph="<?= htmlspecialchars((string)$bar['historyKey'], ENT_QUOTES) ?>">
+                    <div class="climate-bar-label"><?= htmlspecialchars($bar['label'], ENT_QUOTES) ?></div>
+                    <div class="climate-segment-track" role="img" aria-label="<?= htmlspecialchars($bar['label'] . ': ' . $bar['display'] . ', one-hour change ' . $bar['deltaDisplay'], ENT_QUOTES) ?>">
+                        <?php for ($segment = 0; $segment < $segmentCount; $segment++):
+                            $segmentClass = $segment >= $fillSegments
+                                ? ''
+                                : ($segment === $segmentCount - 1
+                                    ? 'warning-zone'
+                                    : ($segment >= $changeStartSegment ? 'change' : 'active'));
+                        ?>
+                            <span class="climate-segment<?= $segmentClass !== '' ? ' ' . $segmentClass : '' ?>"></span>
+                        <?php endfor; ?>
+                    </div>
+                    <svg class="climate-mobile-gauge" viewBox="0 0 100 68" preserveAspectRatio="xMidYMid meet" role="img" aria-label="<?= htmlspecialchars($bar['label'] . ': ' . $bar['display'], ENT_QUOTES) ?>">
+                        <path class="climate-mobile-gauge-track" d="M 6.71 63.74 A 46 46 0 1 1 93.29 63.74"></path>
+                        <path class="climate-mobile-gauge-value" d="<?= htmlspecialchars($mobileGaugePath, ENT_QUOTES) ?>"></path>
+                        <g class="climate-mobile-gauge-ticks" aria-hidden="true">
+                            <?php for ($tickIndex = 0; $tickIndex <= 12; $tickIndex++):
+                                $tickAngle = $gaugeStartAngle - (($tickIndex / 12) * $gaugeSweepAngle);
+                                $tickIsMajor = $tickIndex % 3 === 0;
+                                $tickInnerRadius = $tickIsMajor ? 36.8 : 39.8;
+                                $tickOuterRadius = 43.2;
+                                $tickX1 = 50 + ($tickInnerRadius * cos($tickAngle));
+                                $tickY1 = 48 - ($tickInnerRadius * sin($tickAngle));
+                                $tickX2 = 50 + ($tickOuterRadius * cos($tickAngle));
+                                $tickY2 = 48 - ($tickOuterRadius * sin($tickAngle));
+                            ?>
+                                <line class="<?= $tickIsMajor ? 'major' : 'minor' ?>"
+                                      x1="<?= number_format($tickX1, 2, '.', '') ?>" y1="<?= number_format($tickY1, 2, '.', '') ?>"
+                                      x2="<?= number_format($tickX2, 2, '.', '') ?>" y2="<?= number_format($tickY2, 2, '.', '') ?>"></line>
+                            <?php endfor; ?>
+                        </g>
+                        <path class="climate-mobile-gauge-needle" d="<?= htmlspecialchars($needlePath, ENT_QUOTES) ?>"></path>
+                        <circle class="climate-mobile-gauge-endpoint" cx="<?= number_format($gaugeEndX, 2, '.', '') ?>" cy="<?= number_format($gaugeEndY, 2, '.', '') ?>" r="2"></circle>
+                        <circle class="climate-mobile-gauge-pivot" cx="50" cy="48" r="6.2"></circle>
+                    </svg>
+                    <strong class="climate-bar-change <?= $deltaClass ?>"><?= htmlspecialchars($bar['deltaDisplay'], ENT_QUOTES) ?></strong>
+                    <strong class="climate-bar-value"><?= htmlspecialchars($bar['display'], ENT_QUOTES) ?></strong>
+                    <?php if ($bar['sparkline'] !== ''): ?>
+                        <svg class="climate-bar-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="<?= htmlspecialchars($bar['label'] . ' trend over the last 12 hours, based on ' . $bar['historyCount'] . ' stored readings', ENT_QUOTES) ?>">
+                            <?php if (($bar['historyKey'] ?? '') === 'dew_point_c'): ?>
+                                <defs>
+                                    <?php
+                                    $dewOffset = (float)($bar['dewPointThresholdOffset'] ?? 0.5);
+                                    $dewBoundary = number_format($dewOffset * 100, 4, '.', '') . '%';
+                                    $dewLineStops = ($bar['dewPointAllBlue'] ?? false)
+                                        ? '<stop offset="0%" stop-color="#35c4eb"/><stop offset="100%" stop-color="#35c4eb"/>'
+                                        : (($bar['dewPointAllOrange'] ?? false)
+                                            ? '<stop offset="0%" stop-color="#ffc184"/><stop offset="100%" stop-color="#ffc184"/>'
+                                            : '<stop offset="' . $dewBoundary . '" stop-color="#35c4eb"/><stop offset="' . $dewBoundary . '" stop-color="#ffc184"/>');
+                                    $dewAreaStops = ($bar['dewPointAllBlue'] ?? false)
+                                        ? '<stop offset="0%" stop-color="#35c4eb" stop-opacity=".09"/><stop offset="100%" stop-color="#35c4eb" stop-opacity=".09"/>'
+                                        : (($bar['dewPointAllOrange'] ?? false)
+                                            ? '<stop offset="0%" stop-color="#ffc184" stop-opacity=".09"/><stop offset="100%" stop-color="#ffc184" stop-opacity=".09"/>'
+                                            : '<stop offset="' . $dewBoundary . '" stop-color="#35c4eb" stop-opacity=".09"/><stop offset="' . $dewBoundary . '" stop-color="#ffc184" stop-opacity=".09"/>');
+                                    ?>
+                                    <linearGradient id="dewPointZoneLine" x1="0" y1="22" x2="0" y2="4" gradientUnits="userSpaceOnUse"><?= $dewLineStops ?></linearGradient>
+                                    <linearGradient id="dewPointZoneArea" x1="0" y1="22" x2="0" y2="4" gradientUnits="userSpaceOnUse"><?= $dewAreaStops ?></linearGradient>
+                                </defs>
+                            <?php endif; ?>
+                            <?php foreach ([6, 12, 18] as $gridlineY): ?>
+                                <line class="climate-sparkline-gridline" x1="0" y1="<?= number_format($gridlineY, 2, '.', '') ?>" x2="100" y2="<?= number_format($gridlineY, 2, '.', '') ?>"></line>
+                            <?php endforeach; ?>
+                            <?php foreach ($climateHourMarkers as $hourMarkerX): ?>
+                                <line class="climate-sparkline-hour-marker" x1="<?= number_format($hourMarkerX, 3, '.', '') ?>" y1="0" x2="<?= number_format($hourMarkerX, 3, '.', '') ?>" y2="23.5"></line>
+                            <?php endforeach; ?>
+                            <polygon class="climate-sparkline-area" points="<?= htmlspecialchars($bar['sparklineArea'], ENT_QUOTES) ?>"<?= ($bar['historyKey'] ?? '') === 'dew_point_c' ? ' style="fill:url(#dewPointZoneArea)"' : '' ?>></polygon>
+                            <line class="climate-sparkline-baseline" x1="0" y1="23.5" x2="100" y2="23.5"></line>
+                            <?php if (is_array($bar['sparklineEndpoint'])): ?>
+                                <line class="climate-sparkline-current-guide" x1="<?= htmlspecialchars($bar['sparklineEndpoint'][0], ENT_QUOTES) ?>" y1="<?= htmlspecialchars($bar['sparklineEndpoint'][1], ENT_QUOTES) ?>" x2="<?= htmlspecialchars($bar['sparklineEndpoint'][0], ENT_QUOTES) ?>" y2="23.5"></line>
+                            <?php endif; ?>
+                            <polyline points="<?= htmlspecialchars($bar['sparkline'], ENT_QUOTES) ?>"<?= ($bar['historyKey'] ?? '') === 'dew_point_c' ? ' style="stroke:url(#dewPointZoneLine)"' : '' ?>></polyline>
+                            <?php if (is_array($bar['sparklineStartpoint'])): ?>
+                                <circle class="climate-sparkline-startpoint" cx="<?= htmlspecialchars($bar['sparklineStartpoint'][0], ENT_QUOTES) ?>" cy="<?= htmlspecialchars($bar['sparklineStartpoint'][1], ENT_QUOTES) ?>" r="1"></circle>
+                            <?php endif; ?>
+                            <?php if (is_array($bar['sparklineEndpoint'])): ?>
+                                <circle class="climate-sparkline-endpoint" cx="<?= htmlspecialchars($bar['sparklineEndpoint'][0], ENT_QUOTES) ?>" cy="<?= htmlspecialchars($bar['sparklineEndpoint'][1], ENT_QUOTES) ?>" r="1.6"></circle>
+                            <?php endif; ?>
+                        </svg>
+                    <?php else: ?>
+                        <div class="climate-bar-sparkline-unavailable">24-hour trend unavailable</div>
+                    <?php endif; ?>
+                </div>
+            <?php endforeach; ?>
+            <div class="climate-bar-row climate-bar-wvi" data-climate-graph="wvi">
+                <div class="climate-bar-label">Weather Volatility Index</div>
+                <div class="climate-segment-track" role="img" aria-label="Weather Volatility Index segmented gauge"><?php for ($segment = 0; $segment < 60; $segment++): ?><span class="climate-segment"></span><?php endfor; ?></div>
+                <svg class="climate-mobile-gauge" viewBox="0 0 100 68" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Weather Volatility Index gauge">
+                    <path class="climate-mobile-gauge-track" d="M 6.71 63.74 A 46 46 0 1 1 93.29 63.74"></path>
+                    <path class="climate-mobile-gauge-value" id="climateWviGaugeValue" d="M 4 48"></path>
+                    <g class="climate-mobile-gauge-ticks" aria-hidden="true">
+                        <?php for ($tickIndex = 0; $tickIndex <= 12; $tickIndex++):
+                            $tickAngle = deg2rad(200) - (($tickIndex / 12) * deg2rad(220));
+                            $tickIsMajor = $tickIndex % 3 === 0;
+                            $tickInnerRadius = $tickIsMajor ? 36.8 : 39.8;
+                            $tickOuterRadius = 43.2;
+                            $tickX1 = 50 + ($tickInnerRadius * cos($tickAngle));
+                            $tickY1 = 48 - ($tickInnerRadius * sin($tickAngle));
+                            $tickX2 = 50 + ($tickOuterRadius * cos($tickAngle));
+                            $tickY2 = 48 - ($tickOuterRadius * sin($tickAngle));
+                        ?>
+                            <line class="<?= $tickIsMajor ? 'major' : 'minor' ?>"
+                                  x1="<?= number_format($tickX1, 2, '.', '') ?>" y1="<?= number_format($tickY1, 2, '.', '') ?>"
+                                  x2="<?= number_format($tickX2, 2, '.', '') ?>" y2="<?= number_format($tickY2, 2, '.', '') ?>"></line>
+                        <?php endfor; ?>
+                    </g>
+                    <path class="climate-mobile-gauge-needle" id="climateWviNeedle" d="M 50 48 L 50 12"></path>
+                    <circle class="climate-mobile-gauge-endpoint" id="climateWviEndpoint" cx="4" cy="48" r="2"></circle>
+                    <circle class="climate-mobile-gauge-pivot" cx="50" cy="48" r="6.2"></circle>
+                </svg>
+                <strong class="climate-bar-change" id="climateWviChange">—</strong>
+                <strong class="climate-bar-value" id="climateWviValue">—</strong>
+                <svg class="climate-bar-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="WVI trend over the last 12 hours, based on up to 13 hourly scores">
+                    <?php foreach ([6, 12, 18] as $gridlineY): ?>
+                        <line class="climate-sparkline-gridline" x1="0" y1="<?= number_format($gridlineY, 2, '.', '') ?>" x2="100" y2="<?= number_format($gridlineY, 2, '.', '') ?>"></line>
+                    <?php endforeach; ?>
+                    <?php foreach ($climateHourMarkers as $hourMarkerX): ?>
+                        <line class="climate-sparkline-hour-marker" x1="<?= number_format($hourMarkerX, 3, '.', '') ?>" y1="0" x2="<?= number_format($hourMarkerX, 3, '.', '') ?>" y2="23.5"></line>
+                    <?php endforeach; ?>
+                    <polygon class="climate-sparkline-area" id="climateWviArea" points=""></polygon>
+                    <line class="climate-sparkline-baseline" x1="0" y1="23.5" x2="100" y2="23.5"></line>
+                    <line class="climate-sparkline-current-guide" id="climateWviGuide" x1="100" y1="4" x2="100" y2="23.5"></line>
+                    <polyline id="climateWviLine" points=""></polyline>
+                    <circle class="climate-sparkline-startpoint" id="climateWviStart" cx="0" cy="22" r="0"></circle>
+                    <circle class="climate-sparkline-endpoint" id="climateWviEnd" cx="100" cy="22" r="0"></circle>
+                </svg>
+            </div>
+        </div>
     </section>
 
     <section class="moon-tide-hud-card card gaugeiq-dashboard-card-shell" id="moonHudCard" aria-labelledby="moonTideTitle">
