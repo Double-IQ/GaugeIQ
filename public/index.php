@@ -890,6 +890,7 @@ if ($current && !empty($current['observed_at'])) {
 
 
         <?php
+        try {
         $windSpeed = $current ? max(0.0, (float)$current['wind_speed_kmh']) : 0.0;
         $windGust = $current && is_numeric($current['wind_gusts_kmh'] ?? null) ? max(0.0, (float)$current['wind_gusts_kmh']) : null;
 $windSpeedChange1h = null;
@@ -982,6 +983,30 @@ if ($current && !empty($current['observed_at'])) {
         $windSpeedTrendArea = $windSpeedTrendCount >= 2 ? '0,23.5 ' . $windSpeedTrendLine . ' 100,23.5' : '';
         $windSpeedTrendStart = $windSpeedTrendCount >= 2 ? explode(',', $windSpeedTrendPoints[0]) : null;
         $windSpeedTrendEnd = $windSpeedTrendCount >= 2 ? explode(',', end($windSpeedTrendPoints)) : null;
+        } catch (Throwable $windRenderError) {
+            error_log('GaugeIQ dashboard wind rendering failed: ' . $windRenderError->getMessage());
+            $windSpeed = 0.0;
+            $windGust = null;
+            $windSpeedChange1h = null;
+            $windGustChange1h = null;
+            $windSpeedChangeDisplay = '—';
+            $windSpeedChangeClass = 'unavailable';
+            $windSpeedDisplay = '—';
+            $windDegrees = 0.0;
+            $windDirection = '—';
+            $windToDegrees = 180.0;
+            $windSpeedGaugeEndX = 50.0;
+            $windSpeedGaugeEndY = 48.0;
+            $windSpeedNeedleEndX = 50.0;
+            $windSpeedNeedleEndY = 48.0;
+            $windSpeedNeedlePath = '';
+            $windSpeedGaugePath = '';
+            $windSpeedTrendCount = 0;
+            $windSpeedTrendLine = '';
+            $windSpeedTrendArea = '';
+            $windSpeedTrendStart = null;
+            $windSpeedTrendEnd = null;
+        }
         ?>
         
     </section>
