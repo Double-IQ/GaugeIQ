@@ -994,7 +994,8 @@ if ($current && !empty($current['observed_at'])) {
              data-latitude="<?= htmlspecialchars($ecmwfLatitude, ENT_QUOTES, 'UTF-8') ?>"
              data-longitude="<?= htmlspecialchars($ecmwfLongitude, ENT_QUOTES, 'UTF-8') ?>"
              data-location-name="<?= htmlspecialchars($ecmwfLocationName, ENT_QUOTES, 'UTF-8') ?>"
-             data-location-id="<?= (int)$locationId ?>">
+             data-location-id="<?= (int)$locationId ?>"
+             data-alert-radius-km="<?= htmlspecialchars(gaugeSetting($pdo, 'ecmwf_rainfall_alert_radius_km' . ($locationId === 2 ? '_location_2' : ''), '33.4') ?? '33.4', ENT_QUOTES, 'UTF-8') ?>">
         <div id="ifsNowcastContent">
         <header class="ifs-nowcast-header">
             <div>
