@@ -987,8 +987,7 @@ if ($current && !empty($current['observed_at'])) {
                                     <linearGradient id="dewPointZoneArea" x1="0" y1="22" x2="0" y2="4" gradientUnits="userSpaceOnUse"><?= $dewAreaStops ?></linearGradient>
                                 </defs>
                             <?php endif; ?>
-                            <?php foreach ([0.25, 0.5, 0.75] as $gridlineRatio): ?>
-                                <?php $gridlineY = 22 - ($gridlineRatio * 18); ?>
+                            <?php foreach ([6, 12, 18] as $gridlineY): ?>
                                 <line class="climate-sparkline-gridline" x1="0" y1="<?= number_format($gridlineY, 2, '.', '') ?>" x2="100" y2="<?= number_format($gridlineY, 2, '.', '') ?>"></line>
                             <?php endforeach; ?>
                             <?php foreach ($climateHourMarkers as $hourMarkerX): ?>
@@ -1041,8 +1040,7 @@ if ($current && !empty($current['observed_at'])) {
                 <strong class="climate-bar-change" id="climateWviChange">—</strong>
                 <strong class="climate-bar-value" id="climateWviValue">—</strong>
                 <svg class="climate-bar-sparkline" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="WVI trend over the last 12 hours, based on up to 13 hourly scores">
-                    <?php foreach ([0.25, 0.5, 0.75] as $gridlineRatio): ?>
-                        <?php $gridlineY = 22 - ($gridlineRatio * 18); ?>
+                    <?php foreach ([6, 12, 18] as $gridlineY): ?>
                         <line class="climate-sparkline-gridline" x1="0" y1="<?= number_format($gridlineY, 2, '.', '') ?>" x2="100" y2="<?= number_format($gridlineY, 2, '.', '') ?>"></line>
                     <?php endforeach; ?>
                     <?php foreach ($climateHourMarkers as $hourMarkerX): ?>
