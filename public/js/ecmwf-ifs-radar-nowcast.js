@@ -453,6 +453,7 @@
             frame.points.every(point => point.precipitation !== null && point.precipitation < THRESHOLD_MM)
         );
         metrics.classList.toggle('is-no-rain', noRainForecast);
+        metrics.hidden = noRainForecast;
         const wet = centre.filter(item => (item.precipitation || 0) >= THRESHOLD_MM);
         const firstWet = centre.findIndex(item => (item.precipitation || 0) >= THRESHOLD_MM);
         const peakItem = centre.reduce((best, item) => (item.precipitation || 0) > (best.precipitation || 0) ? item : best, centre[0]);
