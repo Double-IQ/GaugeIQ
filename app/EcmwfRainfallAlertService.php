@@ -30,10 +30,14 @@ final class EcmwfRainfallAlertService
             return;
         }
 
-        $radius = (int)$this->setting('ecmwf_rainfall_alert_radius_km' . $suffix, '50');
-        if (!in_array($radius, [15, 50, 100], true)) {
-            $radius = 50;
-        }
+        $savedRadius = trim($this->setting('ecmwf_rainfall_alert_radius_km' . $suffix, '33.4'));
+        // Accept legacy saved values during rollout: 15→0, 50→33.4, 100→66.8.
+        $radius = match ($savedRadius) {
+            '0', '0.0', '15' => 0.0,
+            '33.4', '50' => 33.4,
+            '66.8', '100' => 66.8,
+            default => 33.4,
+        };
 
         try {
             [$latitude, $longitude] = $this->coordinates($locationId);
@@ -44,7 +48,7 @@ final class EcmwfRainfallAlertService
             $this->saveSetting('ecmwf_rainfall_alert_last_error' . $suffix, '');
 
             if ($match === null) {
-                $this->saveSetting('ecmwf_rainfall_alert_last_status' . $suffix, 'Checked ECMWF IFS: no forecast rain of 0.2 mm or more within ' . $radius . ' km during the next two hours.');
+                $this->saveSetting('ecmwf_rainfall_alert_last_status' . $suffix, 'Checked ECMWF IFS: no forecast rain of 0.2 mm or more within ' . self::radiusLabel($radius) . ' km during the next two hours.');
                 return;
             }
 
@@ -52,7 +56,7 @@ final class EcmwfRainfallAlertService
             $cooldownRemaining = self::cooldownRemainingSeconds($lastAlert);
             if ($cooldownRemaining > 0) {
                 $remainingMinutes = (int)ceil($cooldownRemaining / 60);
-                $this->saveSetting('ecmwf_rainfall_alert_last_status' . $suffix, 'Rain detected within ' . $radius . ' km; notification cooldown active for ' . $remainingMinutes . ' more minute(s).');
+                $this->saveSetting('ecmwf_rainfall_alert_last_status' . $suffix, 'Rain detected within ' . self::radiusLabel($radius) . ' km; notification cooldown active for ' . $remainingMinutes . ' more minute(s).');
                 return;
             }
 
@@ -86,6 +90,11 @@ final class EcmwfRainfallAlertService
         }
     }
 
+    private static function radiusLabel(float $radiusKm): string
+    {
+        return $radiusKm === 0.0 ? '0' : number_format($radiusKm, 1, '.', '');
+    }
+
     public static function cooldownRemainingSeconds(string $lastAlertAt, ?int $now = null): int
     {
         if ($lastAlertAt === '') {
@@ -104,7 +113,7 @@ final class EcmwfRainfallAlertService
      * The API response must contain the 49 point responses returned by
      * Open-Meteo's comma-separated multi-coordinate request.
      */
-    public static function findRainfall(array $payload, float $centreLatitude, float $centreLongitude, int $radiusKm): ?array
+    public static function findRainfall(array $payload, float $centreLatitude, float $centreLongitude, float $radiusKm): ?array
     {
         $points = array_is_list($payload) ? $payload : [$payload];
         if (count($points) !== self::GRID_SIZE * self::GRID_SIZE) {
