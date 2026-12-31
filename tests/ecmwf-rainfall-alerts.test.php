@@ -28,27 +28,37 @@ assertEcmwfRainAlert($match !== null, 'Rain at the selected location did not tri
 assertEcmwfRainAlert(abs((float)$match['precipitation_mm'] - 0.8) < 0.001, 'ECMWF alert rainfall amount was incorrect.');
 assertEcmwfRainAlert((int)$match['lead_hours'] === 1, 'ECMWF alert lead time was incorrect.');
 
-// A neighbouring grid point ~33 km east must respect the configured radius.
+// The 0 km option must include only the selected centre point.
 $payload[24]['hourly']['precipitation'][0] = 0.0;
 $payload[25]['hourly']['precipitation'][0] = 1.2;
 assertEcmwfRainAlert(
-    EcmwfRainfallAlertService::findRainfall($payload, 0.0, 0.0, 15) === null,
-    'Rain outside the 15 km radius incorrectly triggered an alert.'
+    EcmwfRainfallAlertService::findRainfall($payload, 0.0, 0.0, 0.0) === null,
+    'Rain outside the selected location incorrectly triggered a 0 km alert.'
 );
-$nearby = EcmwfRainfallAlertService::findRainfall($payload, 0.0, 0.0, 50);
-assertEcmwfRainAlert($nearby !== null && $nearby['distance_km'] > 30, 'Rain inside the 50 km radius did not trigger.');
+$firstRing = EcmwfRainfallAlertService::findRainfall($payload, 0.0, 0.0, 33.4);
+assertEcmwfRainAlert($firstRing !== null && $firstRing['distance_km'] > 30, 'Rain in the first 33.4 km grid ring did not trigger.');
+
+// A second grid step (~66.7 km) is excluded from 33.4 km and included at 66.8 km.
+$payload[25]['hourly']['precipitation'][0] = 0.0;
+$payload[26]['hourly']['precipitation'][0] = 1.4;
+assertEcmwfRainAlert(
+    EcmwfRainfallAlertService::findRainfall($payload, 0.0, 0.0, 33.4) === null,
+    'Rain in the second grid ring incorrectly triggered the 33.4 km alert.'
+);
+$secondRing = EcmwfRainfallAlertService::findRainfall($payload, 0.0, 0.0, 66.8);
+assertEcmwfRainAlert($secondRing !== null && $secondRing['distance_km'] > 60, 'Rain in the second 66.8 km grid ring did not trigger.');
 
 // The display threshold is 0.2 mm; smaller traces must not alert.
 $payload[25]['hourly']['precipitation'][0] = 0.19;
 assertEcmwfRainAlert(
-    EcmwfRainfallAlertService::findRainfall($payload, 0.0, 0.0, 50) === null,
+    EcmwfRainfallAlertService::findRainfall($payload, 0.0, 0.0, 66.8) === null,
     'Sub-threshold precipitation incorrectly triggered an alert.'
 );
 
 // Only the next two hours are eligible; a third-hour-only event is ignored.
 $payload[25]['hourly']['precipitation'] = [0.0, 0.0, 2.0];
 assertEcmwfRainAlert(
-    EcmwfRainfallAlertService::findRainfall($payload, 0.0, 0.0, 50) === null,
+    EcmwfRainfallAlertService::findRainfall($payload, 0.0, 0.0, 66.8) === null,
     'Rain outside the two-hour alert window incorrectly triggered.'
 );
 
