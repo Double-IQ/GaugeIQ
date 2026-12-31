@@ -80,6 +80,30 @@ try {
 }
 assertEcmwfRainAlert($incompleteRejected, 'An incomplete ECMWF grid was accepted.');
 
+// The radar information boxes and alert evaluator must use the same saved zone radius.
+$radarJs = file_get_contents(__DIR__ . '/../public/js/ecmwf-ifs-radar-nowcast.js');
+$dashboard = file_get_contents(__DIR__ . '/../public/index.php');
+$alertsPage = file_get_contents(__DIR__ . '/../public/alerts.php');
+assertEcmwfRainAlert(is_string($radarJs) && is_string($dashboard) && is_string($alertsPage), 'Could not read ECMWF rainfall zone UI sources.');
+assertEcmwfRainAlert(
+    str_contains($dashboard, 'data-alert-radius-km=') &&
+    str_contains($radarJs, 'card.dataset.alertRadiusKm') &&
+    str_contains($radarJs, 'zonePoints(frame)'),
+    'The radar card is not receiving and applying the saved alert radius.'
+);
+assertEcmwfRainAlert(
+    str_contains($radarJs, 'zoneFrames') &&
+    str_contains($radarJs, 'Math.max(...probabilities)') &&
+    str_contains($radarJs, 'zonePoints(frame).map(point => point.precipitation'),
+    'One or more radar information metrics are not calculated from the selected zone.'
+);
+assertEcmwfRainAlert(
+    str_contains($alertsPage, 'value="0"') &&
+    str_contains($alertsPage, 'value="33.4"') &&
+    str_contains($alertsPage, 'value="66.8"'),
+    'The admin rainfall alert zone choices are incomplete.'
+);
+
 $cron = file_get_contents(__DIR__ . '/../cron/check-pressure.php');
 assertEcmwfRainAlert(is_string($cron), 'Could not read the scheduled monitor.');
 assertEcmwfRainAlert(
