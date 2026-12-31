@@ -125,12 +125,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $notice = $enabled ? 'Daily forecast notification settings saved.' : 'Daily forecast notification disabled.';
             } elseif ($action === 'save_ecmwf_rainfall_alert') {
                 $enabled = isset($_POST['ecmwf_rainfall_alert_enabled']);
-                $radius = (int)($_POST['ecmwf_rainfall_alert_radius'] ?? 50);
-                if (!in_array($radius, [15, 50, 100], true)) {
-                    throw new InvalidArgumentException('Choose a rainfall alert radius of 15, 50 or 100 km.');
+                $radiusInput = trim((string)($_POST['ecmwf_rainfall_alert_radius'] ?? '33.4'));
+                $radiusOptions = ['0' => '0', '33.4' => '33.4', '66.8' => '66.8'];
+                if (!isset($radiusOptions[$radiusInput])) {
+                    throw new InvalidArgumentException('Choose a rainfall alert radius of 0, 35 or 70 km.');
                 }
+                $radius = $radiusOptions[$radiusInput];
                 saveGaugeSetting($pdo, 'ecmwf_rainfall_alert_enabled' . $locationSuffix, $enabled ? '1' : '0');
-                saveGaugeSetting($pdo, 'ecmwf_rainfall_alert_radius_km' . $locationSuffix, (string)$radius);
+                saveGaugeSetting($pdo, 'ecmwf_rainfall_alert_radius_km' . $locationSuffix, $radius);
                 $notice = $enabled ? 'ECMWF rainfall outlook alert enabled.' : 'ECMWF rainfall outlook alert disabled.';
             } elseif ($action === 'save_stability_threshold') {
                 $thresholdInput = trim((string)($_POST['stability_alert_threshold'] ?? ''));
@@ -265,8 +267,19 @@ $dailyForecastAlertLastDate = gaugeSetting($pdo, 'daily_forecast_alert_last_eval
 $dailyForecastAlertLastStatus = gaugeSetting($pdo, 'daily_forecast_alert_last_status' . $locationSuffix, '') ?? '';
 $dailyForecastAlertLastError = gaugeSetting($pdo, 'daily_forecast_alert_last_error' . $locationSuffix, '') ?? '';
 $ecmwfRainfallAlertEnabled = gaugeSetting($pdo, 'ecmwf_rainfall_alert_enabled' . $locationSuffix, '0') === '1';
-$ecmwfRainfallAlertRadius = (int)(gaugeSetting($pdo, 'ecmwf_rainfall_alert_radius_km' . $locationSuffix, '50') ?? '50');
-if (!in_array($ecmwfRainfallAlertRadius, [15, 50, 100], true)) $ecmwfRainfallAlertRadius = 50;
+$savedEcmwfRainfallRadius = trim(gaugeSetting($pdo, 'ecmwf_rainfall_alert_radius_km' . $locationSuffix, '33.4') ?? '33.4');
+// Translate older preferences to the new exact backend grid radii.
+$ecmwfRainfallAlertRadius = match ($savedEcmwfRainfallRadius) {
+    '0', '0.0', '15' => '0',
+    '33.4', '50' => '33.4',
+    '66.8', '100' => '66.8',
+    default => '33.4',
+};
+$ecmwfRainfallAlertRadiusLabel = match ($ecmwfRainfallAlertRadius) {
+    '0' => '0 km',
+    '33.4' => '35 km',
+    default => '70 km',
+};
 $ecmwfRainfallAlertLastStatus = gaugeSetting($pdo, 'ecmwf_rainfall_alert_last_status' . $locationSuffix, '') ?? '';
 $ecmwfRainfallAlertLastError = gaugeSetting($pdo, 'ecmwf_rainfall_alert_last_error' . $locationSuffix, '') ?? '';
 $ecmwfRainfallAlertLastCheckedAt = gaugeSetting($pdo, 'ecmwf_rainfall_alert_last_checked_at' . $locationSuffix, '') ?? '';
@@ -498,7 +511,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
     <summary class="daily-forecast-summary" aria-controls="ecmwfRainfallAlertContent">
         <span class="daily-forecast-summary-title">
             <strong>ECMWF rainfall outlook alert</strong>
-            <small><?= $ecmwfRainfallAlertEnabled ? 'Enabled' : 'Disabled' ?> · Within <?= $ecmwfRainfallAlertRadius ?> km</small>
+            <small><?= $ecmwfRainfallAlertEnabled ? 'Enabled' : 'Disabled' ?> · Within <?= h($ecmwfRainfallAlertRadiusLabel) ?></small>
         </span>
         <span class="status-pill <?= $ecmwfRainfallAlertEnabled ? 'status-good' : 'status-warn' ?>"><?= $ecmwfRainfallAlertEnabled ? '● Enabled' : '● Disabled' ?></span>
         <span class="daily-forecast-chevron" aria-hidden="true">⌄</span>
@@ -516,9 +529,9 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
                 <div>
                     <label for="ecmwf_rainfall_alert_radius">Alert when forecast rain is within</label>
                     <select id="ecmwf_rainfall_alert_radius" name="ecmwf_rainfall_alert_radius">
-                        <option value="15" <?= $ecmwfRainfallAlertRadius === 15 ? 'selected' : '' ?>>15 km · Very close</option>
-                        <option value="50" <?= $ecmwfRainfallAlertRadius === 50 ? 'selected' : '' ?>>50 km · Nearby</option>
-                        <option value="100" <?= $ecmwfRainfallAlertRadius === 100 ? 'selected' : '' ?>>100 km · Surrounding area</option>
+                        <option value="0" <?= $ecmwfRainfallAlertRadius === '0' ? 'selected' : '' ?>>0 km · Selected location only</option>
+                        <option value="33.4" <?= $ecmwfRainfallAlertRadius === '33.4' ? 'selected' : '' ?>>35 km · First grid ring</option>
+                        <option value="66.8" <?= $ecmwfRainfallAlertRadius === '66.8' ? 'selected' : '' ?>>70 km · Second grid ring</option>
                     </select>
                 </div>
             </div>
