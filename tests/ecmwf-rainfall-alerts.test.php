@@ -50,6 +50,7 @@ assertEcmwfRainAlert($secondRing !== null && $secondRing['distance_km'] > 60, 'R
 
 // The display threshold is 0.2 mm; smaller traces must not alert.
 $payload[25]['hourly']['precipitation'][0] = 0.19;
+$payload[26]['hourly']['precipitation'][0] = 0.0;
 assertEcmwfRainAlert(
     EcmwfRainfallAlertService::findRainfall($payload, 0.0, 0.0, 66.8) === null,
     'Sub-threshold precipitation incorrectly triggered an alert.'
