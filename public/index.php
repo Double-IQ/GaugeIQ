@@ -683,6 +683,13 @@ if ($current && !empty($current['observed_at'])) {
         
 
     <?php
+    // Keep the dashboard's lower sections available if optional climate-history
+    // calculations encounter malformed or unavailable stored readings.
+    $climateBars = [];
+    $climateHistory = [];
+    $climateHourMarkers = [];
+    $climateHistoryEnd = false;
+    try {
     // Compare against the closest stored observation within 30 minutes of the one-hour
     // target. Keep timestamp formatting consistent with Open-Meteo's ISO timestamps
     // (T separator); space-separated bounds silently excluded same-day readings.
@@ -866,6 +873,12 @@ if ($current && !empty($current['observed_at'])) {
         }
     }
     unset($climateBar);
+    } catch (Throwable $dashboardClimateError) {
+        error_log('GaugeIQ dashboard climate rendering failed: ' . $dashboardClimateError->getMessage());
+        $climateBars = [];
+        $climateHistory = [];
+        $climateHourMarkers = [];
+    }
     ?>
 
 
