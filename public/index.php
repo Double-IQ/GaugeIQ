@@ -635,9 +635,7 @@ if ($current && !empty($current['observed_at'])) {
              data-location-id="<?= $locationId ?>">
         </div>
         <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles" class="gaugeiq-map-feed-dots" role="group" aria-label="Cloud, rain and lightning feed status"></span><span id="weatherMapPrefetchLabel">Data: —</span></div>
-    </section>
-
-    <section class="weather-map-credits-card weather-map-layer-guide-card" aria-labelledby="weatherMapLayersTitle">
+    <div class="weather-map-credits-card weather-map-layer-guide-card" aria-labelledby="weatherMapLayersTitle">
         <div class="weather-map-credits-heading">
             <span class="weather-map-credits-kicker">SATELLITE OBSERVATION GUIDE</span>
             <h2 class="weather-map-credits-title" id="weatherMapLayersTitle">Understanding the Layers</h2>
@@ -673,6 +671,7 @@ if ($current && !empty($current['observed_at'])) {
             <button type="button" class="mth-compact-toggle weather-map-compact-toggle" id="weatherMapLayersToggle" aria-expanded="true" aria-controls="weatherMapLayersContent" aria-label="Minimise Understanding the Layers" title="Minimise Understanding the Layers"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button>
             <span>OBSERVATION GUIDE</span>
         </footer>
+    </div>
     </section>
 
 
