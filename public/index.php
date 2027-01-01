@@ -636,6 +636,7 @@ if ($current && !empty($current['observed_at'])) {
         </div>
         <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles" class="gaugeiq-map-feed-dots" role="group" aria-label="Cloud, rain and lightning feed status"></span><span id="weatherMapPrefetchLabel">Data: —</span></div>
     <div class="weather-map-layer-guide-content">
+        <div class="weather-map-layer-guide-heading"><span class="weather-map-credits-kicker">SATELLITE OBSERVATION GUIDE</span><strong>Understanding the Layers</strong></div>
         <div class="weather-map-credits-content" id="weatherMapLayersContent">
         <div class="weather-map-legend-panel" aria-label="Map colour scales">
             <div class="weather-map-legend weather-map-lightning-legend">
