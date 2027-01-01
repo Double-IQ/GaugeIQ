@@ -7399,8 +7399,8 @@ body.gaugeiq-menu-open{overflow:hidden}
   box-shadow:0 8px 22px rgba(32,43,56,.16),inset 0 1px 0 rgba(255,255,255,.78);
 }
 
-/* Satellite View card: keep square bottom corners despite the shared card-shell rule. */
-.weather-map-dashboard-card.gaugeiq-dashboard-card-shell{border-radius:18px 18px 0 0}
+/* Satellite View card retains rounded corners on all four edges. */
+.weather-map-dashboard-card.gaugeiq-dashboard-card-shell{border-radius:18px}
 
 
 /* EUMETSAT prefetch failure is a delay condition, not a full map-offline state. */
