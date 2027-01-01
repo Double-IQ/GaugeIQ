@@ -1644,7 +1644,7 @@ $historyWeatherLatest = (string)($historyWeatherLatestStmt->fetchColumn() ?: '')
 <script defer src="js/location-compass.js?v=20261218-location-permission"></script>
 <script src="js/openmeteo-history.js?v=20261111-location-history"></script>
 <script src="js/loading-screen.js?v=20261029-loading-screen-restored"></script>
-<script src="js/app.js?v=20261218-theme-aware-weather-icons"></script>
+<script src="js/app.js?v=20270101-browser-refresh-30min"></script>
 <script src="js/admin-interactions.js?v=20261116-hud-feedback"></script>
 <script src="js/moon-tide-hud.js?v=20261219-optional-dom-guards"></script>
 <script src="js/data-usage.js?v=20261213-whole-page-usage"></script>
