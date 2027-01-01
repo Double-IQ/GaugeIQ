@@ -2202,3 +2202,30 @@ updateNetworkDiagnostics();
     });
     sync();
 })();
+
+
+// Reload the dashboard every 30 minutes while it is actively open.
+// If the browser backgrounds the page at the refresh point, defer the reload
+// until the page becomes visible again.
+(() => {
+    const refreshIntervalMs = 30 * 60 * 1000;
+    let lastRefreshAt = Date.now();
+    let refreshTimer = null;
+
+    const refreshIfDue = () => {
+        if (document.visibilityState !== 'visible') return;
+        if (Date.now() - lastRefreshAt < refreshIntervalMs) return;
+        window.location.reload();
+    };
+
+    const scheduleRefreshCheck = () => {
+        if (refreshTimer !== null) window.clearInterval(refreshTimer);
+        refreshTimer = window.setInterval(refreshIfDue, 30 * 1000);
+    };
+
+    document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') refreshIfDue();
+    });
+    window.addEventListener('pageshow', refreshIfDue);
+    scheduleRefreshCheck();
+})();
