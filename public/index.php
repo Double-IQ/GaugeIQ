@@ -1073,6 +1073,115 @@ if ($current && !empty($current['observed_at'])) {
         </footer>
     </section>
 
+    
+
+    
+
+
+
+    <article class="card metric-card wind-gauge-card wind-hud-card">
+            <div class="wind-hud-heading">
+                <div>
+                    <p class="label">Wind</p>
+                    <div class="wind-hud-subtitle">WIND DIRECTION</div>
+                </div>
+                <button type="button" class="wind-hud-compass-switch compass-status-toggle top-status-indicator is-off" id="windCompassButton" aria-label="Compass off. Activate to enable compass" title="Toggle compass" aria-pressed="false"><span class="top-status-dash" aria-hidden="true"></span><span class="compass-status-label">COMPASS</span></button>
+            </div>
+            <div class="wind-compass-onboarding" id="windCompassOnboarding" hidden role="status" aria-live="polite">Tap <strong>COMPASS</strong> to enable wind direction.</div>
+            <div id="windCardContent">
+            <div class="wind-hud-top-layout">
+                <div class="wind-hud-compass-column">
+            <div class="wind-hud-vector" role="img" aria-label="<?= $current ? htmlspecialchars('Wind from ' . $windDirection . ' at ' . number_format($windDegrees, 0) . ' degrees, travelling towards ' . PressureService::directionLabel($windToDegrees) . ' at ' . number_format($windToDegrees, 0) . ' degrees', ENT_QUOTES) : 'Wind direction unavailable' ?>">
+                <svg viewBox="80 0 180 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
+                    <defs>
+                        <linearGradient id="windHudVectorLine" x1="0" y1="1" x2="0" y2="0">
+                            <stop offset="0%" stop-color="#ffad55"></stop>
+                            <stop offset="52%" stop-color="#62c9ff"></stop>
+                            <stop offset="100%" stop-color="#249bff"></stop>
+                        </linearGradient>
+                        <linearGradient id="windHudArrow" x1="0" y1="1" x2="0" y2="0">
+                            <stop offset="0%" stop-color="#75d8ff"></stop>
+                            <stop offset="100%" stop-color="#249bff"></stop>
+                        </linearGradient>
+                        <linearGradient id="windHudGlass" x1="0" y1="0" x2="1" y2="1">
+                            <stop offset="0%" stop-color="#102741" stop-opacity=".70"></stop>
+                            <stop offset="100%" stop-color="#051225" stop-opacity=".60"></stop>
+                        </linearGradient>
+                        <radialGradient id="windHudGlow" cx="50%" cy="-20%" r="54%">
+                            <stop offset="0%" stop-color="#125b91" stop-opacity=".10"></stop>
+                            <stop offset="100%" stop-color="#125b91" stop-opacity="0"></stop>
+                        </radialGradient>
+                    </defs>
+                    <rect class="wind-hud-vector-panel" x="1" y="1" width="338" height="178" rx="11" fill="url(#windHudGlass)" stroke="#75a4d3" stroke-opacity=".16"></rect>
+                    <rect x="1" y="1" width="338" height="178" rx="11" fill="url(#windHudGlow)" pointer-events="none"></rect>
+                    <g class="wind-hud-vector-grid" aria-hidden="true">
+                        <path d="M18 90H322 M170 12V168" stroke-dasharray="2 7"></path>
+                        <path d="M55 24L285 156 M55 156L285 24" stroke-dasharray="2 9" opacity=".45"></path>
+                    </g>
+                    <g class="wind-hud-vector-arrow" data-wind-to-degrees="<?= number_format($windToDegrees, 2, '.', '') ?>" transform="rotate(<?= number_format($windToDegrees, 2, '.', '') ?> 170 90)">
+                        <path d="M170 126V61" stroke="url(#windHudVectorLine)" stroke-width="3.5" stroke-linecap="round"></path>
+                        <circle cx="170" cy="126" r="10" fill="#ffad55" opacity=".12"></circle>
+                        <path class="wind-hud-direction-pulse" d="M170 121.5 L173.8 128.5 L166.2 128.5 Z" fill="#a3e635" stroke="#a3e635" stroke-width="1" stroke-linejoin="round" style="--wind-pulse-duration:<?= number_format(max(0.9, min(3.2, 3.2 - (min(60.0, $windSpeed) * 0.04))), 2, '.', '') ?>s"></path>
+                        <circle cx="170" cy="90" r="2.2" fill="#d8f2ff" opacity=".75"></circle>
+                        <circle cx="170" cy="126" r="4.5" fill="#ffad55" stroke="#ffe1ba" stroke-width="1"></circle>
+                        <path d="M162 67L170 47L178 67L170 62Z" fill="url(#windHudArrow)" stroke="#8bdcff" stroke-width="1"></path>
+                    </g>
+                    <text class="wind-hud-direction-corner wind-hud-direction-from" x="86" y="17" text-anchor="start">HDG</text>
+                    <text class="wind-hud-direction-corner wind-hud-compass-heading" x="254" y="17" text-anchor="end" visibility="hidden">—</text>
+                    <text class="wind-hud-direction-corner wind-hud-direction-from" x="86" y="155" text-anchor="start">FROM</text>
+                    <text class="wind-hud-direction-corner wind-hud-direction-from" x="86" y="168" text-anchor="start"><?= $current ? number_format($windDegrees, 0) . '°' : '—' ?></text>
+                    <text class="wind-hud-direction-corner wind-hud-direction-towards" x="254" y="155" text-anchor="end">ONTO</text>
+                    <text class="wind-hud-direction-corner wind-hud-direction-towards-degrees" x="254" y="168" text-anchor="end"><?= $current ? number_format($windToDegrees, 0) . '°' : '—' ?></text>
+                </svg>
+            </div>
+                </div>
+                <div class="wind-hud-speed-history" aria-label="Wind speed gauge">
+                <div class="wind-hud-speed-history-content climate-gauge-card wind-speed-instrument-scope">
+                    <div class="climate-bar-row wind-speed-instrument-row">
+                        <?php $anemometerSpinDuration = $windSpeed <= 0.2 ? '0s' : number_format(max(0.45, min(6.5, 13.0 / ($windSpeed + 0.8))), 2, '.', '') . 's'; ?>
+                        <div class="wind-anemometer-stack">
+                            <div class="wind-anemometer-hud wind-anemometer-3d" role="img"
+                                 aria-label="<?= $current ? htmlspecialchars('Three-dimensional perspective wireframe anemometer rotating in response to wind speed, ' . number_format($windSpeed, 1) . ' kilometres per hour', ENT_QUOTES) : 'Wind speed unavailable' ?>"
+                                 data-wind-speed="<?= number_format($windSpeed, 2, '.', '') ?>" data-wind-gust="<?= $windGust === null ? '' : number_format($windGust, 2, '.', '') ?>">
+                                <canvas class="wind-anemometer-3d-canvas" aria-hidden="true"></canvas>
+                            </div>
+                        </div>
+                        <div class="wind-telemetry" aria-label="Wind speed and gust readings">
+                            <div class="wind-telemetry-row">
+                                <span class="wind-telemetry-label">SPEED</span>
+                                <strong class="wind-telemetry-change <?= $windSpeedChangeClass ?>"><?= htmlspecialchars($windSpeedChangeDisplay, ENT_QUOTES) ?></strong>
+                                <strong class="wind-telemetry-value"><?= htmlspecialchars($windSpeedDisplay, ENT_QUOTES) ?> <small>km/h</small></strong>
+                            </div>
+                            <div class="wind-telemetry-row">
+                                <span class="wind-telemetry-label">GUST</span>
+                                <strong class="wind-telemetry-change <?= $windGustChange1h === null ? 'unavailable' : ($windGustChange1h > 0 ? 'rise' : ($windGustChange1h < 0 ? 'fall' : 'steady')) ?>"><?= $windGustChange1h === null ? '—' : (round($windGustChange1h, 1) == 0.0 ? '-' : (($windGustChange1h > 0 ? '+' : '') . number_format($windGustChange1h, 1))) ?></strong>
+                                <strong class="wind-telemetry-value"><?= $windGust === null ? '—' : number_format($windGust, 1) ?> <small>km/h</small></strong>
+                            </div>
+                        </div>
+
+                    </div>
+                    </div>
+                </div>
+            </div> <!-- .wind-hud-top-layout -->
+            <div class="wind-hud-graph-panel" aria-label="24-hour wind speed trend">
+                <div class="wind-hud-graph-heading">WIND SPEED · 24 HOURS</div>
+                        <?php if ($windSpeedTrendCount >= 2): ?>
+                            <svg class="climate-bar-sparkline <?= $windSpeed < 15 ? 'wind-speed-band-blue' : 'wind-speed-band-orange' ?>" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="<?= htmlspecialchars('Wind speed trend over the last 24 hours, based on ' . $windSpeedTrendCount . ' stored readings', ENT_QUOTES) ?>">
+                                <polygon class="climate-sparkline-area" points="<?= htmlspecialchars($windSpeedTrendArea, ENT_QUOTES) ?>"></polygon>
+                                <line class="climate-sparkline-baseline" x1="0" y1="23.5" x2="100" y2="23.5"></line>
+                                <line class="climate-sparkline-current-guide" x1="<?= htmlspecialchars($windSpeedTrendEnd[0], ENT_QUOTES) ?>" y1="<?= htmlspecialchars($windSpeedTrendEnd[1], ENT_QUOTES) ?>" x2="<?= htmlspecialchars($windSpeedTrendEnd[0], ENT_QUOTES) ?>" y2="23.5"></line>
+                                <polyline points="<?= htmlspecialchars($windSpeedTrendLine, ENT_QUOTES) ?>"></polyline>
+                                <circle class="climate-sparkline-startpoint" cx="<?= htmlspecialchars($windSpeedTrendStart[0], ENT_QUOTES) ?>" cy="<?= htmlspecialchars($windSpeedTrendStart[1], ENT_QUOTES) ?>" r="1"></circle>
+                                <circle class="climate-sparkline-endpoint" cx="<?= htmlspecialchars($windSpeedTrendEnd[0], ENT_QUOTES) ?>" cy="<?= htmlspecialchars($windSpeedTrendEnd[1], ENT_QUOTES) ?>" r="1.6"></circle>
+                            </svg>
+                        <?php else: ?>
+                            <div class="climate-bar-sparkline-unavailable">24-hour wind history unavailable</div>
+                        <?php endif; ?>
+            </div>
+            </div>
+            <div class="mth-footer wind-card-footer"><span>G-IQ // WIND-01</span><button type="button" class="mth-compact-toggle" id="windCardCompactToggle" aria-expanded="true" aria-controls="windCardContent" aria-label="Minimise wind telemetry" title="Minimise wind telemetry"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>WIND TELEMETRY</span></div>
+        </article>
+
     <section class="card climate-gauge-card" aria-labelledby="climateGaugeTitle">
         <div class="section-heading climate-monitor-heading">
             <div>
@@ -1263,157 +1372,6 @@ if ($current && !empty($current['observed_at'])) {
         </div>
     </section>
 
-    
-
-
-
-    <article class="card metric-card wind-gauge-card wind-hud-card">
-            <div class="wind-hud-heading">
-                <div>
-                    <p class="label">Wind</p>
-                    <div class="wind-hud-subtitle">WIND DIRECTION</div>
-                </div>
-                <button type="button" class="wind-hud-compass-switch compass-status-toggle top-status-indicator is-off" id="windCompassButton" aria-label="Compass off. Activate to enable compass" title="Toggle compass" aria-pressed="false"><span class="top-status-dash" aria-hidden="true"></span><span class="compass-status-label">COMPASS</span></button>
-            </div>
-            <div class="wind-compass-onboarding" id="windCompassOnboarding" hidden role="status" aria-live="polite">Tap <strong>COMPASS</strong> to enable wind direction.</div>
-            <div id="windCardContent">
-            <div class="wind-hud-top-layout">
-                <div class="wind-hud-compass-column">
-            <div class="wind-hud-vector" role="img" aria-label="<?= $current ? htmlspecialchars('Wind from ' . $windDirection . ' at ' . number_format($windDegrees, 0) . ' degrees, travelling towards ' . PressureService::directionLabel($windToDegrees) . ' at ' . number_format($windToDegrees, 0) . ' degrees', ENT_QUOTES) : 'Wind direction unavailable' ?>">
-                <svg viewBox="80 0 180 180" preserveAspectRatio="xMidYMid meet" aria-hidden="true" focusable="false">
-                    <defs>
-                        <linearGradient id="windHudVectorLine" x1="0" y1="1" x2="0" y2="0">
-                            <stop offset="0%" stop-color="#ffad55"></stop>
-                            <stop offset="52%" stop-color="#62c9ff"></stop>
-                            <stop offset="100%" stop-color="#249bff"></stop>
-                        </linearGradient>
-                        <linearGradient id="windHudArrow" x1="0" y1="1" x2="0" y2="0">
-                            <stop offset="0%" stop-color="#75d8ff"></stop>
-                            <stop offset="100%" stop-color="#249bff"></stop>
-                        </linearGradient>
-                        <linearGradient id="windHudGlass" x1="0" y1="0" x2="1" y2="1">
-                            <stop offset="0%" stop-color="#102741" stop-opacity=".70"></stop>
-                            <stop offset="100%" stop-color="#051225" stop-opacity=".60"></stop>
-                        </linearGradient>
-                        <radialGradient id="windHudGlow" cx="50%" cy="-20%" r="54%">
-                            <stop offset="0%" stop-color="#125b91" stop-opacity=".10"></stop>
-                            <stop offset="100%" stop-color="#125b91" stop-opacity="0"></stop>
-                        </radialGradient>
-                    </defs>
-                    <rect class="wind-hud-vector-panel" x="1" y="1" width="338" height="178" rx="11" fill="url(#windHudGlass)" stroke="#75a4d3" stroke-opacity=".16"></rect>
-                    <rect x="1" y="1" width="338" height="178" rx="11" fill="url(#windHudGlow)" pointer-events="none"></rect>
-                    <g class="wind-hud-vector-grid" aria-hidden="true">
-                        <path d="M18 90H322 M170 12V168" stroke-dasharray="2 7"></path>
-                        <path d="M55 24L285 156 M55 156L285 24" stroke-dasharray="2 9" opacity=".45"></path>
-                    </g>
-                    <g class="wind-hud-vector-arrow" data-wind-to-degrees="<?= number_format($windToDegrees, 2, '.', '') ?>" transform="rotate(<?= number_format($windToDegrees, 2, '.', '') ?> 170 90)">
-                        <path d="M170 126V61" stroke="url(#windHudVectorLine)" stroke-width="3.5" stroke-linecap="round"></path>
-                        <circle cx="170" cy="126" r="10" fill="#ffad55" opacity=".12"></circle>
-                        <path class="wind-hud-direction-pulse" d="M170 121.5 L173.8 128.5 L166.2 128.5 Z" fill="#a3e635" stroke="#a3e635" stroke-width="1" stroke-linejoin="round" style="--wind-pulse-duration:<?= number_format(max(0.9, min(3.2, 3.2 - (min(60.0, $windSpeed) * 0.04))), 2, '.', '') ?>s"></path>
-                        <circle cx="170" cy="90" r="2.2" fill="#d8f2ff" opacity=".75"></circle>
-                        <circle cx="170" cy="126" r="4.5" fill="#ffad55" stroke="#ffe1ba" stroke-width="1"></circle>
-                        <path d="M162 67L170 47L178 67L170 62Z" fill="url(#windHudArrow)" stroke="#8bdcff" stroke-width="1"></path>
-                    </g>
-                    <text class="wind-hud-direction-corner wind-hud-direction-from" x="86" y="17" text-anchor="start">HDG</text>
-                    <text class="wind-hud-direction-corner wind-hud-compass-heading" x="254" y="17" text-anchor="end" visibility="hidden">—</text>
-                    <text class="wind-hud-direction-corner wind-hud-direction-from" x="86" y="155" text-anchor="start">FROM</text>
-                    <text class="wind-hud-direction-corner wind-hud-direction-from" x="86" y="168" text-anchor="start"><?= $current ? number_format($windDegrees, 0) . '°' : '—' ?></text>
-                    <text class="wind-hud-direction-corner wind-hud-direction-towards" x="254" y="155" text-anchor="end">ONTO</text>
-                    <text class="wind-hud-direction-corner wind-hud-direction-towards-degrees" x="254" y="168" text-anchor="end"><?= $current ? number_format($windToDegrees, 0) . '°' : '—' ?></text>
-                </svg>
-            </div>
-                </div>
-                <div class="wind-hud-speed-history" aria-label="Wind speed gauge">
-                <div class="wind-hud-speed-history-content climate-gauge-card wind-speed-instrument-scope">
-                    <div class="climate-bar-row wind-speed-instrument-row">
-                        <?php $anemometerSpinDuration = $windSpeed <= 0.2 ? '0s' : number_format(max(0.45, min(6.5, 13.0 / ($windSpeed + 0.8))), 2, '.', '') . 's'; ?>
-                        <div class="wind-anemometer-stack">
-                            <div class="wind-anemometer-hud wind-anemometer-3d" role="img"
-                                 aria-label="<?= $current ? htmlspecialchars('Three-dimensional perspective wireframe anemometer rotating in response to wind speed, ' . number_format($windSpeed, 1) . ' kilometres per hour', ENT_QUOTES) : 'Wind speed unavailable' ?>"
-                                 data-wind-speed="<?= number_format($windSpeed, 2, '.', '') ?>" data-wind-gust="<?= $windGust === null ? '' : number_format($windGust, 2, '.', '') ?>">
-                                <canvas class="wind-anemometer-3d-canvas" aria-hidden="true"></canvas>
-                            </div>
-                        </div>
-                        <div class="wind-telemetry" aria-label="Wind speed and gust readings">
-                            <div class="wind-telemetry-row">
-                                <span class="wind-telemetry-label">SPEED</span>
-                                <strong class="wind-telemetry-change <?= $windSpeedChangeClass ?>"><?= htmlspecialchars($windSpeedChangeDisplay, ENT_QUOTES) ?></strong>
-                                <strong class="wind-telemetry-value"><?= htmlspecialchars($windSpeedDisplay, ENT_QUOTES) ?> <small>km/h</small></strong>
-                            </div>
-                            <div class="wind-telemetry-row">
-                                <span class="wind-telemetry-label">GUST</span>
-                                <strong class="wind-telemetry-change <?= $windGustChange1h === null ? 'unavailable' : ($windGustChange1h > 0 ? 'rise' : ($windGustChange1h < 0 ? 'fall' : 'steady')) ?>"><?= $windGustChange1h === null ? '—' : (round($windGustChange1h, 1) == 0.0 ? '-' : (($windGustChange1h > 0 ? '+' : '') . number_format($windGustChange1h, 1))) ?></strong>
-                                <strong class="wind-telemetry-value"><?= $windGust === null ? '—' : number_format($windGust, 1) ?> <small>km/h</small></strong>
-                            </div>
-                        </div>
-
-                    </div>
-                    </div>
-                </div>
-            </div> <!-- .wind-hud-top-layout -->
-            <div class="wind-hud-graph-panel" aria-label="24-hour wind speed trend">
-                <div class="wind-hud-graph-heading">WIND SPEED · 24 HOURS</div>
-                        <?php if ($windSpeedTrendCount >= 2): ?>
-                            <svg class="climate-bar-sparkline <?= $windSpeed < 15 ? 'wind-speed-band-blue' : 'wind-speed-band-orange' ?>" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="<?= htmlspecialchars('Wind speed trend over the last 24 hours, based on ' . $windSpeedTrendCount . ' stored readings', ENT_QUOTES) ?>">
-                                <polygon class="climate-sparkline-area" points="<?= htmlspecialchars($windSpeedTrendArea, ENT_QUOTES) ?>"></polygon>
-                                <line class="climate-sparkline-baseline" x1="0" y1="23.5" x2="100" y2="23.5"></line>
-                                <line class="climate-sparkline-current-guide" x1="<?= htmlspecialchars($windSpeedTrendEnd[0], ENT_QUOTES) ?>" y1="<?= htmlspecialchars($windSpeedTrendEnd[1], ENT_QUOTES) ?>" x2="<?= htmlspecialchars($windSpeedTrendEnd[0], ENT_QUOTES) ?>" y2="23.5"></line>
-                                <polyline points="<?= htmlspecialchars($windSpeedTrendLine, ENT_QUOTES) ?>"></polyline>
-                                <circle class="climate-sparkline-startpoint" cx="<?= htmlspecialchars($windSpeedTrendStart[0], ENT_QUOTES) ?>" cy="<?= htmlspecialchars($windSpeedTrendStart[1], ENT_QUOTES) ?>" r="1"></circle>
-                                <circle class="climate-sparkline-endpoint" cx="<?= htmlspecialchars($windSpeedTrendEnd[0], ENT_QUOTES) ?>" cy="<?= htmlspecialchars($windSpeedTrendEnd[1], ENT_QUOTES) ?>" r="1.6"></circle>
-                            </svg>
-                        <?php else: ?>
-                            <div class="climate-bar-sparkline-unavailable">24-hour wind history unavailable</div>
-                        <?php endif; ?>
-            </div>
-            </div>
-            <div class="mth-footer wind-card-footer"><span>G-IQ // WIND-01</span><button type="button" class="mth-compact-toggle" id="windCardCompactToggle" aria-expanded="true" aria-controls="windCardContent" aria-label="Minimise wind telemetry" title="Minimise wind telemetry"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>WIND TELEMETRY</span></div>
-        </article>
-
-    <section class="moon-tide-hud-card card gaugeiq-dashboard-card-shell" id="moonHudCard" aria-labelledby="moonTideTitle">
-        <div class="mth-header">
-            <div><p class="mth-kicker">LUNAR TELEMETRY</p><h2 id="moonTideTitle">MOON</h2><p class="mth-subtitle">LUNAR TELEMETRY <span>·</span> <span data-mth-location><?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></span></p></div>
-            <span class="gaugeiq-weather-map-server-status is-online">ONLINE</span>
-        </div>
-        <div id="moonCardContent">
-        <div class="mth-section mth-lunar">
-            <div class="mth-section-head"><span class="mth-index">01</span><div><strong>LUNAR TRACKING</strong><small>PHASE / ILLUMINATION / CYCLE</small></div><span class="mth-section-state">LIVE CALC</span></div>
-            <div class="mth-lunar-grid">
-                <div class="mth-moon-instrument"><div class="mth-moon-reticle"><span class="mth-reticle-tick"></span><div class="mth-moon-disc" id="mthMoonDisc"></div><span class="mth-reticle-cross"></span></div><div class="mth-moon-caption" id="mthPhaseName">CALCULATING PHASE</div></div>
-                <div class="mth-lunar-readouts">
-                    <div><small>ILLUMINATION</small><strong id="mthIllumination">—</strong></div>
-                    <div><small>LUNAR AGE</small><strong id="mthLunarAge">—</strong></div>
-                    <div><small>MOON DISTANCE · EST.</small><strong id="mthMoonDistance">—</strong></div>
-                    <div><small>NEXT FULL MOON</small><strong id="mthNextFull">—</strong></div>
-                </div>
-            </div>
-        </div>
-        <div class="mth-section mth-solar">
-            <div class="mth-section-head"><span class="mth-index">03</span><div><strong>SOLAR WINDOW</strong><small>LOCAL HORIZON / DAYLIGHT CYCLE</small></div><span class="mth-section-state">LOCATION BASED</span></div>
-            <div class="mth-solar-readouts"><div><small>SUNRISE</small><strong id="mthSunrise">—</strong></div><div><small>SOLAR NOON</small><strong id="mthSolarNoon">—</strong></div><div><small>SUNSET</small><strong id="mthSunset">—</strong></div><div><small>DAYLIGHT</small><strong id="mthDaylight">—</strong></div></div>
-        </div>
-        <div class="mth-section mth-orbit">
-            <div class="mth-section-head"><span class="mth-index">04</span><div><strong>EARTH–MOON TRACKER</strong><small>EARTH-CENTRED POSITIONS</small></div><span class="mth-section-state" id="mthOrbitState">LIVE MODEL</span></div>
-            <div class="mth-tracker-readouts">
-                <div><small>MOON RANGE</small><strong id="mthOrbitDistance">—</strong></div>
-                <div><small>ORBIT POSITION</small><strong id="mthOrbitPosition">—</strong></div>
-                <div><small>LOCATION</small><strong id="mthOrbitLocation">—</strong></div>
-            </div>
-            <div class="mth-orbit-display mth-tracker-display" style="position:relative;">
-                <svg class="mth-lunar-orbit-guide" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="" /></svg>
-                <canvas id="mthTracker3D" class="mth-tracker-3d" role="img" aria-label="Three-dimensional Earth-centred view showing the Sun, Moon and selected location at the chosen time"></canvas>
-                <p class="mth-note" style="position:absolute;left:12px;right:12px;bottom:12px;margin:0;text-align:center;z-index:4;pointer-events:none;">Earth stays centred while the camera follows your location. Sun and Moon directions use calculated celestial coordinates; orbital distances are visually compressed and are not to scale.</p>
-            </div>
-            <div class="mth-time-control">
-                <div class="mth-time-heading"><strong>TIME POSITION SIMULATOR</strong><span id="mthOrbitTime">NOW</span></div>
-                <input id="mthTimeScrubber" type="range" min="-12" max="12" step="0.25" value="0" aria-label="Preview Earth and Moon positions from 12 hours ago to 12 hours ahead">
-                <div class="mth-time-labels"><span>−12 HOURS</span><span>NOW</span><span>+12 HOURS</span></div>
-            </div>
-        </div>
-        </div>
-        <div class="mth-footer moon-card-footer"><span>G-IQ // MOON-01</span><button type="button" class="mth-compact-toggle moon-compact-toggle" id="moonCompactToggle" aria-expanded="true" aria-controls="moonCardContent" aria-label="Minimise moon card" title="Minimise moon card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>LUNAR DATA</span></div>
-    </section>
-
     <section class="moon-tide-hud-card card" id="tideHud" aria-labelledby="tideHudTitle"
         data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES, 'UTF-8') ?>"
         data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
@@ -1465,6 +1423,50 @@ if ($current && !empty($current['observed_at'])) {
         </section>
         </div>
         <div class="mth-footer tide-card-footer"><span>G-IQ // TIDE-01</span><button type="button" class="mth-compact-toggle tide-compact-toggle" id="tideCompactToggle" aria-expanded="true" aria-controls="tideCardContent" aria-label="Minimise tide card" title="Minimise tide card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>COASTAL PREDICTION</span></div>
+    </section>
+
+    <section class="moon-tide-hud-card card gaugeiq-dashboard-card-shell" id="moonHudCard" aria-labelledby="moonTideTitle">
+        <div class="mth-header">
+            <div><p class="mth-kicker">LUNAR TELEMETRY</p><h2 id="moonTideTitle">MOON</h2><p class="mth-subtitle">LUNAR TELEMETRY <span>·</span> <span data-mth-location><?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></span></p></div>
+            <span class="gaugeiq-weather-map-server-status is-online">ONLINE</span>
+        </div>
+        <div id="moonCardContent">
+        <div class="mth-section mth-lunar">
+            <div class="mth-section-head"><span class="mth-index">01</span><div><strong>LUNAR TRACKING</strong><small>PHASE / ILLUMINATION / CYCLE</small></div><span class="mth-section-state">LIVE CALC</span></div>
+            <div class="mth-lunar-grid">
+                <div class="mth-moon-instrument"><div class="mth-moon-reticle"><span class="mth-reticle-tick"></span><div class="mth-moon-disc" id="mthMoonDisc"></div><span class="mth-reticle-cross"></span></div><div class="mth-moon-caption" id="mthPhaseName">CALCULATING PHASE</div></div>
+                <div class="mth-lunar-readouts">
+                    <div><small>ILLUMINATION</small><strong id="mthIllumination">—</strong></div>
+                    <div><small>LUNAR AGE</small><strong id="mthLunarAge">—</strong></div>
+                    <div><small>MOON DISTANCE · EST.</small><strong id="mthMoonDistance">—</strong></div>
+                    <div><small>NEXT FULL MOON</small><strong id="mthNextFull">—</strong></div>
+                </div>
+            </div>
+        </div>
+        <div class="mth-section mth-solar">
+            <div class="mth-section-head"><span class="mth-index">03</span><div><strong>SOLAR WINDOW</strong><small>LOCAL HORIZON / DAYLIGHT CYCLE</small></div><span class="mth-section-state">LOCATION BASED</span></div>
+            <div class="mth-solar-readouts"><div><small>SUNRISE</small><strong id="mthSunrise">—</strong></div><div><small>SOLAR NOON</small><strong id="mthSolarNoon">—</strong></div><div><small>SUNSET</small><strong id="mthSunset">—</strong></div><div><small>DAYLIGHT</small><strong id="mthDaylight">—</strong></div></div>
+        </div>
+        <div class="mth-section mth-orbit">
+            <div class="mth-section-head"><span class="mth-index">04</span><div><strong>EARTH–MOON TRACKER</strong><small>EARTH-CENTRED POSITIONS</small></div><span class="mth-section-state" id="mthOrbitState">LIVE MODEL</span></div>
+            <div class="mth-tracker-readouts">
+                <div><small>MOON RANGE</small><strong id="mthOrbitDistance">—</strong></div>
+                <div><small>ORBIT POSITION</small><strong id="mthOrbitPosition">—</strong></div>
+                <div><small>LOCATION</small><strong id="mthOrbitLocation">—</strong></div>
+            </div>
+            <div class="mth-orbit-display mth-tracker-display" style="position:relative;">
+                <svg class="mth-lunar-orbit-guide" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="" /></svg>
+                <canvas id="mthTracker3D" class="mth-tracker-3d" role="img" aria-label="Three-dimensional Earth-centred view showing the Sun, Moon and selected location at the chosen time"></canvas>
+                <p class="mth-note" style="position:absolute;left:12px;right:12px;bottom:12px;margin:0;text-align:center;z-index:4;pointer-events:none;">Earth stays centred while the camera follows your location. Sun and Moon directions use calculated celestial coordinates; orbital distances are visually compressed and are not to scale.</p>
+            </div>
+            <div class="mth-time-control">
+                <div class="mth-time-heading"><strong>TIME POSITION SIMULATOR</strong><span id="mthOrbitTime">NOW</span></div>
+                <input id="mthTimeScrubber" type="range" min="-12" max="12" step="0.25" value="0" aria-label="Preview Earth and Moon positions from 12 hours ago to 12 hours ahead">
+                <div class="mth-time-labels"><span>−12 HOURS</span><span>NOW</span><span>+12 HOURS</span></div>
+            </div>
+        </div>
+        </div>
+        <div class="mth-footer moon-card-footer"><span>G-IQ // MOON-01</span><button type="button" class="mth-compact-toggle moon-compact-toggle" id="moonCompactToggle" aria-expanded="true" aria-controls="moonCardContent" aria-label="Minimise moon card" title="Minimise moon card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>LUNAR DATA</span></div>
     </section>
     </div>
 
