@@ -7803,3 +7803,7 @@ body.gaugeiq-menu-open{overflow:hidden}
     grid-template-rows:17px 10px 42px 17px;
   }
 }
+
+
+/* Keep a clear gap between the Wind and Atmospheric Monitor cards. */
+.wind-hud-card + .climate-gauge-card{margin-top:16px}
