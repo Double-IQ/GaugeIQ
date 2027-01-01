@@ -622,10 +622,6 @@ if ($current && !empty($current['observed_at'])) {
                 <span class="gaugeiq-weather-map-subtitle">LIVE OBSERVATION</span>
             </div>
             <div class="gaugeiq-weather-map-server-status is-loading" id="map-server-status" role="status" aria-live="polite">LOADING…</div>
-            <div class="gaugeiq-weather-map-controls">
-                <button type="button" class="gaugeiq-weather-map-action gaugeiq-lightning-toggle" id="weatherMapLightningToggle" aria-pressed="false" aria-label="Show observed lightning detections">⚡ LIGHTNING </button>
-                <button type="button" class="gaugeiq-weather-map-action gaugeiq-precipitation-toggle" id="weatherMapPrecipitationToggle" aria-pressed="true" aria-label="Hide satellite precipitation layer">🌧 PRECIP </button>
-            </div>
         </header>
         <div class="weather-map-prefetch-strip data-usage-footer weather-map-frame-info" data-usage-section="weather-map"><span id="weatherMapFeedDelay">FEED DELAY · —</span><span id="weatherMapDisplayedFrame">FRAME · —</span></div>
         <div id="map" class="gaugeiq-weather-map-canvas"
@@ -635,6 +631,12 @@ if ($current && !empty($current['observed_at'])) {
              data-location-id="<?= $locationId ?>">
         </div>
         <div class="weather-map-prefetch-strip data-usage-footer" id="weatherMapPrefetchStrip" role="status" aria-live="polite"><span id="weatherMapPrefetchTiles" class="gaugeiq-map-feed-dots" role="group" aria-label="Cloud, rain and lightning feed status"></span><span id="weatherMapPrefetchLabel">Data: —</span></div>
+        <div class="weather-map-layer-actions" aria-label="Satellite layer controls">
+            <div class="gaugeiq-weather-map-controls">
+                <button type="button" class="gaugeiq-weather-map-action gaugeiq-lightning-toggle" id="weatherMapLightningToggle" aria-pressed="false" aria-label="Show observed lightning detections">⚡ LIGHTNING </button>
+                <button type="button" class="gaugeiq-weather-map-action gaugeiq-precipitation-toggle" id="weatherMapPrecipitationToggle" aria-pressed="true" aria-label="Hide satellite precipitation layer">🌧 PRECIP </button>
+            </div>
+        </div>
     <div class="weather-map-layer-guide-content">
         <div class="weather-map-guide-body" id="weatherMapGuideContent">
             <div class="weather-map-layer-guide-heading"><span class="weather-map-credits-kicker">SATELLITE OBSERVATION GUIDE</span><strong>Understanding the Layers</strong></div>
