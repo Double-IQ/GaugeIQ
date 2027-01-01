@@ -51,7 +51,7 @@ jobs:
         working-directory: .spectraiq
         run: npx playwright install --with-deps chromium
       - name: Capture production diagnostics (satellite profile only; never block browser testing)
-        if: ${{ (github.event.inputs.profile || 'help-centre') == 'satellite' }}
+        if: ${{ (github.event.inputs.profile || 'satellite') == 'satellite' }}
         id: diagnostics
         env:
           BASE_URL: https://weather.bichet.co.za
@@ -102,13 +102,13 @@ jobs:
       - name: Run SpectraIQ against the selected live GaugeIQ area
         if: always()
         env:
-          PROFILE: ${{ github.event.inputs.profile || 'help-centre' }}
+          PROFILE: ${{ github.event.inputs.profile || 'satellite' }}
         run: |
           CONFIG="spectraiq/gaugeiq.config.json"
           if [ "$PROFILE" = "help-centre" ]; then CONFIG="spectraiq/gaugeiq-help-centre.config.json"; fi
           node .spectraiq/src/cli.mjs --config "$CONFIG" --output spectraiq-evidence/browser
       - name: Capture live application screens for the illustrated guide
-        if: ${{ always() && (github.event.inputs.profile || 'help-centre') == 'help-centre' }}
+        if: ${{ always() && (github.event.inputs.profile || 'satellite') == 'help-centre' }}
         run: |
           mkdir -p public/images/help-centre
           node --input-type=module <<'JS'
@@ -142,7 +142,7 @@ jobs:
           JS
           if [ -f spectraiq-evidence/browser/final-page.png ]; then cp spectraiq-evidence/browser/final-page.png public/images/help-centre/help-centre-spectraiq.png; fi
       - name: Commit captured screenshots to the Help Centre
-        if: ${{ always() && (github.event.inputs.profile || 'help-centre') == 'help-centre' }}
+        if: ${{ always() && (github.event.inputs.profile || 'satellite') == 'help-centre' }}
         run: |
           if compgen -G 'public/images/help-centre/*.png' > /dev/null; then
             git config user.name "github-actions[bot]"
@@ -155,7 +155,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: gaugeiq-spectraiq-${{ github.event.inputs.profile || 'help-centre' }}-evidence-${{ github.run_id }}
+          name: gaugeiq-spectraiq-${{ github.event.inputs.profile || 'satellite' }}-evidence-${{ github.run_id }}
           path: spectraiq-evidence/
           if-no-files-found: warn
           retention-days: 14
