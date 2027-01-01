@@ -60,6 +60,42 @@ function animateCompactCard(card, content, wasCompact, applyState) {
     });
 }
 
+// Satellite footer collapses only the observation guide; the map and its controls remain visible.
+(() => {
+    const card = document.getElementById('weatherMapView');
+    const toggle = document.getElementById('weatherMapGuideToggle');
+    const content = document.getElementById('weatherMapGuideContent');
+    if (!card || !toggle || !content) return;
+    const storageKey = 'gaugeiq.weatherMapGuide.minimized';
+    try {
+        card.classList.toggle('is-guide-compact', window.localStorage.getItem(storageKey) === 'true');
+    } catch (error) {
+        // Keep the control usable when browser storage is unavailable.
+    }
+    const sync = () => {
+        const compact = card.classList.contains('is-guide-compact');
+        toggle.setAttribute('aria-expanded', compact ? 'false' : 'true');
+        toggle.innerHTML = compact
+            ? '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg>'
+            : '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 10l5-5 5 5"/></svg>';
+        toggle.setAttribute('aria-label', (compact ? 'Expand ' : 'Minimise ') + 'Satellite Observation Guide');
+        toggle.title = (compact ? 'Expand ' : 'Minimise ') + 'Satellite Observation Guide';
+    };
+    toggle.addEventListener('click', () => {
+        const wasCompact = card.classList.contains('is-guide-compact');
+        animateCompactCard(card, content, wasCompact, () => {
+            card.classList.toggle('is-guide-compact');
+            sync();
+        });
+        try {
+            window.localStorage.setItem(storageKey, wasCompact ? 'false' : 'true');
+        } catch (error) {
+            // The current-page state still works if browser storage is blocked.
+        }
+    });
+    sync();
+})();
+
 // Credits card uses the same compact footer control as Rainfall Radar and remembers its state.
 (() => {
     const creditCards = document.querySelectorAll('.weather-map-credits-card');

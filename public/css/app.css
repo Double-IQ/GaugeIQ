@@ -7314,10 +7314,15 @@ body.gaugeiq-menu-open{overflow:hidden}
 @media(max-width:480px){.gaugeiq-weather-map-toolbar{gap:8px;padding:11px 12px}.gaugeiq-weather-map-heading strong{font-size:16px}.gaugeiq-weather-map-heading .gaugeiq-weather-map-kicker,.gaugeiq-weather-map-heading .gaugeiq-weather-map-subtitle{font-size:8px}}
 
 /* Observation guide is part of the Satellite card, not a second card. */
-.weather-map-layer-guide-content{margin-top:14px;padding:15px 0 0;border-top:1px solid rgba(148,163,184,.22)}
+.weather-map-layer-guide-content{margin-top:12px;padding:13px 0 0;border-top:1px solid rgba(148,163,184,.22)}
 .weather-map-layer-guide-heading{display:flex;flex-direction:column;gap:4px;margin:0 0 10px}
 .weather-map-layer-guide-heading strong{font-size:13px;font-weight:750;letter-spacing:.02em;color:inherit}
 .weather-map-layer-guide-content .weather-map-credits-content{padding-top:0}
+.weather-map-guide-footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid rgba(148,163,184,.22);color:var(--muted);font:7px ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.12em}
+.weather-map-guide-footer span:last-child{text-align:right}
+.weather-map-guide-footer .mth-compact-toggle{justify-self:center}
+.weather-map-dashboard-card.is-guide-compact .weather-map-guide-body{display:none!important}
+.weather-map-dashboard-card.is-guide-compact .weather-map-layer-guide-content{margin-top:0;padding-top:0;border-top:0}
 
 /* Satellite footer layout and compact-control styling. */
 .weather-map-credits-card .weather-map-card-footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
