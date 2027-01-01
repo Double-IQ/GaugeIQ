@@ -1372,50 +1372,6 @@ if ($current && !empty($current['observed_at'])) {
         </div>
     </section>
 
-    <section class="moon-tide-hud-card card gaugeiq-dashboard-card-shell" id="moonHudCard" aria-labelledby="moonTideTitle">
-        <div class="mth-header">
-            <div><p class="mth-kicker">LUNAR TELEMETRY</p><h2 id="moonTideTitle">MOON</h2><p class="mth-subtitle">LUNAR TELEMETRY <span>·</span> <span data-mth-location><?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></span></p></div>
-            <span class="gaugeiq-weather-map-server-status is-online">ONLINE</span>
-        </div>
-        <div id="moonCardContent">
-        <div class="mth-section mth-lunar">
-            <div class="mth-section-head"><span class="mth-index">01</span><div><strong>LUNAR TRACKING</strong><small>PHASE / ILLUMINATION / CYCLE</small></div><span class="mth-section-state">LIVE CALC</span></div>
-            <div class="mth-lunar-grid">
-                <div class="mth-moon-instrument"><div class="mth-moon-reticle"><span class="mth-reticle-tick"></span><div class="mth-moon-disc" id="mthMoonDisc"></div><span class="mth-reticle-cross"></span></div><div class="mth-moon-caption" id="mthPhaseName">CALCULATING PHASE</div></div>
-                <div class="mth-lunar-readouts">
-                    <div><small>ILLUMINATION</small><strong id="mthIllumination">—</strong></div>
-                    <div><small>LUNAR AGE</small><strong id="mthLunarAge">—</strong></div>
-                    <div><small>MOON DISTANCE · EST.</small><strong id="mthMoonDistance">—</strong></div>
-                    <div><small>NEXT FULL MOON</small><strong id="mthNextFull">—</strong></div>
-                </div>
-            </div>
-        </div>
-        <div class="mth-section mth-solar">
-            <div class="mth-section-head"><span class="mth-index">03</span><div><strong>SOLAR WINDOW</strong><small>LOCAL HORIZON / DAYLIGHT CYCLE</small></div><span class="mth-section-state">LOCATION BASED</span></div>
-            <div class="mth-solar-readouts"><div><small>SUNRISE</small><strong id="mthSunrise">—</strong></div><div><small>SOLAR NOON</small><strong id="mthSolarNoon">—</strong></div><div><small>SUNSET</small><strong id="mthSunset">—</strong></div><div><small>DAYLIGHT</small><strong id="mthDaylight">—</strong></div></div>
-        </div>
-        <div class="mth-section mth-orbit">
-            <div class="mth-section-head"><span class="mth-index">04</span><div><strong>EARTH–MOON TRACKER</strong><small>EARTH-CENTRED POSITIONS</small></div><span class="mth-section-state" id="mthOrbitState">LIVE MODEL</span></div>
-            <div class="mth-tracker-readouts">
-                <div><small>MOON RANGE</small><strong id="mthOrbitDistance">—</strong></div>
-                <div><small>ORBIT POSITION</small><strong id="mthOrbitPosition">—</strong></div>
-                <div><small>LOCATION</small><strong id="mthOrbitLocation">—</strong></div>
-            </div>
-            <div class="mth-orbit-display mth-tracker-display" style="position:relative;">
-                <svg class="mth-lunar-orbit-guide" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="" /></svg>
-                <canvas id="mthTracker3D" class="mth-tracker-3d" role="img" aria-label="Three-dimensional Earth-centred view showing the Sun, Moon and selected location at the chosen time"></canvas>
-                <p class="mth-note" style="position:absolute;left:12px;right:12px;bottom:12px;margin:0;text-align:center;z-index:4;pointer-events:none;">Earth stays centred while the camera follows your location. Sun and Moon directions use calculated celestial coordinates; orbital distances are visually compressed and are not to scale.</p>
-            </div>
-            <div class="mth-time-control">
-                <div class="mth-time-heading"><strong>TIME POSITION SIMULATOR</strong><span id="mthOrbitTime">NOW</span></div>
-                <input id="mthTimeScrubber" type="range" min="-12" max="12" step="0.25" value="0" aria-label="Preview Earth and Moon positions from 12 hours ago to 12 hours ahead">
-                <div class="mth-time-labels"><span>−12 HOURS</span><span>NOW</span><span>+12 HOURS</span></div>
-            </div>
-        </div>
-        </div>
-        <div class="mth-footer moon-card-footer"><span>G-IQ // MOON-01</span><button type="button" class="mth-compact-toggle moon-compact-toggle" id="moonCompactToggle" aria-expanded="true" aria-controls="moonCardContent" aria-label="Minimise moon card" title="Minimise moon card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>LUNAR DATA</span></div>
-    </section>
-
     <section class="moon-tide-hud-card card" id="tideHud" aria-labelledby="tideHudTitle"
         data-latitude="<?= htmlspecialchars($dashboardLatitude, ENT_QUOTES, 'UTF-8') ?>"
         data-longitude="<?= htmlspecialchars($dashboardLongitude, ENT_QUOTES, 'UTF-8') ?>"
@@ -1467,6 +1423,50 @@ if ($current && !empty($current['observed_at'])) {
         </section>
         </div>
         <div class="mth-footer tide-card-footer"><span>G-IQ // TIDE-01</span><button type="button" class="mth-compact-toggle tide-compact-toggle" id="tideCompactToggle" aria-expanded="true" aria-controls="tideCardContent" aria-label="Minimise tide card" title="Minimise tide card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>COASTAL PREDICTION</span></div>
+    </section>
+
+    <section class="moon-tide-hud-card card gaugeiq-dashboard-card-shell" id="moonHudCard" aria-labelledby="moonTideTitle">
+        <div class="mth-header">
+            <div><p class="mth-kicker">LUNAR TELEMETRY</p><h2 id="moonTideTitle">MOON</h2><p class="mth-subtitle">LUNAR TELEMETRY <span>·</span> <span data-mth-location><?= htmlspecialchars($locationName, ENT_QUOTES, 'UTF-8') ?></span></p></div>
+            <span class="gaugeiq-weather-map-server-status is-online">ONLINE</span>
+        </div>
+        <div id="moonCardContent">
+        <div class="mth-section mth-lunar">
+            <div class="mth-section-head"><span class="mth-index">01</span><div><strong>LUNAR TRACKING</strong><small>PHASE / ILLUMINATION / CYCLE</small></div><span class="mth-section-state">LIVE CALC</span></div>
+            <div class="mth-lunar-grid">
+                <div class="mth-moon-instrument"><div class="mth-moon-reticle"><span class="mth-reticle-tick"></span><div class="mth-moon-disc" id="mthMoonDisc"></div><span class="mth-reticle-cross"></span></div><div class="mth-moon-caption" id="mthPhaseName">CALCULATING PHASE</div></div>
+                <div class="mth-lunar-readouts">
+                    <div><small>ILLUMINATION</small><strong id="mthIllumination">—</strong></div>
+                    <div><small>LUNAR AGE</small><strong id="mthLunarAge">—</strong></div>
+                    <div><small>MOON DISTANCE · EST.</small><strong id="mthMoonDistance">—</strong></div>
+                    <div><small>NEXT FULL MOON</small><strong id="mthNextFull">—</strong></div>
+                </div>
+            </div>
+        </div>
+        <div class="mth-section mth-solar">
+            <div class="mth-section-head"><span class="mth-index">03</span><div><strong>SOLAR WINDOW</strong><small>LOCAL HORIZON / DAYLIGHT CYCLE</small></div><span class="mth-section-state">LOCATION BASED</span></div>
+            <div class="mth-solar-readouts"><div><small>SUNRISE</small><strong id="mthSunrise">—</strong></div><div><small>SOLAR NOON</small><strong id="mthSolarNoon">—</strong></div><div><small>SUNSET</small><strong id="mthSunset">—</strong></div><div><small>DAYLIGHT</small><strong id="mthDaylight">—</strong></div></div>
+        </div>
+        <div class="mth-section mth-orbit">
+            <div class="mth-section-head"><span class="mth-index">04</span><div><strong>EARTH–MOON TRACKER</strong><small>EARTH-CENTRED POSITIONS</small></div><span class="mth-section-state" id="mthOrbitState">LIVE MODEL</span></div>
+            <div class="mth-tracker-readouts">
+                <div><small>MOON RANGE</small><strong id="mthOrbitDistance">—</strong></div>
+                <div><small>ORBIT POSITION</small><strong id="mthOrbitPosition">—</strong></div>
+                <div><small>LOCATION</small><strong id="mthOrbitLocation">—</strong></div>
+            </div>
+            <div class="mth-orbit-display mth-tracker-display" style="position:relative;">
+                <svg class="mth-lunar-orbit-guide" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="" /></svg>
+                <canvas id="mthTracker3D" class="mth-tracker-3d" role="img" aria-label="Three-dimensional Earth-centred view showing the Sun, Moon and selected location at the chosen time"></canvas>
+                <p class="mth-note" style="position:absolute;left:12px;right:12px;bottom:12px;margin:0;text-align:center;z-index:4;pointer-events:none;">Earth stays centred while the camera follows your location. Sun and Moon directions use calculated celestial coordinates; orbital distances are visually compressed and are not to scale.</p>
+            </div>
+            <div class="mth-time-control">
+                <div class="mth-time-heading"><strong>TIME POSITION SIMULATOR</strong><span id="mthOrbitTime">NOW</span></div>
+                <input id="mthTimeScrubber" type="range" min="-12" max="12" step="0.25" value="0" aria-label="Preview Earth and Moon positions from 12 hours ago to 12 hours ahead">
+                <div class="mth-time-labels"><span>−12 HOURS</span><span>NOW</span><span>+12 HOURS</span></div>
+            </div>
+        </div>
+        </div>
+        <div class="mth-footer moon-card-footer"><span>G-IQ // MOON-01</span><button type="button" class="mth-compact-toggle moon-compact-toggle" id="moonCompactToggle" aria-expanded="true" aria-controls="moonCardContent" aria-label="Minimise moon card" title="Minimise moon card"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6l5 5 5-5"/></svg></button><span>LUNAR DATA</span></div>
     </section>
     </div>
 
