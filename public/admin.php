@@ -132,7 +132,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
 <section class="admin-panel admin-monitor-panel" aria-labelledby="monitoringTitle">
     <div class="admin-panel-heading">
         <div><p class="admin-kicker">SYSTEM STATUS</p><h2 id="monitoringTitle">Climate monitor</h2><p class="admin-muted">Checks GaugeIQ's scheduled monitoring and active alert rules every hour.</p></div>
-        <span class="admin-status-pill <?= $monitorHealthy ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= $monitorHealthy ? 'Monitoring active' : 'Check required' ?></span>
+        <span class="admin-status-pill <?= $monitorHealthy ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= $monitorHealthy ? 'Online' : 'Check required' ?></span>
     </div>
     <div class="admin-metrics-grid">
         <div class="admin-metric"><span>Last successful check</span><strong><?= $lastMonitorAt ? htmlspecialchars(date('H:i', (int)strtotime($lastMonitorAt)), ENT_QUOTES) : 'Not yet' ?></strong><small><?= $lastMonitorAt ? htmlspecialchars(date('d M Y', (int)strtotime($lastMonitorAt)), ENT_QUOTES) : 'No successful check recorded' ?></small></div>
@@ -146,7 +146,7 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
         $secondNextMonitorAt = $secondMonitorSuccess ? strtotime($secondMonitorSuccess) + ($monitorCronMinutes * 60) : null;
     ?>
     <div class="admin-location-monitor">
-        <div class="admin-location-monitor-heading"><div><h3><?= h($secondLocationName) ?></h3><p class="admin-muted">Independent scheduled monitoring</p></div><span class="admin-status-pill <?= $secondMonitorHealthy ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= $secondMonitorHealthy ? 'Monitoring active' : 'Check required' ?></span></div>
+        <div class="admin-location-monitor-heading"><div><h3><?= h($secondLocationName) ?></h3><p class="admin-muted">Independent scheduled monitoring</p></div><span class="admin-status-pill <?= $secondMonitorHealthy ? 'is-good' : 'is-warn' ?>"><span aria-hidden="true"></span><?= $secondMonitorHealthy ? 'Online' : 'Check required' ?></span></div>
         <div class="admin-metrics-grid">
             <div class="admin-metric"><span>Last successful check</span><strong><?= $secondMonitorSuccess ? (new DateTimeImmutable('@' . (int)strtotime($secondMonitorSuccess)))->setTimezone($secondTimezone)->format('H:i') : 'Not yet' ?></strong><small><?= $secondMonitorSuccess ? (new DateTimeImmutable('@' . (int)strtotime($secondMonitorSuccess)))->setTimezone($secondTimezone)->format('d M Y') : 'No successful check recorded' ?></small></div>
             <div class="admin-metric"><span>Next expected check</span><strong><?= $secondNextMonitorAt ? (new DateTimeImmutable('@' . $secondNextMonitorAt))->setTimezone($secondTimezone)->format('H:i') : 'Waiting' ?></strong><small><?= $secondNextMonitorAt ? (new DateTimeImmutable('@' . $secondNextMonitorAt))->setTimezone($secondTimezone)->format('d M Y') : 'Awaiting scheduled monitor' ?></small></div>
