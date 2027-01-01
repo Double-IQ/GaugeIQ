@@ -7313,6 +7313,10 @@ body.gaugeiq-menu-open{overflow:hidden}
 .gaugeiq-weather-map-server-status{flex:0 0 auto;align-self:flex-start!important;margin-left:auto;position:relative;top:0}
 @media(max-width:480px){.gaugeiq-weather-map-toolbar{gap:8px;padding:11px 12px}.gaugeiq-weather-map-heading strong{font-size:16px}.gaugeiq-weather-map-heading .gaugeiq-weather-map-kicker,.gaugeiq-weather-map-heading .gaugeiq-weather-map-subtitle{font-size:8px}}
 
+.weather-map-layer-actions{display:flex;justify-content:flex-end;min-width:0;padding:10px 15px 0}
+.weather-map-layer-actions .gaugeiq-weather-map-controls{width:100%;justify-content:flex-end;flex-wrap:wrap}
+@media(max-width:380px){.weather-map-layer-actions{padding-inline:12px}.weather-map-layer-actions .gaugeiq-weather-map-action{height:34px;min-height:34px;padding-inline:9px;font-size:11px}}
+
 /* Observation guide is part of the Satellite card, not a second card. */
 .weather-map-layer-guide-content{margin-top:12px;padding:13px 15px 0;border-top:1px solid rgba(148,163,184,.22)}
 .weather-map-layer-guide-heading{display:flex;flex-direction:column;gap:4px;margin:0 0 10px}
