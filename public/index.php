@@ -659,9 +659,12 @@ if ($current && !empty($current['observed_at'])) {
             </div>
         </div>
             <div class="weather-map-inline-attribution">
-                <p><strong>Cloud layer</strong><br>Shows observed cloud cover captured by the Meteosat satellite. It is an image of atmospheric conditions as detected at the observation time, not a forecast of where clouds will move.</p>
-                <p><strong>Precipitation layer</strong><br>Shows satellite-derived precipitation estimates. The H60B product uses measurements from the satellite's sensors and a retrieval algorithm to estimate rainfall rate. It is not a direct rain-gauge measurement, and estimates can be uncertain—especially over coastlines, beneath thick cloud, or where the product quality is low.</p>
-                <p><strong>How the satellite view works</strong><br>GaugeIQ retrieves available observation imagery, prepares map tiles for the selected area and displays the timestamped frames in sequence. Each frame represents a real observation; missing observations are not interpolated. Feed delay can occur while the satellite product is processed and published. Cloud appearance and estimated precipitation are separate products and should not be interpreted as the same measurement.</p>
+                <p><strong>Cloud Layer</strong><br>Displays enhanced satellite cloud imagery across your selected location, using EUMETSAT’s Meteosat Third Generation (MTG) satellite and its Flexible Combined Imager (FCI).</p>
+                <p>The imagery is derived from observations across multiple spectral channels, capturing cloud distribution, structure and development.</p>
+                <p><strong>Precipitation Layer</strong><br>Displays satellite-derived precipitation estimates across your selected location, using EUMETSAT’s H60B product from the Meteosat Second Generation (MSG) satellite programme.</p>
+                <p>H60B combines geostationary infrared observations with microwave-derived precipitation estimates to calculate rainfall rates. Accuracy may vary, particularly along coastlines, beneath dense cloud cover, and in areas with reduced data quality.</p>
+                <p><strong>Lightning Layer</strong><br>Displays detected lightning activity across your selected location, using data from EUMETSAT’s Meteosat Third Generation (MTG) satellite and its Lightning Imager (LI).</p>
+                <p>The instrument detects optical signals produced by lightning flashes, capturing both cloud-to-cloud and cloud-to-ground activity. These observations provide a view of active lightning events and their distribution across your area.</p>
             </div>
                 </div>
         </div>
