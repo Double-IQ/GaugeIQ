@@ -22,13 +22,13 @@
 /* Keep status badges on their own top-right row so they never compress the
    explanatory copy or force long admin paragraphs into narrow columns. */
 .admin-panel-heading,.admin-location-monitor-heading{
- display:flex;flex-direction:column;align-items:stretch;gap:8px;min-width:0
+ display:flex;flex-direction:row;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0
 }
 .admin-panel-heading>.admin-status-pill,
 .admin-location-monitor-heading>.admin-status-pill{
- order:-1;align-self:flex-end;max-width:100%;white-space:normal;text-align:right
+ order:0;align-self:flex-start;max-width:100%;white-space:nowrap;text-align:right
 }
-.admin-panel-heading>div,.admin-location-monitor-heading>div{width:100%;min-width:0}
+.admin-panel-heading>div,.admin-location-monitor-heading>div{width:auto;min-width:0;flex:1}
 .admin-panel-heading h2,.admin-module h2{margin:0;color:var(--text);font-size:22px;letter-spacing:-.02em}
 .admin-panel-heading .admin-muted{margin:5px 0 0}
 .admin-status-pill{display:inline-flex;align-items:center;gap:8px;flex:0 0 auto;padding:7px 10px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--muted);font-size:11px;font-weight:800}
