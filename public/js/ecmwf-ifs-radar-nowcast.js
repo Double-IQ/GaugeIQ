@@ -365,6 +365,7 @@
                     tileSettled = true;
                     clearTimeout(tileRetryTimer);
                     tile.style.visibility = 'visible';
+                    tile.classList.add('is-loaded');
                 });
                 tile.addEventListener('error', retryTile);
                 tile.style.width = '256px';
@@ -416,10 +417,26 @@
             transformOrigin: 'center center'
         });
         if (!landBase) landBase = drawLandBase();
-        const existingTiles = mapScene.querySelector('.ifs-map-tiles');
+        const existingTiles = mapScene.querySelector('.ifs-map-tiles:not(.is-retiring)');
         if (existingTiles !== landBase) {
-            if (existingTiles) existingTiles.replaceWith(landBase);
-            else mapScene.prepend(landBase);
+            if (existingTiles) {
+                // Keep the previous geographic view underneath until the new
+                // tiles have decoded, then fade it away as one clean transition.
+                existingTiles.classList.add('is-retiring');
+                existingTiles.after(landBase);
+                const previousLayer = existingTiles;
+                const decodeNewTiles = Promise.allSettled(
+                    Array.from(landBase.querySelectorAll('img'), tile => tile.decode())
+                );
+                const transitionLimit = new Promise(resolve => setTimeout(resolve, 1100));
+                Promise.race([decodeNewTiles, transitionLimit]).then(() => {
+                    if (!previousLayer.isConnected) return;
+                    previousLayer.classList.add('is-fading-out');
+                    setTimeout(() => previousLayer.remove(), 340);
+                });
+            } else {
+                mapScene.prepend(landBase);
+            }
         }
         const svg = make('svg', { viewBox: '0 0 360 360', role: 'img', 'aria-label': 'ECMWF IFS model precipitation forecast around ' + locationName });
         svg.append(make('circle', { cx: 180, cy: 180, r: 123, class: 'ifs-range-ring' }));
