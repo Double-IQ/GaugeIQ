@@ -521,7 +521,7 @@
         arrival.textContent = firstWet < 0 ? 'None in 3h' : firstWet === 0 ? 'Now / ongoing' : 'About ' + firstWet + 'h';
         peak.textContent = fmtAmount(peakItem ? peakItem.amount : null);
         probability.textContent = probabilities.length ? Math.round(Math.max(...probabilities)) + '%' : 'Unavailable';
-        clearing.textContent = lastWet < 0 || lastWet === 3 ? 'Not within 3h' : 'About ' + (lastWet + 1) + 'h';
+        if (clearing) clearing.textContent = lastWet < 0 || lastWet === 3 ? 'Not within 3h' : 'About ' + (lastWet + 1) + 'h';
         motion.textContent = deriveMotion();
     }
 
@@ -569,6 +569,6 @@
         status.className = 'gaugeiq-weather-map-server-status is-offline';
         status.dataset.state = 'error';
         map.textContent = error.message + ' No satellite or observed-feed fallback is used.';
-        [arrival, peak, probability, clearing, motion].forEach(node => { node.textContent = 'Unavailable'; });
+        [arrival, peak, probability, motion].filter(Boolean).forEach(node => { node.textContent = 'Unavailable'; });
     });
 })();
