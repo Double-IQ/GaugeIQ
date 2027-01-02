@@ -126,3 +126,53 @@
   .ifs-metric-value{font-size:12px}
   .ifs-nowcast-map{width:min(100%,165px)}
 }
+
+
+/* Match radar readout tiles to the Moon card's readout sizing and let the map use its full column. */
+.ifs-nowcast-layout{
+  grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+  align-items:stretch;
+}
+.ifs-nowcast-metrics{
+  grid-template-columns:minmax(0,1fr);
+  align-content:stretch;
+  gap:8px;
+}
+.ifs-metric{
+  min-height:64px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  padding:10px 12px;
+  border-radius:3px;
+}
+.ifs-metric-label{font-size:8px;letter-spacing:.09em}
+.ifs-metric-value{font-size:clamp(14px,2.2vw,17px);margin-top:7px}
+.ifs-nowcast-map-wrap{
+  min-height:0;
+  align-items:stretch;
+  justify-content:center;
+  padding:10px 6px;
+}
+.ifs-nowcast-map{width:100%;max-width:none}
+.ifs-map-zoom-controls{align-self:center}
+@media(max-width:560px){
+  .ifs-nowcast-layout{
+    grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+    grid-template-areas:"metrics map";
+    align-items:stretch;
+    gap:8px;
+    padding:10px;
+  }
+  .ifs-nowcast-metrics{grid-template-columns:minmax(0,1fr);gap:7px}
+  .ifs-metric{min-height:60px;padding:9px 8px}
+  .ifs-metric-label{font-size:7px;letter-spacing:.045em}
+  .ifs-metric-value{font-size:clamp(12px,3.5vw,15px);margin-top:5px}
+  .ifs-nowcast-map-wrap{min-height:0;padding:8px 2px;gap:7px}
+  .ifs-nowcast-map{width:100%;max-width:none}
+}
+@media(max-width:360px){
+  .ifs-nowcast-layout{grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:6px;padding:8px}
+  .ifs-metric{min-height:56px;padding:7px 5px}
+  .ifs-metric-value{font-size:12px}
+}
