@@ -410,11 +410,11 @@
         const svg = make('svg', { viewBox: '0 0 360 360', role: 'img', 'aria-label': 'ECMWF IFS model precipitation forecast around ' + locationName });
         svg.append(make('circle', { cx: 180, cy: 180, r: 123, class: 'ifs-range-ring' }));
         const rangeScale = 2 ** (tileZoom - BASE_TILE_ZOOM);
-        [41, 82, 123].forEach((baseRadius, index) => {
-            const radius = baseRadius * rangeScale;
+        [41, 82, 123].forEach((radius, index) => {
+            const distanceKm = ((index + 1) * 25) / rangeScale;
             svg.append(make('circle', { cx: 180, cy: 180, r: radius, class: 'ifs-range-ring' }));
             const label = make('text', { x: 185, y: 180 - radius + 13, class: 'ifs-range-label' });
-            label.textContent = (index + 1) * 25 + ' km';
+            label.textContent = (Number.isInteger(distanceKm) ? distanceKm : Number(distanceKm.toFixed(2))) + ' km';
             svg.append(label);
         });
         const rainCanvas = drawRainField(frame);
