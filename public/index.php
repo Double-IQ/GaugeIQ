@@ -1052,10 +1052,9 @@ if ($current && !empty($current['observed_at'])) {
                 <div class="ifs-nowcast-map" data-ifs-map aria-label="ECMWF IFS forecast map. Pinch or scroll to zoom and drag to move."></div>
                 <div class="ifs-map-zoom-controls" role="group" aria-label="Radar zoom controls">
                     <button type="button" class="ifs-zoom-reset" data-ifs-zoom-reset aria-label="Reset zoom">RESET</button>
-                    <span class="ifs-zoom-label">Zoom: x12</span>
+                    <span class="ifs-zoom-label" data-ifs-zoom-label aria-live="polite">Zoom: x9</span>
                     <button type="button" data-ifs-zoom-in aria-label="Zoom in">+</button>
                     <button type="button" data-ifs-zoom-out aria-label="Zoom out">−</button>
-                    <span class="ifs-zoom-level" data-ifs-zoom-level aria-live="polite">Z9</span>
                 </div>
             </div>
             <div class="ifs-nowcast-metrics" aria-label="Forecast estimates">

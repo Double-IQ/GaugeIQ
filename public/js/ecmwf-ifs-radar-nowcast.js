@@ -456,8 +456,8 @@
         const existingSvg = mapScene.querySelector('svg');
         if (existingSvg) existingSvg.replaceWith(svg);
         else mapScene.append(svg);
-        const zoomLabel = card.querySelector('[data-ifs-zoom-level]');
-        if (zoomLabel) zoomLabel.textContent = 'Z' + tileZoom;
+        const zoomLabel = card.querySelector('[data-ifs-zoom-label]');
+        if (zoomLabel) zoomLabel.textContent = 'Zoom: x' + tileZoom;
         bindMapControls();
     }
 
