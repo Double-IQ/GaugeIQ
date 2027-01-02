@@ -295,9 +295,11 @@ function evaluateDailyForecastAlert(PDO $pdo, array $config, array $current, int
                 ? 'Conditions matched, but no devices are subscribed.'
                 : 'Conditions matched, but push delivery failed for the subscribed device(s).');
 
-        // Mark the date once the scheduled evaluation/push attempt is complete.
-        // This prevents the existing half-hour cron from generating duplicates.
-        setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('daily_forecast_alert_last_evaluated_date', $locationId), $today);
+        // Only complete the daily evaluation after at least one device accepts
+        // the push. A failed or unregistered device can then be retried next run.
+        if ($sent > 0) {
+            setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('daily_forecast_alert_last_evaluated_date', $locationId), $today);
+        }
         setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('daily_forecast_alert_last_status', $locationId), $status);
         setGaugeIqStatus($pdo, gaugeIqLocationSettingKey('daily_forecast_alert_last_error', $locationId), '');
         printf("Daily forecast alert: %s\n", $status);
@@ -442,19 +444,21 @@ foreach ($monitorLocationIds as $locationId) {
         }
 
         if ($ruleMatches !== []) {
-            foreach ($ruleMatches as $match) {
-                $ruleService->markTriggered(
-                    (int)$match['id'],
-                    '[' . $locationName . '] ' . (string)$match['message'],
-                    (string)$current['observed_at']
-                );
-            }
             $messages = array_map(
                 static fn(array $match): string => '[' . $locationName . '] ' . (string)$match['message'],
                 $ruleMatches
             );
             $push = new PushService($config, $pdo);
             $sent = $push->send('GaugeIQ weather alert', implode(' ', $messages));
+            if ($sent > 0) {
+                foreach ($ruleMatches as $match) {
+                    $ruleService->markTriggered(
+                        (int)$match['id'],
+                        '[' . $locationName . '] ' . (string)$match['message'],
+                        (string)$current['observed_at']
+                    );
+                }
+            }
             printf("Weather alert for %s sent to %d device(s).\n", $locationName, $sent);
         }
 
