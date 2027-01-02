@@ -1062,11 +1062,10 @@ if ($current && !empty($current['observed_at'])) {
                 <div class="ifs-metric"><span class="ifs-metric-label">Peak hourly rain</span><strong class="ifs-metric-value" data-ifs-peak>—</strong></div>
                 <div class="ifs-metric"><span class="ifs-metric-label">Rain probability</span><strong class="ifs-metric-value" data-ifs-probability>—</strong></div>
                 <div class="ifs-metric"><span class="ifs-metric-label">Clearing estimate</span><strong class="ifs-metric-value" data-ifs-clearing>—</strong></div>
-                <div class="ifs-metric" style="grid-column:1/-1"><span class="ifs-metric-label">Storm motion</span><strong class="ifs-metric-value" data-ifs-motion>—</strong></div>
             </div>
         </div>
         <div class="ifs-nowcast-timeline" data-ifs-timeline aria-label="Forecast timeline"></div>
-        <div class="ifs-nowcast-disclaimer">Forecast projection, precipitation, probability and motion estimates are derived from a weather model and output may change with each model run.</div>
+        <div class="ifs-nowcast-disclaimer">Forecast projection, precipitation and probability estimates are derived from a weather model and output may change with each model run.</div>
         </div>
         <footer class="mth-footer ifs-nowcast-footer">
             <span>G-IQ // RADAR-01</span>

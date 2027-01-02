@@ -11,7 +11,6 @@
     const peak = card.querySelector('[data-ifs-peak]');
     const probability = card.querySelector('[data-ifs-probability]');
     const clearing = card.querySelector('[data-ifs-clearing]');
-    const motion = card.querySelector('[data-ifs-motion]');
     // Use the active location values rendered directly into this card by PHP.
     // The forecast centre must not depend on the separate Satellite map element.
     const latitude = Number(card.dataset.latitude);
@@ -240,10 +239,6 @@
         status.className = 'gaugeiq-weather-map-server-status is-online';
         status.dataset.state = 'ready';
         updateLastModelRun();
-    }
-
-    function centrePoint(hour) {
-        return forecasts[hour].points[24];
     }
 
     function interpolatedFrame(position) {
@@ -480,21 +475,6 @@
         bindMapControls();
     }
 
-    function rainCentroid(hour) {
-        const frame = forecasts[hour];
-        if (!frame) return null;
-        let weight = 0, x = 0, y = 0;
-        zonePoints(frame).forEach(point => {
-            const amount = Math.max(0, point.precipitation || 0);
-            if (amount >= THRESHOLD_MM) {
-                weight += amount;
-                x += point.x * amount;
-                y += point.y * amount;
-            }
-        });
-        return weight ? { x: x / weight, y: y / weight } : null;
-    }
-
     function rainCentroidAt(position) {
         const frame = interpolatedFrame(position);
         let weight = 0, x = 0, y = 0;
@@ -503,20 +483,6 @@
             if (amount >= THRESHOLD_MM) { weight += amount; x += point.x * amount; y += point.y * amount; }
         });
         return weight ? { x: x / weight, y: y / weight } : null;
-    }
-
-    function deriveMotion() {
-        const centres = forecasts.map((frame, index) => rainCentroid(index));
-        for (let i = 1; i < centres.length; i++) {
-            if (centres[i] && centres[i - 1]) {
-                const dx = (centres[i].x - centres[i - 1].x) * 33.4;
-                const dy = (centres[i].y - centres[i - 1].y) * 33.4;
-                const speed = Math.hypot(dx, dy);
-                if (speed > 0.5) return Math.round(speed) + ' km/h';
-            }
-        }
-        const wind = centrePoint(0);
-        return wind.windSpeed === null ? 'Insufficient movement data' : Math.round(wind.windSpeed) + ' km/h modelled 10 m wind';
     }
 
     function renderMetrics() {
@@ -542,7 +508,6 @@
         peak.textContent = fmtAmount(peakItem ? peakItem.amount : null);
         probability.textContent = probabilities.length ? Math.round(Math.max(...probabilities)) + '%' : 'Unavailable';
         if (clearing) clearing.textContent = lastWet < 0 || lastWet === 3 ? 'Not within 3h' : 'About ' + (lastWet + 1) + 'h';
-        motion.textContent = deriveMotion();
     }
 
     function renderTimeline() {
@@ -589,6 +554,6 @@
         status.className = 'gaugeiq-weather-map-server-status is-offline';
         status.dataset.state = 'error';
         map.textContent = error.message + ' No satellite or observed-feed fallback is used.';
-        [arrival, peak, probability, motion].filter(Boolean).forEach(node => { node.textContent = 'Unavailable'; });
+        [arrival, peak, probability].filter(Boolean).forEach(node => { node.textContent = 'Unavailable'; });
     });
 })();
