@@ -88,3 +88,41 @@
 @media(prefers-reduced-motion:reduce){
   .ifs-map-scene{filter:none}
 }
+
+
+/* Compact radar instrument: forecast readouts left, smaller radar on the right. */
+.ifs-nowcast-layout{
+  grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+  grid-template-areas:"metrics map";
+  align-items:center;
+  gap:14px;
+}
+.ifs-nowcast-metrics{grid-area:metrics;grid-template-columns:minmax(0,1fr);align-content:center}
+.ifs-nowcast-map-wrap{grid-area:map;min-height:0;padding:10px 6px;gap:8px}
+.ifs-nowcast-map{width:min(100%,245px)}
+.ifs-map-zoom-controls{max-width:100%;gap:4px}
+@media(max-width:560px){
+  .ifs-nowcast-layout{
+    grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);
+    grid-template-areas:"metrics map";
+    gap:8px;
+    padding:10px;
+  }
+  .ifs-nowcast-metrics{grid-template-columns:minmax(0,1fr);gap:6px}
+  .ifs-metric{padding:8px 7px;border-radius:9px}
+  .ifs-metric-label{font-size:8px;letter-spacing:.055em}
+  .ifs-metric-value{font-size:14px;margin-top:4px}
+  .ifs-nowcast-map-wrap{min-height:0;padding:8px 2px;gap:7px}
+  .ifs-nowcast-map{width:min(100%,190px)}
+  .ifs-map-zoom-controls{gap:3px;padding:3px}
+  .ifs-map-zoom-controls button{min-width:24px;height:25px;padding:0 4px}
+  .ifs-map-zoom-controls button.ifs-zoom-reset{font-size:8px;margin-right:1px}
+  .ifs-map-zoom-controls .ifs-zoom-label{font-size:9px}
+  .ifs-map-zoom-controls .ifs-zoom-level{font-size:8px}
+}
+@media(max-width:360px){
+  .ifs-nowcast-layout{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:6px;padding:8px}
+  .ifs-metric{padding:7px 5px}
+  .ifs-metric-value{font-size:12px}
+  .ifs-nowcast-map{width:min(100%,165px)}
+}
