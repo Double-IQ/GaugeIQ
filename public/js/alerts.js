@@ -285,10 +285,7 @@ async function ensureAlertPushSubscription() {
 }
 
 function connectPushSetupToAlertForms() {
-    const forms = [
-        ...document.querySelectorAll('.daily-forecast-form'),
-        document.querySelector('#ecmwfRainfallAlertContent form')
-    ].filter(Boolean);
+    const forms = [...document.querySelectorAll('.daily-forecast-form')];
 
     forms.forEach(form => {
         form.addEventListener('submit', async event => {
