@@ -523,7 +523,9 @@
         const zoneFrames = forecasts.map(frame => ({ ...frame, points: zonePoints(frame) }));
         const metrics = card.querySelector('.ifs-nowcast-metrics');
         const noRainForecast = zoneFrames.length > 0 && zoneFrames.every(frame =>
-            frame.points.every(point => point.precipitation !== null && point.precipitation < THRESHOLD_MM)
+            frame.points.length > 0 && frame.points.every(point =>
+                point.precipitation !== null && point.precipitation < THRESHOLD_MM
+            )
         );
         metrics.classList.toggle('is-no-rain', noRainForecast);
         metrics.hidden = noRainForecast;
