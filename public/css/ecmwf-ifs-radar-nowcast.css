@@ -177,19 +177,18 @@
 }
 
 
-/* Smooth radar zoom: retain the previous map beneath incoming tiles and fade
-   each new tile in only after the browser has decoded it. */
-.ifs-map-tiles img{
+/* Reveal each new zoom level as one complete tile group, never tile-by-tile. */
+.ifs-map-tiles{
   opacity:0;
-  transition:opacity 260ms ease;
+  transition:opacity 320ms ease;
 }
-.ifs-map-tiles img.is-loaded{opacity:1}
-.ifs-map-tiles.is-retiring img{opacity:1}
+.ifs-map-tiles.is-ready{opacity:1}
+.ifs-map-tiles.is-retiring{opacity:1}
 .ifs-map-tiles.is-retiring.is-fading-out{
   opacity:0;
   transition:opacity 320ms ease;
 }
 @media(prefers-reduced-motion:reduce){
-  .ifs-map-tiles img,
+  .ifs-map-tiles,
   .ifs-map-tiles.is-retiring.is-fading-out{transition:none}
 }
