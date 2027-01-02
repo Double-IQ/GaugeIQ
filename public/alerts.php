@@ -407,6 +407,10 @@ $cronCommand = '/usr/local/bin/php -q ' . escapeshellarg($cronScript);
         <span class="daily-forecast-chevron" aria-hidden="true">⌄</span>
     </summary>
     <div id="notificationDevicesContent" class="daily-forecast-content">
+        <div class="notification-device-enable">
+            <button type="button" id="enablePushNotificationsButton">Enable notifications on this device</button>
+            <p id="pushNotificationSetupStatus" class="alert-help muted" role="status" aria-live="polite">Register this browser or repair its existing notification connection.</p>
+        </div>
         <?php if (!$notificationDevices): ?>
             <p class="muted">No devices are currently registered for push notifications.</p>
         <?php else: ?>
