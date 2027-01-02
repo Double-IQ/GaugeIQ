@@ -134,8 +134,8 @@
 
     const safe = value => Number.isFinite(Number(value)) ? Number(value) : null;
     const fmtTime = value => value ? new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' }).format(value) : '—';
-    const fmtModelRunTime = value => value ? new Intl.DateTimeFormat(undefined, {
-        day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit'
+    const fmtModelRunTime = value => value ? new Intl.DateTimeFormat('en-ZA', {
+        timeZone: 'Africa/Johannesburg', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
     }).format(value) : '—';
     const fmtAmount = value => value === null ? '—' : value.toFixed(1) + ' mm';
 
