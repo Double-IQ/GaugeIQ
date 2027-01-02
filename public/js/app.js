@@ -844,84 +844,6 @@ async function installGaugeIQ() {
     return true;
 }
 
-const notificationRepairDialog = document.getElementById('notificationRepairDialog');
-const notificationRepairButton = document.getElementById('notificationRepairButton');
-const notificationRepairClose = document.getElementById('notificationRepairClose');
-let notificationRepairRequired = false;
-
-function showNotificationRepairDialog() {
-    if (!notificationRepairDialog) return;
-    if (typeof notificationRepairDialog.showModal === 'function') {
-        if (!notificationRepairDialog.open) notificationRepairDialog.showModal();
-    } else {
-        notificationRepairDialog.hidden = false;
-    }
-}
-
-function closeNotificationRepairDialog() {
-    if (!notificationRepairDialog) return;
-    if (typeof notificationRepairDialog.close === 'function' && notificationRepairDialog.open) {
-        notificationRepairDialog.close();
-    } else {
-        notificationRepairDialog.hidden = true;
-    }
-}
-
-async function repairPushConnection() {
-    if (!notificationRepairRequired || !('Notification' in window) || Notification.permission !== 'granted') {
-        throw new Error('Notifications must remain allowed for GaugeIQ in your device settings.');
-    }
-    if (!('PushManager' in window) || !('serviceWorker' in navigator)) {
-        throw new Error('This browser cannot repair the notification connection.');
-    }
-
-    const response = await fetch('../api/push-config.php', { cache: 'no-store' });
-    if (!response.ok) throw new Error('GaugeIQ could not retrieve its current notification credentials.');
-    const { publicKey } = await response.json();
-    if (!publicKey) throw new Error('GaugeIQ notification credentials are unavailable.');
-
-    const registration = await getRegistration();
-    const subscription = await getCurrentPushSubscription(registration, publicKey, true);
-    if (!subscription) throw new Error('GaugeIQ could not create a replacement notification connection.');
-
-    await savePushSubscription(subscription);
-    notificationRepairRequired = false;
-    if (status) status.textContent = '';
-    showNotificationsEnabledUI();
-    closeNotificationRepairDialog();
-}
-
-if (notificationRepairButton) {
-    notificationRepairButton.addEventListener('click', async () => {
-        notificationRepairButton.disabled = true;
-        notificationRepairButton.textContent = 'Repairing…';
-        try {
-            await repairPushConnection();
-        } catch (error) {
-            const message = error instanceof Error ? error.message : 'GaugeIQ could not repair the notification connection.';
-            const detail = document.getElementById('notificationRepairError');
-            if (detail) {
-                detail.textContent = message;
-                detail.hidden = false;
-            }
-        } finally {
-            notificationRepairButton.disabled = false;
-            notificationRepairButton.textContent = 'Repair connection';
-        }
-    });
-}
-
-if (notificationRepairClose) {
-    notificationRepairClose.addEventListener('click', closeNotificationRepairDialog);
-}
-
-const topNotificationIndicator = document.getElementById('topNotificationStatus');
-if (topNotificationIndicator) {
-    topNotificationIndicator.addEventListener('click', () => {
-        if (notificationRepairRequired) showNotificationRepairDialog();
-    });
-}
-
 async function showAlertsOnIfAlreadyEnabled() {
     if (!('Notification' in window) || !('PushManager' in window) || !('serviceWorker' in navigator)) {
         setTemperatureAlertsStatus('na');
@@ -936,10 +858,8 @@ async function showAlertsOnIfAlreadyEnabled() {
         const { publicKey } = await response.json();
 
         const registration = await getRegistration();
-        const subscription = await getCurrentPushSubscription(registration, publicKey, false);
+        const subscription = await getCurrentPushSubscription(registration, publicKey, true);
         if (!subscription) {
-            notificationRepairRequired = true;
-            setTopNotificationStatus('error');
             setTemperatureAlertsStatus('disabled');
             return;
         }
@@ -949,7 +869,7 @@ async function showAlertsOnIfAlreadyEnabled() {
         await savePushSubscription(subscription);
         showNotificationsEnabledUI();
     } catch {
-        // Keep Enable alerts visible unless the server confirms this device.
+        // Keep notification status disabled unless the server confirms this device.
         setTemperatureAlertsStatus('disabled');
     }
 }
