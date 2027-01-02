@@ -223,3 +223,91 @@ function setupAlertEditing() {
 }
 
 setupAlertEditing();
+
+
+// Register this browser when the user enables a push-backed alert. The submit
+// gesture is the permission prompt's user activation on iOS Home Screen apps.
+async function ensureAlertPushSubscription() {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+        throw new Error('Push notifications are not supported by this browser.');
+    }
+
+    let permission = Notification.permission;
+    if (permission === 'default') permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+        throw new Error('Allow notifications for GaugeIQ in iPhone Settings, then try again.');
+    }
+
+    const configResponse = await fetch('api/push-config.php', { cache: 'no-store' });
+    if (!configResponse.ok) {
+        throw new Error('GaugeIQ push notifications are not configured on the server.');
+    }
+    const { publicKey } = await configResponse.json();
+    if (!publicKey) throw new Error('GaugeIQ did not return its notification key.');
+
+    const padding = '='.repeat((4 - (publicKey.length % 4)) % 4);
+    const rawKey = atob((publicKey + padding).replace(/-/g, '+').replace(/_/g, '/'));
+    const applicationServerKey = Uint8Array.from([...rawKey].map(char => char.charCodeAt(0)));
+    const registration = await navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' });
+    await registration.update();
+
+    let subscription = await registration.pushManager.getSubscription();
+    if (subscription) {
+        const existingKey = subscription.options?.applicationServerKey;
+        const existingBytes = existingKey ? new Uint8Array(existingKey) : null;
+        const matches = existingBytes
+            && existingBytes.length === applicationServerKey.length
+            && existingBytes.every((value, index) => value === applicationServerKey[index]);
+        if (!matches) {
+            if (!await subscription.unsubscribe()) {
+                throw new Error('GaugeIQ could not replace this device’s old notification connection.');
+            }
+            subscription = null;
+        }
+    }
+
+    if (!subscription) {
+        subscription = await registration.pushManager.subscribe({
+            userVisibleOnly: true,
+            applicationServerKey
+        });
+    }
+
+    const saveResponse = await fetch('api/subscribe.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(subscription.toJSON())
+    });
+    if (!saveResponse.ok) {
+        const result = await saveResponse.json().catch(() => ({}));
+        throw new Error(result.error || 'GaugeIQ could not save this device for notifications.');
+    }
+}
+
+function connectPushSetupToAlertForms() {
+    const forms = [
+        ...document.querySelectorAll('.daily-forecast-form'),
+        document.querySelector('#ecmwfRainfallAlertContent form')
+    ].filter(Boolean);
+
+    forms.forEach(form => {
+        form.addEventListener('submit', async event => {
+            const enableControl = form.querySelector('input[name="daily_forecast_alert_enabled"], input[name="ecmwf_rainfall_alert_enabled"]');
+            if (!enableControl?.checked || form.dataset.pushSetupComplete === '1') return;
+
+            event.preventDefault();
+            const submitButton = event.submitter || form.querySelector('button[type="submit"], button:not([type])');
+            if (submitButton) submitButton.disabled = true;
+            try {
+                await ensureAlertPushSubscription();
+                form.dataset.pushSetupComplete = '1';
+                HTMLFormElement.prototype.submit.call(form);
+            } catch (error) {
+                window.alert(error instanceof Error ? error.message : 'GaugeIQ could not enable push notifications.');
+                if (submitButton) submitButton.disabled = false;
+            }
+        });
+    });
+}
+
+connectPushSetupToAlertForms();
