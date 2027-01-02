@@ -277,6 +277,25 @@
             if (amount < 20) return [245,45,55,240];
             return [220,55,230,238];
         };
+        // Suppress isolated wet samples from the coarse 7x7 query grid.
+        // A grid point contributes to the rendered field only when at least
+        // one of its eight neighbours also forecasts measurable precipitation.
+        const supported = frame.points.map((point, index) => {
+            const x = index % GRID_SIZE;
+            const y = Math.floor(index / GRID_SIZE);
+            const amount = point.precipitation;
+            if (amount === null || amount < THRESHOLD_MM) return 0;
+            for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                    if (dx === 0 && dy === 0) continue;
+                    const nx = x + dx, ny = y + dy;
+                    if (nx < 0 || nx >= GRID_SIZE || ny < 0 || ny >= GRID_SIZE) continue;
+                    const neighbour = frame.points[ny * GRID_SIZE + nx].precipitation;
+                    if (neighbour !== null && neighbour >= THRESHOLD_MM) return amount;
+                }
+            }
+            return 0;
+        });
         const screenLongitudes = Array.from({length:360}, (_,px) => unproject(mapCenterX + px - 180, mapCenterY).longitude);
         const screenLatitudes = Array.from({length:360}, (_,py) => unproject(mapCenterX, mapCenterY + py - 180).latitude);
         for (let py=0; py<360; py++) {
@@ -288,7 +307,7 @@
                 if (gx<0 || gy<0 || gx>6 || gy>6) continue;
                 const x0=Math.min(5,Math.floor(gx)), y0=Math.min(5,Math.floor(gy));
                 const fx=gx-x0, fy=gy-y0;
-                const at=(x,y)=>Math.max(0,frame.points[y*GRID_SIZE+x].precipitation || 0);
+                const at=(x,y)=>Math.max(0,supported[y*GRID_SIZE+x] || 0);
                 const top=at(x0,y0)*(1-fx)+at(x0+1,y0)*fx;
                 const bottom=at(x0,y0+1)*(1-fx)+at(x0+1,y0+1)*fx;
                 const rgba=colour(top*(1-fy)+bottom*fy);
