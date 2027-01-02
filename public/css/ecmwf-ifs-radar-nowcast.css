@@ -175,3 +175,20 @@
   .ifs-metric{min-height:56px;padding:7px 5px}
   .ifs-metric-value{font-size:12px}
 }
+
+
+/* Reveal each new zoom level as one complete tile group, never tile-by-tile. */
+.ifs-map-tiles{
+  opacity:0;
+  transition:opacity 320ms ease;
+}
+.ifs-map-tiles.is-ready{opacity:1}
+.ifs-map-tiles.is-retiring{opacity:1}
+.ifs-map-tiles.is-retiring.is-fading-out{
+  opacity:0;
+  transition:opacity 320ms ease;
+}
+@media(prefers-reduced-motion:reduce){
+  .ifs-map-tiles,
+  .ifs-map-tiles.is-retiring.is-fading-out{transition:none}
+}

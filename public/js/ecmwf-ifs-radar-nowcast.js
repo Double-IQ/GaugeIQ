@@ -320,6 +320,12 @@
         layer.className = 'ifs-map-tiles';
         layer.setAttribute('aria-hidden', 'true');
         const count = 2 ** tileZoom;
+        let totalTiles = 0;
+        let settledTiles = 0;
+        const settleTile = () => {
+            settledTiles++;
+            if (settledTiles >= totalTiles) layer.dispatchEvent(new Event('tiles-ready'));
+        };
         const tileX = Math.floor(mapCenterX / 256);
         const tileY = Math.floor(mapCenterY / 256);
         for (let y = tileY - 2; y <= tileY + 2; y++) {
@@ -332,6 +338,13 @@
                 const minY = Math.PI * 6378137 - ((y + 1) / count) * 2 * Math.PI * 6378137;
                 const bbox = [minX, minY, maxX, maxY].join(',');
                 const tile = document.createElement('img');
+                totalTiles++;
+                let tileDone = false;
+                const finishTile = () => {
+                    if (tileDone) return;
+                    tileDone = true;
+                    settleTile();
+                };
                 tile.alt = '';
                 tile.loading = 'eager';
                 tile.decoding = 'async';
@@ -354,6 +367,7 @@
                     if (tileAttempt >= 4) {
                         tileSettled = true;
                         tile.style.visibility = 'hidden';
+                        finishTile();
                         return;
                     }
                     const delay = [500, 1500, 3500][tileAttempt - 1];
@@ -365,6 +379,8 @@
                     tileSettled = true;
                     clearTimeout(tileRetryTimer);
                     tile.style.visibility = 'visible';
+                    tile.classList.add('is-loaded');
+                    finishTile();
                 });
                 tile.addEventListener('error', retryTile);
                 tile.style.width = '256px';
@@ -375,6 +391,7 @@
                 loadTile();
             }
         }
+        if (totalTiles === 0) queueMicrotask(() => layer.dispatchEvent(new Event('tiles-ready')));
         const attribution = document.createElement('a');
         attribution.className = 'ifs-map-attribution';
         attribution.href = 'https://cloudless.eox.at/';
@@ -416,10 +433,26 @@
             transformOrigin: 'center center'
         });
         if (!landBase) landBase = drawLandBase();
-        const existingTiles = mapScene.querySelector('.ifs-map-tiles');
+        const pendingLayers = Array.from(mapScene.querySelectorAll('.ifs-map-tiles:not(.is-ready):not(.is-retiring)'));
+        pendingLayers.forEach(layer => { if (layer !== landBase) layer.remove(); });
+        const existingTiles = mapScene.querySelector('.ifs-map-tiles.is-ready:not(.is-retiring)');
         if (existingTiles !== landBase) {
-            if (existingTiles) existingTiles.replaceWith(landBase);
-            else mapScene.prepend(landBase);
+            const previousLayer = existingTiles;
+            if (previousLayer) {
+                // Keep the complete previous view until every incoming tile
+                // has either loaded successfully or exhausted its retries.
+                previousLayer.classList.add('is-retiring');
+                previousLayer.after(landBase);
+                landBase.addEventListener('tiles-ready', () => {
+                    landBase.classList.add('is-ready');
+                    if (!previousLayer.isConnected) return;
+                    previousLayer.classList.add('is-fading-out');
+                    setTimeout(() => previousLayer.remove(), 340);
+                }, { once:true });
+            } else {
+                mapScene.prepend(landBase);
+                landBase.addEventListener('tiles-ready', () => landBase.classList.add('is-ready'), { once:true });
+            }
         }
         const svg = make('svg', { viewBox: '0 0 360 360', role: 'img', 'aria-label': 'ECMWF IFS model precipitation forecast around ' + locationName });
         svg.append(make('circle', { cx: 180, cy: 180, r: 123, class: 'ifs-range-ring' }));
