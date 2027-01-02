@@ -36,6 +36,7 @@
     let lastAnimationPaint = 0;
     let landBase = null;
     let mapScene = null;
+    let mapLoadingLabel = null;
     const BASE_TILE_ZOOM = 7;
     const MIN_TILE_ZOOM = 7;
     const MAX_TILE_ZOOM = 12;
@@ -418,6 +419,14 @@
             mapScene.className = 'ifs-map-scene';
             map.append(mapScene);
         }
+        if (!mapLoadingLabel) {
+            mapLoadingLabel = document.createElement('div');
+            mapLoadingLabel.className = 'ifs-map-loading-label';
+            mapLoadingLabel.textContent = 'Loading…';
+            mapLoadingLabel.hidden = true;
+            mapLoadingLabel.setAttribute('role', 'status');
+            map.append(mapLoadingLabel);
+        }
         // Keep tiles, rainfall canvas and SVG in one fixed 360px geographic
         // coordinate space, then scale the complete scene to the responsive
         // circular viewport. This avoids per-tile rounding/layout drift.
@@ -433,26 +442,23 @@
             transformOrigin: 'center center'
         });
         if (!landBase) landBase = drawLandBase();
-        const pendingLayers = Array.from(mapScene.querySelectorAll('.ifs-map-tiles:not(.is-ready):not(.is-retiring)'));
+        const pendingLayers = Array.from(mapScene.querySelectorAll('.ifs-map-tiles:not(.is-ready)'));
         pendingLayers.forEach(layer => { if (layer !== landBase) layer.remove(); });
-        const existingTiles = mapScene.querySelector('.ifs-map-tiles.is-ready:not(.is-retiring)');
+        const existingTiles = mapScene.querySelector('.ifs-map-tiles.is-ready');
         if (existingTiles !== landBase) {
-            const previousLayer = existingTiles;
-            if (previousLayer) {
-                // Keep the complete previous view until every incoming tile
-                // has either loaded successfully or exhausted its retries.
-                previousLayer.classList.add('is-retiring');
-                previousLayer.after(landBase);
-                landBase.addEventListener('tiles-ready', () => {
-                    landBase.classList.add('is-ready');
-                    if (!previousLayer.isConnected) return;
-                    previousLayer.classList.add('is-fading-out');
-                    setTimeout(() => previousLayer.remove(), 340);
-                }, { once:true });
-            } else {
-                mapScene.prepend(landBase);
-                landBase.addEventListener('tiles-ready', () => landBase.classList.add('is-ready'), { once:true });
-            }
+            // Switch the map geometry to the requested zoom immediately. Do
+            // not leave the previous zoom visible while the new tiles load.
+            mapScene.querySelectorAll('.ifs-map-tiles').forEach(layer => {
+                if (layer !== landBase) layer.remove();
+            });
+            mapScene.prepend(landBase);
+            if (mapLoadingLabel) mapLoadingLabel.hidden = false;
+            const incomingLayer = landBase;
+            incomingLayer.addEventListener('tiles-ready', () => {
+                if (landBase !== incomingLayer || !incomingLayer.isConnected) return;
+                incomingLayer.classList.add('is-ready');
+                if (mapLoadingLabel) mapLoadingLabel.hidden = true;
+            }, { once:true });
         }
         const svg = make('svg', { viewBox: '0 0 360 360', role: 'img', 'aria-label': 'ECMWF IFS model precipitation forecast around ' + locationName });
         svg.append(make('circle', { cx: 180, cy: 180, r: 123, class: 'ifs-range-ring' }));
