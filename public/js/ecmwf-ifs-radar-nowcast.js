@@ -433,7 +433,9 @@
             transformOrigin: 'center center'
         });
         if (!landBase) landBase = drawLandBase();
-        const existingTiles = mapScene.querySelector('.ifs-map-tiles:not(.is-retiring)');
+        const pendingLayers = Array.from(mapScene.querySelectorAll('.ifs-map-tiles:not(.is-ready):not(.is-retiring)'));
+        pendingLayers.forEach(layer => { if (layer !== landBase) layer.remove(); });
+        const existingTiles = mapScene.querySelector('.ifs-map-tiles.is-ready:not(.is-retiring)');
         if (existingTiles !== landBase) {
             const previousLayer = existingTiles;
             if (previousLayer) {
