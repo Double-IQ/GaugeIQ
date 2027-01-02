@@ -672,11 +672,9 @@ function isInstalledPWA() {
 function updateInstallButton() {
     if (!notifyButton) return;
     const installed = isInstalledPWA();
-    notifyButton.hidden = installed;
-    if (!installed) {
-        notifyButton.textContent = 'Install';
-        notifyButton.setAttribute('aria-label', 'Install GaugeIQ as an app');
-    }
+    notifyButton.hidden = false;
+    notifyButton.textContent = installed ? 'Enable notifications' : 'Install';
+    notifyButton.setAttribute('aria-label', installed ? 'Enable GaugeIQ notifications' : 'Install GaugeIQ as an app');
 }
 
 function setTemperatureAlertsStatus(state) {
@@ -882,9 +880,22 @@ showAlertsOnIfAlreadyEnabled();
 if (notifyButton) {
     notifyButton.addEventListener('click', async () => {
         try {
-            await installGaugeIQ();
+            if (!isInstalledPWA()) {
+                await installGaugeIQ();
+                return;
+            }
+            if (!('Notification' in window)) {
+                throw new Error('This browser does not support notifications.');
+            }
+            const permission = Notification.permission === 'default'
+                ? await Notification.requestPermission()
+                : Notification.permission;
+            if (permission !== 'granted') {
+                throw new Error('Notifications are blocked for GaugeIQ. Enable them in iPhone Settings.');
+            }
+            await enablePushNotifications();
         } catch (error) {
-            if (status) status.textContent = error instanceof Error ? error.message : 'Unable to install GaugeIQ.';
+            if (status) status.textContent = error instanceof Error ? error.message : 'Unable to enable notifications.';
         }
     });
 }
