@@ -91,7 +91,7 @@
 
 /* Compact radar instrument: forecast readouts left, smaller radar on the right. */
 .ifs-nowcast-layout{
-  grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+  grid-template-columns:minmax(0,1fr) minmax(0,2fr);
   grid-template-areas:"metrics map";
   align-items:center;
   gap:14px;
@@ -102,7 +102,7 @@
 .ifs-map-zoom-controls{max-width:100%;gap:4px}
 @media(max-width:560px){
   .ifs-nowcast-layout{
-    grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);
+    grid-template-columns:minmax(0,1fr) minmax(0,2fr);
     grid-template-areas:"metrics map";
     gap:8px;
     padding:10px;
@@ -120,16 +120,16 @@
   .ifs-map-zoom-controls .ifs-zoom-level{font-size:8px}
 }
 @media(max-width:360px){
-  .ifs-nowcast-layout{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:6px;padding:8px}
+  .ifs-nowcast-layout{grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px;padding:8px}
   .ifs-metric{padding:7px 5px}
   .ifs-metric-value{font-size:12px}
-  .ifs-nowcast-map{width:min(100%,165px)}
+  .ifs-nowcast-map{width:100%;max-width:none}
 }
 
 
 /* Match radar readout tiles to the Moon card's readout sizing and let the map use its full column. */
 .ifs-nowcast-layout{
-  grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+  grid-template-columns:minmax(0,1fr) minmax(0,2fr);
   align-items:stretch;
 }
 .ifs-nowcast-metrics{
@@ -157,7 +157,7 @@
 .ifs-map-zoom-controls{align-self:center}
 @media(max-width:560px){
   .ifs-nowcast-layout{
-    grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);
+    grid-template-columns:minmax(0,1fr) minmax(0,2fr);
     grid-template-areas:"metrics map";
     align-items:stretch;
     gap:8px;
@@ -171,7 +171,7 @@
   .ifs-nowcast-map{width:100%;max-width:none}
 }
 @media(max-width:360px){
-  .ifs-nowcast-layout{grid-template-columns:minmax(0,.88fr) minmax(0,1.12fr);gap:6px;padding:8px}
+  .ifs-nowcast-layout{grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:6px;padding:8px}
   .ifs-metric{min-height:56px;padding:7px 5px}
   .ifs-metric-value{font-size:12px}
 }
