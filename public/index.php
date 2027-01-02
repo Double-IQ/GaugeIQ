@@ -1574,17 +1574,6 @@ if ($current && !empty($current['observed_at'])) {
         </div>
     </section>
 
-    <dialog id="notificationRepairDialog" class="notification-repair-dialog" aria-labelledby="notificationRepairTitle">
-        <div class="notification-repair-content">
-            <button id="notificationRepairClose" class="notification-repair-close" type="button" aria-label="Close">×</button>
-            <p class="eyebrow">GAUGЕIQ NOTIFICATIONS</p>
-            <h2 id="notificationRepairTitle">Notification connection needs repair</h2>
-            <p>Your device still allows GaugeIQ notifications, but its saved connection no longer matches GaugeIQ's current push credentials. Weather alerts may not reach this device until the connection is repaired.</p>
-            <p>Repairing will replace this device's old push subscription. It will not change your notification permission or affect other devices.</p>
-            <p id="notificationRepairError" class="notification-repair-error" role="alert" hidden></p>
-            <button id="notificationRepairButton" type="button">Repair connection</button>
-        </div>
-    </dialog>
     <section class="weather-map-credits-card" aria-labelledby="weatherMapCreditsTitle">
         <div class="weather-map-credits-heading">
             <span class="weather-map-credits-kicker">TRANSPARENCY &amp; SOURCES</span>
