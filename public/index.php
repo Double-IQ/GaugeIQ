@@ -313,7 +313,6 @@ if ($current && !empty($current['observed_at'])) {
         <div class="header-actions">
             <a class="menu-button" href="help.php" aria-label="Open GaugeIQ Help Centre">Help</a>
             <button id="gaugeiqMenuButton" class="menu-button" type="button" aria-label="Open GaugeIQ administration">Admin</button>
-            <button id="notifyButton" class="secondary" type="button">Enable alerts</button>
         </div>
     </header>
     <?php if ($secondLocationEnabled): ?>
