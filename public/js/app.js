@@ -662,7 +662,6 @@ const status = document.getElementById('status');
 const notifyButton = document.getElementById('notifyButton');
 const notificationEnabledNote = document.getElementById('notificationEnabledNote');
 const temperatureAlertsStatus = document.getElementById('temperatureAlertsStatus');
-const historyStatus = document.getElementById('historyStatus');
 let deferredInstallPrompt = null;
 let installedThisSession = false;
 
