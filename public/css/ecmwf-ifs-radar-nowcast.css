@@ -175,3 +175,21 @@
   .ifs-metric{min-height:56px;padding:7px 5px}
   .ifs-metric-value{font-size:12px}
 }
+
+
+/* Smooth radar zoom: retain the previous map beneath incoming tiles and fade
+   each new tile in only after the browser has decoded it. */
+.ifs-map-tiles img{
+  opacity:0;
+  transition:opacity 260ms ease;
+}
+.ifs-map-tiles img.is-loaded{opacity:1}
+.ifs-map-tiles.is-retiring img{opacity:1}
+.ifs-map-tiles.is-retiring.is-fading-out{
+  opacity:0;
+  transition:opacity 320ms ease;
+}
+@media(prefers-reduced-motion:reduce){
+  .ifs-map-tiles img,
+  .ifs-map-tiles.is-retiring.is-fading-out{transition:none}
+}
