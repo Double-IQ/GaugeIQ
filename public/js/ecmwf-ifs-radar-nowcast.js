@@ -527,9 +527,8 @@
                 point.precipitation !== null && point.precipitation < THRESHOLD_MM
             )
         );
-        metrics.classList.toggle('is-no-rain', noRainForecast);
-        metrics.hidden = noRainForecast;
-        if (noRainForecast) return;
+        metrics.classList.remove('is-no-rain');
+        metrics.hidden = false;
         const firstWet = zoneFrames.findIndex(frame => frame.points.some(point => (point.precipitation || 0) >= THRESHOLD_MM));
         const peakItem = zoneFrames.reduce((best, frame, index) => {
             const amount = Math.max(0, ...frame.points.map(point => point.precipitation || 0));
