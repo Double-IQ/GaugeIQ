@@ -5174,24 +5174,14 @@ body.gaugeiq-menu-open{overflow:hidden}
 @media(prefers-reduced-motion:reduce){
   .top-notification-button.is-error{animation:none}
 }
-.notification-repair-dialog{
   width:min( calc(100% - 32px), 440px);max-width:440px;padding:0;
   border:1px solid var(--border);border-radius:18px;background:var(--card);
   color:var(--text);box-shadow:0 24px 70px rgba(0,0,0,.35)
 }
-.notification-repair-dialog::backdrop{background:rgba(5,12,25,.66);backdrop-filter:blur(3px)}
-.notification-repair-content{position:relative;padding:24px}
-.notification-repair-content h2{margin:5px 36px 12px 0;font-size:21px;line-height:1.2}
-.notification-repair-content p{color:var(--muted);font-size:14px;line-height:1.55}
-.notification-repair-content .eyebrow{font-size:10px;font-weight:850;letter-spacing:.1em}
-.notification-repair-close{
   position:absolute;top:12px;right:12px;width:34px;height:34px;padding:0;
   border:1px solid var(--border);border-radius:9px;background:var(--surface);
   color:var(--text);font-size:23px;line-height:1;cursor:pointer
 }
-.notification-repair-content #notificationRepairButton{width:100%;margin-top:8px}
-.notification-repair-error{padding:9px 11px;border:1px solid rgba(239,68,68,.3);border-radius:9px;color:#ef4444!important;background:rgba(239,68,68,.07)}
-.notification-repair-error[hidden]{display:none}
 
 /* Weather map controls: restrained cyan glass styling to match GaugeIQ instruments. */
 .weather-map-dashboard-card .gaugeiq-weather-map-controls select,
