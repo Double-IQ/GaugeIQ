@@ -241,10 +241,6 @@
         updateLastModelRun();
     }
 
-    function centrePoint(hour) {
-        return forecasts[hour].points[24];
-    }
-
     function interpolatedFrame(position) {
         const lower = Math.max(0, Math.min(forecasts.length - 1, Math.floor(position)));
         const upper = Math.min(forecasts.length - 1, lower + 1);
