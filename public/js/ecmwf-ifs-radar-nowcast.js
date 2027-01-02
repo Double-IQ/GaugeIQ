@@ -493,7 +493,7 @@
                 const dx = (centres[i].x - centres[i - 1].x) * 33.4;
                 const dy = (centres[i].y - centres[i - 1].y) * 33.4;
                 const speed = Math.hypot(dx, dy);
-                if (speed > 0.5) return Math.round(speed) + ' km/h estimated centroid motion';
+                if (speed > 0.5) return Math.round(speed) + ' km/h';
             }
         }
         const wind = centrePoint(0);
